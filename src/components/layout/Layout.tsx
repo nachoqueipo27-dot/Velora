@@ -3,6 +3,10 @@ import { Sidebar } from './Sidebar'
 import { BarraSuperior } from './BarraSuperior'
 import { StatusBar } from './StatusBar'
 import { AvisoEscaneo } from './AvisoEscaneo'
+import { BuscadorGlobal } from './BuscadorGlobal'
+import { useAtajosGlobales } from '../../hooks/useAtajosGlobales'
+import { useAtajosStore } from '../../store/atajosStore'
+import { ModalGasto } from '../../modules/caja-diaria/components/ModalGasto'
 import { useEtiquetasStore } from '../../store/etiquetasStore'
 import { useLectorCodigos } from '../../hooks/useLectorCodigos'
 import { useEscaneoStore } from '../../store/escaneoStore'
@@ -29,6 +33,7 @@ import OrdenesTrabajo from '../../modules/ordenes-trabajo'
 import Agenda from '../../modules/agenda'
 import PuntoVenta from '../../modules/punto-venta'
 import CajaDiaria from '../../modules/caja-diaria'
+import Devoluciones from '../../modules/devoluciones'
 import Finanzas from '../../modules/finanzas'
 import PDFs from '../../modules/pdfs'
 import Configuracion from '../../modules/configuracion'
@@ -47,6 +52,7 @@ const MODULE_COMPONENTS = {
   'agenda':          Agenda,
   'punto-venta':     PuntoVenta,
   'caja-diaria':     CajaDiaria,
+  'devoluciones':    Devoluciones,
   'finanzas':        Finanzas,
   'pdfs':            PDFs,
   'configuracion':   Configuracion,
@@ -66,6 +72,9 @@ export const Layout = () => {
 
   // Lector de códigos de barras: uno solo para toda la app, con sus opciones (sonido, etc.).
   useLectorCodigos()
+  // Ctrl+K (buscador), F2 (cobrar) y F4 (gasto).
+  useAtajosGlobales()
+  const { gastoAbierto, cerrarGasto } = useAtajosStore()
   const cargarEscaneo = useEscaneoStore(s => s.cargar)
   useEffect(() => { if (ready) cargarEscaneo().catch(e => console.error('cargarEscaneo', e)) }, [ready, cargarEscaneo])
   // Preferencias de etiquetas (para el aviso de reimprimir después de un aumento).
@@ -104,6 +113,9 @@ export const Layout = () => {
       </div>
 
       <AvisoEscaneo />
+      <BuscadorGlobal />
+      {/* F4: formulario de gasto de Caja desde cualquier pantalla. */}
+      <ModalGasto open={gastoAbierto} onClose={cerrarGasto} />
       <ToastContainer />
     </div>
   )

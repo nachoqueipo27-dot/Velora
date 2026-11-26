@@ -22,8 +22,8 @@ const NIVELES: { value: Nivel; label: string }[] = [
   { value: 'editar',     label: 'Editar' },
 ]
 
-// Los del menú más Devoluciones, que no es un módulo propio pero tiene su permiso.
-const MODULOS: { id: string; label: string }[] = [...MODULES, { id: 'devoluciones', label: 'Devoluciones' }]
+// Los del menú (Devoluciones es uno más desde 2.1.0).
+const MODULOS: { id: string; label: string }[] = MODULES
 
 export const UsuariosRoles = () => {
   const { empleados, roles, cargarEmpleados, cargarRoles, crearEmpleado, actualizarEmpleado, eliminarEmpleado, guardarPermisosRol } = useEmpleadosStore()

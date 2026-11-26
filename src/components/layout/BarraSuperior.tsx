@@ -1,19 +1,27 @@
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Search, Sun } from 'lucide-react'
+import { useAtajosStore } from '../../store/atajosStore'
 import { useNavigationStore, MODULES } from '../../store/navigationStore'
 import { useThemeStore } from '../../store/themeStore'
 import { AvisoActualizacion } from './AvisoActualizacion'
 import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoReimprimir } from './AvisoReimprimir'
 
-/** Barra superior: título de la pantalla y, a la derecha, los avisos y el tema. */
+/** Barra superior: título de la pantalla, el buscador global (Ctrl+K) y, a la derecha, los avisos y el tema. */
 export const BarraSuperior = () => {
   const activeModule = useNavigationStore(s => s.activeModule)
   const { theme, toggleTheme } = useThemeStore()
   const titulo = MODULES.find(m => m.id === activeModule)?.label
+  const abrirBuscador = useAtajosStore(s => s.abrirBuscador)
 
   return (
     <header className="flex h-[52px] shrink-0 select-none items-center justify-between gap-4 border-b border-borde bg-fondo px-5">
-      <h1 className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.01em] text-texto">{titulo}</h1>
+      <h1 className="max-w-[40%] shrink-0 truncate text-[17px] font-semibold tracking-[-0.01em] text-texto">{titulo}</h1>
+      <button type="button" onClick={abrirBuscador} aria-label="Buscar (Ctrl+K)"
+        className="flex h-9 min-w-[160px] max-w-[360px] flex-1 items-center gap-2 rounded-control border border-borde bg-superficie px-3 text-left text-[13px] text-texto-3 transition-colors hover:border-borde-fuerte">
+        <Search size={15} aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">Buscar productos, clientes, ventas…</span>
+        <kbd className="shrink-0 rounded-[5px] border border-borde-fuerte bg-fondo px-1.5 py-px font-mono text-[11px] text-texto-2">Ctrl K</kbd>
+      </button>
       <div className="flex shrink-0 items-center gap-2">
         <AvisoActualizacion />
         <AvisoLicencia />

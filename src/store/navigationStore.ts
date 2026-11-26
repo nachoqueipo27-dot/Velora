@@ -14,13 +14,14 @@ export type ModuleId =
   | 'agenda'
   | 'punto-venta'
   | 'caja-diaria'
+  | 'devoluciones'
   | 'finanzas'
   | 'pdfs'
   | 'configuracion'
   | 'uso'
 
 export const MODULES: { id: ModuleId; label: string }[] = [
-  { id: 'dashboard',       label: 'Resumen General' },
+  { id: 'dashboard',       label: 'Inicio' },
   { id: 'reportes',        label: 'Reportes' },
   { id: 'clientes',        label: 'Clientes' },
   { id: 'empleados',       label: 'Empleados' },
@@ -32,18 +33,25 @@ export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'agenda',          label: 'Agenda' },
   { id: 'punto-venta',     label: 'Punto de Venta' },
   { id: 'caja-diaria',     label: 'Caja Diaria' },
+  { id: 'devoluciones',    label: 'Devoluciones' },
   { id: 'finanzas',        label: 'Finanzas' },
   { id: 'pdfs',            label: 'PDFs' },
   { id: 'configuracion',   label: 'Configuración' },
   { id: 'uso',             label: 'Uso' },
 ]
 
+/** Ítem del menú: un módulo, o 'recepcion' (abre Proveedores en sus recepciones). */
+export type ItemMenu = ModuleId | 'recepcion'
+
 // Grupos del menú lateral (Sidebar.dc.html), en orden. Configuración va aparte, abajo.
-export const GRUPOS_MENU: { id: string; label: string; modulos: ModuleId[] }[] = [
-  { id: 'operacion', label: 'Operación', modulos: ['dashboard', 'punto-venta', 'caja-diaria', 'clientes', 'presupuestos', 'ordenes-trabajo', 'agenda'] },
-  { id: 'stock',     label: 'Stock',     modulos: ['inventario', 'proveedores', 'lista-precios'] },
+export const GRUPOS_MENU: { id: string; label: string; modulos: ItemMenu[] }[] = [
+  { id: 'operacion', label: 'Operación', modulos: ['dashboard', 'punto-venta', 'caja-diaria', 'devoluciones', 'clientes', 'presupuestos', 'ordenes-trabajo', 'agenda'] },
+  { id: 'stock',     label: 'Stock',     modulos: ['inventario', 'recepcion', 'proveedores', 'lista-precios'] },
   { id: 'gestion',   label: 'Gestión',   modulos: ['finanzas', 'reportes', 'empleados', 'pdfs', 'uso'] },
 ]
+
+/** Pedido a un módulo desde afuera (menú, buscador): abrir una sección o un registro. */
+export interface PedidoModulo { modulo: ModuleId; seccion: string; id?: number }
 
 // Módulos siempre visibles, independientes de funcionesHabilitadas (no de los permisos del rol).
 // Finanzas no se activa en el onboarding: la ve quien tiene el permiso (por defecto, dueño y admin).
@@ -64,6 +72,13 @@ interface NavigationStore {
   closeDropdown: () => void
   /** Según las funciones del comercio y los permisos de quien ingresó. */
   actualizarModulosVisibles: (funcionesHabilitadas: string[]) => void
+  /** Sección interna de la pantalla activa (la informa la pantalla; el menú la usa para Recepción). */
+  subseccion: string | null
+  setSubseccion: (s: string | null) => void
+  /** Va al módulo y le pide abrir una sección o un registro; el módulo lo toma con tomarPedido. */
+  pedido: PedidoModulo | null
+  pedir: (p: PedidoModulo) => void
+  tomarPedido: (modulo: ModuleId) => PedidoModulo | null
 }
 
 export const useNavigationStore = create<NavigationStore>((set, get) => ({
@@ -71,6 +86,16 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   isDropdownOpen: false,
   modulosVisibles: MODULES.map(m => m.id),
   history: [],
+  subseccion: null,
+  setSubseccion: (s) => set({ subseccion: s }),
+  pedido: null,
+  pedir: (p) => { get().setModule(p.modulo); set({ pedido: p }) },
+  tomarPedido: (modulo) => {
+    const p = get().pedido
+    if (!p || p.modulo !== modulo) return null
+    set({ pedido: null })
+    return p
+  },
 
   // Navega a un módulo apilando el actual en el historial (si cambia).
   setModule: (id) => set(s =>

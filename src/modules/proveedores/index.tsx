@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useProveedoresStore } from '../../store/proveedoresStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import { useRecepcionStore, numeroOrden, numeroRecepcion, type ResultadoRecepcion, type ResumenAbierta } from '../../store/recepcionStore'
 import { usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
@@ -59,6 +60,26 @@ const Proveedores = () => {
 
   // Ficha del proveedor (se abre desde el registro).
   const [ficha, setFicha] = useState<Proveedor | null>(null)
+
+  // El menú (Recepción) y el buscador global piden abrir una sección o la ficha de un proveedor.
+  const pedido = useNavigationStore(s => s.pedido)
+  const setSubseccion = useNavigationStore(s => s.setSubseccion)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('proveedores')
+    if (!p) return
+    if (p.seccion === 'recepciones') { seleccionarOrden(null); setFicha(null); setSeccion('recepciones') }
+    if (p.seccion === 'ficha' && p.id) {
+      const id = p.id
+      void (async () => {
+        const st = useProveedoresStore.getState()
+        if (st.proveedores.length === 0) await st.cargarProveedores()
+        const prov = useProveedoresStore.getState().proveedores.find(x => x.id === id)
+        if (prov) { seleccionarOrden(null); setSeccion('registro'); setFicha(prov) }
+      })()
+    }
+  }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setSubseccion(seccion) }, [seccion, setSubseccion])
+  useEffect(() => () => setSubseccion(null), [setSubseccion])
 
   const verDetalle = (o: OrdenCompra) => {
     setFicha(null)

@@ -6,8 +6,8 @@ import type { ModuleId } from '../store/navigationStore'
 import type { NivelPermiso } from '../types/empleados'
 
 // Permisos por rol. La tabla `permisos` usa los ids de MODULES (los que ya guardaba la
-// pantalla de roles) más 'devoluciones', que no es un módulo del menú: se registra desde
-// Órdenes de Trabajo y se ve en la ficha del cliente.
+// pantalla de roles). 'devoluciones' es un módulo del menú desde 2.1.0 (antes solo se
+// registraba desde Órdenes de Trabajo); su permiso ya existía.
 export type ModuloPermiso = ModuleId | 'devoluciones'
 export type Niveles = Record<ModuloPermiso, NivelPermiso>
 

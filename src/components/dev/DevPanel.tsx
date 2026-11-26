@@ -52,10 +52,10 @@ export const DevPanel = () => {
     console.log(`[DEV] ${msg}`)
   }
 
-  // CTRL+K listener
+  // Ctrl+Shift+D (Ctrl+K es el buscador global desde 2.1.0)
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key === 'k') {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
         e.preventDefault()
         setAbierto(prev => !prev)
       }
