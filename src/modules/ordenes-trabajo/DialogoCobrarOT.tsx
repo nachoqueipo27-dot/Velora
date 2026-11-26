@@ -9,6 +9,8 @@ import { FORMAS_PAGO, type FormaPago } from '../../types/pos'
 import type { OrdenTrabajo } from '../../types/ordenesTrabajo'
 import { Boton, Dialogo, Segmentado, campo } from '../../components/ui/kit'
 import { numeroOT } from './comun'
+import { ticketConfig, type AlConfirmar } from '../../lib/ticket/config'
+import { imprimirTicketOT } from '../../lib/ticket/imprimir'
 
 /**
  * Cobrar la OT en el momento, como el cobro del punto de venta: forma de pago, saldo a favor
@@ -22,11 +24,15 @@ export const DialogoCobrarOT = ({ ot, onCerrar }: { ot: OrdenTrabajo | null; onC
   const [saldoUsado, setSaldoUsado] = useState(0)
   const [recibido, setRecibido] = useState('')
   const [cobrando, setCobrando] = useState(false)
+  // Ticket del cobro, según Configuración → Ticket (siempre: tildado; preguntar: sin tildar; no: oculto).
+  const [alConfirmar, setAlConfirmar] = useState<AlConfirmar>('no')
+  const [imprimir, setImprimir] = useState(false)
 
   useEffect(() => {
     if (!ot) return
     setForma('efectivo'); setSaldoUsado(0); setRecibido(''); setCobrando(false); setSaldoCliente(0)
     saldoDeCliente(ot.clienteId).then(s => setSaldoCliente(Math.max(0, s))).catch(() => setSaldoCliente(0))
+    ticketConfig().then(c => { setAlConfirmar(c.alConfirmar); setImprimir(c.alConfirmar === 'siempre') }).catch(() => {})
   }, [ot])
 
   if (!ot) return null
@@ -43,6 +49,15 @@ export const DialogoCobrarOT = ({ ot, onCerrar }: { ot: OrdenTrabajo | null; onC
       await cobrarOT(ot.id, { formaPago: forma, saldoUsado: saldo })
       toast.success(`OT ${numeroOT(ot.numero)} cobrada`)
       onCerrar()
+      if (imprimir) {
+        const vence = ot.garantiaVence ?? (ot.garantiaDias > 0 ? new Date(Date.now() + ot.garantiaDias * 86400000).toISOString() : null)
+        const r = await imprimirTicketOT({
+          numero: ot.numero, fecha: new Date().toISOString(), cliente: ot.clienteNombre, tecnico: ot.empleadoNombre,
+          trabajo: ot.productoNombre, descripcion: ot.descripcion, precio: ot.precio, total, saldoUsado: saldo,
+          formaPago: aCobrar > 0 ? forma : 'saldo_favor', recibido: enEfectivo && recibido !== '' ? recibidoNum : null, garantiaVence: vence,
+        })
+        if (!r.ok) toast.error(`No se pudo imprimir el ticket (la OT ya quedó cobrada): ${r.mensaje}`)
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo cobrar la OT')
       setCobrando(false)
@@ -109,6 +124,12 @@ export const DialogoCobrarOT = ({ ot, onCerrar }: { ot: OrdenTrabajo | null; onC
               ? <span className="text-right text-[13px] text-error">Monto insuficiente</span>
               : <div className="flex items-center justify-between"><span className="text-[13px] text-texto-2">Vuelto</span><span className="font-mono text-[16px] font-semibold text-ok">{formatearPesos(recibidoNum - aCobrar)}</span></div>)}
           </div>
+        )}
+        {alConfirmar !== 'no' && (
+          <label className="flex items-center gap-2 text-[13px]">
+            <input type="checkbox" checked={imprimir} onChange={e => setImprimir(e.target.checked)} className="h-4 w-4 accent-texto" />
+            Imprimir el ticket del cobro
+          </label>
         )}
         <span className="text-[12px] text-texto-3">Entra a la Caja de hoy como cobro de la OT. Si no paga ahora, usá "Dejar a cobrar".</span>
       </div>

@@ -6,6 +6,7 @@ import { FORMAS_PAGO, type DestinoExcedente, type VentaPOS } from '../../types/p
 import { aCentavos, formatearPesos, porCantidad } from '../../lib/dinero'
 import { autorizar, leerUmbralDescuento } from '../../lib/autorizacion'
 import { useInventarioStore } from '../../store/inventarioStore'
+import { useTicketStore } from '../../lib/ticket/config'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { cn } from '../../lib/utils'
@@ -13,7 +14,8 @@ import { cn } from '../../lib/utils'
 interface ModalConfirmacionProps {
   open: boolean
   onClose: () => void
-  onVenta: (v: VentaPOS) => void
+  /** La venta registrada y el vuelto (centavos) para el cierre del cobro. */
+  onVenta: (v: VentaPOS, vuelto: number) => void
 }
 
 /** Confirmación de la venta: ítems, total, forma de pago y, en efectivo, el vuelto. */
@@ -28,7 +30,13 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const [recibido, setRecibido] = useState('')
   const [destino, setDestino] = useState<DestinoExcedente | null>(null)
 
-  useEffect(() => { if (open) { setRecibido(''); setDestino(null) } }, [open])
+  // Garantía impresa: el número de serie de los productos con trazabilidad por serie.
+  const garantia = useTicketStore(s => s.config.garantia)
+  const { cargado: ticketCargado, cargar: cargarTicket } = useTicketStore()
+  const productos = useInventarioStore(s => s.productos)
+  const [series, setSeries] = useState<Record<number, string>>({})
+  useEffect(() => { if (open) { setRecibido(''); setDestino(null); setSeries({}) } }, [open])
+  useEffect(() => { if (open && !ticketCargado) cargarTicket().catch(() => {}) }, [open, ticketCargado, cargarTicket])
 
   // Esc cierra (igual que el resto de los diálogos).
   useEffect(() => {
@@ -51,6 +59,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const insuficiente = enEfectivo && recibido !== '' && recibidoNum < aCobrar
   const empleadoNombre = empleadoPOS?.nombre ?? usuario?.nombre ?? 'Sistema'
   const formaLabel = FORMAS_PAGO.find(f => f.value === formaPago)?.label
+  const conSerie = garantia ? carrito.filter(it => it.tipoItem !== 'libre' && productos.find(p => p.id === it.productoId)?.trazabilidad === 'serie') : []
 
   const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && (excedente === 0 || destino !== null)
 
@@ -86,8 +95,12 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const handleConfirmar = async () => {
     try {
       if (!(await autorizarVenta())) return
-      const venta = await confirmarVenta(destino ? { excedente: destino } : {})
-      if (venta) onVenta(venta)
+      const venta = await confirmarVenta({
+        ...(destino ? { excedente: destino } : {}),
+        recibido: enEfectivo && recibido !== '' ? recibidoNum : null,
+        series,
+      })
+      if (venta) onVenta(venta, enEfectivo && recibido !== '' && vuelto > 0 ? vuelto : 0)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo registrar la venta')
     }
@@ -174,6 +187,20 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
                   ? <span className="text-right text-[13px] text-error">Monto insuficiente</span>
                   : <div className="flex items-center justify-between"><span className="text-[13px] text-texto-2">Vuelto</span><span className="font-mono text-[16px] font-semibold tabular-nums text-ok">{formatearPesos(vuelto)}</span></div>
               )}
+            </div>
+          )}
+
+          {conSerie.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-tarjeta border border-borde p-3">
+              <span className="text-[13px] font-medium">Número de serie (sale en la garantía del ticket)</span>
+              {conSerie.map(it => (
+                <label key={it.productoId} className="flex items-center justify-between gap-3 text-[13px] text-texto-2">
+                  <span className="truncate">{it.nombre}</span>
+                  <input value={series[it.productoId] ?? ''} onChange={e => setSeries(s => ({ ...s, [it.productoId]: e.target.value }))} maxLength={60}
+                    placeholder="Serie" aria-label={`Número de serie de ${it.nombre}`}
+                    className="h-9 w-44 rounded-control border border-borde-fuerte bg-superficie px-2 font-mono text-[13px] text-texto outline-none focus:border-texto" />
+                </label>
+              ))}
             </div>
           )}
 

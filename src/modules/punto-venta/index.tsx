@@ -20,6 +20,7 @@ import { useAtajosStore } from '../../store/atajosStore'
 import { proximoNumeroVenta } from '../../lib/pos'
 import { AvisoCambioPendiente } from './CambiosPendientes'
 import { AvisoVentasEnEspera } from './VentasEnEspera'
+import { CobroListo } from './CobroListo'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
@@ -99,10 +100,13 @@ const PuntoVenta = () => {
     }
   }, [desconocido])
 
-  const onVenta = (v: VentaPOS) => {
+  // Cierre del cobro: la venta registrada, el ticket (según Configuración → Ticket) y WhatsApp.
+  const [lista, setLista] = useState<{ venta: VentaPOS; vuelto: number } | null>(null)
+  const onVenta = (v: VentaPOS, vuelto: number) => {
     setConfirmar(false)
-    toast.success(`Venta #${String(v.numero).padStart(3, '0')} registrada`)
+    setLista({ venta: v, vuelto })
   }
+  const cerrarLista = useCallback(() => setLista(null), [])
 
   // Main.dc.html: a la izquierda el buscador, la barra de código desconocido y los productos;
   // a la derecha la venta actual (carrito, resumen y cobro), siempre entera a la vista.
@@ -149,6 +153,7 @@ const PuntoVenta = () => {
       </aside>
 
       <ModalConfirmacion open={confirmar} onClose={() => setConfirmar(false)} onVenta={onVenta} />
+      <CobroListo venta={lista?.venta ?? null} vuelto={lista?.vuelto ?? 0} onCerrar={cerrarLista} />
 
       {alta && (
         <AltaRapida codigo={alta} contexto="pos" onCerrar={() => setAlta(null)}

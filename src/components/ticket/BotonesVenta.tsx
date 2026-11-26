@@ -1,0 +1,40 @@
+import { useState } from 'react'
+import { MessageCircle, Printer, RotateCcw } from 'lucide-react'
+import { toast } from '../../store/toastStore'
+import { useNavigationStore } from '../../store/navigationStore'
+import { imprimirVenta } from '../../lib/ticket/imprimir'
+import { ventaParaTicket } from '../../lib/ticket/datos'
+import { enviarPorWhatsApp } from '../../lib/ticket/whatsapp'
+import { Boton } from '../ui/kit'
+
+/** Reimprimir el ticket (dice REIMPRESIÓN arriba). */
+export async function reimprimirVenta(ventaId: number): Promise<void> {
+  const r = await imprimirVenta(ventaId, { reimpresion: true })
+  if (r.ok) toast.success('Ticket reimpreso'); else toast.error(r.mensaje)
+}
+
+export async function whatsappDeVenta(ventaId: number): Promise<void> {
+  const v = await ventaParaTicket(ventaId)
+  if (!v) { toast.error('No se encontró esa venta'); return }
+  await enviarPorWhatsApp(v).catch(() => toast.error('No se pudo abrir WhatsApp'))
+}
+
+/** Reimprimir, Enviar por WhatsApp y (opcional) Devolución o cambio, para una venta del POS. */
+export const BotonesVenta = ({ ventaId, numero, devolucion = true, onAccion }: { ventaId: number; numero: number; devolucion?: boolean; onAccion?: () => void }) => {
+  const verDevoluciones = useNavigationStore(s => s.modulosVisibles.includes('devoluciones'))
+  const [imprimiendo, setImprimiendo] = useState(false)
+  const h = 'h-[34px] px-3.5'
+  return (
+    <>
+      <Boton className={h} disabled={imprimiendo} onClick={() => { setImprimiendo(true); void reimprimirVenta(ventaId).finally(() => setImprimiendo(false)) }}>
+        <Printer size={14} />{imprimiendo ? 'Imprimiendo…' : 'Reimprimir ticket'}
+      </Boton>
+      <Boton className={h} onClick={() => void whatsappDeVenta(ventaId)}><MessageCircle size={14} />WhatsApp</Boton>
+      {devolucion && verDevoluciones && (
+        <Boton className={h} onClick={() => { onAccion?.(); useNavigationStore.getState().pedir({ modulo: 'devoluciones', seccion: 'venta', id: numero }) }}>
+          <RotateCcw size={14} />Devolución o cambio
+        </Boton>
+      )}
+    </>
+  )
+}

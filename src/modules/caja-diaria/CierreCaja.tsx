@@ -5,6 +5,9 @@ import { Lock } from 'lucide-react'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, Pastilla, campo, etiqueta } from './ui'
+import { imprimirCierre } from '../../lib/ticket/imprimir'
+import { useSessionStore } from '../../store/sessionStore'
+import { toast } from '../../store/toastStore'
 
 const money = formatearPesos
 const hoyISO = () => new Date().toISOString().split('T')[0]
@@ -34,8 +37,19 @@ export const CierreCaja = () => {
 
   const confirmarCierre = async () => {
     setCerrando(true)
-    await cerrarCaja(notas)
+    const r = resumenHoy
+    const ok = await cerrarCaja(notas)
     await cargarHistorialCierres()
+    // Ticket de cierre de caja (si está activado en Configuración → Ticket).
+    if (ok && r) {
+      const impreso = await imprimirCierre({
+        fecha: new Date().toISOString(), cerradoPor: useSessionStore.getState().usuario?.nombre ?? 'Sistema',
+        efectivo: r.totalEfectivo, transferencia: r.totalTransferencia, tarjeta: r.totalTarjeta, devoluciones: r.totalDevoluciones,
+        gastos: r.totalGastos, gastosEfectivo: r.gastos.filter(g => g.cuentaId == null).reduce((t, g) => t + g.monto, 0),
+        saldoNeto: r.saldoNeto, ventas: r.cobros.filter(c => c.ventaPosId != null).length, notas: notas.trim() || null,
+      })
+      if (impreso && !impreso.ok) toast.error(`La caja quedó cerrada, pero no se pudo imprimir el ticket: ${impreso.mensaje}`)
+    }
     setCerrando(false)
     setConfirmar(false)
   }

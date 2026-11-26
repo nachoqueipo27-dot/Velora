@@ -66,7 +66,8 @@ interface PosStore {
   calcularExcedente: () => number
 
   /** Con excedente de crédito hay que decir qué se hace con la diferencia. Lanza Error con mensaje. */
-  confirmarVenta: (opciones?: { excedente?: DestinoExcedente }) => Promise<VentaPOS | null>
+  /** recibido: efectivo que entregó el cliente (vuelto del ticket); series: n.º de serie por producto (garantía). */
+  confirmarVenta: (opciones?: { excedente?: DestinoExcedente; recibido?: number | null; series?: Record<number, string> }) => Promise<VentaPOS | null>
   verificarPIN: (pin: string) => Promise<boolean>
 }
 
@@ -275,20 +276,22 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
       const res = await db.execute(
         `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
-                                 cliente_id, credito, credito_devolucion_id, saldo_usado)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
-         cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo]
+         cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
+         formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null]
       )
       const ventaId = Number(res.lastInsertId)
 
       for (const it of carrito) {
         const libre = it.tipoItem === 'libre'
         await db.execute(
-          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nombre, it.cantidad, it.precioUnitario,
-           descuentoItemGuardado(it.descuentoItem), it.subtotal, tipoDescuentoGlobal, it.codigo ?? null]
+           descuentoItemGuardado(it.descuentoItem), it.subtotal, tipoDescuentoGlobal, it.codigo ?? null,
+           opciones.series?.[it.productoId]?.trim() || null]
         )
         // "Producto X" no está en el inventario: no descuenta stock.
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)

@@ -12,6 +12,7 @@ import { useInventarioStore } from '../../store/inventarioStore'
 import { useClientesStore } from '../../store/clientesStore'
 import { usePosStore } from '../../store/posStore'
 import { itemsDeVentas } from '../../store/cajaStore'
+import { BotonesVenta } from '../ticket/BotonesVenta'
 import { toast } from '../../store/toastStore'
 import { UNIDAD_ABREVIADA } from '../../types/inventario'
 import type { ItemVentaCaja } from '../../types/caja'
@@ -21,7 +22,7 @@ import type { ItemVentaCaja } from '../../types/caja'
 // primero (o el marcado con las flechas). Escanear con el lector abre el producto.
 
 type Tipo = 'producto' | 'cliente' | 'venta' | 'proveedor'
-interface Resultado { tipo: Tipo; id: number; titulo: string; detalle: string; extra?: string }
+interface Resultado { tipo: Tipo; id: number; titulo: string; detalle: string; extra?: string; numero?: number }
 
 const GRUPOS: { tipo: Tipo; label: string; icono: typeof Package }[] = [
   { tipo: 'producto', label: 'Productos', icono: Package },
@@ -67,7 +68,7 @@ async function buscar(q: string): Promise<Resultado[]> {
     const filas = await db.select<any[]>(
       `SELECT id, numero, total_final, forma_pago, fecha, empleado_nombre FROM ventas_pos WHERE numero = ? LIMIT 1`, [Number(numero)])
     for (const v of filas) res.push({
-      tipo: 'venta', id: v.id, titulo: `Venta ${numeroVenta(v.numero)}`,
+      tipo: 'venta', id: v.id, numero: v.numero, titulo: `Venta ${numeroVenta(v.numero)}`,
       detalle: `${new Date(v.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${FORMA[v.forma_pago] ?? v.forma_pago}${v.empleado_nombre ? ` · ${v.empleado_nombre}` : ''}`,
       extra: formatearPesos(v.total_final),
     })
@@ -218,6 +219,11 @@ export const BuscadorGlobal = () => {
               </table>
             )}
             <div className="flex justify-between border-t border-borde pt-3 font-medium"><span>Total</span><span className="font-mono">{venta.r.extra}</span></div>
+            {venta.r.numero != null && (
+              <div className="flex flex-wrap justify-end gap-2 pt-1">
+                <BotonesVenta ventaId={venta.r.id} numero={venta.r.numero} onAccion={cerrarBuscador} />
+              </div>
+            )}
           </div>
         ) : (
           <div className="min-h-0 overflow-y-auto py-2">

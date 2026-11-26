@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { ChevronDown, IdCard, Mail, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Trash2 } from 'lucide-react'
+import { ChevronDown, IdCard, Mail, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Printer, Trash2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { cn } from '../../lib/utils'
@@ -10,6 +10,7 @@ import { toast } from '../../store/toastStore'
 import type { Cliente } from '../../types/clientes'
 import type { ItemVentaCaja } from '../../types/caja'
 import { ETIQUETA_FORMA } from '../../types/pos'
+import { reimprimirVenta, whatsappDeVenta } from '../../components/ticket/BotonesVenta'
 import { UNIDAD_ABREVIADA, permiteDecimales } from '../../types/inventario'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
@@ -246,11 +247,11 @@ const Venta = ({ h, abierta, items, onAlternar, onDevolver }: {
             <span className="text-texto-2">{items ? `${items.length} producto${items.length === 1 ? '' : 's'}` : ''}</span>
             <span className="font-mono font-semibold">Total {money(h.monto ?? 0)}</span>
           </div>
-          {onDevolver && (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              <Boton className="h-[30px] px-3 text-[12px]" onClick={onDevolver}>Devolución o cambio</Boton>
-            </div>
-          )}
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <Boton className="h-[30px] px-3 text-[12px]" onClick={() => void reimprimirVenta(h.id)}><Printer size={13} />Reimprimir ticket</Boton>
+            <Boton className="h-[30px] px-3 text-[12px]" onClick={() => void whatsappDeVenta(h.id)}><MessageCircle size={13} />WhatsApp</Boton>
+            {onDevolver && <Boton className="h-[30px] px-3 text-[12px]" onClick={onDevolver}>Devolución o cambio</Boton>}
+          </div>
         </div>
       )}
     </div>

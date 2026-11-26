@@ -4,7 +4,7 @@ import { PDFTicket } from '../pdf/documentos/PDFTicket'
 import { leerDiasDevolucion } from '../plazoDevolucion'
 import { aEscPos, bytesAbrirCajon, type Bloque } from './escpos'
 import { ticketConfig, type TicketConfig } from './config'
-import { armarTicketCambio, armarTicketCierre, armarTicketVenta, ventaDeEjemplo, type CierreTicket, type VentaTicket } from './contenido'
+import { armarTicketCambio, armarTicketCierre, armarTicketOT, armarTicketVenta, ventaDeEjemplo, type CierreTicket, type VentaTicket } from './contenido'
 import { negocioParaTicket } from './logo'
 import { ventaParaTicket } from './datos'
 import { imprimirBytes, mensajeDeError } from './impresora'
@@ -106,4 +106,12 @@ export async function imprimirCierre(c: CierreTicket): Promise<ResultadoImpresio
 /** Imprimir bloques ya armados (ticket de una OT). */
 export async function imprimirBloques(bloques: Bloque[], nombre: string): Promise<ResultadoImpresion> {
   return enviar(bloques, await ticketConfig(), { nombre })
+}
+
+/** Ticket del cobro de una OT (abre el cajón si se cobró en efectivo y está activado). */
+export async function imprimirTicketOT(o: import('./contenido').OTTicket): Promise<ResultadoImpresion> {
+  const cfg = await ticketConfig()
+  const neg = await negocioParaTicket(cfg.ancho)
+  const bloques = armarTicketOT(o, cfg, neg, await extras(false))
+  return enviar(bloques, cfg, { cajon: cfg.cajon && o.formaPago === 'efectivo' && o.total - o.saldoUsado > 0, nombre: `ot-${o.numero}` })
 }

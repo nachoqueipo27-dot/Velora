@@ -227,3 +227,53 @@ export function ventaDeEjemplo(cfg: TicketConfig): VentaTicket {
     cuponNuevo: cfg.cupon ? { codigo: 'VLR8K2QX', pct: cfg.cuponPct, vence: vence.toISOString() } : null,
   }
 }
+
+export interface OTTicket {
+  numero: number
+  fecha: string
+  cliente: string
+  tecnico: string | null
+  trabajo: string
+  descripcion: string | null
+  precio: number
+  total: number
+  saldoUsado: number
+  formaPago: string
+  recibido: number | null
+  garantiaVence: string | null
+}
+
+/** Lo que trae el código de barras del ticket de una OT: "OTR" + número. */
+export const codigoOT = (numero: number) => `OTR${String(numero).padStart(6, '0')}`
+export const numeroDeCodigoOT = (codigo: string): number | null => {
+  const m = /^OTR(\d{6,})$/.exec(codigo.trim().toUpperCase())
+  return m ? Number(m[1]) : null
+}
+
+/** Ticket del cobro de una orden de trabajo. */
+export function armarTicketOT(o: OTTicket, cfg: TicketConfig, neg: NegocioTicket, extras: ExtrasTicket): Bloque[] {
+  const b: Bloque[] = encabezado(neg, extras.reimpresion)
+  b.push({ tipo: 'texto', texto: `ORDEN DE TRABAJO ${numeroVenta(o.numero)} · ${fechaHora(o.fecha)}` })
+  b.push({ tipo: 'texto', texto: `CLIENTE: ${o.cliente}` })
+  if (o.tecnico) b.push({ tipo: 'texto', texto: `TÉCNICO: ${o.tecnico.toUpperCase()}` })
+  b.push({ tipo: 'separador' }, { tipo: 'fila', izq: o.trabajo, der: $(o.precio) })
+  if (o.descripcion) b.push({ tipo: 'texto', texto: `  ${o.descripcion}`, gris: true })
+  b.push({ tipo: 'separador' })
+  if (o.precio > o.total) b.push({ tipo: 'fila', izq: 'DESCUENTO', der: `-${$(o.precio - o.total)}` })
+  b.push({ tipo: 'fila', izq: 'TOTAL', der: $(o.total), negrita: true, grande: true })
+  const cobrado = Math.max(0, o.total - o.saldoUsado)
+  if (o.saldoUsado > 0) b.push({ tipo: 'fila', izq: 'SALDO A FAVOR', der: `-${$(o.saldoUsado)}` }, { tipo: 'fila', izq: 'A PAGAR', der: $(cobrado), negrita: true })
+  if (cobrado > 0) {
+    const efectivo = o.formaPago === 'efectivo' && o.recibido !== null && o.recibido >= cobrado
+    b.push({ tipo: 'fila', izq: (ETIQUETA_FORMA[o.formaPago] ?? o.formaPago).toUpperCase(), der: $(efectivo ? o.recibido! : cobrado) })
+    if (efectivo && o.recibido! > cobrado) b.push({ tipo: 'fila', izq: 'VUELTO', der: $(o.recibido! - cobrado) })
+  }
+  if (o.garantiaVence) b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: `Garantía del trabajo hasta ${fechaCorta(o.garantiaVence)}`, alinear: 'centro' })
+  b.push({ tipo: 'espacio' }, { tipo: 'barras', datos: codigoOT(o.numero) }, { tipo: 'texto', texto: 'Escaneá para reclamos o devoluciones', alinear: 'centro', gris: true })
+  if (llevaResena(cfg, neg, o.numero)) {
+    b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: '¿Te atendimos bien? Dejanos tu reseña en Google', alinear: 'centro' },
+      { tipo: 'qr', datos: linkResenas(neg.linkResenas), mm: 25 })
+  }
+  b.push(...pie(cfg))
+  return b
+}

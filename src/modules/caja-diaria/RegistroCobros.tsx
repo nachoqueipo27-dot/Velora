@@ -9,6 +9,7 @@ import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { aCentavos, formatearPesos } from '../../lib/dinero'
 import { autorizar } from '../../lib/autorizacion'
 import { useEdicion } from '../../lib/permisos'
+import { BotonesVenta } from '../../components/ticket/BotonesVenta'
 import { Boton, BotonIcono, Dialogo, Pastilla, cabeceraTabla, campo, etiqueta } from './ui'
 
 const money = formatearPesos
@@ -207,7 +208,9 @@ export const RegistroCobros = () => {
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="mr-2 font-mono text-seccion font-semibold tabular-nums">Total {money(c.monto)}</span>
-                        {verDevoluciones && <Boton className="h-[34px] px-3.5" onClick={() => setModule('devoluciones')}>Devolución o cambio</Boton>}
+                        {c.ventaPosId != null && datos
+                          ? <BotonesVenta ventaId={c.ventaPosId} numero={datos.numero} />
+                          : verDevoluciones && <Boton className="h-[34px] px-3.5" onClick={() => setModule('devoluciones')}>Devolución o cambio</Boton>}
                       </div>
                     </div>
                   </>
