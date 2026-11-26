@@ -497,6 +497,7 @@ export const gastosOperativos = sqliteTable('gastos_operativos', {
   descripcion:  text('descripcion'),
   comprobante:  text('comprobante'), // nombre del archivo adjunto
   empleadoId:   integer('empleado_id'),
+  cuentaId:     integer('cuenta_id'), // con qué cuenta se pagó (NULL = Caja). Desde 1.9.0
   creadoEn:     text('creado_en').notNull(),
 })
 

@@ -9,6 +9,7 @@ import { useEtiquetasStore } from './etiquetasStore'
 import type { Producto, Trazabilidad, UnidadMedida } from '../types/inventario'
 import { armarConfirmacion, cantidadOk, numeroRecepcion } from '../lib/recepcion/confirmacion'
 import { guardarLotesJson, leerLotes, sumaFija, type LoteCarga } from '../lib/lotes'
+import { borrarAdjuntosDe } from '../lib/adjuntos'
 
 // Recepción de mercadería por escaneo (contra una orden de compra o directa).
 // Mismo patrón que "Agregar stock": una recepción abierta por usuario, guardada en la base en
@@ -408,7 +409,11 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
       exigirEditar('proveedores')
       const id = recepcionId ?? get().recepcion?.id
       if (!id) return
-      await (await getDb()).execute(`UPDATE recepciones SET estado = 'descartada' WHERE id = ? AND estado = 'abierta'`, [id])
+      const res = await (await getDb()).execute(`UPDATE recepciones SET estado = 'descartada' WHERE id = ? AND estado = 'abierta'`, [id])
+      // Las fotos y PDF del remito de una recepción descartada se borran (solo si recién se descartó).
+      if (res.rowsAffected > 0) {
+        try { await borrarAdjuntosDe('recepcion', id) } catch (e) { console.error('adjuntos de la recepción descartada', e) }
+      }
       if (get().recepcion?.id === id) set({ recepcion: null, filas: [], guardadoEn: null })
     },
 

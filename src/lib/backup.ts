@@ -1,5 +1,5 @@
 import { open } from '@tauri-apps/plugin-dialog'
-import { readFile, writeFile, mkdir, exists, remove, readDir, copyFile } from '@tauri-apps/plugin-fs'
+import { readFile, writeFile, mkdir, exists, remove } from '@tauri-apps/plugin-fs'
 import { appDataDir, join } from '@tauri-apps/api/path'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { getDb } from '../db'
@@ -7,6 +7,7 @@ import { getMasterDb } from '../db/master'
 import { exigirDueno, esClaveDelDueno } from '../db/acceso'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
 import { CARPETA_ADJUNTOS } from './adjuntos'
+import { copiarCarpeta } from './copiarCarpeta'
 
 // Backup completo de Velora: las DOS bases.
 //   velora.db         → datos del comercio
@@ -36,17 +37,6 @@ async function copiarBasesA(carpeta: string): Promise<void> {
   // Fotos y PDF de los remitos (desde 1.7.0).
   const adjuntos = await join(await appDataDir(), CARPETA_ADJUNTOS)
   if (await exists(adjuntos)) await copiarCarpeta(adjuntos, await join(carpeta, CARPETA_ADJUNTOS))
-}
-
-/** Copia `origen` dentro de `destino` con todo lo que tiene (los archivos que ya están se pisan). */
-async function copiarCarpeta(origen: string, destino: string): Promise<void> {
-  await mkdir(destino, { recursive: true })
-  for (const e of await readDir(origen)) {
-    const de = await join(origen, e.name)
-    const a = await join(destino, e.name)
-    if (e.isDirectory) await copiarCarpeta(de, a)
-    else if (e.isFile) await copyFile(de, a)
-  }
 }
 
 /** Crea el backup y devuelve la carpeta, o null si el usuario canceló. Lanza si falla. */
@@ -126,13 +116,18 @@ export async function elegirArchivoBackup(): Promise<OrigenBackup | null> {
 /**
  * Origen a partir de la ruta guardada en el historial de backups:
  *  - carpeta del formato nuevo;
- *  - `…_velora.db` de los respaldos pre-actualización (tienen su `…_velora_master.db` al lado);
+ *  - `…_velora.db` de los respaldos pre-actualización (tienen su `…_velora_master.db` al lado y,
+ *    desde 1.9.0, la carpeta `…_adjuntos`);
  *  - `.db` suelto del formato viejo.
  */
 export async function origenDesdeRuta(ruta: string): Promise<OrigenBackup> {
   if (!/\.db$/i.test(ruta)) return origenDesdeCarpeta(ruta)
   const master = ruta.replace(/velora\.db$/, MASTER)
-  return { base: ruta, master: master !== ruta && (await exists(master)) ? master : null }
+  const adjuntos = ruta.replace(/velora\.db$/, CARPETA_ADJUNTOS)
+  return {
+    base: ruta, master: master !== ruta && (await exists(master)) ? master : null,
+    adjuntos: adjuntos !== ruta && (await exists(adjuntos)) ? adjuntos : null,
+  }
 }
 
 async function origenDesdeCarpeta(carpeta: string): Promise<OrigenBackup> {

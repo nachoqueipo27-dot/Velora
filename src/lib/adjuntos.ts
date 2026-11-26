@@ -143,6 +143,26 @@ export async function quitarAdjunto(a: Adjunto): Promise<void> {
   }
 }
 
+/**
+ * Borra todos los adjuntos de una entidad (registros y archivos). Se usa al descartar una
+ * recepción: sus fotos y PDF ya no le sirven a nadie. Un archivo que no se pudo borrar queda
+ * suelto en la carpeta, sin registro (no molesta).
+ */
+export async function borrarAdjuntosDe(entidad: string, entidadId: number): Promise<void> {
+  const db = await getDb()
+  const lista = await listarAdjuntos(entidad, entidadId)
+  if (lista.length === 0) return
+  await db.execute('DELETE FROM adjuntos WHERE entidad = ? AND entidad_id = ?', [entidad, entidadId])
+  for (const a of lista) {
+    try {
+      const ruta = await rutaAbsoluta(a)
+      if (await exists(ruta)) await remove(ruta)
+    } catch (e) {
+      console.error('borrar adjunto', a.ruta, e)
+    }
+  }
+}
+
 /** URL para mostrar una foto en pantalla (el que la usa la libera con URL.revokeObjectURL). */
 export async function urlDeImagen(a: Adjunto): Promise<string> {
   const bytes = await readFile(await rutaAbsoluta(a))

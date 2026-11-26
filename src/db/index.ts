@@ -610,6 +610,7 @@ async function initSchema(database: Db) {
       descripcion  TEXT,
       comprobante  TEXT,
       empleado_id  INTEGER,
+      cuenta_id    INTEGER,
       creado_en    TEXT NOT NULL
     )
   `)
@@ -905,6 +906,12 @@ async function initSchema(database: Db) {
   // queda a pagar al confirmar una recepción.
   try {
     await database.execute(`ALTER TABLE proveedores ADD COLUMN plazo_pago_dias INTEGER DEFAULT 0`)
+  } catch { /* la columna ya existe */ }
+
+  // Migración (1.9.0): cuenta con la que se pagó un gasto de caja. NULL = la del efectivo
+  // (Caja), de donde salían todos los gastos hasta 1.8.0.
+  try {
+    await database.execute(`ALTER TABLE gastos_operativos ADD COLUMN cuenta_id INTEGER`)
   } catch { /* la columna ya existe */ }
 
   // NOTA sobre productos.stock / movimientos_stock.cantidad / items_venta_pos.cantidad /

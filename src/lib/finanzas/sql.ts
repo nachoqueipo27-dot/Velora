@@ -50,10 +50,11 @@ export function sqlMovimientoDeCobro(idCobro: string, ahora: string, o: { origen
   WHERE c.id = ${idCobro};`
 }
 
-/** Movimiento de egreso de un gasto de caja (sale de la cuenta del efectivo). */
+/** Movimiento de egreso de un gasto de caja: sale de la cuenta de "Pagado con"; los gastos
+ *  sin cuenta (los de antes de 1.9.0) salen de la cuenta del efectivo. */
 export function sqlMovimientoDeGasto(idGasto: string, ahora: string): string {
   return `INSERT INTO movimientos_fin (fecha, cuenta_id, tipo, monto, comision, origen, origen_id, categoria, descripcion, empleado_id, creado_en)
-  SELECT g.fecha, COALESCE((SELECT cuenta_id FROM medios_pago WHERE forma_pago = 'efectivo'), ${CUENTA_CAJA}), 'egreso', g.monto, 0,
+  SELECT g.fecha, COALESCE(g.cuenta_id, (SELECT cuenta_id FROM medios_pago WHERE forma_pago = 'efectivo'), ${CUENTA_CAJA}), 'egreso', g.monto, 0,
          'gasto', g.id, g.categoria, g.descripcion, g.empleado_id, ${fechaSql(ahora)}
   FROM gastos_operativos g WHERE g.id = ${idGasto};`
 }

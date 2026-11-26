@@ -9,6 +9,7 @@ import { CATEGORIAS_GASTO, type GastoOperativo } from '../../../types/caja'
 import { Paperclip } from 'lucide-react'
 import { aCentavos, aPesos } from '../../../lib/dinero'
 import { useEdicion } from '../../../lib/permisos'
+import { useCuentas } from '../../../components/finanzas/Dialogos'
 
 interface ModalGastoProps {
   open: boolean
@@ -27,6 +28,11 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   const [fecha, setFecha] = useState(hoy())
   const [comprobante, setComprobante] = useState<string>('')
   const [guardando, setGuardando] = useState(false)
+  // "Pagado con": cuentas activas de Finanzas; por defecto Caja (la del efectivo).
+  const cuentas = useCuentas()
+  const caja = cuentas.find(c => c.tipo === 'efectivo') ?? cuentas[0]
+  const [cuentaId, setCuentaId] = useState<number | null>(null)
+  const cuentaElegida = cuentaId ?? caja?.id ?? null
 
   useEffect(() => {
     if (!open) return
@@ -36,8 +42,9 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
       setMonto(String(aPesos(gasto.monto))) // el input muestra pesos
       setFecha(gasto.fecha.split('T')[0])
       setComprobante(gasto.comprobante ?? '')
+      setCuentaId(gasto.cuentaId)
     } else {
-      setCategoria(CATEGORIAS_GASTO[0]); setDescripcion(''); setMonto(''); setFecha(hoy()); setComprobante('')
+      setCategoria(CATEGORIAS_GASTO[0]); setDescripcion(''); setMonto(''); setFecha(hoy()); setComprobante(''); setCuentaId(null)
     }
   }, [open, gasto])
 
@@ -47,7 +54,7 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   const guardar = async () => {
     if (!valido || guardando) return
     setGuardando(true)
-    const data = { monto: montoNum, categoria, descripcion, fecha, comprobante }
+    const data = { monto: montoNum, categoria, descripcion, fecha, comprobante, cuentaId: cuentaElegida }
     if (gasto) await editarGasto(gasto.id, data)
     else await agregarGasto(data)
     setGuardando(false)
@@ -69,6 +76,15 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
           <Input label="Monto" type="number" min={0} value={monto} onChange={e => setMonto(e.target.value)} placeholder="0" className="flex-1" />
           <Input label="Fecha" type="date" value={fecha} onChange={e => setFecha(e.target.value)} className="flex-1" />
         </div>
+        {cuentas.length > 0 && (
+          <div className="flex flex-col gap-1">
+            <Select label="Pagado con" value={cuentaElegida ?? ''} onChange={e => setCuentaId(Number(e.target.value))}>
+              {cuentas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              {gasto?.cuentaId && !cuentas.some(c => c.id === gasto.cuentaId) && <option value={gasto.cuentaId}>Cuenta desactivada</option>}
+            </Select>
+            <p className="text-[12px] text-texto-3">De qué cuenta salió la plata. Finanzas la descuenta de ese saldo.</p>
+          </div>
+        )}
         <div className="flex flex-col gap-1">
           <label className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">Comprobante (opcional)</label>
           <label className="flex items-center gap-2 px-3 py-2 text-sm rounded-input border border-dashed cursor-pointer transition-all

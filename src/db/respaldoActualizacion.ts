@@ -2,6 +2,7 @@ import { copyFile, exists, mkdir, readFile, writeFile } from '@tauri-apps/plugin
 import { appDataDir, join } from '@tauri-apps/api/path'
 import { getVersion } from '@tauri-apps/api/app'
 import type Database from '@tauri-apps/plugin-sql'
+import { copiarCarpeta } from '../lib/copiarCarpeta'
 
 // Respaldo automático al actualizar Velora.
 // El instalador NSIS reemplaza sólo la carpeta del programa; las bases viven en
@@ -15,6 +16,8 @@ const BASES = ['velora.db', 'velora_master.db']
 // cerró para actualizar), parte de los datos sigue en el -wal. Se copia junto a la base.
 const SUFIJOS = ['', '-wal', '-shm']
 const MARCA = 'version_instalada.txt'
+// Fotos y PDF de los remitos (desde 1.7.0). Se copian a `<prefijo>_adjuntos` (desde 1.9.0).
+const CARPETA_ADJUNTOS = 'adjuntos'
 
 let respaldoPromise: Promise<string[]> | null = null
 
@@ -51,6 +54,14 @@ async function respaldar(): Promise<string[]> {
         if (await exists(origen + sufijo)) await copyFile(origen + sufijo, destino + sufijo)
       }
       rutas.push(destino)
+    }
+    const adjuntos = await join(dataDir, CARPETA_ADJUNTOS)
+    if (await exists(adjuntos)) {
+      try {
+        await copiarCarpeta(adjuntos, await join(carpeta, `${prefijo}_${CARPETA_ADJUNTOS}`))
+      } catch (e) {
+        console.error('Respaldo pre-actualización: no se pudieron copiar los adjuntos', e) // las bases ya están
+      }
     }
     return rutas
   } catch (e) {

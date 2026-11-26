@@ -35,6 +35,8 @@ export interface GastoOperativo {
   descripcion: string | null
   comprobante: string | null
   empleadoId: number | null
+  /** "Pagado con": cuenta de Finanzas (null = Caja). */
+  cuentaId: number | null
 }
 
 export interface ResumenCaja {
