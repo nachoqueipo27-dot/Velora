@@ -7,15 +7,16 @@ export const Carrito = () => {
 
   if (carrito.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center flex-1 gap-2 text-center">
-        <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><ShoppingCart size={20} className="text-[#606060]" /></div>
-        <p className="text-sm text-[#A0A0A0] light:text-[#404040]">Agregá productos para comenzar</p>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-superficie-suave"><ShoppingCart size={20} className="text-texto-3" /></div>
+        <p className="text-seccion text-texto-2">Agregá productos para comenzar</p>
+        <p className="text-[12px] text-texto-3">Escaneá un código o tocá un producto.</p>
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col gap-2 overflow-y-auto flex-1 pr-1">
+    <div className="min-h-0 flex-1 overflow-y-auto">
       {carrito.map(item => <ItemCarrito key={item.productoId} item={item} />)}
     </div>
   )

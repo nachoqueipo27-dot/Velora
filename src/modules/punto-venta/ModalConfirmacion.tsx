@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Button } from '../../components/ui/Button'
-import { Modal } from '../../components/ui/Modal'
+import { X } from 'lucide-react'
 import { usePosStore } from '../../store/posStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { FORMAS_PAGO, type VentaPOS } from '../../types/pos'
 import { aCentavos, formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
-
-// Montos en centavos → "$ 1.234,56"
-const money = formatearPesos
 
 interface ModalConfirmacionProps {
   open: boolean
@@ -16,6 +12,7 @@ interface ModalConfirmacionProps {
   onVenta: (v: VentaPOS) => void
 }
 
+/** Confirmación de la venta: ítems, total, forma de pago y, en efectivo, el vuelto. */
 export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionProps) => {
   const { carrito, formaPago, procesando, calcularTotal, confirmarVenta, empleadoPOS } = usePosStore()
   const ed = useEdicion('punto-venta')
@@ -23,6 +20,16 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const [recibido, setRecibido] = useState('')
 
   useEffect(() => { if (open) setRecibido('') }, [open])
+
+  // Esc cierra (igual que el resto de los diálogos).
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (!open) return null
 
   const total = calcularTotal() // centavos
   const recibidoNum = aCentavos(Number(recibido) || 0) // el cajero tipea pesos
@@ -39,52 +46,65 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Confirmar venta" maxWidth="max-w-md"
-      footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={procesando}>Cancelar</Button>
-        <Button onClick={handleConfirmar} disabled={!puedeConfirmar} {...ed}>{procesando ? 'Cobrando...' : 'Confirmar y cobrar'}</Button>
-      </>}>
-      <div className="flex flex-col gap-3 pb-1">
-        {/* Items */}
-        <div className="flex flex-col gap-1 max-h-48 overflow-y-auto">
-          {carrito.map(it => (
-            <div key={it.productoId} className="flex items-center justify-between text-[13px]">
-              <span className="text-[#A0A0A0] light:text-[#404040] truncate">{it.cantidad}× {it.nombre}</span>
-              <span className="text-white light:text-black">{money(it.subtotal)}</span>
-            </div>
-          ))}
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-texto/30 p-6 animate-overlay-in" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label="Confirmar venta" onMouseDown={e => e.stopPropagation()}
+        className="flex max-h-[90vh] w-[440px] max-w-full flex-col rounded-panel border border-borde bg-superficie text-cuerpo text-texto shadow-lg animate-modal-in">
+        <div className="flex items-center justify-between px-6 pb-3 pt-5">
+          <h2 className="text-titulo font-semibold">Confirmar venta</h2>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-control p-1 text-texto-3 hover:bg-superficie-suave hover:text-texto"><X size={16} /></button>
         </div>
 
-        <div className="flex justify-between items-baseline pt-2 border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-          <span className="text-[11px] uppercase tracking-wider text-[#606060]">Total</span>
-          <span className="text-2xl font-bold text-white light:text-black">{money(total)}</span>
-        </div>
-
-        <div className="flex justify-between text-[13px]">
-          <span className="text-[#606060]">Forma de pago</span>
-          <span className="text-white light:text-black">{formaLabel}</span>
-        </div>
-
-        {/* Efectivo: vuelto */}
-        {formaPago === 'efectivo' && (
-          <div className="flex flex-col gap-2 rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] p-3">
-            <div className="flex items-center justify-between">
-              <label className="text-[13px] text-[#A0A0A0] light:text-[#404040]">Monto recibido</label>
-              <input type="number" min={0} value={recibido} onChange={e => setRecibido(e.target.value)} autoFocus
-                className="w-32 px-2 py-1 text-sm text-right rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-[#0A0A0A]" />
-            </div>
-            {recibido !== '' && (
-              insuficiente
-                ? <span className="text-[13px] text-[#C0392B] text-right">Monto insuficiente</span>
-                : <div className="flex items-center justify-between"><span className="text-[13px] text-[#606060]">Vuelto</span><span className="text-base font-semibold text-[#4CAF7D]">{money(vuelto)}</span></div>
-            )}
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6">
+          {/* Ítems */}
+          <div className="flex max-h-48 flex-col gap-1.5 overflow-y-auto">
+            {carrito.map(it => (
+              <div key={it.productoId} className="flex items-center justify-between gap-3 text-[13px]">
+                <span className="truncate text-texto-2"><span className="font-mono">{it.cantidad}×</span> {it.nombre}</span>
+                <span className="font-mono tabular-nums">{formatearPesos(it.subtotal)}</span>
+              </div>
+            ))}
           </div>
-        )}
 
-        <div className="flex justify-between text-[11px] text-[#606060]">
-          <span>Vendedor</span><span className="text-[#A0A0A0]">{empleadoNombre}</span>
+          <div className="flex items-baseline justify-between border-t border-borde pt-3">
+            <span className="text-[15px] font-medium">Total</span>
+            <span className="font-mono text-[26px] font-semibold tracking-[-0.02em] tabular-nums">{formatearPesos(total)}</span>
+          </div>
+
+          <div className="flex justify-between text-[13px]">
+            <span className="text-texto-2">Forma de pago</span>
+            <span className="font-medium">{formaLabel}</span>
+          </div>
+
+          {/* Efectivo: vuelto */}
+          {formaPago === 'efectivo' && (
+            <div className="flex flex-col gap-2 rounded-tarjeta border border-borde bg-fondo p-3">
+              <div className="flex items-center justify-between gap-3">
+                <label htmlFor="pos-recibido" className="text-[13px] text-texto-2">Monto recibido</label>
+                <input id="pos-recibido" type="number" min={0} value={recibido} onChange={e => setRecibido(e.target.value)} autoFocus
+                  className="h-9 w-36 rounded-control border border-borde-fuerte bg-superficie px-2 text-right font-mono text-seccion text-texto outline-none focus:border-texto" />
+              </div>
+              {recibido !== '' && (
+                insuficiente
+                  ? <span className="text-right text-[13px] text-error">Monto insuficiente</span>
+                  : <div className="flex items-center justify-between"><span className="text-[13px] text-texto-2">Vuelto</span><span className="font-mono text-[16px] font-semibold tabular-nums text-ok">{formatearPesos(vuelto)}</span></div>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-between text-[12px] text-texto-3">
+            <span>Vendedor</span><span className="text-texto-2">{empleadoNombre}</span>
+          </div>
+        </div>
+
+        <div className="flex justify-end gap-2 px-6 pb-5 pt-4">
+          <button type="button" onClick={onClose} disabled={procesando}
+            className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave disabled:opacity-50">Cancelar</button>
+          <button type="button" onClick={handleConfirmar} disabled={!puedeConfirmar} {...ed}
+            className="h-10 rounded-pastilla bg-texto px-5 font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+            {procesando ? 'Cobrando…' : 'Confirmar y cobrar'}
+          </button>
         </div>
       </div>
-    </Modal>
+    </div>
   )
 }

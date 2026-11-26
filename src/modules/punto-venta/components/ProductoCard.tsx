@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { cn } from '../../../lib/utils'
-import { StockBadge } from '../../inventario/components/StockBadge'
-import type { Producto } from '../../../types/inventario'
-import { ImageOff } from 'lucide-react'
+import { UNIDAD_ABREVIADA, type Producto } from '../../../types/inventario'
 import { formatearPesos } from '../../../lib/dinero'
 
 interface ProductoCardProps {
@@ -10,13 +8,13 @@ interface ProductoCardProps {
   onAgregar: () => void
 }
 
-// Montos en centavos → "$ 1.234,56"
-const money = formatearPesos
-
+/** Tarjeta de producto del Punto de venta (Main.dc.html): nombre, precio y stock. */
 export const ProductoCard = ({ producto, onAgregar }: ProductoCardProps) => {
   const [flash, setFlash] = useState(false)
   const esConjunto = producto.tipo === 'conjunto'
   const sinStock = !esConjunto && producto.stock === 0
+  const bajo = !esConjunto && !sinStock && producto.stock <= producto.stockMinimo
+  const unidad = UNIDAD_ABREVIADA[producto.unidadMedida] ?? ''
 
   const handle = () => {
     if (sinStock) return
@@ -26,22 +24,21 @@ export const ProductoCard = ({ producto, onAgregar }: ProductoCardProps) => {
   }
 
   return (
-    <button onClick={handle} disabled={sinStock}
-      className={cn('flex flex-col rounded-card border overflow-hidden text-left transition-all duration-300',
-        'border-[#2A2A2A] bg-[#141414] hover:border-[#3A3A3A] hover:-translate-y-0.5',
-        'light:border-[#E4E4E4] light:bg-white light:hover:border-[#D0D0D0]',
-        sinStock && 'opacity-40 cursor-not-allowed hover:translate-y-0',
-        flash && 'ring-2 ring-[#4CAF7D] bg-[#4CAF7D]/10')}>
-      <div className="aspect-[3/2] w-full bg-[#1C1C1C] light:bg-[#F4F4F4] flex items-center justify-center overflow-hidden">
-        {producto.imagen ? <img src={producto.imagen} className="w-full h-full object-cover" alt="" /> : <ImageOff size={20} className="text-[#606060]" />}
-      </div>
-      <div className="p-2 flex flex-col gap-1">
-        <span className="text-[13px] font-medium text-white light:text-black truncate">{producto.nombre}</span>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-white light:text-black">{money(producto.precio)}</span>
-          {esConjunto ? <span className="text-[10px] text-[#606060]">Conjunto</span> : <StockBadge stock={producto.stock} stockMinimo={producto.stockMinimo} />}
-        </div>
-      </div>
+    <button type="button" onClick={handle} disabled={sinStock}
+      className={cn('flex min-h-[104px] flex-col gap-2.5 rounded-tarjeta border bg-superficie p-3.5 text-left text-texto transition-all duration-200',
+        'border-borde hover:-translate-y-0.5 hover:border-borde-fuerte',
+        sinStock && 'cursor-not-allowed opacity-45 hover:translate-y-0',
+        flash && 'border-ok ring-2 ring-ok/40')}>
+      <span className="flex items-start gap-2.5">
+        {producto.imagen && <img src={producto.imagen} alt="" className="h-9 w-9 shrink-0 rounded-control object-cover" />}
+        <span className="line-clamp-2 min-w-0 text-seccion font-medium leading-snug">{producto.nombre}</span>
+      </span>
+      <span className="mt-auto flex items-baseline justify-between gap-2">
+        <span className="font-mono text-[16px] font-semibold tabular-nums">{formatearPesos(producto.precio)}</span>
+        <span className={cn('shrink-0 font-mono text-[11px]', sinStock ? 'text-error' : bajo ? 'text-alerta' : 'text-texto-3')}>
+          {esConjunto ? 'Conjunto' : sinStock ? 'Sin stock' : `${bajo ? 'Bajo · ' : ''}${producto.stock} ${unidad}`.trim()}
+        </span>
+      </span>
     </button>
   )
 }

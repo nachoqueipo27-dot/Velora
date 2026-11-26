@@ -1,15 +1,12 @@
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
 import { usePosStore } from '../../store/posStore'
 import { FORMAS_PAGO } from '../../types/pos'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 
-// Montos en centavos → "$ 1.234,56"
-const money = formatearPesos
-
 interface ResumenVentaProps { onConfirmar: () => void }
 
+/** Pie de la venta (Main.dc.html): subtotal, descuento, total, forma de pago y Cobrar. */
 export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const {
     carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago,
@@ -23,52 +20,53 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const vacio = carrito.length === 0
 
   return (
-    <div className="flex flex-col gap-3 pt-3 border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-      <div className="flex justify-between text-sm">
-        <span className="text-[#606060]">Subtotal</span>
-        <span className="text-white light:text-black">{money(subtotal)}</span>
+    <div className="flex shrink-0 flex-col gap-2.5 border-t border-borde px-5 py-4">
+      <div className="flex justify-between text-seccion text-texto-2">
+        <span>Subtotal</span>
+        <span className="font-mono tabular-nums">{formatearPesos(subtotal)}</span>
       </div>
 
       {/* Descuento global */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[#606060] text-sm">Descuento</span>
-        <div className="flex items-center gap-1.5">
-          <input type="number" min={0} value={descuentoGlobal || ''} placeholder="0"
+      <div className="flex items-center justify-between gap-2 text-seccion text-texto-2">
+        <span>Descuento</span>
+        <div className="flex items-center gap-2">
+          {desc > 0 && <span className="font-mono text-[13px] tabular-nums text-texto">− {formatearPesos(desc)}</span>}
+          <input type="number" min={0} value={descuentoGlobal || ''} placeholder="0" aria-label="Descuento de la venta"
             onChange={e => setDescuentoGlobal(Number(e.target.value), tipoDescuentoGlobal)}
-            className="w-20 px-2 py-1 text-sm text-right rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-[#0A0A0A]" />
-          <div className="flex gap-0.5 p-0.5 rounded-input border border-[#2A2A2A] light:border-[#E4E4E4]">
+            className="h-8 w-20 rounded-control border border-borde-fuerte bg-superficie px-2 text-right font-mono text-[13px] text-texto outline-none focus:border-texto" />
+          <div role="radiogroup" aria-label="Tipo de descuento" className="flex gap-0.5 rounded-control bg-superficie-suave p-0.5">
             {(['porcentaje', 'monto'] as const).map(t => (
-              <button key={t} onClick={() => setDescuentoGlobal(descuentoGlobal, t)}
-                className={cn('px-2 py-1 text-[11px] rounded-[5px] transition-all',
-                  tipoDescuentoGlobal === t ? 'bg-white text-black light:bg-black light:text-white' : 'text-[#A0A0A0]')}>
+              <button key={t} type="button" role="radio" aria-checked={tipoDescuentoGlobal === t} onClick={() => setDescuentoGlobal(descuentoGlobal, t)}
+                className={cn('h-7 w-7 rounded-[8px] text-[12px] transition-colors',
+                  tipoDescuentoGlobal === t ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2')}>
                 {t === 'porcentaje' ? '%' : '$'}
               </button>
             ))}
           </div>
         </div>
       </div>
-      {desc > 0 && <div className="flex justify-between text-[11px] -mt-1"><span /><span className="text-[#C0392B]">- {money(desc)}</span></div>}
 
       {/* Total */}
-      <div className="flex justify-between items-baseline pt-2 border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-        <span className="text-[11px] uppercase tracking-wider text-[#606060]">Total</span>
-        <span className="text-2xl font-bold text-white light:text-black">{money(total)}</span>
+      <div className="flex items-baseline justify-between pt-1">
+        <span className="text-[15px] font-medium">Total</span>
+        <span className="font-mono text-[30px] font-semibold tracking-[-0.02em] tabular-nums">{formatearPesos(total)}</span>
       </div>
 
       {/* Forma de pago */}
-      <div className="grid grid-cols-3 gap-2">
+      <div role="radiogroup" aria-label="Forma de pago" className="mt-1 grid grid-cols-3 gap-1 rounded-[12px] bg-superficie-suave p-1">
         {FORMAS_PAGO.map(f => (
-          <button key={f.value} onClick={() => setFormaPago(f.value)}
-            className={cn('px-2 py-2.5 rounded-input border text-[12px] font-medium transition-all',
-              formaPago === f.value
-                ? 'border-white bg-white/[0.08] text-white light:border-black light:bg-black/[0.06] light:text-black'
-                : 'border-[#2A2A2A] text-[#A0A0A0] hover:text-white light:border-[#E4E4E4] light:text-[#404040] light:hover:text-black')}>
+          <button key={f.value} type="button" role="radio" aria-checked={formaPago === f.value} onClick={() => setFormaPago(f.value)}
+            className={cn('h-9 truncate rounded-[9px] px-1 text-[13px] transition-colors',
+              formaPago === f.value ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
             {f.label}
           </button>
         ))}
       </div>
 
-      <Button size="lg" onClick={onConfirmar} disabled={vacio} className="w-full" {...ed}>Confirmar venta</Button>
+      <button type="button" onClick={onConfirmar} disabled={vacio} {...ed}
+        className="mt-1 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-pastilla bg-texto text-[15px] font-medium text-superficie transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+        {vacio ? 'Cobrar' : <>Cobrar <span className="font-mono tabular-nums">{formatearPesos(total)}</span></>}
+      </button>
     </div>
   )
 }

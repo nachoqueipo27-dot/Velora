@@ -2,12 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { usePosStore } from '../../store/posStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import { ProductoCard } from './components/ProductoCard'
-import { Search, PackageX } from 'lucide-react'
+import { PackageX } from 'lucide-react'
 
-export const BuscadorProducto = () => {
+/** Buscador y grilla de productos del Punto de venta (Main.dc.html). */
+/** `aviso`: va entre el buscador y la grilla (la barra de código desconocido). */
+export const BuscadorProducto = ({ aviso }: { aviso?: React.ReactNode }) => {
   const { productos, loading, cargarProductos } = useInventarioStore()
   const { agregarProducto } = usePosStore()
+  const setModule = useNavigationStore(s => s.setModule)
   const [busqueda, setBusqueda] = useState('')
   const [tipo, setTipo] = useState<'simple' | 'conjunto'>('simple')
 
@@ -21,36 +25,45 @@ export const BuscadorProducto = () => {
   }, [productos, tipo, busqueda])
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 mb-3">
-        <div className="relative flex-1">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#606060]" />
-          <input className={cn('w-full pl-9 pr-3 py-2 text-sm rounded-input border bg-transparent outline-none',
-            'placeholder:text-[#606060] border-[#2A2A2A] text-white focus:border-white',
-            'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]')}
-            placeholder="Buscar por nombre o SKU..." value={busqueda} onChange={e => setBusqueda(e.target.value)} autoFocus />
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <label className="flex h-[52px] shrink-0 items-center gap-2.5 rounded-tarjeta border border-borde bg-superficie px-3.5 focus-within:border-texto">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"
+          aria-hidden="true" className="shrink-0 text-texto-3"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12" /></svg>
+        <span className="sr-only">Buscar producto</span>
+        <input className="min-w-0 flex-1 bg-transparent text-[15px] text-texto outline-none placeholder:text-texto-3"
+          placeholder="Buscar por nombre o SKU" value={busqueda} onChange={e => setBusqueda(e.target.value)} autoFocus />
+      </label>
+
+      {aviso}
+
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-1 pt-1">
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-etiqueta uppercase text-texto-3">Productos</span>
+          <div role="radiogroup" aria-label="Tipo de producto" className="flex gap-0.5 rounded-control bg-superficie-suave p-0.5">
+            {(['simple', 'conjunto'] as const).map(t => (
+              <button key={t} type="button" role="radio" aria-checked={tipo === t} onClick={() => setTipo(t)}
+                className={cn('h-7 rounded-[8px] px-3 text-[12px] transition-colors',
+                  tipo === t ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
+                {t === 'simple' ? 'Simples' : 'Conjuntos'}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex gap-1 p-0.5 rounded-input border border-[#2A2A2A] light:border-[#E4E4E4]">
-          {(['simple', 'conjunto'] as const).map(t => (
-            <button key={t} onClick={() => setTipo(t)}
-              className={cn('px-3 py-1.5 text-[12px] rounded-[6px] transition-all capitalize',
-                tipo === t ? 'bg-white text-black light:bg-black light:text-white' : 'text-[#A0A0A0] hover:text-white light:text-[#404040]')}>
-              {t === 'simple' ? 'Simples' : 'Conjuntos'}
-            </button>
-          ))}
-        </div>
+        <button type="button" onClick={() => setModule('inventario')} className="text-[13px] text-texto-2 underline-offset-2 hover:text-texto hover:underline">
+          Ver inventario
+        </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-1 pr-1">
         {loading && productos.length === 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-32 rounded-card animate-shimmer" />)}</div>
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-4">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="h-[104px] rounded-tarjeta animate-shimmer" />)}</div>
         ) : filtrados.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><PackageX size={20} className="text-[#606060]" /></div>
-            <p className="text-sm text-[#A0A0A0] light:text-[#404040]">No hay productos que coincidan</p>
+          <div className="flex h-full flex-col items-center justify-center gap-2 py-16">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-superficie-suave"><PackageX size={20} className="text-texto-3" /></div>
+            <p className="text-seccion text-texto-2">No hay productos que coincidan</p>
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-4">
             {filtrados.map(p => <ProductoCard key={p.id} producto={p} onAgregar={() => agregarProducto(p.id, p.tipo)} />)}
           </div>
         )}

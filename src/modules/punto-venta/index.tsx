@@ -6,7 +6,6 @@ import { ResumenVenta } from './ResumenVenta'
 import { ModalConfirmacion } from './ModalConfirmacion'
 import type { VentaPOS } from '../../types/pos'
 import { toast } from '../../store/toastStore'
-import { ShoppingCart } from 'lucide-react'
 import { useEscaneoEnModulo } from '../../lib/escaneo'
 import { usePermiso } from '../../lib/permisos'
 import { useEscaneoStore } from '../../store/escaneoStore'
@@ -16,9 +15,14 @@ import { permiteDecimales, type Producto } from '../../types/inventario'
 import { AltaRapida } from '../../components/escaneo/AltaRapida'
 import { BarraCodigoDesconocido, type OpcionDesconocido } from './escaneo/BarraCodigoDesconocido'
 import { DialogoCantidad, DialogoProductoX } from './escaneo/Dialogos'
+import { useSessionStore } from '../../store/sessionStore'
+
+const hoyCorto = () => new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })
 
 const PuntoVenta = () => {
-  const { carrito, limpiarCarrito, sumarProducto, agregarLibre } = usePosStore()
+  const { carrito, limpiarCarrito, sumarProducto, agregarLibre, empleadoPOS } = usePosStore()
+  const usuario = useSessionStore(s => s.usuario)
+  const cajero = empleadoPOS?.nombre ?? usuario?.nombre ?? null
   const [confirmar, setConfirmar] = useState(false)
 
   // ─── Lector de códigos ───────────────────────────────────────────────
@@ -77,27 +81,38 @@ const PuntoVenta = () => {
     toast.success(`Venta #${String(v.numero).padStart(3, '0')} registrada`)
   }
 
+  // Main.dc.html: a la izquierda el buscador, la barra de código desconocido y los productos;
+  // a la derecha la venta actual (carrito, resumen y cobro), siempre entera a la vista.
   return (
-    <div className="flex h-full overflow-hidden">
-      {/* Panel izquierdo — buscador */}
-      <section className="flex-1 overflow-hidden p-6 border-r border-[#2A2A2A] light:border-[#E4E4E4] flex flex-col">
-        {desconocido && (
-          <BarraCodigoDesconocido codigo={desconocido} puedeDarAlta={puedeDarAlta} accionEnter={accionEnter}
-            onElegir={op => void elegir(op)} onCerrar={cerrarBarra} />
-        )}
-        <div className="flex-1 min-h-0"><BuscadorProducto /></div>
+    <div className="flex h-full gap-4 overflow-hidden bg-fondo p-5 text-cuerpo text-texto">
+      <section className="flex min-w-0 flex-1 flex-col gap-4">
+        <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
+          <p className="text-seccion text-texto-2">Escaneá un código o buscá por nombre. Cada escaneo suma una unidad.</p>
+          {cajero && <span className="font-mono text-etiqueta uppercase text-texto-3">Cajero: {cajero}</span>}
+        </header>
+        <div className="min-h-0 flex-1">
+          <BuscadorProducto aviso={desconocido && (
+            <div className="shrink-0 [&>div]:mb-0">
+              <BarraCodigoDesconocido codigo={desconocido} puedeDarAlta={puedeDarAlta} accionEnter={accionEnter}
+                onElegir={op => void elegir(op)} onCerrar={cerrarBarra} />
+            </div>
+          )} />
+        </div>
       </section>
 
-      {/* Panel derecho — carrito + cobro */}
-      <aside className="w-[380px] shrink-0 flex flex-col p-5 overflow-hidden">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-white light:text-black">
-            <ShoppingCart size={16} /> Carrito
-            {carrito.length > 0 && <span className="text-[11px] text-[#606060]">({carrito.length})</span>}
-          </h2>
-          {carrito.length > 0 && (
-            <button onClick={limpiarCarrito} className="text-[11px] text-[#606060] hover:text-[#C0392B] transition-colors">Vaciar</button>
-          )}
+      <aside aria-label="Venta actual"
+        className="flex w-[clamp(340px,32vw,440px)] shrink-0 flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-borde px-5 py-4">
+          <div className="min-w-0">
+            <div className="text-titulo font-semibold">Venta actual</div>
+            <div className="mt-0.5 font-mono text-etiqueta uppercase text-texto-3">
+              Hoy · {hoyCorto()} · {carrito.length} producto{carrito.length === 1 ? '' : 's'}
+            </div>
+          </div>
+          <button type="button" onClick={limpiarCarrito} disabled={carrito.length === 0}
+            className="h-[34px] shrink-0 rounded-pastilla border border-borde-fuerte px-3 text-[13px] text-texto hover:bg-superficie-suave disabled:opacity-40">
+            Vaciar
+          </button>
         </div>
 
         <Carrito />

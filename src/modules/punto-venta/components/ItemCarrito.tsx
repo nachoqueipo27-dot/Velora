@@ -3,14 +3,13 @@ import { usePosStore } from '../../../store/posStore'
 import type { ItemCarrito as TItemCarrito } from '../../../types/pos'
 import { UNIDAD_ABREVIADA, permiteDecimales } from '../../../types/inventario'
 import { cn } from '../../../lib/utils'
-import { Minus, Plus, X, ImageOff } from 'lucide-react'
+import { Minus, Plus, X } from 'lucide-react'
 import { formatearPesos } from '../../../lib/dinero'
 
-// Montos en centavos → "$ 1.234,56"
-const money = formatearPesos
 // Oculta las flechas nativas del <input type="number"> — el propio par +/- ya cumple esa función.
 const sinFlechas = '[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
 
+/** Fila del carrito (Main.dc.html): qué es y cuánto sale la unidad, la cantidad y el total. */
 export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
   const { tipoDescuentoGlobal, actualizarCantidad, actualizarDescuentoItem, quitarProducto, itemEnEdicion, limpiarItemEnEdicion } = usePosStore()
   const permite = permiteDecimales(item.unidadMedida)
@@ -29,80 +28,54 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
   }, [itemEnEdicion, item.productoId, limpiarItemEnEdicion])
 
   return (
-    <div className="flex gap-3 rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] bg-[#141414] light:bg-white p-3 transition-colors hover:border-[#3A3A3A] light:hover:border-[#D0D0D0] animate-fade-slide-down">
-      <div className="w-10 h-10 rounded-input overflow-hidden bg-[#1C1C1C] light:bg-[#F4F4F4] flex items-center justify-center shrink-0">
-        {item.imagen ? <img src={item.imagen} className="w-full h-full object-cover" alt="" /> : <ImageOff size={14} className="text-[#606060]" />}
-      </div>
-
-      {/* Grid 2x2: fila 1 = qué es / cuánto sale — fila 2 = cuánto llevás / qué le aplicaste.
-          Así "subtotal" queda arriba de "descuento", comunicando que uno explica al otro. */}
-      <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2">
-        <span className="min-w-0 text-[13px] font-medium text-white light:text-black truncate">{item.nombre}</span>
-        <span className="text-[14px] font-semibold text-white light:text-black">{money(item.subtotal)}</span>
-
-        <div className="flex items-center gap-2 min-w-0">
-          {/* Cantidad + unidad viven en un único control para leerse como un solo valor ("1,5 m"),
-              no como piezas sueltas — el +/- flanquea ese valor igual que un stepper nativo. */}
-          <div className="flex items-center h-7 rounded-input border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden shrink-0">
-            <button
-              type="button" aria-label="Restar"
-              onClick={() => actualizarCantidad(item.productoId, item.cantidad - 1)}
-              disabled={item.cantidad <= minCant}
-              className="w-7 h-full flex items-center justify-center text-[#A0A0A0] hover:text-white hover:bg-white/10 disabled:opacity-25 transition-colors light:text-[#707070] light:hover:text-black light:hover:bg-black/5"
-            >
-              <Minus size={12} />
-            </button>
-            <div className="flex items-baseline h-full pl-1 pr-1.5 bg-white/[0.03] light:bg-black/[0.02]">
-              <input
-                ref={cantidadRef}
-                type="number" step={permite ? '0.01' : '1'} min={minCant} value={item.cantidad}
-                onChange={e => actualizarCantidad(item.productoId, Number(e.target.value))}
-                aria-label="Cantidad"
-                className={cn('w-9 text-center bg-transparent text-[13px] font-semibold text-white light:text-black outline-none', sinFlechas)}
-              />
-              <span className="text-[10px] font-medium text-[#808080]">{abrev}</span>
-            </div>
-            <button
-              type="button" aria-label="Sumar"
-              onClick={() => actualizarCantidad(item.productoId, item.cantidad + 1)}
-              className="w-7 h-full flex items-center justify-center text-[#A0A0A0] hover:text-white hover:bg-white/10 transition-colors light:text-[#707070] light:hover:text-black light:hover:bg-black/5"
-            >
-              <Plus size={12} />
-            </button>
-          </div>
-          {/* "$1.000/m" en vez de "× $1.000": deja explícito que el precio es POR unidad de medida. */}
-          <span className="text-[11px] text-[#606060] truncate">
-            {money(item.precioUnitario)}{permite ? `/${abrev}` : ' c/u'}
-          </span>
-        </div>
-
-        <div className="flex items-center justify-end gap-1.5">
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] text-[#606060]">Desc.</span>
-            <div className={cn(
-              'flex items-center h-6 rounded-input border overflow-hidden transition-colors',
-              item.descuentoItem > 0
-                ? 'border-[#D4921A]/40 bg-[#D4921A]/[0.06]'
-                : 'border-[#2A2A2A] light:border-[#E4E4E4]',
-            )}>
-              <input
-                type="number" min={0} value={item.descuentoItem || ''} placeholder="0"
-                onChange={e => actualizarDescuentoItem(item.productoId, Number(e.target.value))}
-                aria-label="Descuento del ítem"
-                className={cn('w-7 text-center bg-transparent text-[11px] text-white light:text-black outline-none placeholder:text-[#606060]', sinFlechas)}
-              />
-              <span className="text-[10px] text-[#606060] pr-1.5">{tipoDescuentoGlobal === 'porcentaje' ? '%' : '$'}</span>
-            </div>
-          </div>
-          <button
-            type="button" aria-label="Quitar del carrito"
-            onClick={() => quitarProducto(item.productoId)}
-            className="w-6 h-6 rounded flex items-center justify-center text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10 transition-colors shrink-0"
-          >
-            <X size={13} />
-          </button>
+    <div className="group flex items-center gap-3 border-b border-borde px-5 py-3.5 animate-fade-slide-down">
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-seccion font-medium">{item.nombre}</div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-texto-2">
+          {/* "$ 1.000/m" en vez de "× $ 1.000": deja explícito que el precio es POR unidad de medida. */}
+          <span className="font-mono tabular-nums">{formatearPesos(item.precioUnitario)}{permite ? `/${abrev}` : ' c/u'}</span>
+          <label className={cn('flex h-6 items-center overflow-hidden rounded-pastilla border transition-colors',
+            item.descuentoItem > 0 ? 'border-alerta/40 bg-alerta-suave' : 'border-borde')}>
+            <span className="pl-2 text-[11px] text-texto-3">Desc.</span>
+            <input type="number" min={0} value={item.descuentoItem || ''} placeholder="0"
+              onChange={e => actualizarDescuentoItem(item.productoId, Number(e.target.value))}
+              aria-label="Descuento del ítem"
+              className={cn('w-8 bg-transparent text-center font-mono text-[11px] text-texto outline-none placeholder:text-texto-3', sinFlechas)} />
+            <span className="pr-2 text-[11px] text-texto-3">{tipoDescuentoGlobal === 'porcentaje' ? '%' : '$'}</span>
+          </label>
         </div>
       </div>
+
+      {/* Cantidad + unidad en un único control ("1,5 m"), con − y + a los lados. */}
+      <div className="flex h-8 shrink-0 items-center rounded-pastilla border border-borde">
+        <button type="button" aria-label="Restar uno"
+          onClick={() => actualizarCantidad(item.productoId, item.cantidad - 1)}
+          disabled={item.cantidad <= minCant}
+          className="flex h-8 w-8 items-center justify-center rounded-l-pastilla text-texto-2 transition-colors hover:bg-superficie-suave hover:text-texto disabled:opacity-25">
+          <Minus size={13} />
+        </button>
+        <span className="flex min-w-[44px] items-baseline justify-center">
+          <input ref={cantidadRef}
+            type="number" step={permite ? '0.01' : '1'} min={minCant} value={item.cantidad}
+            onChange={e => actualizarCantidad(item.productoId, Number(e.target.value))}
+            aria-label="Cantidad"
+            className={cn('w-10 bg-transparent text-center font-mono text-[13px] text-texto outline-none', sinFlechas)} />
+          {permite && <span className="pr-1 text-[10px] text-texto-3">{abrev}</span>}
+        </span>
+        <button type="button" aria-label="Sumar uno"
+          onClick={() => actualizarCantidad(item.productoId, item.cantidad + 1)}
+          className="flex h-8 w-8 items-center justify-center rounded-r-pastilla text-texto-2 transition-colors hover:bg-superficie-suave hover:text-texto">
+          <Plus size={13} />
+        </button>
+      </div>
+
+      <div className="w-[88px] shrink-0 text-right font-mono text-seccion font-medium tabular-nums">{formatearPesos(item.subtotal)}</div>
+
+      <button type="button" aria-label="Quitar del carrito" title="Quitar"
+        onClick={() => quitarProducto(item.productoId)}
+        className="-mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-texto-3 transition-colors hover:bg-error/10 hover:text-error">
+        <X size={14} />
+      </button>
     </div>
   )
 }
