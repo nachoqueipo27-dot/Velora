@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { format } from 'date-fns'
 import { cn } from '../../../lib/utils'
 import {
@@ -7,6 +7,9 @@ import {
 } from '../../../store/recepcionStore'
 import { EditorLotes } from '../../../components/lotes/EditorLotes'
 import type { LoteCarga } from '../../../lib/lotesCarga'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
+import { adjuntarARecepcion, elegirArchivos, esAdjuntable, listarAdjuntos, quitarAdjunto, type Adjunto } from '../../../lib/adjuntos'
+import { Miniaturas } from '../../../components/adjuntos/Miniaturas'
 import { useInventarioStore } from '../../../store/inventarioStore'
 import { useEscaneoStore } from '../../../store/escaneoStore'
 import { useEscaneoEnModulo } from '../../../lib/escaneo'
@@ -53,6 +56,51 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
   }, [resaltado])
 
   const conOrden = recepcion?.ordenId != null
+
+  // ─── Remito: fotos o PDF (botón o arrastrando los archivos a la pantalla) ──
+  const [adjuntos, setAdjuntos] = useState<Adjunto[]>([])
+  const [arrastrando, setArrastrando] = useState(false)
+  const [adjuntando, setAdjuntando] = useState(false)
+  useEffect(() => {
+    if (!recepcion) return
+    listarAdjuntos('recepcion', recepcion.id).then(setAdjuntos).catch(e => console.error('adjuntos', e))
+  }, [recepcion?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const adjuntar = async (rutas: string[]) => {
+    if (!recepcion || rutas.length === 0) return
+    const validas = rutas.filter(esAdjuntable)
+    if (validas.length < rutas.length) toast.error('Solo se adjuntan fotos JPG o PNG y archivos PDF.')
+    if (validas.length === 0) return
+    setAdjuntando(true)
+    try {
+      const { agregados, errores } = await adjuntarARecepcion(recepcion, validas)
+      setAdjuntos(a => [...a, ...agregados])
+      if (agregados.length) toast.success(agregados.length === 1 ? 'Remito adjuntado' : `${agregados.length} archivos adjuntados`)
+      errores.forEach(m => toast.error(m))
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo adjuntar')
+    } finally {
+      setAdjuntando(false)
+    }
+  }
+  const adjuntarRef = useRef(adjuntar)
+  adjuntarRef.current = adjuntar
+
+  useEffect(() => {
+    let soltar: (() => void) | null = null
+    let activo = true
+    getCurrentWebview().onDragDropEvent(e => {
+      if (e.payload.type === 'enter' || e.payload.type === 'over') setArrastrando(true)
+      else if (e.payload.type === 'leave') setArrastrando(false)
+      else if (e.payload.type === 'drop') { setArrastrando(false); void adjuntarRef.current(e.payload.paths) }
+    }).then(f => { if (activo) soltar = f; else f() }).catch(e => console.error('arrastrar archivos', e))
+    return () => { activo = false; soltar?.() }
+  }, [])
+
+  const quitar1 = async (a: Adjunto) => {
+    try { await quitarAdjunto(a); setAdjuntos(l => l.filter(x => x.id !== a.id)) }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo quitar') }
+  }
 
   const pedirCantidad = (producto: Producto, codigo: string | null, unidadesPack: number | null) => {
     if (producto.tipo === 'conjunto') { toast.info('Los conjuntos no llevan stock propio: escaneá sus componentes'); return }
@@ -156,6 +204,11 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
         <div className="flex gap-2">
           <button type="button" onClick={() => { cerrarVista(); onSalir() }}
             className="h-10 rounded-pastilla border border-borde-fuerte bg-superficie px-4 hover:bg-superficie-suave">Guardar y seguir después</button>
+          <button type="button" onClick={() => void elegirArchivos().then(adjuntar).catch(() => toast.error('No se pudo abrir el selector de archivos'))}
+            disabled={adjuntando} title="Fotos (JPG o PNG) o PDF del remito o la factura. También podés arrastrarlos a la pantalla."
+            className="h-10 rounded-pastilla border border-borde-fuerte bg-superficie px-4 hover:bg-superficie-suave disabled:opacity-50">
+            {adjuntando ? 'Adjuntando…' : 'Adjuntar remito'}
+          </button>
           <button type="button" onClick={() => void onConfirmar()} disabled={confirmando || resumen.cargados === 0}
             className="h-10 rounded-pastilla bg-acento px-4 font-medium text-superficie hover:bg-acento-hover disabled:opacity-50">
             {confirmando ? 'Confirmando…' : conOrden && resumen.falta > 0 ? 'Confirmar recepción parcial' : 'Confirmar recepción'}
@@ -254,6 +307,12 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
               </div>
             )}
           </div>
+          {adjuntos.length > 0 && (
+            <div className="flex flex-col gap-2 rounded-panel border border-borde bg-superficie p-4">
+              <div className="font-mono text-etiqueta uppercase text-texto-3">Remito · {adjuntos.length} archivo{adjuntos.length === 1 ? '' : 's'}</div>
+              <Miniaturas adjuntos={adjuntos} onQuitar={a => void quitar1(a)} />
+            </div>
+          )}
           <input value={notas} onChange={e => setNotas(e.target.value)} onBlur={() => void guardarNotas(notas)}
             placeholder="Notas (opcional): ej. remito 0001-0000123"
             className="h-10 rounded-control border border-borde bg-superficie px-3 text-cuerpo text-texto outline-none placeholder:text-texto-3 focus:border-texto" />
@@ -262,6 +321,14 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
         </aside>
       </div>
 
+      {arrastrando && (
+        <div className="pointer-events-none fixed inset-0 z-[940] flex items-center justify-center bg-texto/20 p-10">
+          <div className="rounded-panel border-2 border-dashed border-texto bg-superficie px-8 py-6 text-center">
+            <div className="text-titulo font-semibold">Soltá para adjuntar al remito</div>
+            <div className="mt-1 text-[13px] text-texto-2">Fotos JPG o PNG (se achican) o PDF de hasta 10 MB.</div>
+          </div>
+        </div>
+      )}
       {pedido && (
         <DialogoCantidadIngreso producto={pedido.producto} codigo={pedido.codigo} unidadesPack={pedido.unidadesPack}
           yaSumado={filas.find(f => f.productoId === pedido.producto.id)?.recibidoAhora ?? 0}

@@ -288,6 +288,18 @@ export const itemsRecepcion = sqliteTable('items_recepcion', {
   lotes:        text('lotes'), // fila 'ok' de productos por lote: JSON [{ codigo, vencimiento, cantidad }]
 })
 
+// Adjuntos (desde 1.7.0): fotos o PDF del remito de una recepción. ruta: relativa a la carpeta
+// de datos de la app ('adjuntos/recepciones/0001/…'). tipo: 'imagen' | 'pdf'.
+export const adjuntos = sqliteTable('adjuntos', {
+  id:        integer('id').primaryKey({ autoIncrement: true }),
+  entidad:   text('entidad').notNull(),      // 'recepcion'
+  entidadId: integer('entidad_id').notNull(),
+  ruta:      text('ruta').notNull(),
+  nombre:    text('nombre').notNull(),
+  tipo:      text('tipo').notNull(),
+  creadoEn:  text('creado_en').notNull(),
+})
+
 export const historialPrecios = sqliteTable('historial_precios', {
   id:             integer('id').primaryKey({ autoIncrement: true }),
   productoId:     integer('producto_id').notNull(),

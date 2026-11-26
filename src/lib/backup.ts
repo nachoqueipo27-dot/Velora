@@ -1,18 +1,19 @@
 import { open } from '@tauri-apps/plugin-dialog'
-import { readFile, writeFile, mkdir, exists, remove } from '@tauri-apps/plugin-fs'
+import { readFile, writeFile, mkdir, exists, remove, readDir, copyFile } from '@tauri-apps/plugin-fs'
 import { appDataDir, join } from '@tauri-apps/api/path'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { getDb } from '../db'
 import { getMasterDb } from '../db/master'
 import { exigirDueno, esClaveDelDueno } from '../db/acceso'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
+import { CARPETA_ADJUNTOS } from './adjuntos'
 
 // Backup completo de Velora: las DOS bases.
 //   velora.db         → datos del comercio
 //   velora_master.db  → usuarios y claves
 //
 // Formato nuevo (1.3.5): una carpeta `Velora_backup_<fecha>/` con `velora.db` y
-// `velora_master.db`. Cada archivo se arma con `VACUUM INTO`: SQLite escribe una copia
+// `velora_master.db` (desde 1.7.0, también `adjuntos/`: fotos y PDF de los remitos). Cada archivo se arma con `VACUUM INTO`: SQLite escribe una copia
 // coherente que ya incluye lo que estaba en el -wal, así que no hace falta copiar -wal/-shm.
 // Formato viejo: un único `.db` (solo velora.db). Restaurar acepta los dos.
 
@@ -25,13 +26,27 @@ const dniActual = () => useAuthGlobalStore.getState().usuario?.dni ?? null
 const textoSql = (s: string) => `'${s.replace(/'/g, "''")}'`
 const fechaArchivo = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 
-/** Copia coherente de las dos bases dentro de `carpeta` (se crea). */
+/** Copia coherente de las dos bases dentro de `carpeta` (se crea), más la carpeta de adjuntos. */
 async function copiarBasesA(carpeta: string): Promise<void> {
   await mkdir(carpeta, { recursive: true })
   const db = await getDb()
   await db.execute(`VACUUM INTO ${textoSql(await join(carpeta, BASE))}`)
   const master = await getMasterDb()
   await master.execute(`VACUUM INTO ${textoSql(await join(carpeta, MASTER))}`)
+  // Fotos y PDF de los remitos (desde 1.7.0).
+  const adjuntos = await join(await appDataDir(), CARPETA_ADJUNTOS)
+  if (await exists(adjuntos)) await copiarCarpeta(adjuntos, await join(carpeta, CARPETA_ADJUNTOS))
+}
+
+/** Copia `origen` dentro de `destino` con todo lo que tiene (los archivos que ya están se pisan). */
+async function copiarCarpeta(origen: string, destino: string): Promise<void> {
+  await mkdir(destino, { recursive: true })
+  for (const e of await readDir(origen)) {
+    const de = await join(origen, e.name)
+    const a = await join(destino, e.name)
+    if (e.isDirectory) await copiarCarpeta(de, a)
+    else if (e.isFile) await copyFile(de, a)
+  }
 }
 
 /** Crea el backup y devuelve la carpeta, o null si el usuario canceló. Lanza si falla. */
@@ -90,6 +105,8 @@ export async function realizarBackupConClave(dni: string, clave: string): Promis
 export interface OrigenBackup {
   base: string
   master: string | null
+  /** Carpeta `adjuntos/` del backup (los anteriores a 1.7.0 no la tienen). */
+  adjuntos?: string | null
 }
 
 /** Formato nuevo: el usuario elige la carpeta del backup. */
@@ -122,7 +139,8 @@ async function origenDesdeCarpeta(carpeta: string): Promise<OrigenBackup> {
   const base = await join(carpeta, BASE)
   if (!(await exists(base))) throw new Error('La carpeta elegida no tiene un backup de Velora (falta velora.db).')
   const master = await join(carpeta, MASTER)
-  return { base, master: (await exists(master)) ? master : null }
+  const adjuntos = await join(carpeta, CARPETA_ADJUNTOS)
+  return { base, master: (await exists(master)) ? master : null, adjuntos: (await exists(adjuntos)) ? adjuntos : null }
 }
 
 const CABECERA_SQLITE = 'SQLite format 3\u0000'
@@ -169,6 +187,8 @@ export async function restaurarBackup(origen: OrigenBackup): Promise<void> {
       await writeFile(a.destino, a.bytes)
       if (a.wal) await writeFile(a.destino + '-wal', a.wal)
     }
+    // Adjuntos: se suman a los que ya hay (los del backup pisan a los de mismo nombre).
+    if (origen.adjuntos) await copiarCarpeta(origen.adjuntos, await join(dataDir, CARPETA_ADJUNTOS))
   } catch (e) {
     console.error('Restauración interrumpida:', e)
     throw new Error(`La restauración falló a mitad. Las bases anteriores están en ${previo}. Contactá a soporte antes de seguir usando Velora.`)

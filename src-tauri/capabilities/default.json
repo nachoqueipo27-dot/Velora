@@ -8,7 +8,7 @@
     "opener:default",
     {
       "identifier": "opener:allow-open-path",
-      "allow": [{ "path": "$APPDATA/impresiones/*" }]
+      "allow": [{ "path": "$APPDATA/impresiones/*" }, { "path": "$APPDATA/adjuntos/**" }]
     },
     "sql:default",
     "sql:allow-execute",
@@ -18,6 +18,8 @@
     "fs:allow-mkdir",
     "fs:allow-exists",
     "fs:allow-remove",
+    "fs:allow-stat",
+    "fs:allow-read-dir",
     "fs:scope-appdata-recursive",
     "dialog:allow-save",
     "dialog:allow-open",

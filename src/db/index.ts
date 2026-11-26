@@ -370,6 +370,21 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_lotes_producto ON lotes(producto_id)`)
 
+  // Archivos adjuntos (fotos o PDF del remito de una recepción). El archivo vive en
+  // <datos de la app>/adjuntos/…; `ruta` es relativa a esa carpeta de datos (viaja en el backup).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS adjuntos (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      entidad    TEXT NOT NULL,
+      entidad_id INTEGER NOT NULL,
+      ruta       TEXT NOT NULL,
+      nombre     TEXT NOT NULL,
+      tipo       TEXT NOT NULL,
+      creado_en  TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_adjuntos_entidad ON adjuntos(entidad, entidad_id)`)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS historial_precios (
       id              INTEGER PRIMARY KEY AUTOINCREMENT,
