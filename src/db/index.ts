@@ -613,6 +613,55 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // ─── Finanzas (desde 1.8.0): se monta encima de la caja, sin cambiar cómo se cobra ───
+  // Cuentas donde está la plata (Caja, Banco, Mercado Pago…). saldo_inicial en centavos,
+  // tomado en fecha_saldo_inicial (lo anterior no suma al saldo).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS cuentas (
+      id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre              TEXT NOT NULL,
+      tipo                TEXT NOT NULL DEFAULT 'otra',
+      saldo_inicial       INTEGER NOT NULL DEFAULT 0,
+      fecha_saldo_inicial TEXT,
+      activa              INTEGER NOT NULL DEFAULT 1,
+      orden               INTEGER NOT NULL DEFAULT 0,
+      creado_en           TEXT NOT NULL
+    )
+  `)
+  // A qué cuenta va cada forma de pago de la caja y cuánto cobra de comisión.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS medios_pago (
+      forma_pago         TEXT PRIMARY KEY,
+      cuenta_id          INTEGER,
+      comision_pct       REAL DEFAULT 0,
+      comision_fija      INTEGER DEFAULT 0,
+      iva_sobre_comision INTEGER DEFAULT 1,
+      FOREIGN KEY (cuenta_id) REFERENCES cuentas(id)
+    )
+  `)
+  // El libro de Finanzas. monto: bruto y positivo (en los ajustes lleva signo: + suma, − resta).
+  // origen: cobro | gasto | cobro_deuda | pago_proveedor | transferencia | ajuste | manual.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS movimientos_fin (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      fecha       TEXT NOT NULL,
+      cuenta_id   INTEGER NOT NULL,
+      tipo        TEXT NOT NULL,
+      monto       INTEGER NOT NULL,
+      comision    INTEGER NOT NULL DEFAULT 0,
+      origen      TEXT NOT NULL,
+      origen_id   INTEGER,
+      categoria   TEXT,
+      descripcion TEXT,
+      empleado_id INTEGER,
+      creado_en   TEXT NOT NULL,
+      FOREIGN KEY (cuenta_id) REFERENCES cuentas(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_movimientos_fin_origen ON movimientos_fin(origen, origen_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_movimientos_fin_fecha ON movimientos_fin(fecha)`)
+  await seedFinanzasBase(database)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS cierres_caja (
       id                   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -845,6 +894,23 @@ async function asegurarDniUnico(database: Db) {
 
 // Sólo configuración base. La app nunca carga datos de ejemplo: toda instalación
 // (dev o producción) arranca vacía de datos de negocio.
+// Cuentas y medios de cobro de fábrica (Finanzas). Solo agrega lo que falta: nunca pisa lo
+// que el dueño cambió. efectivo → Caja; transferencia → Banco; tarjeta → Mercado Pago.
+async function seedFinanzasBase(database: Db) {
+  const ahora = new Date().toISOString()
+  const hay = await database.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM cuentas')
+  if ((hay[0]?.n ?? 0) === 0) {
+    await database.execute(
+      `INSERT INTO cuentas (nombre, tipo, saldo_inicial, activa, orden, creado_en) VALUES
+         ('Caja', 'efectivo', 0, 1, 1, ?), ('Banco', 'banco', 0, 1, 2, ?), ('Mercado Pago', 'mercadopago', 0, 1, 3, ?)`,
+      [ahora, ahora, ahora])
+  }
+  const cuentaDe = (tipo: string) => `(SELECT id FROM cuentas WHERE tipo = '${tipo}' ORDER BY id LIMIT 1)`
+  await database.execute(
+    `INSERT OR IGNORE INTO medios_pago (forma_pago, cuenta_id) VALUES
+       ('efectivo', ${cuentaDe('efectivo')}), ('transferencia', ${cuentaDe('banco')}), ('tarjeta', ${cuentaDe('mercadopago')})`)
+}
+
 async function seedDemoData(database: Db) {
   await seedRolesBase(database)
   await seedConfiguracionBase(database)

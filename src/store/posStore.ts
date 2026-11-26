@@ -9,6 +9,7 @@ import type { Producto } from '../types/inventario'
 import { aCentavos, aplicarPorcentaje, porCantidad } from '../lib/dinero'
 import { exigirEditar } from '../lib/permisos'
 import { descontarDeLotes } from '../lib/lotes'
+import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, textoSql } from '../lib/finanzas/sql'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -224,12 +225,13 @@ export const usePosStore = create<PosStore>((set, get) => ({
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)
       }
 
-      // Registrar cobro en caja
-      await db.execute(
+      // Registrar cobro en caja, junto con su movimiento de Finanzas (con la comisión del medio).
+      await ejecutarScript(db, [
         `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, empleado_id, creado_en)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [now, totalFinal, formaPago, `Venta POS #${String(numero).padStart(3, '0')}`, ventaId, empleado?.id ?? null, now]
-      )
+         VALUES (${fechaSql(now)}, ${entero(Math.round(totalFinal), 'total')}, ${textoSql(formaPago)}, ${textoSql(`Venta POS #${String(numero).padStart(3, '0')}`)},
+                 ${entero(ventaId, 'venta')}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)});`,
+        sqlMovimientoDeCobro('last_insert_rowid()', now),
+      ])
 
       const venta: VentaPOS = {
         id: ventaId, numero, empleadoId: empleado?.id ?? null, empleadoNombre: empleado?.nombre ?? null,

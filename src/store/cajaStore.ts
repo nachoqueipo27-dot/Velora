@@ -4,6 +4,9 @@ import { getDb } from '../db'
 import { useSessionStore } from './sessionStore'
 import { registrarActividad } from '../lib/registrarActividad'
 import { exigirEditar } from '../lib/permisos'
+import {
+  ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, sqlMovimientoDeGasto, textoSql,
+} from '../lib/finanzas/sql'
 import type {
   CobroCaja, GastoOperativo, ResumenCaja, CierreCaja, CierreMes, ResumenMes,
   DatosComparativo, FormaPago, ItemVentaCaja,
@@ -159,16 +162,19 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     })
   },
 
+  // Cobros y gastos: cada uno va junto con su movimiento de Finanzas en un único script
+  // (una transacción). Los valores van como literales validados (ver lib/finanzas/sql).
   agregarCobro: async (data) => {
     exigirEditar('caja-diaria')
     const db = await getDb()
     const now = new Date().toISOString()
     const usuario = useSessionStore.getState().usuario
-    await db.execute(
+    await ejecutarScript(db, [
       `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, empleado_id, creado_en)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [now, data.monto, data.formaPago, data.concepto || null, usuario?.id ?? null, now]
-    )
+       VALUES (${fechaSql(now)}, ${entero(data.monto, 'monto')}, ${textoSql(data.formaPago)}, ${textoSql(data.concepto || null)},
+               ${enteroONull(usuario?.id, 'empleado')}, ${fechaSql(now)});`,
+      sqlMovimientoDeCobro('last_insert_rowid()', now),
+    ])
     await get().cargarCajaHoy()
   },
 
@@ -177,7 +183,11 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     const cobro = get().cobrosHoy.find(c => c.id === id)
     if (!cobro || cobro.otId != null || cobro.ventaPosId != null) return // OT/POS no se eliminan
     const db = await getDb()
-    await db.execute(`DELETE FROM cobros_caja WHERE id = ?`, [id])
+    const cid = entero(id, 'cobro')
+    await ejecutarScript(db, [
+      `DELETE FROM movimientos_fin WHERE origen IN ('cobro', 'cobro_deuda') AND origen_id = ${cid};`,
+      `DELETE FROM cobros_caja WHERE id = ${cid};`,
+    ])
     await get().cargarCajaHoy()
   },
 
@@ -187,36 +197,39 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     const now = new Date().toISOString()
     const usuario = useSessionStore.getState().usuario
     const fecha = data.fecha ? `${data.fecha}T00:00:00.000Z` : now
-    await db.execute(
+    await ejecutarScript(db, [
       `INSERT INTO gastos_operativos (fecha, monto, categoria, descripcion, comprobante, empleado_id, creado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [fecha, data.monto, data.categoria, data.descripcion || null, data.comprobante || null, usuario?.id ?? null, now]
-    )
+       VALUES (${fechaSql(fecha)}, ${entero(data.monto, 'monto')}, ${textoSql(data.categoria)}, ${textoSql(data.descripcion || null)},
+               ${textoSql(data.comprobante || null)}, ${enteroONull(usuario?.id, 'empleado')}, ${fechaSql(now)});`,
+      sqlMovimientoDeGasto('last_insert_rowid()', now),
+    ])
     await get().cargarCajaHoy()
   },
 
   editarGasto: async (id, data) => {
     exigirEditar('caja-diaria')
     const db = await getDb()
+    const gid = entero(id, 'gasto')
     const fecha = data.fecha ? `${data.fecha}T00:00:00.000Z` : undefined
-    if (fecha) {
-      await db.execute(
-        `UPDATE gastos_operativos SET monto = ?, categoria = ?, descripcion = ?, comprobante = ?, fecha = ? WHERE id = ?`,
-        [data.monto, data.categoria, data.descripcion || null, data.comprobante || null, fecha, id]
-      )
-    } else {
-      await db.execute(
-        `UPDATE gastos_operativos SET monto = ?, categoria = ?, descripcion = ?, comprobante = ? WHERE id = ?`,
-        [data.monto, data.categoria, data.descripcion || null, data.comprobante || null, id]
-      )
-    }
+    await ejecutarScript(db, [
+      `UPDATE gastos_operativos SET monto = ${entero(data.monto, 'monto')}, categoria = ${textoSql(data.categoria)},
+         descripcion = ${textoSql(data.descripcion || null)}, comprobante = ${textoSql(data.comprobante || null)}
+         ${fecha ? `, fecha = ${fechaSql(fecha)}` : ''} WHERE id = ${gid};`,
+      // Su movimiento se rehace con los datos nuevos.
+      `DELETE FROM movimientos_fin WHERE origen = 'gasto' AND origen_id = ${gid};`,
+      sqlMovimientoDeGasto(String(gid), new Date().toISOString()),
+    ])
     await get().cargarCajaHoy()
   },
 
   eliminarGasto: async (id) => {
     exigirEditar('caja-diaria')
     const db = await getDb()
-    await db.execute(`DELETE FROM gastos_operativos WHERE id = ?`, [id])
+    const gid = entero(id, 'gasto')
+    await ejecutarScript(db, [
+      `DELETE FROM movimientos_fin WHERE origen = 'gasto' AND origen_id = ${gid};`,
+      `DELETE FROM gastos_operativos WHERE id = ${gid};`,
+    ])
     await get().cargarCajaHoy()
   },
 

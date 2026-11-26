@@ -499,6 +499,44 @@ export const gastosOperativos = sqliteTable('gastos_operativos', {
   creadoEn:     text('creado_en').notNull(),
 })
 
+// ─── Finanzas (desde 1.8.0) ─────────────────────────────────────
+
+export const cuentas = sqliteTable('cuentas', {
+  id:                integer('id').primaryKey({ autoIncrement: true }),
+  nombre:            text('nombre').notNull(),
+  tipo:              text('tipo').notNull().default('otra'), // 'efectivo'|'banco'|'mercadopago'|'otra'
+  saldoInicial:      integer('saldo_inicial').notNull().default(0), // centavos
+  fechaSaldoInicial: text('fecha_saldo_inicial'),                  // lo anterior no suma al saldo
+  activa:            integer('activa').notNull().default(1),
+  orden:             integer('orden').notNull().default(0),
+  creadoEn:          text('creado_en').notNull(),
+})
+
+export const mediosPago = sqliteTable('medios_pago', {
+  formaPago:        text('forma_pago').primaryKey(), // los valores de cobros_caja.forma_pago
+  cuentaId:         integer('cuenta_id'),
+  comisionPct:      real('comision_pct').default(0),
+  comisionFija:     integer('comision_fija').default(0), // centavos
+  ivaSobreComision: integer('iva_sobre_comision').default(1),
+})
+
+export const movimientosFin = sqliteTable('movimientos_fin', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  fecha:       text('fecha').notNull(),
+  cuentaId:    integer('cuenta_id').notNull(),
+  // 'ingreso'|'egreso'|'transferencia_salida'|'transferencia_entrada'|'ajuste'
+  tipo:        text('tipo').notNull(),
+  monto:       integer('monto').notNull(),            // centavos, bruto y positivo (ajuste: con signo)
+  comision:    integer('comision').notNull().default(0),
+  // 'cobro'|'gasto'|'cobro_deuda'|'pago_proveedor'|'transferencia'|'ajuste'|'manual'
+  origen:      text('origen').notNull(),
+  origenId:    integer('origen_id'),
+  categoria:   text('categoria'),
+  descripcion: text('descripcion'),
+  empleadoId:  integer('empleado_id'),
+  creadoEn:    text('creado_en').notNull(),
+})
+
 export const cierresCaja = sqliteTable('cierres_caja', {
   id:                 integer('id').primaryKey({ autoIncrement: true }),
   fecha:              text('fecha').notNull().unique(),

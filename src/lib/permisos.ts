@@ -8,7 +8,7 @@ import type { NivelPermiso } from '../types/empleados'
 // Permisos por rol. La tabla `permisos` usa los ids de MODULES (los que ya guardaba la
 // pantalla de roles) más 'devoluciones', que no es un módulo del menú: se registra desde
 // Órdenes de Trabajo y se ve en la ficha del cliente.
-export type ModuloPermiso = ModuleId | 'devoluciones'
+export type ModuloPermiso = ModuleId | 'devoluciones' | 'finanzas'
 export type Niveles = Record<ModuloPermiso, NivelPermiso>
 
 export const AYUDA_SOLO_VER = 'Tu rol solo puede ver esta sección'
@@ -20,6 +20,7 @@ const SUPERVISOR: Niveles = {
   inventario: 'editar', proveedores: 'editar', 'lista-precios': 'editar',
   dashboard: 'solo_ver', reportes: 'solo_ver',
   empleados: 'sin_acceso', configuracion: 'sin_acceso',
+  finanzas: 'sin_acceso', // datos sensibles: solo el dueño y los admin (los da el rol)
   pdfs: 'editar', uso: 'solo_ver', // generar PDF no guarda datos; Uso es la ayuda
 }
 const OPERARIO: Niveles = {

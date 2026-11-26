@@ -2,6 +2,7 @@ import type Database from '@tauri-apps/plugin-sql'
 import { getMasterDb } from './master'
 import { CLAVE_POR_DEFECTO } from './claves'
 import { hashPassword, esBcrypt, decodificarLegacy } from '../lib/crypto'
+import { CUENTA_CAJA, sqlMovimientoDeCobro, sqlMovimientoDeGasto } from '../lib/finanzas/sql'
 
 // Migraciones versionadas de velora.db.
 //
@@ -46,6 +47,7 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_hash_claves', sql: sqlHashClaves, antes: limpiarClavesLocalStorage },
   { id: '2026_12_codigos', sql: sqlCodigos },
   { id: '2026_12_recepcion', sql: sqlRecepcion },
+  { id: '2026_12_finanzas', sql: sqlFinanzas },
 ]
 
 /** true si la base todavía no tiene tablas de negocio (hay que llamarla ANTES de initSchema). */
@@ -333,3 +335,38 @@ function sqlRecepcion(ahora: string): string {
     'COMMIT;',
   ].join('\n')
 }
+
+// ─── 2026_12_finanzas ────────────────────────────────────────────────────────
+// Las cuentas (Caja, Banco, Mercado Pago) y los medios de cobro de fábrica los crea initSchema
+// antes de migrar. Acá: un medio por cada forma de pago rara que haya en los cobros (va a Caja)
+// y un movimiento por cada cobro y cada gasto que ya existían, con comisión 0 (no se sabe cuál
+// fue). Idempotente: no repite un cobro o gasto que ya tenga su movimiento. No toca la caja.
+
+const SIN_MOVIMIENTO = (origen: string, alias: string) =>
+  `NOT EXISTS (SELECT 1 FROM movimientos_fin f WHERE f.origen ${origen} AND f.origen_id = ${alias}.id)`
+
+function sqlFinanzas(ahora: string): string {
+  const cobroSinMov = SIN_MOVIMIENTO(`IN ('cobro', 'cobro_deuda')`, 'c')
+  const gastoSinMov = SIN_MOVIMIENTO(`= 'gasto'`, 'g')
+  return [
+    'BEGIN;',
+    `INSERT OR IGNORE INTO medios_pago (forma_pago, cuenta_id)
+      SELECT DISTINCT forma_pago, ${CUENTA_CAJA} FROM cobros_caja WHERE forma_pago IS NOT NULL AND TRIM(forma_pago) <> '';`,
+    // Registro con los conteos, antes de generar.
+    `INSERT INTO historial_actividad (usuario, modulo, accion, detalle, fecha, creado_en)
+      SELECT 'Sistema', 'Sistema', 'Pasó los cobros y gastos de la caja a Finanzas',
+        'Migración 2026_12_finanzas. Movimientos generados: '
+        || (SELECT COUNT(*) FROM cobros_caja c WHERE ${cobroSinMov}) || ' cobros por '
+        || (SELECT COALESCE(SUM(monto), 0) FROM cobros_caja c WHERE ${cobroSinMov}) || ' centavos y '
+        || (SELECT COUNT(*) FROM gastos_operativos g WHERE ${gastoSinMov}) || ' gastos por '
+        || (SELECT COALESCE(SUM(monto), 0) FROM gastos_operativos g WHERE ${gastoSinMov}) || ' centavos. Comisión 0 en el pasado (no se conoce).',
+        '${ahora}', '${ahora}';`,
+    sqlMovimientoDeCobro('c.id', ahora, { sinComision: true }).replace(/WHERE c\.id = c\.id;$/, `WHERE ${cobroSinMov};`),
+    sqlMovimientoDeGasto('g.id', ahora).replace(/WHERE g\.id = g\.id;$/, `WHERE ${gastoSinMov};`),
+    `INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_finanzas', '${ahora}');`,
+    'COMMIT;',
+  ].join('\n')
+}
+
+/** Solo para verificar el script fuera de la app (no se usa en runtime). */
+export const _sqlFinanzasParaPruebas = sqlFinanzas
