@@ -20,6 +20,8 @@ export const ETIQUETA_FORMA: Record<string, string> = {
 
 /** Crédito de una devolución "Cambio por otro producto" que se descuenta del carrito (centavos). */
 export interface CreditoCambio {
+  /** cambios_pendientes.id: el crédito está guardado en la base hasta que se usa. */
+  cambioId: number
   devolucionId: number
   numero: number
   monto: number

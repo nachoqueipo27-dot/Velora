@@ -20,6 +20,8 @@ export const clientes = sqliteTable('clientes', {
   notas:         text('notas'),
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
+  // DNI o CUIT (opcional, desde 2.4.0): para buscarlo y, más adelante, facturar.
+  documento:     text('documento'),
 })
 
 export const logComunicaciones = sqliteTable('log_comunicaciones', {
@@ -688,6 +690,16 @@ export const saldoClientes = sqliteTable('saldo_clientes', {
   origenId:   integer('origen_id'),
   nota:       text('nota'),
   empleadoId: integer('empleado_id'),
+})
+
+// Crédito de un cambio (devolución) que todavía no se usó en una venta (desde 2.4.0).
+export const cambiosPendientes = sqliteTable('cambios_pendientes', {
+  id:           integer('id').primaryKey({ autoIncrement: true }),
+  devolucionId: integer('devolucion_id').notNull(),
+  monto:        integer('monto').notNull(), // centavos
+  clienteId:    integer('cliente_id'),
+  estado:       text('estado').notNull().default('pendiente'), // 'pendiente' | 'usado' | 'convertido'
+  creadoEn:     text('creado_en').notNull(),
 })
 
 // ─── Configuración ─────────────────────────────────────────────

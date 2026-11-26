@@ -18,6 +18,7 @@ import { DialogoCantidad, DialogoProductoX } from './escaneo/Dialogos'
 import { useSessionStore } from '../../store/sessionStore'
 import { useAtajosStore } from '../../store/atajosStore'
 import { proximoNumeroVenta } from '../../lib/pos'
+import { AvisoCambioPendiente } from './CambiosPendientes'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
@@ -113,6 +114,7 @@ const PuntoVenta = () => {
             {lectorVisto ? 'Lector listo' : 'Esperando lector'}{cajero ? ` · Cajero: ${cajero}` : ''}
           </span>
         </header>
+        <AvisoCambioPendiente />
         <div className="min-h-0 flex-1">
           <BuscadorProducto aviso={desconocido && (
             <div className="shrink-0 [&>div]:mb-0">

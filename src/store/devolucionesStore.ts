@@ -3,10 +3,10 @@ import { getDb } from '../db'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { exigirEditar } from '../lib/permisos'
-import { devolverALote } from '../lib/lotes'
 import { useCajaStore } from './cajaStore'
 import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeReintegro, textoSql } from '../lib/finanzas/sql'
 import { sqlMovimientoSaldo } from '../lib/saldoClientes'
+import { sqlCambioPendiente } from '../lib/cambiosPendientes'
 import type {
   Devolucion, ItemDevolucion, OrigenDevolucion, NuevaDevolucion,
 } from '../types/devoluciones'
@@ -142,7 +142,8 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
       const forma = data.resolucion === 'dinero' ? (data.formaDevolucion ?? 'efectivo') : null
       const idDev = `(SELECT MAX(id) FROM devoluciones WHERE numero = ${entero(numero, 'número')})`
 
-      // La devolución, sus ítems y la plata (reintegro o saldo a favor) van en una sola transacción.
+      // La devolución, sus ítems, el stock que vuelve y la plata (reintegro, saldo a favor o el
+      // cambio pendiente) van en una sola transacción: si algo falla, no queda nada a medias.
       const script = [
         `INSERT INTO devoluciones
          (numero, tipo, ot_id, venta_pos_id, cliente_id, cliente_nombre, motivo, observacion, total_devuelto, procesado_por, fecha, creado_en,
@@ -159,6 +160,22 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
                    ${entero(it.precioUnitario, 'precio')}, ${entero(it.subtotalDevuelto, 'subtotal')}, ${it.vuelveStock ? 1 : 0},
                    ${textoSql(it.vuelveStock ? null : it.motivoSinStock)});`),
       ]
+      // Reingreso de stock de lo que vuelve (no "Producto X", producto_id 0: no está en el
+      // inventario; ni lo destildado: dañado, abierto o vencido). Productos por lote: vuelve al
+      // lote más reciente (como devolverALote), y el movimiento lleva su código.
+      for (const it of items) {
+        if (it.productoId === 0 || !it.vuelveStock) continue
+        const pid = entero(it.productoId, 'producto')
+        const cant = cantidadSql(it.cantidadDevuelta)
+        const ultimoLote = `(SELECT id FROM lotes WHERE producto_id = ${pid} ORDER BY id DESC LIMIT 1)`
+        script.push(
+          `UPDATE productos SET stock = stock + ${cant}, actualizado_en = ${fechaSql(now)} WHERE id = ${pid};`,
+          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
+           VALUES (${pid}, 'entrada', ${cant}, ${textoSql(etiqueta)}, ${idDev},
+                   (SELECT COALESCE(NULLIF(TRIM(codigo), ''), '#' || id) FROM lotes WHERE id = ${ultimoLote}),
+                   ${fechaSql(now)}, ${fechaSql(now)});`,
+          `UPDATE lotes SET cantidad_actual = cantidad_actual + ${cant} WHERE id = ${ultimoLote};`)
+      }
       if (data.resolucion === 'dinero' && totalDevuelto > 0) {
         // Reintegro: cobro negativo en la caja del día + egreso en Finanzas (cuenta del medio).
         script.push(
@@ -172,28 +189,15 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
           nota: etiqueta, empleadoId: usuario?.id ?? null, fecha: now,
         }))
       }
+      if (data.resolucion === 'cambio' && totalDevuelto > 0) {
+        // El crédito del cambio queda guardado hasta que se use en una venta (o pase a saldo a favor).
+        script.push(sqlCambioPendiente({ devolucionIdSql: idDev, monto: totalDevuelto, clienteId: data.clienteId, fecha: now }))
+      }
       await ejecutarScript(db, script)
 
       const fila = (await db.select<any[]>('SELECT * FROM devoluciones WHERE numero = ? ORDER BY id DESC LIMIT 1', [numero]))[0]
       const devolucionId = Number(fila.id)
       const itemsCreados = (await db.select<any[]>('SELECT * FROM items_devolucion WHERE devolucion_id = ? ORDER BY id', [devolucionId])).map(mapItem)
-
-      // Reingreso de stock de lo que vuelve (no "Producto X", producto_id 0: no está en el
-      // inventario; ni lo destildado: dañado, abierto o vencido).
-      for (const it of itemsCreados) {
-        if (it.productoId === 0 || !it.vuelveStock) continue
-        await db.execute(
-          'UPDATE productos SET stock = stock + ?, actualizado_en = ? WHERE id = ?',
-          [it.cantidadDevuelta, now, it.productoId]
-        )
-        // Productos por lote: vuelve al lote más reciente.
-        const lote = await devolverALote(db, it.productoId, it.cantidadDevuelta)
-        await db.execute(
-          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
-           VALUES (?, 'entrada', ?, ?, ?, ?, ?, ?)`,
-          [it.productoId, it.cantidadDevuelta, etiqueta, devolucionId, lote, now, now]
-        )
-      }
 
       const devolucion = mapDevolucion(fila, itemsCreados)
       await get().cargarDevoluciones()

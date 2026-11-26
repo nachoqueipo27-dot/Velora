@@ -36,6 +36,8 @@ const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Tr
 async function buscar(q: string): Promise<Resultado[]> {
   const db = await getDb()
   const texto = `%${q.replace(/[%_]/g, '')}%`
+  // DNI/CUIT: solo con 3 dígitos o más (como en el resto de los buscadores de clientes).
+  const digitosDoc = q.replace(/\D/g, '').length >= 3 ? q.replace(/\D/g, '') : ''
   const res: Resultado[] = []
   if (puede('inventario', 'ver') || puede('punto-venta', 'ver')) {
     const codigo = normalizarCodigo(q) ?? q
@@ -52,9 +54,13 @@ async function buscar(q: string): Promise<Resultado[]> {
   }
   if (puede('clientes', 'ver')) {
     const filas = await db.select<any[]>(
-      `SELECT id, nombre, telefono, email FROM clientes WHERE nombre LIKE ? OR telefono LIKE ? OR email LIKE ? ORDER BY nombre LIMIT 5`,
-      [texto, texto, texto])
-    for (const c of filas) res.push({ tipo: 'cliente', id: c.id, titulo: c.nombre, detalle: [c.telefono, c.email].filter(Boolean).join(' · ') })
+      // DNI/CUIT: se compara sin puntos, guiones ni espacios.
+      `SELECT id, nombre, telefono, email, documento FROM clientes
+       WHERE nombre LIKE ? OR telefono LIKE ? OR email LIKE ?
+          OR (? <> '' AND REPLACE(REPLACE(REPLACE(COALESCE(documento, ''), '.', ''), '-', ''), ' ', '') LIKE ?)
+       ORDER BY nombre LIMIT 5`,
+      [texto, texto, texto, digitosDoc, `%${digitosDoc}%`])
+    for (const c of filas) res.push({ tipo: 'cliente', id: c.id, titulo: c.nombre, detalle: [c.telefono, c.documento, c.email].filter(Boolean).join(' · ') })
   }
   const numero = /^#?\s*(\d{1,7})$/.exec(q.trim())?.[1]
   if (numero && (puede('caja-diaria', 'ver') || puede('reportes', 'ver'))) {

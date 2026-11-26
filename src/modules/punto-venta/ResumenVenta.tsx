@@ -7,6 +7,7 @@ import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 import { aCentavos, aPesos } from '../../lib/dinero'
 import { ElegirCliente } from '../../components/ui/ElegirCliente'
+import { DialogoCambioASaldo, type CambioAConvertir } from './CambiosPendientes'
 
 interface ResumenVentaProps { onConfirmar: () => void }
 
@@ -19,6 +20,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   } = usePosStore()
   const ed = useEdicion('punto-venta')
   const [quitarCredito, setQuitarCredito] = useState(false)
+  const [aSaldo, setASaldo] = useState<CambioAConvertir | null>(null)
 
   const subtotal = calcularSubtotal()
   const desc = calcularDescuentoGlobal()
@@ -90,17 +92,24 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
             <span className="flex shrink-0 items-center gap-1.5">
               <span className="font-mono tabular-nums">− {formatearPesos(creditoAplicado)}</span>
               {quitarCredito ? (
-                <>
-                  <button type="button" onClick={() => { setCredito(null); setQuitarCredito(false) }} className="rounded-control px-1.5 text-[12px] font-medium text-error hover:underline">Quitar</button>
-                  <button type="button" onClick={() => setQuitarCredito(false)} className="rounded-control px-1.5 text-[12px] text-texto-2 hover:underline">No</button>
-                </>
+                <button type="button" onClick={() => setQuitarCredito(false)} className="rounded-control px-1.5 text-[12px] text-texto-2 hover:underline">Cancelar</button>
               ) : (
                 <button type="button" onClick={() => setQuitarCredito(true)} aria-label="Quitar el crédito del cambio"
                   className="rounded-control p-0.5 text-texto-3 hover:text-texto"><X size={13} /></button>
               )}
             </span>
           </div>
-          {quitarCredito && <span className="text-[12px] text-texto-2">Si lo quitás, el crédito se pierde (la devolución ya está hecha).</span>}
+          {quitarCredito && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[12px] text-texto-2">El crédito no se pierde: queda pendiente para otra venta, o pasa a saldo a favor del cliente.</span>
+              <div className="flex flex-wrap gap-1.5">
+                <button type="button" onClick={() => { setCredito(null); setQuitarCredito(false) }}
+                  className="h-7 rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] hover:bg-superficie-suave">Dejar para después</button>
+                <button type="button" {...ed} onClick={() => setASaldo({ id: credito.cambioId, numero: credito.numero, monto: credito.monto, cliente })}
+                  className="h-7 rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] hover:bg-superficie-suave disabled:opacity-40">Pasar a saldo a favor</button>
+              </div>
+            </div>
+          )}
           {!quitarCredito && (vacio
             ? <span className="text-[12px] text-texto-2">Crédito de {formatearPesos(credito.monto)}: agregá lo que se lleva.</span>
             : excedente > 0 && <span className="text-[12px] text-texto-2">Sobran {formatearPesos(excedente)}: al cobrar elegís devolverlos o dejarlos como saldo a favor.</span>)}
@@ -129,6 +138,9 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
           </button>
         ))}
       </div>
+
+      <DialogoCambioASaldo cambio={aSaldo} onCerrar={() => setASaldo(null)}
+        onListo={() => { setASaldo(null); setQuitarCredito(false); setCredito(null) }} />
 
       <button type="button" onClick={onConfirmar} disabled={vacio} {...ed}
         className="mt-1 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-pastilla bg-texto text-[15px] font-medium text-superficie transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">

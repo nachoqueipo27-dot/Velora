@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { ChevronDown, Mail, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Trash2 } from 'lucide-react'
+import { ChevronDown, IdCard, Mail, MapPin, MessageCircle, MessageSquare, Pencil, Phone, Trash2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { cn } from '../../lib/utils'
@@ -111,10 +111,11 @@ export const FichaCliente = ({ cliente: c, onCambio, onEditar, onEliminado, onIr
         <Boton className="h-9" onClick={onIrLog}><MessageSquare size={14} />Mensajes</Boton>
       </div>
 
-      {(c.telefono || c.email || c.direccion) && (
+      {(c.telefono || c.email || c.direccion || c.documento) && (
         <div className="flex flex-col gap-1 text-[13px] text-texto-2">
           {c.telefono && <span className="flex items-center gap-2"><Phone size={13} className="text-texto-3" aria-hidden="true" /><span className="font-mono">{c.telefono}</span></span>}
           {c.email && <span className="flex items-center gap-2"><Mail size={13} className="text-texto-3" aria-hidden="true" />{c.email}</span>}
+          {c.documento && <span className="flex items-center gap-2"><IdCard size={13} className="text-texto-3" aria-hidden="true" /><span className="font-mono">{c.documento}</span></span>}
           {c.direccion && <span className="flex items-center gap-2"><MapPin size={13} className="text-texto-3" aria-hidden="true" />{c.direccion}</span>}
         </div>
       )}

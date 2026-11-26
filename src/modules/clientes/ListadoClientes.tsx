@@ -5,6 +5,7 @@ import { formatearPesos } from '../../lib/dinero'
 import { CATEGORIAS_CLIENTE, type Cliente } from '../../types/clientes'
 import { haceCuanto, type DatosLista } from '../../lib/clientes/resumen'
 import { Segmentado, campo, panel } from '../../components/ui/kit'
+import { coincideCliente } from '../../lib/clientes/buscar'
 
 // Lista de Clientes (Clientes.dc.html): buscador, filtros (categoría, con deuda, con saldo a
 // favor) y por fila: iniciales, nombre, última compra, categoría y total comprado.
@@ -32,15 +33,12 @@ export const ListadoClientes = ({ clientes, datos, cargando, seleccionadoId, onV
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
-    const digitos = q.replace(/\D/g, '')
     return clientes.filter(c => {
       const d = datos?.porCliente.get(c.id)
       if (categoria && c.categoria !== categoria) return false
       if (filtro === 'deuda' && !(d && d.deuda > 0)) return false
       if (filtro === 'saldo' && !(d && d.saldo > 0)) return false
-      if (!q) return true
-      return c.nombre.toLowerCase().includes(q) || c.email.toLowerCase().includes(q)
-        || (digitos.length >= 3 && c.telefono.replace(/\D/g, '').includes(digitos))
+      return coincideCliente(c, q)
     })
   }, [clientes, datos, busqueda, categoria, filtro])
 
@@ -50,7 +48,7 @@ export const ListadoClientes = ({ clientes, datos, cargando, seleccionadoId, onV
         <label className="flex h-[38px] min-w-[200px] flex-[1_1_220px] items-center gap-2 rounded-control border border-borde px-3 focus-within:border-texto">
           <Search size={14} className="shrink-0 text-texto-3" aria-hidden="true" />
           <span className="sr-only">Buscar cliente</span>
-          <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Nombre, teléfono o email"
+          <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Nombre, teléfono, email o DNI"
             className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-texto-3" />
         </label>
         <select value={categoria} onChange={e => setCategoria(e.target.value)} aria-label="Categoría" className={cn(campo, 'h-[38px] w-auto text-[13px]')}>

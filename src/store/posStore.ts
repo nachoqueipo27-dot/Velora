@@ -11,6 +11,7 @@ import { exigirEditar } from '../lib/permisos'
 import { descontarDeLotes } from '../lib/lotes'
 import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, sqlMovimientoDeReintegro, textoSql } from '../lib/finanzas/sql'
 import { saldoDeCliente, sqlMovimientoSaldo } from '../lib/saldoClientes'
+import { estadoDeCambio, sqlUsarCambio } from '../lib/cambiosPendientes'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -30,7 +31,7 @@ interface PosStore {
   saldoCliente: number
   /** Saldo a favor que se usa en esta venta (centavos; se recorta a lo que falta pagar). */
   saldoUsado: number
-  /** Crédito de una devolución "Cambio por otro producto". */
+  /** Crédito de una devolución "Cambio por otro producto" (guardado en cambios_pendientes). */
   credito: CreditoCambio | null
 
   agregarProducto: (productoId: number, tipoItem: 'simple' | 'conjunto') => Promise<void>
@@ -228,6 +229,11 @@ export const usePosStore = create<PosStore>((set, get) => ({
     exigirEditar('punto-venta')
     const { carrito, tipoDescuentoGlobal, cliente, credito } = get()
     if (carrito.length === 0) return null
+    // El cambio puede haberse usado o pasado a saldo a favor en otra pantalla.
+    if (credito && await estadoDeCambio(credito.cambioId) !== 'pendiente') {
+      set({ credito: null })
+      throw new Error('Ese cambio ya se usó o pasó a saldo a favor. Revisá el total y volvé a cobrar.')
+    }
     const excedente = get().calcularExcedente()
     if (excedente > 0) {
       if (!opciones.excedente) throw new Error('Elegí qué hacer con la diferencia del cambio.')
@@ -301,6 +307,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
           nota: etiquetaVenta, empleadoId: empleado?.id ?? null, fecha: now,
         }))
       }
+      // El crédito del cambio queda usado por esta venta.
+      if (credito) script.push(sqlUsarCambio(credito.cambioId))
       if (excedente > 0 && credito) {
         const nota = `Diferencia de cambio · Devolución #${String(credito.numero).padStart(3, '0')}`
         if (opciones.excedente === 'dinero') {

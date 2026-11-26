@@ -4,14 +4,15 @@ import { useClientesStore } from '../../store/clientesStore'
 import { usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { campo } from './kit'
+import { coincideCliente, soloDigitos } from '../../lib/clientes/buscar'
 
 export interface ClienteElegido { id: number; nombre: string }
 
 /**
- * Buscador de clientes (nombre o teléfono) con "Crear cliente «…»" al final, para quien puede
+ * Buscador de clientes (nombre, teléfono o DNI/CUIT) con "Crear cliente «…»" al final, para quien puede
  * editar Clientes. Se usa en Devoluciones (saldo a favor) y en el punto de venta.
  */
-export const ElegirCliente = ({ valor, onCambiar, placeholder = 'Buscar cliente por nombre o teléfono', autoFocus }: {
+export const ElegirCliente = ({ valor, onCambiar, placeholder = 'Buscar cliente por nombre, teléfono o DNI', autoFocus }: {
   valor: ClienteElegido | null
   onCambiar: (c: ClienteElegido | null) => void
   placeholder?: string
@@ -33,10 +34,12 @@ export const ElegirCliente = ({ valor, onCambiar, placeholder = 'Buscar cliente 
   }, [abierto])
 
   const q = texto.trim().toLowerCase()
-  const encontrados = useMemo(() => {
-    const digitos = q.replace(/\D/g, '')
-    return clientes.filter(c => !q || c.nombre.toLowerCase().includes(q) || (digitos.length >= 3 && c.telefono.replace(/\D/g, '').includes(digitos))).slice(0, 8)
-  }, [clientes, q])
+  const encontrados = useMemo(() => clientes.filter(c => coincideCliente(c, q)).slice(0, 8), [clientes, q])
+  // Si se buscó por DNI/CUIT, se muestra el documento en vez del teléfono.
+  const detalle = (c: { telefono: string; documento: string }) => {
+    const d = soloDigitos(q)
+    return d.length >= 3 && soloDigitos(c.documento).includes(d) ? c.documento : c.telefono
+  }
 
   const elegir = (c: ClienteElegido) => { onCambiar(c); setTexto(''); setAbierto(false) }
 
@@ -77,7 +80,7 @@ export const ElegirCliente = ({ valor, onCambiar, placeholder = 'Buscar cliente 
             <button key={c.id} type="button" role="option" aria-selected={false} onClick={() => elegir({ id: c.id, nombre: c.nombre })}
               className="flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left text-cuerpo hover:bg-superficie-suave">
               <span className="truncate">{c.nombre}</span>
-              {c.telefono && <span className="shrink-0 font-mono text-[12px] text-texto-3">{c.telefono}</span>}
+              {detalle(c) && <span className="shrink-0 font-mono text-[12px] text-texto-3">{detalle(c)}</span>}
             </button>
           ))}
           {encontrados.length === 0 && <div className="px-3 py-2 text-[13px] text-texto-3">{q ? 'No hay clientes con ese nombre.' : 'Todavía no hay clientes.'}</div>}

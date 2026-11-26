@@ -26,6 +26,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
   const [direccion, setDireccion] = useState('')
   const [categoria, setCategoria] = useState<CategoriaCliente>('General')
   const [notas, setNotas] = useState('')
+  const [documento, setDocumento] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
 
@@ -33,6 +34,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     if (!open) return
     setNombre(cliente?.nombre ?? ''); setTelefono(cliente?.telefono ?? ''); setEmail(cliente?.email ?? '')
     setDireccion(cliente?.direccion ?? ''); setCategoria(cliente?.categoria ?? 'General'); setNotas(cliente?.notas ?? '')
+    setDocumento(cliente?.documento ?? '')
     setTouched(false); setGuardando(false)
   }, [open, cliente])
 
@@ -42,7 +44,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     if (nombreInvalido) { setTouched(true); return }
     setGuardando(true)
     try {
-      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas }
+      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim() }
       if (esEdicion && cliente) {
         await actualizarCliente(cliente.id, datos)
         seleccionarCliente({ ...cliente, ...datos })
@@ -80,6 +82,10 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
             <Ayuda>Opcional. Para mandarle presupuestos o comprobantes.</Ayuda>
           </label>
         </div>
+        <label className={etiqueta}>DNI o CUIT
+          <input value={documento} onChange={e => setDocumento(e.target.value)} inputMode="numeric" placeholder="30.123.456 o 20-30123456-7" className={cn(campo, 'font-mono')} />
+          <Ayuda>Opcional. Sirve para buscarlo y, más adelante, para facturar.</Ayuda>
+        </label>
         <label className={etiqueta}>Dirección
           <input value={direccion} onChange={e => setDireccion(e.target.value)} placeholder="Calle, número, localidad" className={campo} />
           <Ayuda>Opcional. Útil para envíos o visitas.</Ayuda>

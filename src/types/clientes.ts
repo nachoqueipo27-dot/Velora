@@ -6,6 +6,8 @@ export interface Cliente {
   direccion: string
   categoria: CategoriaCliente
   notas: string
+  /** DNI o CUIT (opcional, '' si no se cargó). */
+  documento: string
   creadoEn: string
   actualizadoEn: string
 }

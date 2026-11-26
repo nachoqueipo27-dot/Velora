@@ -12,7 +12,7 @@ interface ClientesStore {
   logs: LogComunicacion[]
 
   cargarClientes: () => Promise<void>
-  crearCliente: (data: Omit<Cliente, 'id' | 'creadoEn' | 'actualizadoEn'>) => Promise<void>
+  crearCliente: (data: Omit<Cliente, 'id' | 'creadoEn' | 'actualizadoEn' | 'documento'> & { documento?: string }) => Promise<void>
   actualizarCliente: (id: number, data: Partial<Cliente>) => Promise<void>
   eliminarCliente: (id: number) => Promise<void>
   seleccionarCliente: (cliente: Cliente | null) => void
@@ -41,6 +41,7 @@ export const useClientesStore = create<ClientesStore>((set) => ({
         direccion: r.direccion ?? '',
         categoria: r.categoria ?? 'General',
         notas: r.notas ?? '',
+        documento: r.documento ?? '',
         creadoEn: r.creado_en,
         actualizadoEn: r.actualizado_en,
       }))
@@ -55,9 +56,9 @@ export const useClientesStore = create<ClientesStore>((set) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
-      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [data.nombre, data.telefono, data.email, data.direccion, data.categoria, data.notas, now, now]
+      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, documento, creado_en, actualizado_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [data.nombre, data.telefono, data.email, data.direccion, data.categoria, data.notas, data.documento?.trim() || null, now, now]
     )
     await registrarActividad({ modulo: 'Clientes', accion: 'Creó un cliente', detalle: data.nombre, entidadTipo: 'cliente', campoNuevo: data })
     const store = useClientesStore.getState()

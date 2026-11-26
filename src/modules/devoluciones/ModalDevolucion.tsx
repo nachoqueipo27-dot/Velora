@@ -19,6 +19,7 @@ import { useEdicion, usePermiso } from '../../lib/permisos'
 import { diasDesde, leerDiasDevolucion, DIAS_DEVOLUCION_DEFAULT } from '../../lib/plazoDevolucion'
 import { Boton, Dialogo, Segmentado, campo, etiqueta } from '../../components/ui/kit'
 import { ElegirCliente, type ClienteElegido } from '../../components/ui/ElegirCliente'
+import { cambioDeDevolucion } from '../../lib/cambiosPendientes'
 
 // Nueva devolución (Devoluciones.dc.html): buscar la venta del POS o la OT, elegir qué se
 // devuelve y cuánto, si vuelve al stock, el motivo y cómo se le devuelve (dinero, cambio por
@@ -178,8 +179,10 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
       onDevolucion?.(d)
       if (resolucion === 'cambio') {
         // Cambio: se abre el punto de venta con el crédito, que se descuenta del carrito.
+        // El crédito ya quedó guardado (cambios_pendientes): si se cierra la app, se retoma al abrir el POS.
         const pos = usePosStore.getState()
-        pos.setCredito({ devolucionId: d.id, numero: d.numero, monto: d.totalDevuelto })
+        const cambio = await cambioDeDevolucion(d.id)
+        if (cambio) pos.setCredito({ cambioId: cambio.id, devolucionId: d.id, numero: d.numero, monto: cambio.monto })
         if (d.clienteId && d.clienteNombre) await pos.setCliente({ id: d.clienteId, nombre: d.clienteNombre })
         toast.success(`Crédito de ${money(d.totalDevuelto)} listo en el punto de venta`)
         onClose()

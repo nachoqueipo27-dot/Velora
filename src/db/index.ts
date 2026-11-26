@@ -45,7 +45,8 @@ async function initSchema(database: Db) {
       categoria      TEXT DEFAULT 'General',
       notas          TEXT,
       creado_en      TEXT NOT NULL,
-      actualizado_en TEXT NOT NULL
+      actualizado_en TEXT NOT NULL,
+      documento      TEXT
     )
   `)
 
@@ -848,6 +849,22 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_saldo_clientes_cliente ON saldo_clientes(cliente_id)`)
 
+  // Crédito de una devolución "Cambio por otro producto" que todavía no se usó (desde 2.4.0).
+  // Nace con la devolución, en la misma transacción; pasa a 'usado' con la venta que lo
+  // descuenta o a 'convertido' si se deja como saldo a favor. Nunca se borra.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS cambios_pendientes (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      devolucion_id INTEGER NOT NULL,
+      monto         INTEGER NOT NULL,
+      cliente_id    INTEGER,
+      estado        TEXT NOT NULL DEFAULT 'pendiente',
+      creado_en     TEXT NOT NULL,
+      FOREIGN KEY (devolucion_id) REFERENCES devoluciones(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_cambios_pendientes_estado ON cambios_pendientes(estado)`)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS historial_actividad (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -998,6 +1015,8 @@ async function initSchema(database: Db) {
     `ALTER TABLE ventas_pos ADD COLUMN credito INTEGER DEFAULT 0`,
     `ALTER TABLE ventas_pos ADD COLUMN credito_devolucion_id INTEGER`,
     `ALTER TABLE ventas_pos ADD COLUMN saldo_usado INTEGER DEFAULT 0`,
+    // 2.4.0: DNI o CUIT del cliente (opcional; NULL en los clientes de antes).
+    `ALTER TABLE clientes ADD COLUMN documento TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }
