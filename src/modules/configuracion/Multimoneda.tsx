@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useConfigStore } from '../../store/configStore'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { DollarSign } from 'lucide-react'
 import { format } from 'date-fns'
 import { aCentavos, formatearPesos } from '../../lib/dinero'
+import { actualizarCotizaciones, cotizacionMasReciente, etiquetaCasa, leerDolarPreferido, type Casa, type Cotizacion } from '../../lib/finanzas/cotizaciones'
 
 // El tipo de cambio NO es plata guardada en centavos: es ARS por USD con decimales.
 // Se pasa a centavos solo para mostrarlo con el formato de pesos.
@@ -15,6 +16,20 @@ export const Multimoneda = () => {
   const [valor, setValor] = useState(String(tipoCambioActual || ''))
   const [confirmar, setConfirmar] = useState(false)
   const [procesando, setProcesando] = useState(false)
+  // Sugerencia: la cotización del día del dólar preferido (Configuración → Finanzas). No se aplica sola.
+  const [sugerida, setSugerida] = useState<{ casa: Casa; c: Cotizacion } | null>(null)
+  useEffect(() => {
+    let vivo = true
+    void (async () => {
+      try {
+        await actualizarCotizaciones()
+        const casa = await leerDolarPreferido()
+        const c = await cotizacionMasReciente(casa)
+        if (vivo && c) setSugerida({ casa, c })
+      } catch (e) { console.error('cotización sugerida', e) }
+    })()
+    return () => { vivo = false }
+  }, [])
 
   const nuevoValor = Number(valor) || 0
   const aplicar = async (recalcular: boolean) => {
@@ -45,6 +60,12 @@ export const Multimoneda = () => {
           </div>
           <Button onClick={() => setConfirmar(true)} disabled={nuevoValor <= 0}>Actualizar</Button>
         </div>
+        {sugerida && (
+          <p className="text-[12px] text-texto-3">
+            Dólar {etiquetaCasa(sugerida.casa)} del {sugerida.c.fecha.split('-').reverse().join('/')}: {money(sugerida.c.venta)}.{' '}
+            <button type="button" onClick={() => setValor(String(sugerida.c.venta))} className="text-texto-2 underline underline-offset-2 hover:text-texto">Usar este valor</button>
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-2">

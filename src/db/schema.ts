@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { sqliteTable, text, integer, real, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, uniqueIndex, primaryKey } from 'drizzle-orm/sqlite-core'
 
 // Schema base — se expandirá en cada paso de módulo
 // Montos en pesos: INTEGER en centavos desde la 1.3.0 (ver src/lib/dinero.ts y la
@@ -581,6 +581,21 @@ export const pagosProveedor = sqliteTable('pagos_proveedor', {
   monto:      integer('monto').notNull(),
   cuentaId:   integer('cuenta_id').notNull(),
   nota:       text('nota'),
+})
+
+// ─── Cotizaciones del dólar e IPC (desde 1.9.0) ─────────────────
+// Datos públicos (Edge Function `cotizaciones`). No son plata: decimales.
+
+export const cotizaciones = sqliteTable('cotizaciones', {
+  fecha:  text('fecha').notNull(),   // 'YYYY-MM-DD'
+  casa:   text('casa').notNull(),    // 'oficial' | 'mep' | 'blue'
+  compra: real('compra'),
+  venta:  real('venta').notNull(),   // pesos por dólar
+}, t => [primaryKey({ columns: [t.fecha, t.casa] })])
+
+export const ipc = sqliteTable('ipc', {
+  mes:    text('mes').primaryKey(),  // 'YYYY-MM'
+  indice: real('indice').notNull(),  // INDEC, base dic 2016 = 100
 })
 
 export const cierresCaja = sqliteTable('cierres_caja', {

@@ -722,6 +722,26 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // ─── Cotizaciones del dólar e IPC (desde 1.9.0) ───
+  // Datos públicos que se bajan de la Edge Function `cotizaciones` (para ver Finanzas en valor
+  // real y en dólares). No son plata del comercio: pesos por dólar e índice, con decimales.
+  // casa: 'oficial' | 'mep' | 'blue'. mes del IPC: 'YYYY-MM' (INDEC, base dic 2016 = 100).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS cotizaciones (
+      fecha  TEXT NOT NULL,
+      casa   TEXT NOT NULL,
+      compra REAL,
+      venta  REAL NOT NULL,
+      PRIMARY KEY (fecha, casa)
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS ipc (
+      mes    TEXT PRIMARY KEY,
+      indice REAL NOT NULL
+    )
+  `)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS cierres_caja (
       id                   INTEGER PRIMARY KEY AUTOINCREMENT,

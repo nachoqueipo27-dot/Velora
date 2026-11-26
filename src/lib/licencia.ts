@@ -5,6 +5,7 @@ import { appDataDir, join } from '@tauri-apps/api/path'
 import { readFile, writeFile, exists, remove } from '@tauri-apps/plugin-fs'
 import { verifyAsync } from '@noble/ed25519'
 import { getDb } from '../db'
+import { URL_FUNCIONES } from './funcionesNube'
 
 // Licencia de Velora: una licencia = una PC.
 // - Se activa una sola vez con internet (Edge Function `activar` en Supabase) y se recibe un
@@ -17,7 +18,6 @@ import { getDb } from '../db'
 // - Soporte vencido: la app sigue funcionando, solo no instala actualizaciones.
 // Nada de esto va a localStorage.
 
-const URL_FUNCIONES = 'https://bxciuggdwtzogzscrfyf.supabase.co/functions/v1'
 /** Clave pública Ed25519 (la privada vive fuera del repo y en los secretos de Supabase). */
 const CLAVE_PUBLICA_HEX = '20a90e4fd87dc10dbc80283a7c75ef54f7b9dd48bc896423aa08252f6fb993f4'
 

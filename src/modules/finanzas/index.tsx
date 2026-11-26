@@ -11,6 +11,7 @@ import { toast } from '../../store/toastStore'
 import { useNegocio } from '../../hooks/useNegocio'
 import { usePDF } from '../../hooks/usePDF'
 import { PDFFinanzasMes } from '../../lib/pdf/documentos/PDFFinanzasMes'
+import { actualizarCotizaciones } from '../../lib/finanzas/cotizaciones'
 import { Asistente } from './DialogosFinanzas'
 import { Resumen } from './Resumen'
 import { Movimientos } from './Movimientos'
@@ -69,6 +70,9 @@ const Finanzas = () => {
     }
   }, [mes])
   useEffect(() => { void cargar() }, [cargar])
+
+  // Cotizaciones e IPC: lo nuevo, como mucho una vez por día. Sin internet queda lo guardado.
+  useEffect(() => { actualizarCotizaciones().catch(e => console.error('cotizaciones', e)) }, [])
 
   // Primera vez del dueño: el saldo de hoy de cada cuenta.
   useEffect(() => {
