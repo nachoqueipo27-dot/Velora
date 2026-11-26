@@ -13,6 +13,7 @@ import { AYUDA_SOLO_VER, usePermiso } from '../../lib/permisos'
 import { DialogoCobrar, DialogoPagar } from '../../components/finanzas/Dialogos'
 import { DialogoAjustar, DialogoNuevaDeuda, DialogoTransferir } from './DialogosFinanzas'
 import type { DatosFinanzas } from './index'
+import { PronosticoCaja } from './PronosticoCaja'
 
 type Tarjeta = 'ventas' | 'comisiones' | 'gastos' | 'resultado'
 const fecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : 'Sin vencimiento')
@@ -42,6 +43,9 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
 }) => {
   const { resumen: r, cuentas, deudas } = datos
   const [tarjeta, setTarjeta] = useState<Tarjeta>('resultado')
+  // Quincena del pronóstico elegida: "Por qué este número" muestra la suya en vez de la tarjeta.
+  const [quincena, setQuincena] = useState<number | null>(null)
+  const elegirTarjeta = (t: Tarjeta) => { setTarjeta(t); setQuincena(null) }
   const [transferir, setTransferir] = useState<number | null>(null)
   const [ajustar, setAjustar] = useState<Cuenta | null>(null)
   const [cobrar, setCobrar] = useState<PorCobrar | null>(null)
@@ -58,6 +62,7 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
     { id: 'gastos', label: 'GASTOS DEL MES', valor: r.gastos, nota: 'Alquiler, sueldos, proveedores' },
     { id: 'resultado', label: 'RESULTADO', valor: r.resultado, nota: 'Lo que te quedó en el mes', clase: r.resultado >= 0 ? 'text-ok' : 'text-error' },
   ]
+  const q = quincena !== null && datos.pronostico?.suficiente ? datos.pronostico.quincenas[quincena] ?? null : null
   const porque: Linea[] = [...r.porque[tarjeta], ...lineasDelAjuste(cv, datosConv, mes, datos.nominal, tarjeta)]
   const totalDisponible = cuentas.reduce((s, c) => s + c.saldo, 0)
   const btnChico = 'h-7 rounded-pastilla border border-borde-fuerte px-2.5 text-[12px] hover:bg-superficie-suave disabled:opacity-40'
@@ -67,8 +72,8 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {tarjetas.map(t => (
-          <button key={t.id} type="button" onClick={() => setTarjeta(t.id)} aria-pressed={tarjeta === t.id}
-            className={cn('rounded-tarjeta border bg-superficie p-4 text-left transition-colors', tarjeta === t.id ? 'border-texto' : 'border-borde hover:border-borde-fuerte')}>
+          <button key={t.id} type="button" onClick={() => elegirTarjeta(t.id)} aria-pressed={quincena === null && tarjeta === t.id}
+            className={cn('rounded-tarjeta border bg-superficie p-4 text-left transition-colors', quincena === null && tarjeta === t.id ? 'border-texto' : 'border-borde hover:border-borde-fuerte')}>
             <div className="font-mono text-etiqueta text-texto-3">{t.label}</div>
             <div className={cn('mt-2 text-[28px] font-semibold tracking-[-0.02em] tabular-nums', t.clase)}>{cv.formatear(t.valor)}</div>
             <div className="mt-1 text-[12px] text-texto-2">{t.nota}</div>
@@ -78,7 +83,7 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
 
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-4">
-          {/* Prompt 17: pronóstico de caja a 90 días y alerta de reposición van acá. */}
+          <PronosticoCaja p={datos.pronostico} elegida={quincena} onElegir={setQuincena} />
 
           {/* Por cobrar / Por pagar */}
           <div className="grid gap-4 lg:grid-cols-2">
@@ -123,6 +128,25 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
 
         <aside className="flex min-w-0 max-w-[400px] flex-[1_1_320px] flex-col gap-3">
           <div className={panel}>
+            {q ? (
+              <>
+                <div className={etiquetaChica}>Por qué este número · pronóstico {q.etiqueta === 'Hoy' ? 'de hoy' : `al ${q.hasta.slice(8, 10)}/${q.hasta.slice(5, 7)}`}</div>
+                <div className="mt-2.5 flex flex-col">
+                  {q.detalle.map((y, i) => (
+                    <div key={`${y.concepto}-${i}`} className={cn('flex justify-between gap-3 border-t border-borde py-2.5 text-[13px]', i === q.detalle.length - 1 && 'font-semibold')}>
+                      <span className="text-texto-2">{y.concepto}</span>
+                      <span className={cn('text-right font-medium tabular-nums', y.monto < 0 && 'text-error')}>{formatearPesos(y.monto)}</span>
+                    </div>
+                  ))}
+                  {q.etiqueta !== 'Hoy' && (
+                    <div className="flex justify-between gap-3 border-t border-borde py-2.5 text-[13px]">
+                      <span className="text-texto-2">Rango (ventas −15% / +15%)</span>
+                      <span className="text-right tabular-nums">{formatearPesos(q.pesimista)} a {formatearPesos(q.optimista)}</span>
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (<>
             <div className={etiquetaChica}>Por qué este número · {tarjetas.find(t => t.id === tarjeta)?.label.toLowerCase()}</div>
             <div className="mt-2.5 flex flex-col">
               {porque.length === 0 ? <p className="border-t border-borde py-2.5 text-[13px] text-texto-2">Sin movimientos en el mes.</p> : porque.map((y, i) => (
@@ -132,6 +156,7 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
                 </div>
               ))}
             </div>
+            </>)}
           </div>
 
           <div className={panel}>

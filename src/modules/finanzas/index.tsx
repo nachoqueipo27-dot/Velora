@@ -11,6 +11,7 @@ import { toast } from '../../store/toastStore'
 import { useNegocio } from '../../hooks/useNegocio'
 import { usePDF } from '../../hooks/usePDF'
 import { PDFFinanzasMes } from '../../lib/pdf/documentos/PDFFinanzasMes'
+import { pronosticoDeCaja, type Pronostico } from '../../lib/finanzas/pronostico'
 import { actualizarCotizaciones, leerDatosConversion, leerDolarPreferido } from '../../lib/finanzas/cotizaciones'
 import {
   CASAS, LENTES, crearConversor, hayDatos, mesSinIpc, nombreDelMes,
@@ -51,6 +52,8 @@ export interface DatosFinanzas {
   nominal: ResumenFinanzas | null
   cuentas: Cuenta[]
   movimientos: MovimientoFin[]
+  /** Pronóstico de caja a 90 días (no depende del mes elegido ni de la vista: es en pesos de hoy). */
+  pronostico: Pronostico | null
   deudas: { cobrar: { total: number; vencidas: number; proximas: PorCobrar[]; cantidad: number }; pagar: { total: number; vencidas: number; proximas: PorPagar[]; cantidad: number } } | null
 }
 
@@ -62,7 +65,7 @@ const Finanzas = () => {
   const { descargar, generando } = usePDF()
   const [mes, setMes] = useState(mesActual())
   const [pestana, setPestana] = useState<Pestana>('resumen')
-  const [datos, setDatos] = useState<DatosFinanzas>({ resumen: null, nominal: null, cuentas: [], movimientos: [], deudas: null })
+  const [datos, setDatos] = useState<DatosFinanzas>({ resumen: null, nominal: null, cuentas: [], movimientos: [], pronostico: null, deudas: null })
   const [asistente, setAsistente] = useState(false)
   const [lente, setLente] = useState<Lente>('nominal')
   const [casa, setCasa] = useState<Casa>('mep')
@@ -73,11 +76,12 @@ const Finanzas = () => {
     try {
       const { desde, hasta } = rangoDelMes(mes)
       const convertir = conversor.lente === 'nominal' ? undefined : conversor.convertir
-      const [resumen, nominal, cuentas, movimientos, deudas] = await Promise.all([
+      const [resumen, nominal, cuentas, movimientos, deudas, pronostico] = await Promise.all([
         resumenFinanzas(desde, hasta, convertir), convertir ? resumenFinanzas(desde, hasta) : Promise.resolve(null),
         listarCuentas(), movimientosDelMes(mes), resumenDeudas(),
+        pronosticoDeCaja().catch(e => { console.error('pronóstico', e); return null }),
       ])
-      setDatos({ resumen, nominal: nominal ?? resumen, cuentas, movimientos, deudas })
+      setDatos({ resumen, nominal: nominal ?? resumen, cuentas, movimientos, deudas, pronostico })
     } catch (e) {
       console.error('finanzas', e)
       toast.error('No se pudieron cargar las finanzas')
