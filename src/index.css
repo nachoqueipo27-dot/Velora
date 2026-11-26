@@ -12,6 +12,54 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Tokens de color como variables (rediseño, desde 2.0.0) ───────────────
+   Mismos valores que src/lib/tokens.ts y docs/tokens.md. Van como canales RGB para que
+   Tailwind admita opacidad (bg-acento/30). Claro en :root; oscuro cálido en .dark.
+   Cada pantalla hecha con tokens (bg-fondo, text-texto…) funciona en los dos temas. */
+@layer base {
+  :root {
+    --fondo: 247 245 241;
+    --superficie: 255 255 255;
+    --superficie-suave: 242 239 234;
+    --borde: 227 224 217;
+    --borde-fuerte: 216 212 204;
+    --texto: 26 25 21;
+    --texto-2: 85 82 75;
+    --texto-3: 110 106 98;
+    --acento: 217 87 43;
+    --acento-hover: 194 74 34;
+    --acento-texto: 138 50 20;
+    --acento-suave: 251 234 227;
+    --ok: 47 125 79;
+    --ok-suave: 229 242 234;
+    --alerta: 154 91 11;
+    --alerta-suave: 248 237 216;
+    --error: 158 31 60;
+    --info: 36 69 122;
+  }
+  .dark {
+    --fondo: 23 22 19;
+    --superficie: 32 30 26;
+    --superficie-suave: 42 40 35;
+    --borde: 58 55 49;
+    --borde-fuerte: 71 67 60;
+    --texto: 243 240 234;
+    --texto-2: 189 184 174;
+    --texto-3: 142 137 127;
+    --acento: 217 87 43;
+    --acento-hover: 230 106 63;
+    --acento-texto: 242 168 140;
+    --acento-suave: 58 34 25;
+    /* Mismos tonos; los -suave, mezclados ~18% sobre el fondo (como acento-suave). */
+    --ok: 47 125 79;
+    --ok-suave: 27 41 30;
+    --alerta: 154 91 11;
+    --alerta-suave: 47 34 18;
+    --error: 158 31 60;
+    --info: 36 69 122;
+  }
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -37,11 +85,8 @@ html, body, #root {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2A2A2A;
+  background: rgb(var(--borde-fuerte));
   border-radius: 3px;
-}
-.light ::-webkit-scrollbar-thumb {
-  background: #E4E4E4;
 }
 
 /* ─── Accesibilidad global (UI/UX Pro Max) ─────────────────────── */
@@ -59,8 +104,7 @@ label[for] {
   outline: 2px solid;
   outline-offset: 2px;
 }
-.dark *:focus-visible  { outline-color: rgba(255, 255, 255, 0.5); }
-.light *:focus-visible { outline-color: rgba(0, 0, 0, 0.3); }
+*:focus-visible { outline-color: rgb(var(--texto) / 0.35); }
 /* Inputs/areas con su propio anillo: evitamos doble indicador */
 input:focus-visible,
 textarea:focus-visible,
@@ -74,20 +118,13 @@ select:focus-visible {
    fondo + texto coherentes con el tema actual, con !important para ganarle a
    cualquier clase puntual de cada <option> y evitar combinaciones illegibles. */
 select option {
-  background-color: #FFFFFF !important;
-  color: #0A0A0A !important;
-}
-.dark select option {
-  background-color: #141414 !important;
-  color: #FFFFFF !important;
+  background-color: rgb(var(--superficie)) !important;
+  color: rgb(var(--texto)) !important;
 }
 
 /* Selección de texto acorde al tema */
 ::selection {
-  background: rgba(255, 255, 255, 0.15);
-}
-.light ::selection {
-  background: rgba(0, 0, 0, 0.1);
+  background: rgb(var(--acento) / 0.2);
 }
 
 /* Transición suave al cambiar de tema (en el contenedor raíz) */
@@ -125,13 +162,9 @@ select option {
     animation: overlayIn 150ms ease forwards;
   }
   .animate-shimmer {
-    background: linear-gradient(90deg, #1C1C1C 25%, #262626 50%, #1C1C1C 75%);
+    background: linear-gradient(90deg, rgb(var(--superficie-suave)) 25%, rgb(var(--superficie)) 50%, rgb(var(--superficie-suave)) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.4s ease-in-out infinite;
-  }
-  .light .animate-shimmer {
-    background: linear-gradient(90deg, #F0F0F0 25%, #FAFAFA 50%, #F0F0F0 75%);
-    background-size: 200% 100%;
   }
   .animate-flash-green {
     animation: flashGreen 700ms ease-out;

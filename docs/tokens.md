@@ -1,7 +1,9 @@
 # Tokens del rediseño — consulta rápida
 
-Fuente de verdad: `src/lib/tokens.ts`. Tailwind replica los mismos valores en `tailwind.config.js`
-(si cambiás uno, cambiá los tres: tokens.ts, tailwind.config.js y este archivo).
+Los colores son **variables CSS** en `src/index.css` (claro en `:root`, oscuro en `.dark`) y Tailwind
+las usa (`bg-fondo` → `rgb(var(--fondo))`, admite opacidad: `bg-acento/30`). Así cada pantalla hecha
+con tokens funciona en los dos temas sin escribir nada doble. Valores de referencia en `src/lib/tokens.ts`
+(si cambiás uno, cambiá los tres: index.css, tokens.ts y este archivo).
 Referencia visual: `docs/diseno/*.dc.html`.
 
 ## Colores (modo claro, principal)
@@ -25,11 +27,23 @@ Referencia visual: `docs/diseno/*.dc.html`.
 | error | `#9E1F3C` | `text-error` | rechazado, faltante |
 | info | `#24457A` | `text-info` | datos informativos |
 
-## Modo oscuro (secundario)
+## Modo oscuro cálido (desde 2.0.0)
 
-Son los valores del diseño anterior: `bg-oscuro-fondo` `#0A0A0A`, `bg-oscuro-superficie` `#141414`,
-`bg-oscuro-elevado` `#1C1C1C`, `border-oscuro-borde` `#2A2A2A`, `text-oscuro-texto` `#FFFFFF`,
-`text-oscuro-texto-2` `#A0A0A0`, `text-oscuro-texto-3` `#606060`.
+Las mismas clases cambian solas con el tema (clase `dark` en `<html>`):
+
+| Token | Oscuro |
+|---|---|
+| fondo | `#171613` |
+| superficie | `#201E1A` |
+| superficie-suave | `#2A2823` |
+| borde / borde-fuerte | `#3A3731` / `#47433C` |
+| texto / texto-2 / texto-3 | `#F3F0EA` / `#BDB8AE` / `#8E897F` |
+| acento / acento-hover | `#D9572B` / `#E66A3F` |
+| acento-suave / acento-texto | `#3A2219` / `#F2A88C` |
+| ok-suave / alerta-suave | `#1B291E` / `#2F2212` |
+| ok, alerta, error, info | mismos tonos que en claro |
+
+`oscuro-*` (`bg-oscuro-fondo`, etc.) quedan con estos valores fijos para las pantallas viejas que los usan con `dark:`.
 
 ## Radios
 

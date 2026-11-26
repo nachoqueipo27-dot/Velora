@@ -1,6 +1,7 @@
 // Sistema visual de Velora (rediseño: modo claro + acento terracota + Geist).
-// Fuente única de valores. `tailwind.config.js` replica estos mismos valores:
-// si cambiás uno acá, cambialo también allá (y en docs/tokens.md).
+// Valores de referencia. En la app los colores viven como variables CSS en `src/index.css`
+// (claro en :root, oscuro en .dark) y Tailwind los toma de ahí: si cambiás uno acá, cambialo
+// también allá (y en docs/tokens.md). Este archivo sirve para lo que no pasa por CSS (PDF, SVG).
 
 export const tokens = {
   // Modo claro — principal.
@@ -28,15 +29,23 @@ export const tokens = {
     info:        '#24457A', // datos informativos
   },
 
-  // Modo oscuro — secundario. Son los valores del diseño anterior, sin cambios.
+  // Modo oscuro cálido (desde 2.0.0). Ok, alerta, error e info: mismos tonos que en claro.
   oscuro: {
-    fondo:      '#0A0A0A',
-    superficie: '#141414',
-    elevado:    '#1C1C1C',
-    borde:      '#2A2A2A',
-    texto:      '#FFFFFF',
-    texto2:     '#A0A0A0',
-    texto3:     '#606060',
+    fondo:           '#171613',
+    superficie:      '#201E1A',
+    superficieSuave: '#2A2823',
+    elevado:         '#2A2823', // = superficieSuave (nombre viejo)
+    borde:           '#3A3731',
+    bordeFuerte:     '#47433C',
+    texto:           '#F3F0EA',
+    texto2:          '#BDB8AE',
+    texto3:          '#8E897F',
+    acento:          '#D9572B',
+    acentoHover:     '#E66A3F',
+    acentoSuave:     '#3A2219',
+    acentoTexto:     '#F2A88C',
+    okSuave:         '#1B291E',
+    alertaSuave:     '#2F2212',
   },
 
   radios: {

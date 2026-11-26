@@ -1,5 +1,8 @@
 import plugin from 'tailwindcss/plugin'
 
+// Los colores salen de variables CSS (src/index.css): claro en :root, oscuro cálido en .dark.
+const v = (nombre) => `rgb(var(--${nombre}) / <alpha-value>)`
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
@@ -9,7 +12,7 @@ export default {
   ],
   theme: {
     extend: {
-      // Sistema visual del rediseño — mismos valores que src/lib/tokens.ts (mantener sincronizado).
+      // Sistema visual del rediseño — valores en src/index.css y src/lib/tokens.ts (mantener sincronizado).
       fontFamily: {
         sans: ['Geist', 'system-ui', 'sans-serif'],
         mono: ['"Geist Mono"', 'ui-monospace', 'monospace'],
@@ -21,44 +24,45 @@ export default {
         'titulo':   '16px',                                // títulos de sección destacados
       },
       colors: {
-        // MODO CLARO (principal)
-        'fondo':            '#F7F5F1',
-        'superficie':       '#FFFFFF',
-        'superficie-suave': '#F2EFEA',
-        'borde':            '#E3E0D9',
-        'borde-fuerte':     '#D8D4CC',
+        // Tokens (claro / oscuro según el tema, por variables CSS)
+        'fondo':            v('fondo'),
+        'superficie':       v('superficie'),
+        'superficie-suave': v('superficie-suave'),
+        'borde':            v('borde'),
+        'borde-fuerte':     v('borde-fuerte'),
         // text-texto, text-texto-2, text-texto-3
         'texto': {
-          DEFAULT: '#1A1915',
-          2:       '#55524B',
-          3:       '#6E6A62',
+          DEFAULT: v('texto'),
+          2:       v('texto-2'),
+          3:       v('texto-3'),
         },
         // bg-acento, hover:bg-acento-hover, text-acento-texto, bg-acento-suave
         'acento': {
-          DEFAULT: '#D9572B',
-          hover:   '#C24A22',
-          texto:   '#8A3214',
-          suave:   '#FBEAE3',
+          DEFAULT: v('acento'),
+          hover:   v('acento-hover'),
+          texto:   v('acento-texto'),
+          suave:   v('acento-suave'),
         },
-        'ok':     { DEFAULT: '#2F7D4F', suave: '#E5F2EA' },
-        'alerta': { DEFAULT: '#9A5B0B', suave: '#F8EDD8' },
-        'error':  '#9E1F3C',
-        'info':   '#24457A',
+        'ok':     { DEFAULT: v('ok'), suave: v('ok-suave') },
+        'alerta': { DEFAULT: v('alerta'), suave: v('alerta-suave') },
+        'error':  v('error'),
+        'info':   v('info'),
 
-        // MODO OSCURO (secundario) — valores del diseño anterior
+        // Valores fijos del modo oscuro cálido, para las pantallas que todavía usan dark:… a mano.
+        // Las pantallas con tokens no los necesitan (ya cambian solas con el tema).
         'oscuro': {
-          fondo:      '#0A0A0A',
-          superficie: '#141414',
-          elevado:    '#1C1C1C',
-          borde:      '#2A2A2A',
-          texto:      '#FFFFFF',
-          'texto-2':  '#A0A0A0',
-          'texto-3':  '#606060',
+          fondo:      '#171613',
+          superficie: '#201E1A',
+          elevado:    '#2A2823',
+          borde:      '#3A3731',
+          texto:      '#F3F0EA',
+          'texto-2':  '#BDB8AE',
+          'texto-3':  '#8E897F',
         },
 
         // ALIAS VIEJOS → tokens nuevos (en uso en pantallas; no borrar hasta migrarlas)
-        'aviso-fondo': '#FBEAE3', // = acento-suave
-        'aviso-texto': '#8A3214', // = acento-texto
+        'aviso-fondo': v('acento-suave'),
+        'aviso-texto': v('acento-texto'),
       },
       borderRadius: {
         // Tokens nuevos
