@@ -11,6 +11,7 @@ import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Dialogo, Pastilla, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
 import type { Empleado } from '../../types/empleados'
 import { rolDeFabrica } from '../../lib/roles'
+import { mostrarCodigosPin } from '../empleados/CodigoPin'
 import {
   ACCIONES, NIVELES_ACCION, UMBRAL_POR_DEFECTO, guardarNivelesAccionRol, guardarUmbralDescuento, leerUmbralDescuento, nivelesAccionRol,
   type AccionSensible, type NivelAccion,
@@ -107,7 +108,11 @@ export const UsuariosRoles = () => {
     try {
       const payload: NuevoEmpleado = { nombre: nombre.trim(), dni: dni.trim(), rolId, password, tipoHorario: editando?.tipoHorario ?? 'fijo', activo }
       if (editando) { await actualizarEmpleado(editando.id, payload); toast.success('Usuario actualizado') }
-      else { await crearEmpleado(payload); toast.success('Usuario creado') }
+      else {
+        const { codigoPin } = await crearEmpleado(payload)
+        toast.success('Usuario creado')
+        if (codigoPin) mostrarCodigosPin([{ nombre: payload.nombre, codigo: codigoPin }])
+      }
       setModalOpen(false)
     } catch (e) {
       toast.error(e instanceof ErrorValidacion ? e.message : 'No se pudo guardar el usuario'); console.error(e)
@@ -166,8 +171,8 @@ export const UsuariosRoles = () => {
                     <span className="block truncate text-[12px] text-texto-2">{e.rolNombre} · DNI <span className="font-mono">{e.dni || '—'}</span>{!e.activo && ' · inactivo'}</span>
                   </span>
                 </button>
-                {e.dni && <BotonIcono onClick={() => void restablecerPin(e.id).then(() => toast.success(`${e.nombre} va a crear un PIN nuevo en su próximo ingreso`)).catch(err => toast.error(err instanceof Error ? err.message : 'No se pudo restablecer'))}
-                  disabled={bloqueado} title="Restablecer PIN: en su próximo ingreso crea uno nuevo" aria-label={`Restablecer el PIN de ${e.nombre}`}><KeyRound size={14} /></BotonIcono>}
+                {e.dni && <BotonIcono onClick={() => void restablecerPin(e.id).then(codigo => mostrarCodigosPin([{ nombre: e.nombre, codigo }])).catch(err => toast.error(err instanceof Error ? err.message : 'No se pudo restablecer'))}
+                  disabled={bloqueado} title="Restablecer PIN: te da un código temporal para que cree uno nuevo" aria-label={`Restablecer el PIN de ${e.nombre}`}><KeyRound size={14} /></BotonIcono>}
                 <BotonIcono onClick={() => abrirEditar(e)} disabled={bloqueado} title={bloqueado ? 'Solo el dueño puede editar administradores' : 'Editar'} aria-label={`Editar ${e.nombre}`}><Pencil size={14} /></BotonIcono>
                 <BotonIcono onClick={() => setAEliminar(e)} disabled={esVos || bloqueado} className="hover:text-error"
                   title={esVos ? 'No podés eliminar tu propia sesión' : bloqueado ? 'Solo el dueño puede editar administradores' : 'Eliminar'} aria-label={`Eliminar ${e.nombre}`}><Trash2 size={14} /></BotonIcono>

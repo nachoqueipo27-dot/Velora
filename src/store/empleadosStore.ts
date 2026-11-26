@@ -4,7 +4,7 @@ import { getMasterDb, guardarUsuarioLocal, esDueno, revocarAcceso, cambiarDniDue
 import {
   ErrorValidacion, exigirDueno, exigirPuedeTocarEmpleado, exigirDniLibre, esFichaPropiaDelDueno, rolUsaContrasena,
 } from '../db/acceso'
-import { marcarDebeCrearPin, restablecerPin as restablecerPinDni } from '../db/pin'
+import { marcarDebeCrearPin, restablecerPin as restablecerPinDni, generarCodigoPin, dnisSinCodigoPin } from '../db/pin'
 import { useAuthGlobalStore } from './authGlobalStore'
 import { hashPassword } from '../lib/crypto'
 import { registrarActividad } from '../lib/registrarActividad'
@@ -53,13 +53,20 @@ interface EmpleadosStore {
   cargarRoles: () => Promise<void>
   cargarTurnos: () => Promise<void>
   crearTurno: (nombre: string, entrada: string, salida: string) => Promise<void>
-  crearEmpleado: (data: NuevoEmpleado) => Promise<void>
+  /** Devuelve el código temporal para crear el PIN (se muestra una sola vez), si corresponde. */
+  crearEmpleado: (data: NuevoEmpleado) => Promise<{ codigoPin: string | null }>
   actualizarEmpleado: (id: number, data: NuevoEmpleado) => Promise<void>
   eliminarEmpleado: (id: number) => Promise<void>
   /** Para reactivar hace falta una contraseña nueva. */
   toggleActivo: (id: number, claveNueva?: string) => Promise<void>
   /** Borra el PIN del empleado: en su próximo ingreso crea uno nuevo. Solo dueño o encargado. */
-  restablecerPin: (id: number) => Promise<void>
+  restablecerPin: (id: number) => Promise<string>
+  /** ¿Quien está usando Velora puede restablecer PIN? (dueño o encargado) */
+  puedoRestablecerPin: () => Promise<boolean>
+  /** Empleados activos que tienen que crear su PIN y no tienen un código vigente. */
+  empleadosSinCodigoPin: () => Promise<{ id: number; nombre: string }[]>
+  /** Genera el código temporal de cada uno (se muestran una sola vez). */
+  generarCodigosPin: (ids: number[]) => Promise<{ nombre: string; codigo: string }[]>
   seleccionarEmpleado: (e: Empleado | null) => void
   /** Reemplaza los permisos del rol. Solo el dueño. */
   guardarPermisosRol: (rolId: number, niveles: Record<string, NivelPermiso>) => Promise<void>
@@ -132,6 +139,30 @@ async function leerEmpleado(db: Awaited<ReturnType<typeof getDb>>, id: number): 
 }
 
 const tieneClave = (data: NuevoEmpleado) => data.password.trim() !== ''
+
+const HORAS_CODIGO_TXT = '24 horas'
+
+/** Solo el dueño o un encargado restablece un PIN (o genera su código). */
+async function actorPuedeRestablecer(): Promise<boolean> {
+  const actor = actorDni()
+  if (actor !== null && await esDueno(actor)) return true
+  const yo = useAuthGlobalStore.getState().usuario
+  if (!yo?.empleadoId) return false
+  const db = await getDb()
+  const rolActor = (await db.select<{ rol_id: number }[]>('SELECT rol_id FROM empleados WHERE id = ?', [yo.empleadoId]))[0]?.rol_id
+  return rolActor !== undefined && await rolUsaContrasena(rolActor)
+}
+
+/** Reglas para restablecer el PIN de un empleado; la cuenta del dueño, solo él (06 y 07). */
+async function exigirPuedeRestablecer(id: number): Promise<{ dni: string; rol_id: number }> {
+  exigirEditar('empleados')
+  const db = await getDb()
+  const fila = await leerEmpleado(db, id)
+  if (!fila.dni) throw new ErrorValidacion('Ese empleado no tiene DNI: no entra a Velora.')
+  if (!(await actorPuedeRestablecer())) throw new ErrorValidacion('Solo el dueño o un encargado puede restablecer un PIN.')
+  await exigirPuedeTocarEmpleado(actorDni(), { dni: fila.dni, rolId: fila.rol_id }, { dni: fila.dni, rolId: fila.rol_id, cambiaClave: true, activo: true })
+  return { dni: fila.dni, rol_id: fila.rol_id }
+}
 
 /** Contraseña que nadie conoce, para las cuentas que entran solo con PIN. */
 const claveAlAzar = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('')
@@ -252,9 +283,10 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
     await guardarHorarios(db, empleadoId, data)
     // Registrar también en master.db para login global por DNI.
     await syncUsuarioMaster(data, get().roles)
-    if (dni) await marcarDebeCrearPin(dni)
+    const codigoPin = dni ? await marcarDebeCrearPin(dni) : null
     await registrarActividad({ modulo: 'Empleados', accion: 'Creó un empleado', detalle: data.nombre, entidadTipo: 'empleado', entidadId: empleadoId })
     await get().cargarEmpleados()
+    return { codigoPin }
   },
 
   actualizarEmpleado: async (id, data) => {
@@ -356,22 +388,35 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
   seleccionarEmpleado: (e) => set({ empleadoSeleccionado: e }),
 
   restablecerPin: async (id) => {
-    exigirEditar('empleados')
-    const db = await getDb()
-    const fila = await leerEmpleado(db, id)
-    if (!fila.dni) throw new ErrorValidacion('Ese empleado no tiene DNI: no entra a Velora.')
-    // Solo el dueño o un encargado; la cuenta del dueño, solo él (reglas de 06 y 07).
-    const actor = actorDni()
-    const esActorDueno = actor !== null && await esDueno(actor)
-    if (!esActorDueno) {
-      const yo = useAuthGlobalStore.getState().usuario
-      const rolActor = yo?.empleadoId ? (await db.select<{ rol_id: number }[]>('SELECT rol_id FROM empleados WHERE id = ?', [yo.empleadoId]))[0]?.rol_id : undefined
-      if (rolActor === undefined || !(await rolUsaContrasena(rolActor))) throw new ErrorValidacion('Solo el dueño o un encargado puede restablecer un PIN.')
-    }
-    await exigirPuedeTocarEmpleado(actor, { dni: fila.dni, rolId: fila.rol_id }, { dni: fila.dni, rolId: fila.rol_id, cambiaClave: true, activo: true })
-    await restablecerPinDni(fila.dni)
+    const fila = await exigirPuedeRestablecer(id)
+    const codigo = await restablecerPinDni(fila.dni)
     const emp = get().empleados.find(e => e.id === id)
-    await registrarActividad({ modulo: 'Empleados', accion: 'Restableció un PIN', detalle: emp?.nombre ?? fila.dni, entidadTipo: 'empleado', entidadId: id })
+    await registrarActividad({ modulo: 'Empleados', accion: 'Restableció un PIN', detalle: `${emp?.nombre ?? fila.dni} · código temporal por ${HORAS_CODIGO_TXT}`, entidadTipo: 'empleado', entidadId: id })
+    return codigo
+  },
+
+  puedoRestablecerPin: async () => {
+    try { return await actorPuedeRestablecer() } catch { return false }
+  },
+
+  empleadosSinCodigoPin: async () => {
+    const dnis = new Set(await dnisSinCodigoPin())
+    if (dnis.size === 0) return []
+    const db = await getDb()
+    const filas = await db.select<{ id: number; nombre: string; dni: string }[]>('SELECT id, nombre, dni FROM empleados WHERE activo = 1 AND dni IS NOT NULL ORDER BY nombre')
+    return filas.filter(f => dnis.has(f.dni)).map(f => ({ id: f.id, nombre: f.nombre }))
+  },
+
+  generarCodigosPin: async (ids) => {
+    const res: { nombre: string; codigo: string }[] = []
+    for (const id of ids) {
+      const fila = await exigirPuedeRestablecer(id)
+      const codigo = await generarCodigoPin(fila.dni)
+      const nombre = get().empleados.find(e => e.id === id)?.nombre ?? fila.dni
+      await registrarActividad({ modulo: 'Empleados', accion: 'Generó un código para crear el PIN', detalle: nombre, entidadTipo: 'empleado', entidadId: id })
+      res.push({ nombre, codigo })
+    }
+    return res
   },
 
   guardarPermisosRol: async (rolId, niveles) => {

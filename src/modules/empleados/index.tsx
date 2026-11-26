@@ -13,6 +13,7 @@ import { HorariosTurnos } from './HorariosTurnos'
 import { ModalEmpleado } from './ModalEmpleado'
 import { ModalAusencia } from './ModalAusencia'
 import { FichajesDeHoy } from './Fichajes'
+import { AvisoSinPin } from './CodigoPin'
 
 type Seccion = 'equipo' | 'horarios' | 'horas' | 'ausencias'
 
@@ -57,6 +58,7 @@ const Empleados = () => {
               <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />Nuevo empleado</Boton>
             </div>
           </header>
+          <AvisoSinPin />
           <Segmentado etiqueta="Secciones de Empleados" valor={seccion} onCambiar={setSeccion} opciones={PESTANAS} />
           {seccion === 'equipo' && <ListadoEmpleados onVer={ver} resumen={resumen} />}
           {seccion === 'equipo' && <FichajesDeHoy recargar={recargar} />}

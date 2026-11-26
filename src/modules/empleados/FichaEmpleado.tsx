@@ -12,6 +12,7 @@ import { formatMinutos } from '../../lib/time'
 import { RESUMEN_VACIO, type ResumenEmpleado } from '../../lib/empleados/resumen'
 import { Boton, Pastilla, panel } from '../../components/ui/kit'
 import { ModalEmpleado } from './ModalEmpleado'
+import { mostrarCodigosPin } from './CodigoPin'
 
 const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0]
 
@@ -63,8 +64,8 @@ export const FichaEmpleado = ({ onVolver, resumen }: { onVolver: () => void; res
         </div>
         <div className="flex flex-wrap gap-2">
           {e.dni && puedeEditar && (
-            <Boton onClick={() => void restablecerPin(e.id).then(() => toast.success(`${e.nombre} va a crear un PIN nuevo en su próximo ingreso`)).catch(err => toast.error(err instanceof Error ? err.message : 'No se pudo restablecer'))}
-              title="Borra su PIN: en su próximo ingreso crea uno nuevo"><KeyRound size={14} />Restablecer PIN</Boton>
+            <Boton onClick={() => void restablecerPin(e.id).then(codigo => mostrarCodigosPin([{ nombre: e.nombre, codigo }])).catch(err => toast.error(err instanceof Error ? err.message : 'No se pudo restablecer'))}
+              title="Borra su PIN y te da un código temporal para que cree uno nuevo"><KeyRound size={14} />Restablecer PIN</Boton>
           )}
           <Boton onClick={() => setEditar(true)} {...(bloqueado ? { disabled: true, title: 'Solo el dueño puede editar administradores' } : {})} {...ed}><Pencil size={14} />Editar</Boton>
         </div>

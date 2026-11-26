@@ -10,33 +10,46 @@ import { ErrorValidacion } from './acceso'
 //  - pin_hash NULL + pin_debe_crear 0: usuario de antes de 2.7.0. Si su contraseña eran 4 a 6
 //    números (el PIN del POS), al ingresarla en el teclado de PIN se guarda también como PIN.
 //  - pin_debe_crear 1: le restablecieron el PIN (o es nuevo sin contraseña): crea uno al entrar.
+//    Desde 2.8.0, para crearlo pone primero el código temporal de 6 números que se le mostró una
+//    sola vez a quien restableció (codigo_pin_*: hash bcrypt, vence a las 24 horas, 5 intentos).
+//    Así nadie que solo sepa su DNI puede elegirle el PIN.
 //  - 5 PIN mal seguidos bloquean ese DNI 5 minutos (intentos_pin / bloqueado_hasta).
 
 export const MAX_INTENTOS = 5
 export const MINUTOS_BLOQUEO = 5
+export const HORAS_CODIGO = 24
+export const MAX_INTENTOS_CODIGO = 5
 
 export interface EstadoPin {
   existe: boolean
   tienePin: boolean
   debeCrear: boolean
+  /** Tiene un código temporal vigente para crear el PIN. */
+  tieneCodigo: boolean
   /** ISO hasta cuándo está bloqueado por PIN mal, o null. */
   bloqueadoHasta: string | null
 }
 
-interface FilaPin { id: number; dni: string; nombre: string; password: string; pin_hash: string | null; pin_debe_crear: number | null; intentos_pin: number | null; bloqueado_hasta: string | null }
+interface FilaPin {
+  id: number; dni: string; nombre: string; password: string; pin_hash: string | null; pin_debe_crear: number | null; intentos_pin: number | null; bloqueado_hasta: string | null
+  codigo_pin_hash: string | null; codigo_pin_vence: string | null; codigo_pin_intentos: number | null
+}
 
 async function fila(dni: string): Promise<FilaPin | null> {
   const db = await getMasterDb()
-  const f = await db.select<FilaPin[]>('SELECT id, dni, nombre, password, pin_hash, pin_debe_crear, intentos_pin, bloqueado_hasta FROM usuarios_master WHERE dni = ?', [dni])
+  const f = await db.select<FilaPin[]>(
+    `SELECT id, dni, nombre, password, pin_hash, pin_debe_crear, intentos_pin, bloqueado_hasta, codigo_pin_hash, codigo_pin_vence, codigo_pin_intentos
+     FROM usuarios_master WHERE dni = ?`, [dni])
   return f[0] ?? null
 }
 
+const codigoVigente = (f: FilaPin) => !!f.codigo_pin_hash && !!f.codigo_pin_vence && new Date(f.codigo_pin_vence).getTime() > Date.now()
 const bloqueoVigente = (f: FilaPin) => (f.bloqueado_hasta && new Date(f.bloqueado_hasta).getTime() > Date.now() ? f.bloqueado_hasta : null)
 
 export async function estadoPin(dni: string): Promise<EstadoPin> {
   const f = await fila(dni)
-  if (!f) return { existe: false, tienePin: false, debeCrear: false, bloqueadoHasta: null }
-  return { existe: true, tienePin: !!f.pin_hash, debeCrear: f.pin_debe_crear === 1, bloqueadoHasta: bloqueoVigente(f) }
+  if (!f) return { existe: false, tienePin: false, debeCrear: false, tieneCodigo: false, bloqueadoHasta: null }
+  return { existe: true, tienePin: !!f.pin_hash, debeCrear: f.pin_debe_crear === 1, tieneCodigo: codigoVigente(f), bloqueadoHasta: bloqueoVigente(f) }
 }
 
 export type ResultadoPin =
@@ -100,7 +113,9 @@ export async function guardarPin(dni: string, pin: string): Promise<void> {
   // Dos personas con el mismo PIN: la autorización no sabría quién es.
   if (await pinDeOtro(dni, pin)) throw new ErrorValidacion('Elegí otro PIN.')
   const db = await getMasterDb()
-  await db.execute('UPDATE usuarios_master SET pin_hash = ?, pin_debe_crear = 0, intentos_pin = 0, bloqueado_hasta = NULL WHERE dni = ?', [await hashPassword(pin), dni])
+  await db.execute(
+    `UPDATE usuarios_master SET pin_hash = ?, pin_debe_crear = 0, intentos_pin = 0, bloqueado_hasta = NULL,
+       codigo_pin_hash = NULL, codigo_pin_vence = NULL, codigo_pin_intentos = 0 WHERE dni = ?`, [await hashPassword(pin), dni])
 }
 
 /** ¿Otra persona ya tiene ese PIN? (se compara contra los hashes, uno por uno) */
@@ -111,16 +126,69 @@ async function pinDeOtro(dni: string, pin: string): Promise<boolean> {
   return false
 }
 
-/** "Restablecer PIN": lo borra y obliga a crear uno nuevo en el próximo ingreso. */
-export async function restablecerPin(dni: string): Promise<void> {
-  const db = await getMasterDb()
-  await db.execute('UPDATE usuarios_master SET pin_hash = NULL, pin_debe_crear = 1, intentos_pin = 0, bloqueado_hasta = NULL WHERE dni = ?', [dni])
+/** 6 números al azar (32 bits % 10^6: el sesgo es despreciable). */
+function codigoAlAzar(): string {
+  return String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0')
 }
 
-/** Usuario nuevo sin contraseña (cajero, técnico): crea su PIN al primer ingreso. */
-export async function marcarDebeCrearPin(dni: string): Promise<void> {
+/** Guarda el hash de un código nuevo (anula el anterior) y lo devuelve para mostrarlo una vez. */
+async function emitirCodigo(dni: string): Promise<string> {
+  const codigo = codigoAlAzar()
+  const vence = new Date(Date.now() + HORAS_CODIGO * 3600000).toISOString()
   const db = await getMasterDb()
-  await db.execute('UPDATE usuarios_master SET pin_debe_crear = 1 WHERE dni = ? AND pin_hash IS NULL', [dni])
+  await db.execute('UPDATE usuarios_master SET codigo_pin_hash = ?, codigo_pin_vence = ?, codigo_pin_intentos = 0 WHERE dni = ?',
+    [await hashPassword(codigo), vence, dni])
+  return codigo
+}
+
+/** "Restablecer PIN": lo borra, obliga a crear uno nuevo y devuelve el código temporal. */
+export async function restablecerPin(dni: string): Promise<string> {
+  const db = await getMasterDb()
+  await db.execute('UPDATE usuarios_master SET pin_hash = NULL, pin_debe_crear = 1, intentos_pin = 0, bloqueado_hasta = NULL WHERE dni = ?', [dni])
+  return emitirCodigo(dni)
+}
+
+/** Usuario nuevo sin PIN: crea el suyo al primer ingreso, con el código que se devuelve. */
+export async function marcarDebeCrearPin(dni: string): Promise<string | null> {
+  const f = await fila(dni)
+  if (!f || f.pin_hash) return null
+  const db = await getMasterDb()
+  await db.execute('UPDATE usuarios_master SET pin_debe_crear = 1 WHERE dni = ?', [dni])
+  return emitirCodigo(dni)
+}
+
+/** Código nuevo para quien todavía tiene que crear su PIN (sin tocar nada más). */
+export async function generarCodigoPin(dni: string): Promise<string> {
+  const f = await fila(dni)
+  if (!f || f.pin_hash || f.pin_debe_crear !== 1) throw new ErrorValidacion('Esa persona ya tiene PIN.')
+  return emitirCodigo(dni)
+}
+
+/** DNI de quienes tienen que crear su PIN y no tienen un código vigente. */
+export async function dnisSinCodigoPin(): Promise<string[]> {
+  const db = await getMasterDb()
+  const filas = await db.select<{ dni: string; codigo_pin_hash: string | null; codigo_pin_vence: string | null }[]>(
+    'SELECT dni, codigo_pin_hash, codigo_pin_vence FROM usuarios_master WHERE dni IS NOT NULL AND pin_hash IS NULL AND pin_debe_crear = 1')
+  return filas.filter(f => !(f.codigo_pin_hash && f.codigo_pin_vence && new Date(f.codigo_pin_vence).getTime() > Date.now())).map(f => f.dni)
+}
+
+export type ResultadoCodigo =
+  | { ok: true }
+  | { ok: false; motivo: 'sin_codigo' | 'vencido' | 'agotado' }
+  | { ok: false; motivo: 'incorrecto'; restantes: number }
+
+/** Verifica el código temporal. Vencido o 5 veces mal: deja de valer (hay que restablecer de nuevo). */
+export async function verificarCodigoPin(dni: string, codigo: string): Promise<ResultadoCodigo> {
+  const f = await fila(dni)
+  if (!f || !f.codigo_pin_hash || !f.codigo_pin_vence) return { ok: false, motivo: 'sin_codigo' }
+  const db = await getMasterDb()
+  const anular = () => db.execute('UPDATE usuarios_master SET codigo_pin_hash = NULL, codigo_pin_vence = NULL, codigo_pin_intentos = 0 WHERE id = ?', [f.id])
+  if (new Date(f.codigo_pin_vence).getTime() <= Date.now()) { await anular(); return { ok: false, motivo: 'vencido' } }
+  if (/^\d{6}$/.test(codigo) && await verifyPassword(codigo, f.codigo_pin_hash)) return { ok: true }
+  const intentos = (f.codigo_pin_intentos ?? 0) + 1
+  if (intentos >= MAX_INTENTOS_CODIGO) { await anular(); return { ok: false, motivo: 'agotado' } }
+  await db.execute('UPDATE usuarios_master SET codigo_pin_intentos = ? WHERE id = ?', [intentos, f.id])
+  return { ok: false, motivo: 'incorrecto', restantes: MAX_INTENTOS_CODIGO - intentos }
 }
 
 // ── Contraseña del día (dueño y encargados) ──────────────────────────────────

@@ -5,7 +5,7 @@ import { usePosStore } from '../../store/posStore'
 import { loginLocal, obtenerUsuarioMaster } from '../../db/master'
 import { listarUsuariosIngreso, pideContrasena, type UsuarioIngreso } from '../../db/acceso'
 import {
-  estadoPin, verificarPin, guardarPin, claveVerificadaHoy, registrarClaveHoy, MINUTOS_BLOQUEO,
+  estadoPin, verificarPin, guardarPin, claveVerificadaHoy, registrarClaveHoy, verificarCodigoPin, MINUTOS_BLOQUEO, MAX_INTENTOS_CODIGO,
 } from '../../db/pin'
 import { dniConPuntos, problemaDelPin, PIN_MAX } from '../../lib/pin'
 import { registrarActividad } from '../../lib/registrarActividad'
@@ -22,9 +22,14 @@ import { OlvideContrasena } from './OlvideContrasena'
 //
 // Pasos después de elegir a la persona: pin → (crear → confirmar) → (clave) → entrar.
 // "crear" aparece si le restablecieron el PIN, si es nuevo o si su PIN migrado era el de otro.
+// Restablecido o nuevo (2.8.0): antes de crear el PIN va el código temporal de 6 números que se le
+// mostró a quien lo restableció. Sin código vigente, el dueño o un encargado entra con su
+// contraseña; un cajero o técnico no puede (tienen que restablecerlo de nuevo).
 
-type Paso = 'quien' | 'pin' | 'clave' | 'crear' | 'confirmar'
-type Pendiente = 'clave' | 'crear'
+type Paso = 'quien' | 'pin' | 'clave' | 'crear' | 'confirmar' | 'codigo'
+type Pendiente = 'clave' | 'crear' | 'codigo'
+
+const SIN_CODIGO = 'Tu PIN se restableció y no tenés un código vigente. Pedile al dueño o a un encargado que lo restablezca de nuevo: te va a dar un código de 6 números.'
 
 interface Persona { dni: string; nombre: string; rol: string }
 
@@ -93,9 +98,11 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
       setPide(usaClave)
       setBloqueadoHasta(estado.bloqueadoHasta)
       if (estado.debeCrear) {
-        // PIN restablecido o cuenta nueva: crea uno. El dueño y los encargados primero prueban quiénes son.
-        setAviso('Creá tu PIN secreto para entrar.')
-        seguir(usaClave ? ['clave', 'crear'] : ['crear'])
+        // PIN restablecido o cuenta nueva: primero prueba quién es (código temporal o contraseña).
+        const pasos = await pasosParaCrear(p.dni, estado.tieneCodigo, usaClave)
+        if (!pasos) { volver(); setError(SIN_CODIGO); return }
+        setAviso(estado.tieneCodigo ? 'Para crear tu PIN, primero el código temporal que te dieron.' : 'Creá tu PIN secreto para entrar.')
+        seguir(pasos)
         return
       }
       setSinPinPropio(!estado.tienePin)
@@ -114,6 +121,12 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
     const u = await obtenerUsuarioMaster(dni).catch(() => null)
     if (!u) { volver(); setError('No hay un usuario con ese DNI en esta PC.'); return }
     void elegir({ dni, nombre: u.nombre, rol: '' })
+  }
+
+  /** Cómo prueba quién es antes de crear el PIN; null si no puede (sin código y sin contraseña). */
+  const pasosParaCrear = async (dni: string, tieneCodigo: boolean, usaClave: boolean): Promise<Pendiente[] | null> => {
+    if (tieneCodigo) return usaClave && !(await claveVerificadaHoy(dni)) ? ['codigo', 'crear', 'clave'] : ['codigo', 'crear']
+    return usaClave ? ['clave', 'crear'] : null
   }
 
   // Avanza al próximo paso pendiente; sin pendientes, entra.
@@ -148,6 +161,27 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
 
   const enviarPin = async () => {
     if (!sel || procesando || bloqueadoHasta) return
+    if (paso === 'codigo') {
+      if (pin.length !== 6) { setError('El código tiene 6 números.'); return }
+      setProcesando(true)
+      try {
+        const r = await verificarCodigoPin(sel.dni, pin)
+        setPin('')
+        if (r.ok) { setAviso('Listo. Ahora elegí tu PIN secreto.'); seguir(cola); return }
+        if (r.motivo === 'incorrecto') { setError(`Código incorrecto. Te ${r.restantes === 1 ? 'queda 1 intento' : `quedan ${r.restantes} intentos`}.`); return }
+        const msj = r.motivo === 'vencido' ? 'Ese código venció (vale 24 horas).'
+          : r.motivo === 'agotado' ? `Código incorrecto ${MAX_INTENTOS_CODIGO} veces: ya no vale.` : 'No tenés un código vigente.'
+        await registrarActividad({
+          modulo: 'Seguridad', accion: r.motivo === 'agotado' ? 'Anuló un código de PIN por intentos fallidos' : 'Código de PIN vencido',
+          detalle: `${sel.nombre} (DNI ${dniConPuntos(sel.dni)}). Hay que restablecer el PIN de nuevo.`,
+        })
+        volver(); setError(`${msj} Pedile al dueño o a un encargado que restablezca tu PIN de nuevo.`)
+      } catch (e) {
+        console.error('código temporal', e)
+        setError('No se pudo verificar el código. Probá de nuevo.')
+      } finally { setProcesando(false) }
+      return
+    }
     if (paso === 'crear') {
       const problema = problemaDelPin(pin)
       if (problema) { setError(problema); setPin(''); return }
@@ -180,7 +214,12 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
       }
       setPin('')
       if (r.motivo === 'bloqueado') { setBloqueadoHasta(r.hasta); setError(null); return }
-      if (r.motivo === 'sin_pin') { setAviso('Creá tu PIN secreto para entrar.'); seguir(pide ? ['clave', 'crear'] : ['crear']); return }
+      if (r.motivo === 'sin_pin') {
+        const e = await estadoPin(sel.dni)
+        const pasos = await pasosParaCrear(sel.dni, e.tieneCodigo, pide)
+        if (!pasos) { volver(); setError(SIN_CODIGO); return }
+        setAviso('Para crear tu PIN, primero probá quién sos.'); seguir(pasos); return
+      }
       if (r.recienBloqueado) {
         setBloqueadoHasta(r.recienBloqueado); setError(null)
         await registrarActividad({
@@ -221,7 +260,7 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
   }, [enviarPin])
 
   // Teclado del equipo: números, borrar, Enter y Esc (si no se está escribiendo en un campo).
-  const conTeclado = paso === 'pin' || paso === 'crear' || paso === 'confirmar'
+  const conTeclado = paso === 'pin' || paso === 'crear' || paso === 'confirmar' || paso === 'codigo'
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (ventaDe !== null || recuperar) return
@@ -245,9 +284,10 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
   }
 
   const fecha = new Date(ahora)
-  const puntos = Math.max(4, pin.length)
-  const titulo = paso === 'crear' ? 'Creá tu PIN secreto' : paso === 'confirmar' ? 'Repetí tu PIN nuevo' : sel ? `Hola, ${primerNombre(sel.nombre)}` : 'Hola'
-  const subtitulo = paso === 'crear' ? 'De 4 a 6 números, sin repetidos ni seguidos (como 1111 o 1234).'
+  const puntos = paso === 'codigo' ? 6 : Math.max(4, pin.length)
+  const titulo = paso === 'codigo' ? 'Ingresá tu código temporal' : paso === 'crear' ? 'Creá tu PIN secreto' : paso === 'confirmar' ? 'Repetí tu PIN nuevo' : sel ? `Hola, ${primerNombre(sel.nombre)}` : 'Hola'
+  const subtitulo = paso === 'codigo' ? 'Los 6 números que te dio el dueño o el encargado. Vale 24 horas.'
+    : paso === 'crear' ? 'De 4 a 6 números, sin repetidos ni seguidos (como 1111 o 1234).'
     : paso === 'confirmar' ? 'Ingresalo otra vez para confirmarlo.'
     : paso === 'clave' ? (cola.includes('crear') ? 'Primero ingresá tu contraseña.' : 'Ingresá tu contraseña: se pide la primera vez del día en esta PC.')
     : 'Ingresá tu PIN secreto'

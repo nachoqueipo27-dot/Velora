@@ -51,6 +51,10 @@ async function initMasterSchema() {
     `ALTER TABLE usuarios_master ADD COLUMN pin_debe_crear INTEGER DEFAULT 0`,
     `ALTER TABLE usuarios_master ADD COLUMN intentos_pin INTEGER DEFAULT 0`,
     `ALTER TABLE usuarios_master ADD COLUMN bloqueado_hasta TEXT`,
+    // Código temporal para crear el PIN después de restablecerlo (2.8.0): hash, vencimiento, intentos.
+    `ALTER TABLE usuarios_master ADD COLUMN codigo_pin_hash TEXT`,
+    `ALTER TABLE usuarios_master ADD COLUMN codigo_pin_vence TEXT`,
+    `ALTER TABLE usuarios_master ADD COLUMN codigo_pin_intentos INTEGER DEFAULT 0`,
   ]) {
     try { await db.execute(sql) } catch { /* la columna ya existe */ }
   }

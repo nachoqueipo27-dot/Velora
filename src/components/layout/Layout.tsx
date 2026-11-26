@@ -20,6 +20,7 @@ import { usePermisosStore } from '../../lib/permisos'
 import { ToastContainer } from '../ui/ToastContainer'
 import { DialogoAutorizacion } from '../autorizacion/DialogoAutorizacion'
 import { DobleLlave } from '../autorizacion/DobleLlave'
+import { DialogoCodigosPin } from '../../modules/empleados/CodigoPin'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { VeloraLogo } from '../ui/VeloraLogo'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
@@ -129,6 +130,8 @@ export const Layout = () => {
       <ModalGasto open={gastoAbierto} onClose={cerrarGasto} />
       {/* PIN del superior para una acción sensible (lib/autorizacion.ts). */}
       <DialogoAutorizacion />
+      {/* Código temporal para crear el PIN: se muestra una sola vez. */}
+      <DialogoCodigosPin />
       <ToastContainer />
     </div>
   )

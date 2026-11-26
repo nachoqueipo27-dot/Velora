@@ -7,6 +7,7 @@ import { toast } from '../../store/toastStore'
 import { DIAS_SEMANA, type Empleado, type HorarioFijo } from '../../types/empleados'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, Segmentado, campo, etiqueta } from '../../components/ui/kit'
+import { mostrarCodigosPin } from './CodigoPin'
 import { rolDeFabrica } from '../../lib/roles'
 
 interface ModalEmpleadoProps {
@@ -82,7 +83,10 @@ export const ModalEmpleado = ({ open, onClose, empleado }: ModalEmpleadoProps) =
         turnoId: tipoHorario === 'turno' ? (turnoId === '' ? null : Number(turnoId)) : undefined,
       }
       if (esEdicion && empleado) await actualizarEmpleado(empleado.id, payload)
-      else await crearEmpleado(payload)
+      else {
+        const { codigoPin } = await crearEmpleado(payload)
+        if (codigoPin) mostrarCodigosPin([{ nombre: payload.nombre, codigo: codigoPin }])
+      }
       toast.success(esEdicion ? 'Empleado guardado' : `Empleado «${payload.nombre}» creado`)
       onClose()
     } catch (e) {
