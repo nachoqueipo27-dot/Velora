@@ -1,179 +1,153 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, History, Plus, RotateCcw } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
-import { Select } from '../../components/ui/Select'
-import { Textarea } from '../../components/ui/Textarea'
-import { Modal } from '../../components/ui/Modal'
 import { useListaPreciosStore } from '../../store/listaPreciosStore'
+import { toast } from '../../store/toastStore'
 import type { SnapshotLista } from '../../types/listaPrecios'
-import { Plus, Eye, RotateCcw, FileSpreadsheet, History, ChevronDown } from 'lucide-react'
-import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { Boton, Dialogo, Segmentado, cabeceraTabla, campo, etiqueta, panel } from '../../components/ui/kit'
 
-// Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
-type Tab = 'snapshots' | 'cambios'
+const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+type Tab = 'listas' | 'cambios'
 
+/** Listas guardadas (con restaurar) e historial de cambios de precio. */
 export const HistorialListas = () => {
   const { snapshots, historial, cargarSnapshots, cargarHistorial, guardarSnapshot, restaurarSnapshot } = useListaPreciosStore()
   const ed = useEdicion('lista-precios')
-  const [tab, setTab] = useState<Tab>('snapshots')
+  const [tab, setTab] = useState<Tab>('listas')
   const [expandido, setExpandido] = useState<number | null>(null)
   const [modalGuardar, setModalGuardar] = useState(false)
   const [restaurar, setRestaurar] = useState<SnapshotLista | null>(null)
   const [nombre, setNombre] = useState('')
   const [descripcion, setDescripcion] = useState('')
-  const [filtroProd, setFiltroProd] = useState('Todos')
+  const [filtroProd, setFiltroProd] = useState('')
 
-  useEffect(() => { cargarSnapshots(); cargarHistorial() }, [cargarSnapshots, cargarHistorial])
+  useEffect(() => { void cargarSnapshots(); void cargarHistorial() }, [cargarSnapshots, cargarHistorial])
 
-  const productosHist = useMemo(() => Array.from(new Set(historial.map(h => h.productoNombre))), [historial])
-  const historialFiltrado = useMemo(() =>
-    historial.filter(h => filtroProd === 'Todos' || h.productoNombre === filtroProd),
-    [historial, filtroProd])
+  const productosHist = useMemo(() => Array.from(new Set(historial.map(h => h.productoNombre))).sort(), [historial])
+  const historialFiltrado = useMemo(() => historial.filter(h => !filtroProd || h.productoNombre === filtroProd), [historial, filtroProd])
 
-  const handleGuardar = async () => {
+  const guardar = async () => {
     if (nombre.trim() === '') return
-    await guardarSnapshot(nombre.trim(), descripcion.trim())
-    setModalGuardar(false); setNombre(''); setDescripcion('')
+    try { await guardarSnapshot(nombre.trim(), descripcion.trim()); toast.success('Lista guardada'); setModalGuardar(false); setNombre(''); setDescripcion('') }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar') }
+  }
+  const confirmarRestaurar = async () => {
+    if (!restaurar) return
+    try { await restaurarSnapshot(restaurar.id); toast.success(`Precios restaurados a «${restaurar.nombre}»`) }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo restaurar') }
+    setRestaurar(null)
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex gap-1 p-0.5 rounded-input border border-[#2A2A2A] light:border-[#E4E4E4]">
-          {([['snapshots', 'Snapshots guardados'], ['cambios', 'Historial de cambios']] as [Tab, string][]).map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)}
-              className={cn('px-3 py-1.5 text-[13px] rounded-[6px] transition-all duration-150',
-                tab === id ? 'bg-white text-black light:bg-black light:text-white' : 'text-[#A0A0A0] hover:text-white light:text-[#404040] light:hover:text-black')}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {tab === 'snapshots'
-          ? <Button size="sm" onClick={() => setModalGuardar(true)} {...ed}><Plus size={14} className="mr-1.5" /> Guardar snapshot actual</Button>
-          : <Button size="sm" variant="secondary" onClick={() => console.log('Exportar historial:', historialFiltrado)}><FileSpreadsheet size={14} className="mr-1.5" /> Excel</Button>}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmentado etiqueta="Historial" valor={tab} onCambiar={setTab} opciones={[{ id: 'listas', label: 'Listas guardadas' }, { id: 'cambios', label: 'Historial de cambios' }]} />
+        {tab === 'listas'
+          ? <Boton onClick={() => setModalGuardar(true)} {...ed}><Plus size={14} />Guardar la lista actual</Boton>
+          : <select value={filtroProd} onChange={e => setFiltroProd(e.target.value)} aria-label="Producto"
+              className="h-[38px] rounded-control border border-borde-fuerte bg-superficie px-2.5 text-[13px] text-texto outline-none focus:border-texto">
+              <option value="">Todos los productos</option>
+              {productosHist.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>}
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {tab === 'snapshots' ? (
-          snapshots.length === 0 ? <Empty texto="No hay snapshots guardados" /> : (
-            <div className="flex flex-col gap-2">
-              {snapshots.map(s => (
-                <div key={s.id} className={cn('rounded-card border', 'border-[#2A2A2A] bg-[#141414]', 'light:border-[#E4E4E4] light:bg-white')}>
-                  <div className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex-1">
-                      <div className="text-sm font-medium text-white light:text-black">{s.nombre}</div>
-                      <div className="text-[11px] text-[#606060]">{s.descripcion || 'Sin descripción'}</div>
-                    </div>
-                    <div className="text-[11px] text-[#606060] text-right">
-                      <div>{format(new Date(s.vigenciaDesde), 'dd/MM/yyyy HH:mm')}</div>
-                      <div>{s.snapshot.length} productos · {s.creadoPor}</div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button title="Ver" onClick={() => setExpandido(expandido === s.id ? null : s.id)}
-                        className="p-1.5 rounded-input text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5">
-                        {expandido === s.id ? <ChevronDown size={14} /> : <Eye size={14} />}
-                      </button>
-                      <button title="Restaurar" onClick={() => setRestaurar(s)} {...ed}
-                        className="disabled:opacity-40 disabled:cursor-not-allowed p-1.5 rounded-input text-[#606060] hover:text-[#4A7FA5] hover:bg-[#4A7FA5]/10">
-                        <RotateCcw size={14} />
-                      </button>
-                    </div>
-                  </div>
-                  {expandido === s.id && (
-                    <div className="px-4 pb-3 max-h-[260px] overflow-y-auto border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-                      <table className="w-full text-sm border-collapse mt-2">
-                        <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-                          <th className="text-left font-medium px-2 py-1.5">Producto</th>
-                          <th className="text-right font-medium px-2 py-1.5">Precio</th>
-                        </tr></thead>
-                        <tbody>
-                          {s.snapshot.map(it => (
-                            <tr key={it.productoId} className="border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-                              <td className="px-2 py-1.5 text-[#A0A0A0] light:text-[#404040]">{it.nombre}</td>
-                              <td className="px-2 py-1.5 text-right text-white light:text-black">{money(it.precio)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+      <section className={cn(panel, 'overflow-hidden')}>
+        {tab === 'listas' ? (
+          snapshots.length === 0 ? <Vacio texto="Todavía no hay listas guardadas." /> : snapshots.map(s => (
+            <div key={s.id} className="border-b border-borde last:border-0">
+              <div className="flex flex-wrap items-center gap-3 px-[18px] py-3">
+                <button type="button" onClick={() => setExpandido(expandido === s.id ? null : s.id)} aria-expanded={expandido === s.id}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left">
+                  {expandido === s.id ? <ChevronDown size={14} className="shrink-0 text-texto-3" /> : <ChevronRight size={14} className="shrink-0 text-texto-3" />}
+                  <span className="min-w-0">
+                    <span className="block truncate text-seccion font-medium">{s.nombre}</span>
+                    <span className="block truncate text-[12px] text-texto-2">{s.descripcion || 'Sin descripción'}</span>
+                  </span>
+                </button>
+                <span className="text-right text-[12px] text-texto-3">
+                  <span className="block font-mono">{fechaHora(s.vigenciaDesde)}</span>
+                  <span>{s.snapshot.length} productos · {s.creadoPor}</span>
+                </span>
+                <Boton className="h-8 px-3" onClick={() => setRestaurar(s)} {...ed}><RotateCcw size={13} />Restaurar</Boton>
+              </div>
+              {expandido === s.id && (
+                <div className="max-h-[280px] overflow-y-auto border-t border-borde bg-fondo px-[18px] py-2">
+                  <table className="w-full border-collapse text-[13px] tabular-nums">
+                    <tbody>
+                      {s.snapshot.map(it => (
+                        <tr key={it.productoId} className="border-b border-borde/60 last:border-0">
+                          <td className="py-1.5 text-texto-2">{it.nombre}</td>
+                          <td className="py-1.5 text-right font-mono">{money(it.precio)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ))}
+              )}
             </div>
-          )
-        ) : (
-          <>
-            <div className="w-56 mb-3">
-              <Select value={filtroProd} onChange={e => setFiltroProd(e.target.value)}>
-                <option value="Todos" className="bg-[#141414] light:bg-white">Todos los productos</option>
-                {productosHist.map(p => <option key={p} value={p} className="bg-[#141414] light:bg-white">{p}</option>)}
-              </Select>
-            </div>
-            {historialFiltrado.length === 0 ? <Empty texto="Sin cambios registrados" /> : (
-              <table className="w-full text-sm border-collapse">
-                <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-                  <th className="text-left font-medium px-3 py-2">Producto</th>
-                  <th className="text-right font-medium px-3 py-2">Anterior</th>
-                  <th className="text-right font-medium px-3 py-2">Nuevo</th>
-                  <th className="text-right font-medium px-3 py-2">Var. %</th>
-                  <th className="text-left font-medium px-3 py-2">Motivo</th>
-                  <th className="text-left font-medium px-3 py-2">Por</th>
-                  <th className="text-left font-medium px-3 py-2">Fecha</th>
-                </tr></thead>
-                <tbody>
-                  {historialFiltrado.map(h => {
-                    const variacion = h.precioAnterior > 0 ? ((h.precioNuevo - h.precioAnterior) / h.precioAnterior) * 100 : 0
-                    return (
-                      <tr key={h.id} className="border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-                        <td className="px-3 py-2.5 text-white light:text-black font-medium">{h.productoNombre}</td>
-                        <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040]">{money(h.precioAnterior)}</td>
-                        <td className="px-3 py-2.5 text-right text-white light:text-black">{money(h.precioNuevo)}</td>
-                        <td className={cn('px-3 py-2.5 text-right', variacion >= 0 ? 'text-[#4CAF7D]' : 'text-[#C0392B]')}>{variacion >= 0 ? '+' : ''}{variacion.toFixed(1)}%</td>
-                        <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040] max-w-[160px] truncate">{h.motivo || '—'}</td>
-                        <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{h.aplicadoPor}</td>
-                        <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(h.fecha), 'dd/MM/yyyy HH:mm')}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
-          </>
+          ))
+        ) : historialFiltrado.length === 0 ? <Vacio texto="Sin cambios de precio registrados." /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-[13px] tabular-nums">
+              <thead>
+                <tr className={cabeceraTabla}>
+                  <th className="px-[18px] py-3 font-normal">Producto</th>
+                  <th className="px-2 py-3 text-right font-normal">Antes</th>
+                  <th className="px-2 py-3 text-right font-normal">Ahora</th>
+                  <th className="px-2 py-3 text-right font-normal">Cambio</th>
+                  <th className="px-2 py-3 font-normal">Motivo</th>
+                  <th className="px-[18px] py-3 font-normal">Quién y cuándo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historialFiltrado.map(h => {
+                  const v = h.precioAnterior > 0 ? ((h.precioNuevo - h.precioAnterior) / h.precioAnterior) * 100 : 0
+                  return (
+                    <tr key={h.id} className="border-b border-borde last:border-0">
+                      <td className="px-[18px] py-2.5 font-medium">{h.productoNombre}</td>
+                      <td className="px-2 py-2.5 text-right font-mono text-texto-2">{money(h.precioAnterior)}</td>
+                      <td className="px-2 py-2.5 text-right font-mono">{money(h.precioNuevo)}</td>
+                      <td className={cn('px-2 py-2.5 text-right font-mono', v >= 0 ? 'text-texto' : 'text-error')}>{v >= 0 ? '+' : ''}{v.toLocaleString('es-AR', { maximumFractionDigits: 1 })}%</td>
+                      <td className="max-w-[200px] truncate px-2 py-2.5 text-texto-2">{h.motivo || '—'}</td>
+                      <td className="px-[18px] py-2.5 text-texto-2">{h.aplicadoPor} · <span className="font-mono">{fechaHora(h.fecha)}</span></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
 
-      {/* Modal guardar snapshot */}
-      <Modal open={modalGuardar} onClose={() => setModalGuardar(false)} title="Guardar snapshot"
-        footer={<>
-          <Button variant="ghost" onClick={() => setModalGuardar(false)}>Cancelar</Button>
-          <Button onClick={handleGuardar} disabled={nombre.trim() === ''}>Guardar</Button>
-        </>}>
-        <div className="flex flex-col gap-3 pb-1">
-          <Input label="Nombre *" value={nombre} onChange={e => setNombre(e.target.value)} autoFocus />
-          <Textarea label="Descripción" rows={2} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
+      <Dialogo abierto={modalGuardar} titulo="Guardar la lista actual" onCerrar={() => setModalGuardar(false)}
+        acciones={<><Boton onClick={() => setModalGuardar(false)}>Cancelar</Boton><Boton principal onClick={() => void guardar()} disabled={nombre.trim() === ''} {...ed}>Guardar</Boton></>}>
+        <div className="flex flex-col gap-3.5 pb-1">
+          <label className={etiqueta}>Nombre *
+            <input value={nombre} onChange={e => setNombre(e.target.value)} autoFocus placeholder="Ej.: Precios de noviembre" className={campo} />
+            <span className="text-[12px] text-texto-3">Guarda el precio de hoy de todos los productos, para volver a él cuando quieras.</span>
+          </label>
+          <label className={etiqueta}>Descripción
+            <textarea value={descripcion} onChange={e => setDescripcion(e.target.value)} rows={2} className={cn(campo, 'h-auto resize-none py-2')} />
+          </label>
         </div>
-      </Modal>
+      </Dialogo>
 
-      {/* Modal restaurar */}
-      <Modal open={restaurar !== null} onClose={() => setRestaurar(null)} title="Restaurar snapshot"
-        footer={<>
-          <Button variant="ghost" onClick={() => setRestaurar(null)}>Cancelar</Button>
-          <Button onClick={() => { if (restaurar) restaurarSnapshot(restaurar.id); setRestaurar(null) }}>Restaurar</Button>
-        </>}>
-        <p className="text-sm text-white light:text-black pb-1">¿Restaurar precios al snapshot "{restaurar?.nombre}"?</p>
-        <p className="text-[11px] text-[#606060] pb-2">Esto actualizará los precios actuales al estado guardado y quedará registrado en el historial.</p>
-      </Modal>
+      <Dialogo abierto={restaurar !== null} titulo="Restaurar una lista" onCerrar={() => setRestaurar(null)}
+        acciones={<><Boton onClick={() => setRestaurar(null)}>Cancelar</Boton><Boton principal onClick={() => void confirmarRestaurar()} {...ed}>Restaurar</Boton></>}>
+        <div className="flex flex-col gap-2 pb-1 text-[13px] text-texto-2">
+          <p>¿Volver los precios a «<span className="text-texto">{restaurar?.nombre}</span>»?</p>
+          <p className="text-[12px] text-texto-3">Cambia los precios actuales por los de esa lista y queda registrado en el historial de cambios.</p>
+        </div>
+      </Dialogo>
     </div>
   )
 }
 
-const Empty = ({ texto }: { texto: string }) => (
-  <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-    <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><History size={20} className="text-[#606060]" /></div>
-    <p className="text-sm text-[#A0A0A0] light:text-[#404040]">{texto}</p>
+const Vacio = ({ texto }: { texto: string }) => (
+  <div className="flex flex-col items-center justify-center gap-2 py-16 text-texto-3">
+    <History size={22} aria-hidden="true" /><p className="text-[13px]">{texto}</p>
   </div>
 )

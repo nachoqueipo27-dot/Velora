@@ -9,6 +9,19 @@ import { getDb } from '../db'
 import { useSessionStore } from './sessionStore'
 import type { ItemListaPrecios, HistorialPrecio, SnapshotLista, ItemSnapshotPrecio } from '../types/listaPrecios'
 import { exigirEditar } from '../lib/permisos'
+import { ejecutarScript, entero, fechaSql, textoSql } from '../lib/finanzas/sql'
+
+/**
+ * Precio nuevo de un aumento por %: redondeado al múltiplo de `redondeo` pesos (0 = sin
+ * redondeo). Si sube, redondea para arriba; si baja, al más cercano. Centavos.
+ */
+export function precioConAumento(precio: number, porcentaje: number, redondeo: number): number {
+  const crudo = precio + aplicarPorcentaje(precio, porcentaje)
+  const paso = Math.round(redondeo * 100)
+  if (!(paso > 0)) return Math.max(0, crudo)
+  const r = porcentaje >= 0 ? Math.ceil(crudo / paso) * paso : Math.round(crudo / paso) * paso
+  return Math.max(0, r)
+}
 
 interface ListaPreciosStore {
   items: ItemListaPrecios[]
@@ -18,9 +31,11 @@ interface ListaPreciosStore {
   loading: boolean
 
   cargarItems: () => Promise<void>
-  previsualizarAumento: (porcentaje: number, categoriaId?: number | null) => void
+  /** Vista previa del aumento sobre esos productos (todavía no se aplica). */
+  previsualizarAumento: (porcentaje: number, productoIds: number[], redondeo: number) => void
   cancelarPrevisualizacion: () => void
-  aplicarAumento: (porcentaje: number, categoriaId?: number | null, motivo?: string) => Promise<void>
+  /** Antes de aplicar guarda una copia de la lista actual (para volver atrás desde Historial). */
+  aplicarAumento: (porcentaje: number, productoIds: number[], redondeo: number, motivo?: string) => Promise<number>
   editarPrecioIndividual: (productoId: number, precioNuevo: number, motivo?: string) => Promise<void>
   cargarHistorial: (productoId?: number) => Promise<void>
   cargarSnapshots: () => Promise<void>
@@ -63,46 +78,51 @@ export const useListaPreciosStore = create<ListaPreciosStore>((set, get) => ({
     }
   },
 
-  previsualizarAumento: (porcentaje, categoriaId) => {
+  previsualizarAumento: (porcentaje, productoIds, redondeo) => {
+    const ids = new Set(productoIds)
     const afectados = get().items
-      .filter(i => categoriaId == null || i.categoriaId === categoriaId)
+      .filter(i => ids.has(i.productoId))
       .map(i => {
-        const precioNuevo = i.precioActual + aplicarPorcentaje(i.precioActual, porcentaje)
-        return { ...i, precioNuevo, variacion: porcentaje }
+        const precioNuevo = precioConAumento(i.precioActual, porcentaje, redondeo)
+        return { ...i, precioNuevo, variacion: i.precioActual > 0 ? ((precioNuevo - i.precioActual) / i.precioActual) * 100 : porcentaje }
       })
     set({ previsualizacion: afectados })
   },
 
   cancelarPrevisualizacion: () => set({ previsualizacion: null }),
 
-  aplicarAumento: async (porcentaje, categoriaId, motivo) => {
+  aplicarAumento: async (porcentaje, productoIds, redondeo, motivo) => {
     exigirEditar('lista-precios')
+    if (!Number.isFinite(porcentaje) || porcentaje === 0) throw new Error('Poné un porcentaje distinto de cero.')
     const db = await getDb()
     const now = new Date().toISOString()
-    const afectados = get().items.filter(i => categoriaId == null || i.categoriaId === categoriaId)
-    const cambiados: number[] = []
+    await get().cargarItems() // precios al día antes de calcular
+    const ids = new Set(productoIds)
     const por = usuarioActual()
+    const cambios = get().items
+      .filter(i => ids.has(i.productoId))
+      .map(i => ({ i, precioNuevo: precioConAumento(i.precioActual, porcentaje, redondeo) }))
+      .filter(x => x.precioNuevo !== x.i.precioActual)
+    if (cambios.length === 0) { set({ previsualizacion: null }); return 0 }
 
-    for (const i of afectados) {
-      const precioNuevo = i.precioActual + aplicarPorcentaje(i.precioActual, porcentaje)
-      if (precioNuevo === i.precioActual) continue
-      cambiados.push(i.productoId)
-      await db.execute('UPDATE productos SET precio = ?, actualizado_en = ? WHERE id = ?', [precioNuevo, now, i.productoId])
-      await db.execute(
-        `INSERT INTO historial_precios (producto_id, precio_anterior, precio_nuevo, porcentaje, motivo, aplicado_por, fecha, creado_en)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [i.productoId, i.precioActual, precioNuevo, porcentaje, motivo ?? null, por, now, now]
-      )
-    }
-
-    // Snapshot automático
-    await guardarSnapshotInterno(db, `Actualización ${formatFecha(now)}`, `Aumento del ${porcentaje}%`, por, now)
-    await avisarEtiquetas(cambiados)
+    // La copia de la lista va ANTES: es la que permite volver atrás desde "Historial de listas".
+    await guardarSnapshotInterno(db, `Antes de la actualización del ${formatFecha(now)}`,
+      `Precios antes del ${porcentaje > 0 ? '+' : ''}${porcentaje}% (${cambios.length} producto${cambios.length === 1 ? '' : 's'})`, por, now)
+    // Precios e historial juntos, en una sola transacción.
+    const pct = Number(porcentaje)
+    await ejecutarScript(db, cambios.flatMap(({ i, precioNuevo }) => [
+      `UPDATE productos SET precio = ${entero(precioNuevo, 'precio')}, actualizado_en = ${fechaSql(now)} WHERE id = ${entero(i.productoId, 'producto')};`,
+      `INSERT INTO historial_precios (producto_id, precio_anterior, precio_nuevo, porcentaje, motivo, aplicado_por, fecha, creado_en)
+       VALUES (${entero(i.productoId, 'producto')}, ${entero(i.precioActual, 'precio')}, ${entero(precioNuevo, 'precio')}, ${pct},
+               ${textoSql(motivo ?? null)}, ${textoSql(por)}, ${fechaSql(now)}, ${fechaSql(now)});`,
+    ]))
+    await avisarEtiquetas(cambios.map(x => x.i.productoId))
 
     set({ previsualizacion: null })
     await get().cargarItems()
     await get().cargarSnapshots()
     await get().cargarHistorial()
+    return cambios.length
   },
 
   editarPrecioIndividual: async (productoId, precioNuevo, motivo) => {

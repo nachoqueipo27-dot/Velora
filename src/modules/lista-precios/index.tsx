@@ -1,49 +1,71 @@
-import { useState } from 'react'
-import { cn } from '../../lib/utils'
+import { useEffect, useState } from 'react'
+import { AlertTriangle } from 'lucide-react'
+import { useListaPreciosStore } from '../../store/listaPreciosStore'
+import { useNavigationStore } from '../../store/navigationStore'
+import { usePermiso } from '../../lib/permisos'
+import { alertasReposicion, leerRedondeo } from '../../lib/finanzas/avisos'
+import { Segmentado } from '../../components/ui/kit'
 import { PreciosActuales } from './PreciosActuales'
 import { ActualizacionMasiva } from './ActualizacionMasiva'
 import { HistorialListas } from './HistorialListas'
-import { Tag, Percent, History } from 'lucide-react'
+import { RecalculoDolar } from './RecalculoDolar'
 
-type Seccion = 'actuales' | 'masiva' | 'historial'
+type Seccion = 'actuales' | 'masiva' | 'historial' | 'dolar'
 
-const SUBMENU: { id: Seccion; label: string; icon: React.ReactNode }[] = [
-  { id: 'actuales',  label: 'Precios actuales',          icon: <Tag size={15} /> },
-  { id: 'masiva',    label: 'Actualización por porcentaje', icon: <Percent size={15} /> },
-  { id: 'historial', label: 'Historial de listas',       icon: <History size={15} /> },
+const PESTANAS: { id: Seccion; label: string }[] = [
+  { id: 'actuales', label: 'Precios' },
+  { id: 'masiva', label: 'Actualizar por porcentaje' },
+  { id: 'historial', label: 'Historial de listas' },
+  { id: 'dolar', label: 'Dólar' },
 ]
 
+// Lista de precios (Precios.dc.html). El aviso de reimprimir etiquetas sale solo (barra de
+// arriba) cada vez que cambia un precio; la alerta de reposición viene de Finanzas.
 const ListaPrecios = () => {
+  const { historial, cargarHistorial } = useListaPreciosStore()
+  const verCostos = usePermiso('inventario') === 'editar'
+  const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
   const [seccion, setSeccion] = useState<Seccion>('actuales')
+  const [seleccion, setSeleccion] = useState<Set<number>>(new Set())
+  const [reposicion, setReposicion] = useState(0)
 
-  const renderContenido = () => {
-    switch (seccion) {
-      case 'actuales':  return <PreciosActuales />
-      case 'masiva':    return <ActualizacionMasiva />
-      case 'historial': return <HistorialListas />
-    }
-  }
+  useEffect(() => { void cargarHistorial() }, [cargarHistorial])
+  useEffect(() => {
+    if (!verCostos) return
+    leerRedondeo().then(r => alertasReposicion(r)).then(a => setReposicion(a.length)).catch(() => setReposicion(0))
+  }, [verCostos, historial])
+
+  // "Última actualización general": el último cambio por porcentaje.
+  const ultima = historial.find(h => h.porcentaje != null)
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Lista de Precios</span>
-        <nav className="flex flex-col">
-          {SUBMENU.map(item => {
-            const activo = seccion === item.id
-            return (
-              <button key={item.id} onClick={() => setSeccion(item.id)}
-                className={cn('flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
-                  activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]')}>
-                {item.icon}<span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-      </aside>
-      <section className="flex-1 overflow-hidden p-6">{renderContenido()}</section>
+    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+        <p className="text-seccion text-texto-2">
+          {ultima
+            ? <>Última actualización general: <span className="font-mono">{new Date(ultima.fecha).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })}</span> · {ultima.porcentaje! > 0 ? '+' : ''}{ultima.porcentaje}%</>
+            : 'Todavía no hubo actualizaciones por porcentaje'}
+        </p>
+      </header>
+      <Segmentado etiqueta="Secciones de Lista de precios" valor={seccion} onCambiar={setSeccion} opciones={PESTANAS} />
+
+      {reposicion > 0 && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-tarjeta border border-alerta/40 bg-superficie px-4 py-3">
+          <AlertTriangle size={15} className="shrink-0 text-alerta" aria-hidden="true" />
+          <span className="flex-[1_1_260px] text-seccion">
+            <strong className="font-semibold">{reposicion} producto{reposicion === 1 ? '' : 's'} perdi{reposicion === 1 ? 'ó' : 'eron'} margen</strong> porque subió su costo de reposición.
+          </span>
+          {verFinanzas && (
+            <button type="button" onClick={() => useNavigationStore.getState().setModule('finanzas')}
+              className="h-[34px] rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 text-[13px] hover:bg-superficie-suave">Ver y subir precios en Finanzas</button>
+          )}
+        </div>
+      )}
+
+      {seccion === 'actuales' && <PreciosActuales seleccion={seleccion} onSeleccion={setSeleccion} onAumentarSeleccion={() => setSeccion('masiva')} />}
+      {seccion === 'masiva' && <ActualizacionMasiva seleccion={seleccion} onAplicado={() => setSeleccion(new Set())} />}
+      {seccion === 'historial' && <HistorialListas />}
+      {seccion === 'dolar' && <RecalculoDolar />}
     </div>
   )
 }
