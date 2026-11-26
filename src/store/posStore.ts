@@ -43,6 +43,8 @@ interface PosStore {
   actualizarCantidad: (productoId: number, cantidad: number) => void
   limpiarItemEnEdicion: () => void
   actualizarDescuentoItem: (productoId: number, descuento: number) => void
+  /** Precio de un ítem solo para esta venta (centavos); el inventario no cambia. Antes, `autorizar`. */
+  cambiarPrecioItem: (productoId: number, precio: number) => void
   setDescuentoGlobal: (descuento: number, tipo: 'porcentaje' | 'monto') => void
   setFormaPago: (forma: FormaPago) => void
   setEmpleadoPOS: (empleado: { id: number; nombre: string } | null) => void
@@ -191,6 +193,9 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
   actualizarDescuentoItem: (productoId, descuento) =>
     set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, descuentoItem: Math.max(0, descuento) } : i), get().tipoDescuentoGlobal) }),
+
+  cambiarPrecioItem: (productoId, precio) =>
+    set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, precioUnitario: Math.max(0, Math.round(precio)) } : i), get().tipoDescuentoGlobal) }),
 
   setDescuentoGlobal: (descuento, tipo) =>
     set({ descuentoGlobal: Math.max(0, descuento), tipoDescuentoGlobal: tipo, carrito: recomputar(get().carrito, tipo) }),

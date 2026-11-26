@@ -152,7 +152,7 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
                  ${enteroONull(data.clienteId, 'cliente')}, ${textoSql(data.clienteNombre)}, ${textoSql(data.motivo)}, ${textoSql(data.observacion)},
                  ${entero(totalDevuelto, 'total')}, ${textoSql(usuarioActual())}, ${fechaSql(now)}, ${fechaSql(now)},
                  ${textoSql(data.resolucion)}, ${textoSql(forma)}, ${enteroONull(data.fueraPlazoDias, 'días')},
-                 ${textoSql(data.fueraPlazoDias != null ? usuarioActual() : null)});`,
+                 ${textoSql(data.fueraPlazoDias != null ? (data.autorizadoPor ?? usuarioActual()) : null)});`,
         ...items.map(it =>
           `INSERT INTO items_devolucion
            (devolucion_id, producto_id, nombre, cantidad_original, cantidad_devuelta, precio_unitario, subtotal_devuelto, vuelve_stock, motivo_sin_stock)

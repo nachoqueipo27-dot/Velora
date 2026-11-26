@@ -11,6 +11,10 @@ import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Dialogo, Pastilla, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
 import type { Empleado } from '../../types/empleados'
 import { rolDeFabrica } from '../../lib/roles'
+import {
+  ACCIONES, NIVELES_ACCION, UMBRAL_POR_DEFECTO, guardarNivelesAccionRol, guardarUmbralDescuento, leerUmbralDescuento, nivelesAccionRol,
+  type AccionSensible, type NivelAccion,
+} from '../../lib/autorizacion'
 
 type Nivel = 'sin_acceso' | 'solo_ver' | 'editar'
 const NIVELES: { id: Nivel; label: string }[] = [
@@ -64,6 +68,11 @@ export const UsuariosRoles = () => {
   const [permisos, setPermisos] = useState<Record<string, Nivel>>({})
   const [cambiado, setCambiado] = useState(false)
   const [guardandoPermisos, setGuardandoPermisos] = useState(false)
+  // Acciones sensibles del rol (Puede / Con autorización / No puede) y el % del descuento.
+  const [acciones, setAcciones] = useState<Record<AccionSensible, NivelAccion> | null>(null)
+  const [umbral, setUmbral] = useState(String(UMBRAL_POR_DEFECTO))
+  const [umbralGuardado, setUmbralGuardado] = useState(String(UMBRAL_POR_DEFECTO))
+  useEffect(() => { leerUmbralDescuento().then(n => { setUmbral(String(n)); setUmbralGuardado(String(n)) }).catch(e => console.error('umbral', e)) }, [])
 
   useEffect(() => { void cargarEmpleados(); void cargarRoles() }, [cargarEmpleados, cargarRoles])
 
@@ -85,6 +94,7 @@ export const UsuariosRoles = () => {
     if (!rol) return
     // Si el rol no está configurado se parte de los de fábrica: guardar no le saca accesos.
     setPermisos(await nivelesDeRol(rol))
+    setAcciones(await nivelesAccionRol(rid))
     setRolSel(rid); setUsuarioSel(u); setCambiado(false)
   }
 
@@ -116,6 +126,8 @@ export const UsuariosRoles = () => {
     setGuardandoPermisos(true)
     try {
       await guardarPermisosRol(rolSel, Object.fromEntries(MODULOS.map(m => [m.id, permisos[m.id] ?? 'sin_acceso'])))
+      if (acciones) await guardarNivelesAccionRol(rolSel, acciones)
+      if (umbral !== umbralGuardado) { await guardarUmbralDescuento(Number(umbral || '0')); setUmbralGuardado(umbral) }
       toast.success(`Permisos del rol ${rolDe(rolSel)?.nombre ?? ''} guardados`)
       setCambiado(false)
     } catch (e) {
@@ -180,7 +192,7 @@ export const UsuariosRoles = () => {
             <>
               <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-borde pb-1.5 pt-3.5">
                 <h3 className="text-[15px] font-semibold">{usuarioSel ? `Permisos de ${usuarioSel.nombre} · ${rol.nombre}` : `Permisos del rol ${rol.nombre}`}</h3>
-                <span className="text-[12px] text-texto-2">{conRol} usuario{conRol === 1 ? '' : 's'} con este rol · entran con DNI y contraseña</span>
+                <span className="text-[12px] text-texto-2">{conRol} usuario{conRol === 1 ? '' : 's'} con este rol · entran con DNI + PIN{rol.esAdmin || rolDeFabrica(rol.nombre) === 'encargado' ? ' y contraseña' : ''}</span>
               </div>
               {rol.esAdmin ? (
                 <div className="flex items-center gap-2 py-4 text-[13px] text-texto-2"><Pastilla tono="ok">Acceso total</Pastilla>El rol Admin ve y edita todo, y no se puede cambiar.</div>
@@ -199,6 +211,35 @@ export const UsuariosRoles = () => {
                       {AYUDA[m.id] && <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">{AYUDA[m.id]}</p>}
                     </div>
                   ))}
+                  {acciones && (
+                    <div className="mt-2 border-t border-borde pt-4">
+                      <h4 className="text-[15px] font-semibold">Acciones que necesitan autorización</h4>
+                      <p className="mt-0.5 text-[12.5px] text-texto-2">
+                        Con autorización, un encargado o el dueño pone su PIN en el momento, sin cerrar la sesión de quien atiende. Queda en el Historial quién lo hizo y quién lo autorizó.
+                      </p>
+                      {ACCIONES.map(a => (
+                        <div key={a.id} className="flex flex-col gap-2 border-t border-borde py-3.5 first-of-type:mt-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-seccion font-medium">{a.id === 'descuento' ? `Descuento mayor al ${umbral || '0'}%` : a.label}</span>
+                            <div className={cn(!editable && 'pointer-events-none opacity-60')} aria-disabled={!editable}>
+                              <Segmentado etiqueta={a.label} chico valor={acciones[a.id]}
+                                onCambiar={n => { setAcciones(p => (p ? { ...p, [a.id]: n } : p)); setCambiado(true) }} opciones={NIVELES_ACCION} />
+                            </div>
+                          </div>
+                          <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">{a.ayuda}</p>
+                          {a.id === 'descuento' && (
+                            <label className="flex flex-wrap items-center gap-2 text-[13px] text-texto-2">
+                              Pedir autorización desde un descuento mayor al
+                              <input value={umbral} disabled={!editable} inputMode="numeric" aria-label="Porcentaje de descuento"
+                                onChange={e => { setUmbral(e.target.value.replace(/\D/g, '').slice(0, 3)); setCambiado(true) }}
+                                className="h-8 w-14 rounded-control border border-borde-fuerte bg-superficie px-2 text-center font-mono text-[13px] text-texto outline-none focus:border-texto disabled:opacity-60" />
+                              % (vale para todos los roles)
+                            </label>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   {editable && (
                     <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-borde bg-superficie py-3">
                       {cambiado && <span className="text-[12px] text-texto-3">Cambia para todos los usuarios con el rol {rol.nombre}.</span>}

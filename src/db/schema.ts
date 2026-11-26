@@ -49,6 +49,13 @@ export const permisos = sqliteTable('permisos', {
   nivel:  text('nivel').notNull(), // 'sin_acceso' | 'solo_ver' | 'editar'
 })
 
+// Acciones sensibles por rol (desde 2.7.0). Sin fila: los niveles de fábrica (lib/autorizacion.ts).
+export const permisosAccion = sqliteTable('permisos_accion', {
+  rolId:  integer('rol_id').notNull(),
+  accion: text('accion').notNull(),
+  nivel:  text('nivel').notNull(), // 'puede' | 'autorizacion' | 'no_puede'
+}, t => [primaryKey({ columns: [t.rolId, t.accion] })])
+
 export const empleados = sqliteTable('empleados', {
   id:            integer('id').primaryKey({ autoIncrement: true }),
   nombre:        text('nombre').notNull(),

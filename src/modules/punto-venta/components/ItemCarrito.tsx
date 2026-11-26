@@ -1,10 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { usePosStore } from '../../../store/posStore'
 import type { ItemCarrito as TItemCarrito } from '../../../types/pos'
 import { UNIDAD_ABREVIADA, permiteDecimales } from '../../../types/inventario'
 import { cn } from '../../../lib/utils'
 import { Minus, Plus, X } from 'lucide-react'
-import { formatearPesos } from '../../../lib/dinero'
+import { aCentavos, formatearPesos } from '../../../lib/dinero'
+import { autorizar } from '../../../lib/autorizacion'
+import { registrarActividad } from '../../../lib/registrarActividad'
+import { useEdicion } from '../../../lib/permisos'
+import { Boton, Dialogo, campo } from '../../../components/ui/kit'
 
 // Oculta las flechas nativas del <input type="number"> — el propio par +/- ya cumple esa función.
 const sinFlechas = '[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
@@ -16,6 +20,23 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
   const minCant = permite ? 0.01 : 1
   const abrev = UNIDAD_ABREVIADA[item.unidadMedida]
   const cantidadRef = useRef<HTMLInputElement>(null)
+  const ed = useEdicion('punto-venta')
+  const [precioNuevo, setPrecioNuevo] = useState<string | null>(null)
+
+  // Cambiar el precio solo para esta venta: según el rol, puede, con autorización o no puede.
+  const cambiarPrecio = async () => {
+    if (precioNuevo === null) return
+    const nuevo = aCentavos(precioNuevo)
+    setPrecioNuevo(null)
+    if (nuevo <= 0 || nuevo === item.precioUnitario) return
+    const ok = await autorizar({
+      accion: 'cambiar_precio_pos', titulo: `Cobrar ${item.nombre} a ${formatearPesos(nuevo)}`,
+      resumen: [`Precio ${formatearPesos(item.precioUnitario)}`, `Nuevo ${formatearPesos(nuevo)}`],
+    })
+    if (!ok) return
+    usePosStore.getState().cambiarPrecioItem(item.productoId, nuevo)
+    await registrarActividad({ modulo: 'Punto de Venta', accion: 'Cambió un precio en la venta', detalle: `${item.nombre}: ${formatearPesos(item.precioUnitario)} → ${formatearPesos(nuevo)} (por ${ok.autorizo})` })
+  }
 
   // Al re-tocar un producto fraccionable ya en el carrito, posStore marca este ítem
   // como "en edición" en vez de sumarle 1 a ciegas — acá se le da el foco y se
@@ -28,12 +49,16 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
   }, [itemEnEdicion, item.productoId, limpiarItemEnEdicion])
 
   return (
+    <>
     <div className="group flex items-center gap-3 border-b border-borde px-5 py-3.5 animate-fade-slide-down">
       <div className="min-w-0 flex-1">
         <div className="truncate text-seccion font-medium">{item.nombre}</div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-texto-2">
           {/* "$ 1.000/m" en vez de "× $ 1.000": deja explícito que el precio es POR unidad de medida. */}
-          <span className="font-mono tabular-nums">{formatearPesos(item.precioUnitario)}{permite ? `/${abrev}` : ' c/u'}</span>
+          <button type="button" onClick={() => setPrecioNuevo(String(item.precioUnitario / 100).replace('.', ','))} disabled={'disabled' in ed}
+            title="Cambiar el precio en esta venta" className="rounded-control font-mono tabular-nums underline-offset-2 hover:text-texto hover:underline disabled:no-underline">
+            {formatearPesos(item.precioUnitario)}{permite ? `/${abrev}` : ' c/u'}
+          </button>
           <label className={cn('flex h-6 items-center overflow-hidden rounded-pastilla border transition-colors',
             item.descuentoItem > 0 ? 'border-alerta/40 bg-alerta-suave' : 'border-borde')}>
             <span className="pl-2 text-[11px] text-texto-3">Desc.</span>
@@ -77,5 +102,20 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
         <X size={14} />
       </button>
     </div>
+
+    {/* Fuera de la fila: la fila tiene una animación con transform y el diálogo es fixed. */}
+      <Dialogo abierto={precioNuevo !== null} titulo="Cambiar el precio" onCerrar={() => setPrecioNuevo(null)} ancho="w-[360px]"
+        acciones={<>
+          <Boton onClick={() => setPrecioNuevo(null)}>Cancelar</Boton>
+          <Boton principal onClick={() => void cambiarPrecio()} disabled={aCentavos(precioNuevo ?? '') <= 0}>Cambiar</Boton>
+        </>}>
+        <form className="flex flex-col gap-2 pb-1" onSubmit={e => { e.preventDefault(); void cambiarPrecio() }}>
+          <label className="flex flex-col gap-1.5 text-[12px] text-texto-2">{item.nombre}, {permite ? `por ${abrev}` : 'por unidad'}
+            <input value={precioNuevo ?? ''} onChange={e => setPrecioNuevo(e.target.value)} inputMode="decimal" autoFocus className={cn(campo, 'font-mono')} />
+          </label>
+          <span className="text-[12px] text-texto-3">Solo para esta venta: el precio del inventario no cambia. Queda en el Historial.</span>
+        </form>
+      </Dialogo>
+    </>
   )
 }

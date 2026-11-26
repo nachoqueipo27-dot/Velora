@@ -3,7 +3,9 @@ import { X } from 'lucide-react'
 import { usePosStore } from '../../store/posStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { FORMAS_PAGO, type DestinoExcedente, type VentaPOS } from '../../types/pos'
-import { aCentavos, formatearPesos } from '../../lib/dinero'
+import { aCentavos, formatearPesos, porCantidad } from '../../lib/dinero'
+import { autorizar, leerUmbralDescuento } from '../../lib/autorizacion'
+import { useInventarioStore } from '../../store/inventarioStore'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { cn } from '../../lib/utils'
@@ -52,8 +54,38 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
 
   const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && (excedente === 0 || destino !== null)
 
+  // Acciones sensibles (Usuarios y permisos): un descuento grande y vender más de lo que hay
+  // en stock pueden necesitar el PIN de un superior.
+  const autorizarVenta = async (): Promise<boolean> => {
+    const pos = usePosStore.getState()
+    const bruto = pos.carrito.reduce((s, i) => s + porCantidad(i.precioUnitario, i.cantidad), 0)
+    const conDescuento = pos.calcularTotal()
+    const pct = bruto > 0 ? ((bruto - conDescuento) / bruto) * 100 : 0
+    if (pct > await leerUmbralDescuento() + 1e-9) {
+      const ok = await autorizar({
+        accion: 'descuento', titulo: `Descuento del ${pct.toLocaleString('es-AR', { maximumFractionDigits: 1 })}% en la venta`,
+        resumen: [`Total ${formatearPesos(bruto)}`, `Con descuento ${formatearPesos(conDescuento)}`],
+      })
+      if (!ok) return false
+    }
+    const productos = useInventarioStore.getState().productos
+    const sinStock = pos.carrito.filter(i => i.tipoItem === 'simple' && i.cantidad > (productos.find(p => p.id === i.productoId)?.stock ?? Infinity))
+    if (sinStock.length > 0) {
+      const p = sinStock[0]
+      const hay = productos.find(x => x.id === p.productoId)?.stock ?? 0
+      const ok = await autorizar({
+        accion: 'vender_sin_stock',
+        titulo: sinStock.length === 1 ? `Vender ${p.nombre} sin stock` : `Vender ${sinStock.length} productos sin stock`,
+        resumen: sinStock.length === 1 ? [`Hay ${hay.toLocaleString('es-AR')}`, `Se venden ${p.cantidad.toLocaleString('es-AR')}`] : undefined,
+      })
+      if (!ok) return false
+    }
+    return true
+  }
+
   const handleConfirmar = async () => {
     try {
+      if (!(await autorizarVenta())) return
       const venta = await confirmarVenta(destino ? { excedente: destino } : {})
       if (venta) onVenta(venta)
     } catch (e) {

@@ -80,6 +80,16 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // Acciones sensibles por rol (desde 2.7.0): puede | autorizacion | no_puede. Sin fila, los de fábrica.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS permisos_accion (
+      rol_id INTEGER NOT NULL,
+      accion TEXT NOT NULL,
+      nivel  TEXT NOT NULL,
+      PRIMARY KEY (rol_id, accion)
+    )
+  `)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS empleados (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,

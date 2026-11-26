@@ -102,5 +102,7 @@ export interface NuevaDevolucion {
   /** 'dinero': forma de pago del reintegro. */
   formaDevolucion: string | null
   fueraPlazoDias: number | null
+  /** Fuera de plazo: quién lo autorizó (el superior que puso su PIN, o quien atiende si su rol puede). */
+  autorizadoPor?: string | null
   items: ItemNuevaDevolucion[]
 }

@@ -3,8 +3,8 @@ import { cn } from '../../lib/utils'
 import { useDevolucionesStore, numeroDevolucion } from '../../store/devolucionesStore'
 import { usePosStore } from '../../store/posStore'
 import { useNavigationStore } from '../../store/navigationStore'
-import { useSessionStore } from '../../store/sessionStore'
 import { toast } from '../../store/toastStore'
+import { autorizar } from '../../lib/autorizacion'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFDevolucion } from '../../lib/pdf/documentos/PDFDevolucion'
@@ -51,7 +51,6 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
   const { buscarOT, buscarVentaPOS, crearDevolucion } = useDevolucionesStore()
   const ed = useEdicion('devoluciones')
   const puedeCaja = usePermiso('caja-diaria') === 'editar'
-  const usuario = useSessionStore(s => s.usuario)
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
 
@@ -153,6 +152,9 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
 
   const confirmar = async () => {
     if (!origen || !puedeConfirmar) return
+    // Fuera de plazo: según el rol, puede, necesita el PIN de un superior o no puede.
+    const permiso = fueraDePlazo ? await autorizar({ accion: 'devolucion_fuera_plazo', titulo: `Devolución fuera de plazo (hace ${diasPasados} días)`, resumen: [`Plazo: ${plazo} días`, `Hace ${diasPasados} días`] }) : null
+    if (fueraDePlazo && !permiso) return
     setProcesando(true)
     try {
       const d = await crearDevolucion({
@@ -166,6 +168,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
         resolucion,
         formaDevolucion: resolucion === 'dinero' ? forma : null,
         fueraPlazoDias: fueraDePlazo ? diasPasados : null,
+        autorizadoPor: permiso?.autorizo ?? null,
         items: itemsADevolver.map(it => {
           const m = marcas[it.itemId]
           const vuelve = it.productoId !== 0 && m.vuelveStock
@@ -260,7 +263,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
                 <AlertTriangle size={16} className="mt-0.5 shrink-0 text-alerta" aria-hidden="true" />
                 <span>
                   <strong className="font-semibold">Fuera del plazo de cambio (hace {diasPasados} días).</strong>{' '}
-                  El plazo es de {plazo} días. Podés seguir: queda registrado que lo autorizó {usuario?.nombre ?? 'el usuario actual'}.
+                  El plazo es de {plazo} días. Podés seguir si tu rol lo permite; si no, con el PIN de un encargado. Queda registrado quién lo autorizó.
                 </span>
               </div>
             )}

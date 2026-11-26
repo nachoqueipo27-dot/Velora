@@ -4,6 +4,7 @@ import { ModalGasto } from './components/ModalGasto'
 import { CATEGORIAS_GASTO, type GastoOperativo } from '../../types/caja'
 import { Plus, Pencil, Trash2, Paperclip } from 'lucide-react'
 import { formatearPesos } from '../../lib/dinero'
+import { autorizar } from '../../lib/autorizacion'
 import { useEdicion } from '../../lib/permisos'
 import { useCuentas } from '../../components/finanzas/Dialogos'
 import { cn } from '../../lib/utils'
@@ -91,7 +92,11 @@ export const GastosOperativos = () => {
       <Dialogo abierto={aEliminar !== null} titulo="Eliminar gasto" onCerrar={() => setAEliminar(null)} ancho="w-[400px]"
         acciones={<>
           <Boton onClick={() => setAEliminar(null)}>Cancelar</Boton>
-          <Boton peligro onClick={async () => { if (aEliminar) await eliminarGasto(aEliminar.id); setAEliminar(null) }}>Eliminar</Boton>
+          <Boton peligro onClick={async () => {
+            const g = aEliminar
+            setAEliminar(null)
+            if (g && await autorizar({ accion: 'borrar_gasto', titulo: `Borrar el gasto de ${money(g.monto)}`, resumen: [g.categoria, money(g.monto)] })) await eliminarGasto(g.id)
+          }}>Eliminar</Boton>
         </>}>
         <p className="pb-2 text-[13px] text-texto-2">
           ¿Eliminar el gasto de {aEliminar?.categoria} por <span className="font-mono">{money(aEliminar?.monto ?? 0)}</span>?

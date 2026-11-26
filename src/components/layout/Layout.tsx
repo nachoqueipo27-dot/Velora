@@ -18,6 +18,7 @@ import { useNegocioStore } from '../../store/negocioStore'
 import { useInitDb } from '../../hooks/useInitDb'
 import { usePermisosStore } from '../../lib/permisos'
 import { ToastContainer } from '../ui/ToastContainer'
+import { DialogoAutorizacion } from '../autorizacion/DialogoAutorizacion'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { VeloraLogo } from '../ui/VeloraLogo'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
@@ -121,6 +122,8 @@ export const Layout = () => {
       <BuscadorGlobal />
       {/* F4: formulario de gasto de Caja desde cualquier pantalla. */}
       <ModalGasto open={gastoAbierto} onClose={cerrarGasto} />
+      {/* PIN del superior para una acción sensible (lib/autorizacion.ts). */}
+      <DialogoAutorizacion />
       <ToastContainer />
     </div>
   )

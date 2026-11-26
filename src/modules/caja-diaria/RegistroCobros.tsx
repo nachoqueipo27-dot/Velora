@@ -7,6 +7,7 @@ import { FORMAS_PAGO_CAJA, type CobroCaja, type FormaPago, type ItemVentaCaja } 
 import { UNIDAD_ABREVIADA } from '../../types/inventario'
 import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { aCentavos, formatearPesos } from '../../lib/dinero'
+import { autorizar } from '../../lib/autorizacion'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, BotonIcono, Dialogo, Pastilla, cabeceraTabla, campo, etiqueta } from './ui'
 
@@ -220,7 +221,11 @@ export const RegistroCobros = () => {
       <Dialogo abierto={aEliminar !== null} titulo="Eliminar cobro" onCerrar={() => setAEliminar(null)} ancho="w-[400px]"
         acciones={<>
           <Boton onClick={() => setAEliminar(null)}>Cancelar</Boton>
-          <Boton peligro onClick={async () => { if (aEliminar) await eliminarCobro(aEliminar.id); setAEliminar(null) }}>Eliminar</Boton>
+          <Boton peligro onClick={async () => {
+            const c = aEliminar
+            setAEliminar(null)
+            if (c && await autorizar({ accion: 'anular_venta', titulo: `Borrar el cobro de ${money(c.monto)}`, resumen: [c.concepto || 'Cobro manual', money(c.monto)] })) await eliminarCobro(c.id)
+          }}>Eliminar</Boton>
         </>}>
         <p className="pb-2 text-[13px] text-texto-2">
           ¿Eliminar el cobro manual <span className="text-texto">{aEliminar?.concepto || ''}</span> por <span className="font-mono">{money(aEliminar?.monto ?? 0)}</span>?

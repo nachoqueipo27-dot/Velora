@@ -11,6 +11,7 @@ import { asignarCodigoInterno } from '../../lib/codigosInternos'
 import { DialogoAgregarCodigo } from './components/DialogoAgregarCodigo'
 import { detalleDeVenta, historialDePrecios, origenDelMotivo, ultimaCompra, type CambioPrecio, type DetalleVenta, type UltimaCompra } from '../../lib/fichaProducto'
 import { toast } from '../../store/toastStore'
+import { autorizar } from '../../lib/autorizacion'
 import { ArrowLeft, ChevronDown, ImageOff } from 'lucide-react'
 import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
@@ -301,7 +302,11 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
       </div>
 
       <ModalAjuste open={ajuste} onClose={() => setAjuste(false)} stockActual={p.stock} unidad={unidad}
-        onConfirm={(c, tipo, motivo) => { ajustarStock(p.id, c, tipo, motivo); setAjuste(false) }} />
+        onConfirm={async (c, tipo, motivo) => {
+          setAjuste(false)
+          const queda = tipo === 'entrada' ? p.stock + c : tipo === 'salida' ? p.stock - c : c
+          if (await autorizar({ accion: 'ajustar_stock', titulo: `Ajustar el stock de ${p.nombre}`, resumen: [`Hay ${cant(p.stock)}`, `Queda en ${cant(queda)}`] })) ajustarStock(p.id, c, tipo, motivo)
+        }} />
       <ModalProducto open={editar} producto={p} tipoInicial={p.tipo} onClose={() => setEditar(false)} />
     </div>
   )
