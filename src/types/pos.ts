@@ -8,6 +8,26 @@ export const FORMAS_PAGO: { value: FormaPago; label: string }[] = [
   { value: 'tarjeta',       label: 'Tarjeta' },
 ]
 
+/**
+ * Forma de pago guardada en la venta: la del cobro, o si no hubo nada que cobrar,
+ * 'saldo_favor' (la pagó el saldo del cliente) o 'cambio' (la cubrió el crédito de una devolución).
+ */
+export type FormaVenta = FormaPago | 'saldo_favor' | 'cambio'
+
+export const ETIQUETA_FORMA: Record<string, string> = {
+  efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor', cambio: 'Cambio',
+}
+
+/** Crédito de una devolución "Cambio por otro producto" que se descuenta del carrito (centavos). */
+export interface CreditoCambio {
+  devolucionId: number
+  numero: number
+  monto: number
+}
+
+/** Si el crédito del cambio supera la venta: la diferencia se devuelve en efectivo o queda como saldo a favor. */
+export type DestinoExcedente = 'dinero' | 'saldo'
+
 export interface ItemCarrito {
   /** En 'libre' (Producto X) es negativo y único dentro del carrito; se guarda como 0. */
   productoId: number
@@ -53,7 +73,13 @@ export interface VentaPOS {
   subtotal: number
   descuento: number
   totalFinal: number
-  formaPago: FormaPago
+  formaPago: FormaVenta
   fecha: string
   items: ItemVentaPOS[]
+  clienteId?: number | null
+  /** Crédito del cambio aplicado y saldo a favor usado (centavos). */
+  credito?: number
+  saldoUsado?: number
+  /** Lo que se cobró de verdad (total − crédito − saldo). */
+  cobrado?: number
 }

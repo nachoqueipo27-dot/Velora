@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { X } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { usePosStore } from '../../store/posStore'
 import { FORMAS_PAGO } from '../../types/pos'
@@ -9,14 +11,20 @@ interface ResumenVentaProps { onConfirmar: () => void }
 /** Pie de la venta (Main.dc.html): subtotal, descuento, total, forma de pago y Cobrar. */
 export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const {
-    carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago,
-    setDescuentoGlobal, setFormaPago, calcularSubtotal, calcularDescuentoGlobal, calcularTotal,
+    carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago, credito,
+    setDescuentoGlobal, setFormaPago, setCredito, calcularSubtotal, calcularDescuentoGlobal, calcularTotal,
+    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
+  const [quitarCredito, setQuitarCredito] = useState(false)
 
   const subtotal = calcularSubtotal()
   const desc = calcularDescuentoGlobal()
   const total = calcularTotal()
+  const creditoAplicado = calcularCredito()
+  const saldo = calcularSaldo()
+  const aCobrar = calcularACobrar()
+  const excedente = calcularExcedente()
   const vacio = carrito.length === 0
 
   return (
@@ -46,14 +54,45 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
         </div>
       </div>
 
+      {/* Crédito de un cambio (Devolución → Cambio por otro producto) */}
+      {credito && (
+        <div className="flex flex-col gap-1 rounded-control border border-acento/30 bg-acento-suave px-3 py-2 text-[13px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate font-medium">Cambio · Devolución #{String(credito.numero).padStart(3, '0')}</span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="font-mono tabular-nums">− {formatearPesos(creditoAplicado)}</span>
+              {quitarCredito ? (
+                <>
+                  <button type="button" onClick={() => { setCredito(null); setQuitarCredito(false) }} className="rounded-control px-1.5 text-[12px] font-medium text-error hover:underline">Quitar</button>
+                  <button type="button" onClick={() => setQuitarCredito(false)} className="rounded-control px-1.5 text-[12px] text-texto-2 hover:underline">No</button>
+                </>
+              ) : (
+                <button type="button" onClick={() => setQuitarCredito(true)} aria-label="Quitar el crédito del cambio"
+                  className="rounded-control p-0.5 text-texto-3 hover:text-texto"><X size={13} /></button>
+              )}
+            </span>
+          </div>
+          {quitarCredito && <span className="text-[12px] text-texto-2">Si lo quitás, el crédito se pierde (la devolución ya está hecha).</span>}
+          {!quitarCredito && (vacio
+            ? <span className="text-[12px] text-texto-2">Crédito de {formatearPesos(credito.monto)}: agregá lo que se lleva.</span>
+            : excedente > 0 && <span className="text-[12px] text-texto-2">Sobran {formatearPesos(excedente)}: al cobrar elegís devolverlos o dejarlos como saldo a favor.</span>)}
+        </div>
+      )}
+
       {/* Total */}
       <div className="flex items-baseline justify-between pt-1">
         <span className="text-[15px] font-medium">Total</span>
         <span className="font-mono text-[30px] font-semibold tracking-[-0.02em] tabular-nums">{formatearPesos(total)}</span>
       </div>
+      {(creditoAplicado > 0 || saldo > 0) && (
+        <div className="-mt-1 flex items-baseline justify-between text-seccion">
+          <span className="text-texto-2">A cobrar</span>
+          <span className="font-mono text-[18px] font-semibold tabular-nums">{formatearPesos(aCobrar)}</span>
+        </div>
+      )}
 
       {/* Forma de pago */}
-      <div role="radiogroup" aria-label="Forma de pago" className="mt-1 grid grid-cols-3 gap-1 rounded-[12px] bg-superficie-suave p-1">
+      <div role="radiogroup" aria-label="Forma de pago" className={cn('mt-1 grid grid-cols-3 gap-1 rounded-[12px] bg-superficie-suave p-1', !vacio && aCobrar === 0 && 'opacity-40')}>
         {FORMAS_PAGO.map(f => (
           <button key={f.value} type="button" role="radio" aria-checked={formaPago === f.value} onClick={() => setFormaPago(f.value)}
             className={cn('h-9 truncate rounded-[9px] px-1 text-[13px] transition-colors',
@@ -65,7 +104,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
 
       <button type="button" onClick={onConfirmar} disabled={vacio} {...ed}
         className="mt-1 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-pastilla bg-texto text-[15px] font-medium text-superficie transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-        {vacio ? 'Cobrar' : <>Cobrar <span className="font-mono tabular-nums">{formatearPesos(total)}</span></>}
+        {vacio ? 'Cobrar' : <>Cobrar <span className="font-mono tabular-nums">{formatearPesos(aCobrar)}</span></>}
         <kbd className="rounded-[4px] bg-texto-2 px-1.5 py-px font-mono text-[11px] text-superficie">F2</kbd>
       </button>
     </div>

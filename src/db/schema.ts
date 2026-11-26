@@ -459,6 +459,12 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   formaPago:      text('forma_pago').notNull(), // 'efectivo'|'transferencia'|'tarjeta'
   fecha:          text('fecha').notNull(),
   creadoEn:       text('creado_en').notNull(),
+  clienteId:      integer('cliente_id'),
+  // Cambio: crédito de la devolución que se descontó del carrito (centavos).
+  credito:        integer('credito').default(0),
+  creditoDevolucionId: integer('credito_devolucion_id'),
+  // Saldo a favor del cliente usado para pagar (centavos; no entra a la caja).
+  saldoUsado:     integer('saldo_usado').default(0),
 })
 
 export const itemsVentaPOS = sqliteTable('items_venta_pos', {
@@ -486,6 +492,8 @@ export const cobrosCaja = sqliteTable('cobros_caja', {
   ventaPosId: integer('venta_pos_id'),
   empleadoId: integer('empleado_id'),
   creadoEn:   text('creado_en').notNull(),
+  // Reintegro de una devolución: monto negativo, sale de la caja.
+  devolucionId: integer('devolucion_id'),
 })
 
 // ─── Caja diaria ───────────────────────────────────────────────
@@ -652,6 +660,10 @@ export const devoluciones = sqliteTable('devoluciones', {
   procesadoPor:  text('procesado_por').notNull(),
   fecha:         text('fecha').notNull(),
   creadoEn:      text('creado_en').notNull(),
+  resolucion:      text('resolucion'), // 'dinero' | 'cambio' | 'saldo' | null (antes de 2.3.0)
+  formaDevolucion: text('forma_devolucion'), // forma de pago del reintegro (dinero)
+  fueraPlazoDias:  integer('fuera_plazo_dias'),
+  autorizadoPor:   text('autorizado_por'),
 })
 
 export const itemsDevolucion = sqliteTable('items_devolucion', {
@@ -663,6 +675,19 @@ export const itemsDevolucion = sqliteTable('items_devolucion', {
   cantidadDevuelta: integer('cantidad_devuelta').notNull(),
   precioUnitario:   integer('precio_unitario').notNull(),
   subtotalDevuelto: integer('subtotal_devuelto').notNull(),
+  vuelveStock:      integer('vuelve_stock').default(1),
+  motivoSinStock:   text('motivo_sin_stock'),
+})
+
+export const saldoClientes = sqliteTable('saldo_clientes', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  clienteId:  integer('cliente_id').notNull(),
+  fecha:      text('fecha').notNull(),
+  monto:      integer('monto').notNull(), // centavos: + suma, − usa
+  origen:     text('origen').notNull(),   // 'devolucion' | 'venta' | 'ajuste'
+  origenId:   integer('origen_id'),
+  nota:       text('nota'),
+  empleadoId: integer('empleado_id'),
 })
 
 // ─── Configuración ─────────────────────────────────────────────

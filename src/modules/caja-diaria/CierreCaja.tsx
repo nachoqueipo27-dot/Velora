@@ -54,11 +54,16 @@ export const CierreCaja = () => {
           <div key={d.key} className="flex items-center gap-3">
             <span className="w-28 text-[13px] text-texto-2">{d.label}</span>
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-superficie-suave">
-              <div className={cn('h-full rounded-full transition-all duration-700', d.barra)} style={{ width: `${(resumenHoy[d.key] / maxForma) * 100}%` }} />
+              <div className={cn('h-full rounded-full transition-all duration-700', d.barra)} style={{ width: `${Math.max(0, resumenHoy[d.key] / maxForma) * 100}%` }} />
             </div>
             <span className="w-28 text-right font-mono text-[13px] font-medium tabular-nums">{money(resumenHoy[d.key])}</span>
           </div>
         ))}
+        {resumenHoy.totalDevoluciones > 0 && (
+          <p className="text-[12px] text-texto-3">
+            Incluye devoluciones por <span className="font-mono text-error">− {money(resumenHoy.totalDevoluciones)}</span>, restadas del medio con que se devolvieron.
+          </p>
+        )}
         <div className="flex items-center justify-between border-t border-borde pt-3 text-seccion">
           <span className="text-texto-2">Saldo neto del día</span>
           <span className={cn('font-mono font-semibold tabular-nums', resumenHoy.saldoNeto < 0 && 'text-error')}>{money(resumenHoy.saldoNeto)}</span>

@@ -26,7 +26,7 @@ export const GenerarRecibo = () => {
   useEffect(() => {
     (async () => {
       const db = await getDb()
-      const rows = await db.select<any[]>('SELECT * FROM cobros_caja ORDER BY id DESC LIMIT 200')
+      const rows = await db.select<any[]>('SELECT * FROM cobros_caja WHERE monto > 0 ORDER BY id DESC LIMIT 200')
       setCobros(rows.map(r => ({
         id: r.id, fecha: r.fecha, monto: r.monto, formaPago: r.forma_pago as FormaPago,
         concepto: r.concepto ?? null, otId: r.ot_id ?? null, ventaPosId: r.venta_pos_id ?? null,

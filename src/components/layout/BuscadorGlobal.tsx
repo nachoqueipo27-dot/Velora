@@ -31,7 +31,7 @@ const GRUPOS: { tipo: Tipo; label: string; icono: typeof Package }[] = [
 ]
 
 const numeroVenta = (n: number) => `#${String(n).padStart(4, '0')}`
-const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' }
+const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor', cambio: 'Cambio' }
 
 async function buscar(q: string): Promise<Resultado[]> {
   const db = await getDb()

@@ -1,5 +1,11 @@
 export type TipoDevolucion = 'ot' | 'pos'
 
+/** Cómo se le devuelve al cliente (desde 2.3.0; null en las devoluciones anteriores). */
+export type ResolucionDevolucion = 'dinero' | 'cambio' | 'saldo'
+
+/** Por qué un ítem devuelto no vuelve al stock. */
+export const MOTIVOS_SIN_STOCK = ['Dañado', 'Abierto', 'Vencido'] as const
+
 export const MOTIVOS_DEVOLUCION = [
   'Producto defectuoso',
   'Producto incorrecto',
@@ -17,6 +23,8 @@ export interface ItemDevolucion {
   cantidadDevuelta: number
   precioUnitario: number
   subtotalDevuelto: number
+  vuelveStock: boolean
+  motivoSinStock: string | null
 }
 
 export interface Devolucion {
@@ -32,6 +40,12 @@ export interface Devolucion {
   totalDevuelto: number
   procesadoPor: string
   fecha: string
+  resolucion: ResolucionDevolucion | null
+  /** Forma de pago del reintegro (solo 'dinero'). */
+  formaDevolucion: string | null
+  /** Si se hizo fuera del plazo de cambio: cuántos días habían pasado y quién lo autorizó. */
+  fueraPlazoDias: number | null
+  autorizadoPor: string | null
   items: ItemDevolucion[]
 }
 
@@ -56,6 +70,8 @@ export interface OrigenDevolucion {
   numeroOrigen: number
   fecha: string
   totalOriginal: number
+  /** Forma de pago con que se cobró (para devolver por el mismo medio). */
+  formaPago: string | null
   items: OrigenItem[]
 }
 
@@ -70,6 +86,8 @@ export interface ItemNuevaDevolucion {
   cantidadDevuelta: number
   precioUnitario: number
   subtotalDevuelto: number
+  vuelveStock: boolean
+  motivoSinStock: string | null
 }
 
 export interface NuevaDevolucion {
@@ -80,5 +98,9 @@ export interface NuevaDevolucion {
   clienteNombre: string | null
   motivo: string
   observacion: string | null
+  resolucion: ResolucionDevolucion
+  /** 'dinero': forma de pago del reintegro. */
+  formaDevolucion: string | null
+  fueraPlazoDias: number | null
   items: ItemNuevaDevolucion[]
 }

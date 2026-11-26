@@ -32,7 +32,7 @@ const LABEL_UNIDAD: Record<string, string> = Object.fromEntries(UNIDADES_MEDIDA.
 const pesos = formatearPesos
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`
 const fechaCorta = (iso: string) => format(new Date(iso), 'dd/MM')
-const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' }
+const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor', cambio: 'Cambio' }
 
 const Tarjeta = ({ label, valor, nota, notaClase }: { label: string; valor: string; nota?: string; notaClase?: string }) => (
   <div className="min-w-0 rounded-tarjeta border border-borde bg-superficie p-4">

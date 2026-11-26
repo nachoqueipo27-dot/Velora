@@ -9,7 +9,7 @@ import { EFECTO_SALDO_SQL, ejecutarScript, entero, enteroONull, fechaSql, textoS
 
 export type TipoCuenta = 'efectivo' | 'banco' | 'mercadopago' | 'otra'
 export type TipoMovimiento = 'ingreso' | 'egreso' | 'transferencia_salida' | 'transferencia_entrada' | 'ajuste'
-export type OrigenMovimiento = 'cobro' | 'gasto' | 'cobro_deuda' | 'pago_proveedor' | 'transferencia' | 'ajuste' | 'manual'
+export type OrigenMovimiento = 'cobro' | 'gasto' | 'cobro_deuda' | 'pago_proveedor' | 'transferencia' | 'ajuste' | 'manual' | 'devolucion'
 
 export const TIPOS_CUENTA: { value: TipoCuenta; label: string }[] = [
   { value: 'efectivo', label: 'Efectivo' },
@@ -24,7 +24,7 @@ export const ETIQUETA_TIPO_MOV: Record<TipoMovimiento, string> = {
 }
 export const ETIQUETA_ORIGEN: Record<OrigenMovimiento, string> = {
   cobro: 'Cobro de caja', gasto: 'Gasto de caja', cobro_deuda: 'Cobro de deuda', pago_proveedor: 'Pago a proveedor',
-  transferencia: 'Transferencia', ajuste: 'Ajuste de saldo', manual: 'Manual',
+  transferencia: 'Transferencia', ajuste: 'Ajuste de saldo', manual: 'Manual', devolucion: 'Devolución',
 }
 
 export interface Cuenta {

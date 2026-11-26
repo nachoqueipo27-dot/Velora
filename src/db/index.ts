@@ -566,7 +566,11 @@ async function initSchema(database: Db) {
       total_final      INTEGER NOT NULL,
       forma_pago       TEXT NOT NULL,
       fecha            TEXT NOT NULL,
-      creado_en        TEXT NOT NULL
+      creado_en        TEXT NOT NULL,
+      cliente_id            INTEGER,
+      credito               INTEGER DEFAULT 0,
+      credito_devolucion_id INTEGER,
+      saldo_usado           INTEGER DEFAULT 0
     )
   `)
 
@@ -598,7 +602,8 @@ async function initSchema(database: Db) {
       ot_id         INTEGER,
       venta_pos_id  INTEGER,
       empleado_id   INTEGER,
-      creado_en     TEXT NOT NULL
+      creado_en     TEXT NOT NULL,
+      devolucion_id INTEGER
     )
   `)
 
@@ -801,7 +806,11 @@ async function initSchema(database: Db) {
       total_devuelto  INTEGER DEFAULT 0,
       procesado_por   TEXT NOT NULL,
       fecha           TEXT NOT NULL,
-      creado_en       TEXT NOT NULL
+      creado_en       TEXT NOT NULL,
+      resolucion       TEXT,
+      forma_devolucion TEXT,
+      fuera_plazo_dias INTEGER,
+      autorizado_por   TEXT
     )
   `)
 
@@ -815,10 +824,29 @@ async function initSchema(database: Db) {
       cantidad_devuelta   INTEGER NOT NULL,
       precio_unitario     INTEGER NOT NULL,
       subtotal_devuelto   INTEGER NOT NULL,
+      vuelve_stock        INTEGER DEFAULT 1,
+      motivo_sin_stock    TEXT,
       FOREIGN KEY (devolucion_id) REFERENCES devoluciones(id),
       FOREIGN KEY (producto_id)   REFERENCES productos(id)
     )
   `)
+
+  // Saldo a favor de los clientes (desde 2.3.0). monto en centavos: + suma (devolución,
+  // diferencia de un cambio, ajuste), − usa (pago de una venta). Saldo = SUM(monto).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS saldo_clientes (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id  INTEGER NOT NULL,
+      fecha       TEXT NOT NULL,
+      monto       INTEGER NOT NULL,
+      origen      TEXT NOT NULL,
+      origen_id   INTEGER,
+      nota        TEXT,
+      empleado_id INTEGER,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_saldo_clientes_cliente ON saldo_clientes(cliente_id)`)
 
   await database.execute(`
     CREATE TABLE IF NOT EXISTS historial_actividad (
@@ -951,6 +979,29 @@ async function initSchema(database: Db) {
     await database.execute(`ALTER TABLE gastos_operativos ADD COLUMN cuenta_id INTEGER`)
   } catch { /* la columna ya existe */ }
 
+  // Migración (2.3.0): devoluciones con dinero, cambio y saldo a favor. Solo columnas nuevas:
+  // las filas viejas quedan con NULL / el default, que significa "como antes".
+  //  - devoluciones: cómo se devolvió (resolucion 'dinero'|'cambio'|'saldo'; NULL = antes de
+  //    2.3.0, no movía plata), por qué medio, y si fue fuera de plazo, quién lo autorizó.
+  //  - items_devolucion: si el ítem volvió al stock (dañado, abierto o vencido: no) y por qué.
+  //  - cobros_caja.devolucion_id: el reintegro de una devolución (monto negativo).
+  //  - ventas_pos: cliente, crédito de un cambio (devolución) y saldo a favor usado.
+  for (const sql of [
+    `ALTER TABLE devoluciones ADD COLUMN resolucion TEXT`,
+    `ALTER TABLE devoluciones ADD COLUMN forma_devolucion TEXT`,
+    `ALTER TABLE devoluciones ADD COLUMN fuera_plazo_dias INTEGER`,
+    `ALTER TABLE devoluciones ADD COLUMN autorizado_por TEXT`,
+    `ALTER TABLE items_devolucion ADD COLUMN vuelve_stock INTEGER DEFAULT 1`,
+    `ALTER TABLE items_devolucion ADD COLUMN motivo_sin_stock TEXT`,
+    `ALTER TABLE cobros_caja ADD COLUMN devolucion_id INTEGER`,
+    `ALTER TABLE ventas_pos ADD COLUMN cliente_id INTEGER`,
+    `ALTER TABLE ventas_pos ADD COLUMN credito INTEGER DEFAULT 0`,
+    `ALTER TABLE ventas_pos ADD COLUMN credito_devolucion_id INTEGER`,
+    `ALTER TABLE ventas_pos ADD COLUMN saldo_usado INTEGER DEFAULT 0`,
+  ]) {
+    try { await database.execute(sql) } catch { /* la columna ya existe */ }
+  }
+
   // NOTA sobre productos.stock / movimientos_stock.cantidad / items_venta_pos.cantidad /
   // items_presupuesto.cantidad / items_orden_compra.cantidad / conjunto_componentes.cantidad
   // (INTEGER -> REAL): en DBs ya existentes estas columnas NO se migran con ALTER/recreación
@@ -1018,6 +1069,10 @@ async function seedFinanzasBase(database: Db) {
   await database.execute(
     `INSERT OR IGNORE INTO medios_pago (forma_pago, cuenta_id) VALUES
        ('efectivo', ${cuentaDe('efectivo')}), ('transferencia', ${cuentaDe('banco')}), ('tarjeta', ${cuentaDe('mercadopago')})`)
+  // Saldo a favor (2.3.0): medio sin cuenta ni comisión. No mueve dinero: usa el saldo del cliente.
+  await database.execute(
+    `INSERT OR IGNORE INTO medios_pago (forma_pago, cuenta_id, comision_pct, comision_fija, iva_sobre_comision)
+     VALUES ('saldo_favor', NULL, 0, 0, 0)`)
 }
 
 async function seedDemoData(database: Db) {

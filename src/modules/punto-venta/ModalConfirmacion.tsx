@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { usePosStore } from '../../store/posStore'
 import { useSessionStore } from '../../store/sessionStore'
-import { FORMAS_PAGO, type VentaPOS } from '../../types/pos'
+import { FORMAS_PAGO, type DestinoExcedente, type VentaPOS } from '../../types/pos'
 import { aCentavos, formatearPesos } from '../../lib/dinero'
-import { useEdicion } from '../../lib/permisos'
+import { useEdicion, usePermiso } from '../../lib/permisos'
+import { toast } from '../../store/toastStore'
+import { cn } from '../../lib/utils'
 
 interface ModalConfirmacionProps {
   open: boolean
@@ -14,12 +16,17 @@ interface ModalConfirmacionProps {
 
 /** Confirmación de la venta: ítems, total, forma de pago y, en efectivo, el vuelto. */
 export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionProps) => {
-  const { carrito, formaPago, procesando, calcularTotal, confirmarVenta, empleadoPOS } = usePosStore()
+  const {
+    carrito, formaPago, procesando, calcularTotal, confirmarVenta, empleadoPOS, credito, cliente,
+    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente,
+  } = usePosStore()
   const ed = useEdicion('punto-venta')
+  const puedeCaja = usePermiso('caja-diaria') === 'editar'
   const { usuario } = useSessionStore()
   const [recibido, setRecibido] = useState('')
+  const [destino, setDestino] = useState<DestinoExcedente | null>(null)
 
-  useEffect(() => { if (open) setRecibido('') }, [open])
+  useEffect(() => { if (open) { setRecibido(''); setDestino(null) } }, [open])
 
   // Esc cierra (igual que el resto de los diálogos).
   useEffect(() => {
@@ -32,17 +39,26 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   if (!open) return null
 
   const total = calcularTotal() // centavos
+  const creditoAplicado = calcularCredito()
+  const saldo = calcularSaldo()
+  const aCobrar = calcularACobrar()
+  const excedente = calcularExcedente()
   const recibidoNum = aCentavos(Number(recibido) || 0) // el cajero tipea pesos
-  const vuelto = recibidoNum - total
-  const insuficiente = formaPago === 'efectivo' && recibido !== '' && recibidoNum < total
+  const vuelto = recibidoNum - aCobrar
+  const enEfectivo = formaPago === 'efectivo' && aCobrar > 0
+  const insuficiente = enEfectivo && recibido !== '' && recibidoNum < aCobrar
   const empleadoNombre = empleadoPOS?.nombre ?? usuario?.nombre ?? 'Sistema'
   const formaLabel = FORMAS_PAGO.find(f => f.value === formaPago)?.label
 
-  const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente
+  const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && (excedente === 0 || destino !== null)
 
   const handleConfirmar = async () => {
-    const venta = await confirmarVenta()
-    if (venta) onVenta(venta)
+    try {
+      const venta = await confirmarVenta(destino ? { excedente: destino } : {})
+      if (venta) onVenta(venta)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo registrar la venta')
+    }
   }
 
   return (
@@ -70,13 +86,51 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
             <span className="font-mono text-[26px] font-semibold tracking-[-0.02em] tabular-nums">{formatearPesos(total)}</span>
           </div>
 
-          <div className="flex justify-between text-[13px]">
-            <span className="text-texto-2">Forma de pago</span>
-            <span className="font-medium">{formaLabel}</span>
-          </div>
+          {credito && creditoAplicado > 0 && (
+            <div className="flex justify-between text-[13px]">
+              <span className="text-texto-2">Cambio · Devolución #{String(credito.numero).padStart(3, '0')}</span>
+              <span className="font-mono tabular-nums">− {formatearPesos(creditoAplicado)}</span>
+            </div>
+          )}
+          {saldo > 0 && (
+            <div className="flex justify-between text-[13px]">
+              <span className="text-texto-2">Saldo a favor{cliente ? ` de ${cliente.nombre}` : ''}</span>
+              <span className="font-mono tabular-nums">− {formatearPesos(saldo)}</span>
+            </div>
+          )}
+          {(creditoAplicado > 0 || saldo > 0) && (
+            <div className="flex items-baseline justify-between">
+              <span className="text-seccion font-medium">A cobrar</span>
+              <span className="font-mono text-[20px] font-semibold tabular-nums">{formatearPesos(aCobrar)}</span>
+            </div>
+          )}
+
+          {aCobrar > 0 && (
+            <div className="flex justify-between text-[13px]">
+              <span className="text-texto-2">Forma de pago</span>
+              <span className="font-medium">{formaLabel}</span>
+            </div>
+          )}
+
+          {/* El crédito del cambio supera la venta: qué se hace con la diferencia */}
+          {excedente > 0 && (
+            <fieldset className="m-0 flex flex-col gap-1.5 rounded-tarjeta border border-acento/30 bg-acento-suave p-3">
+              <legend className="float-left mb-1 p-0 text-[13px] font-medium">Sobran {formatearPesos(excedente)} del cambio</legend>
+              <label className={cn('clear-both flex items-center gap-2 text-[13px]', !puedeCaja && 'cursor-not-allowed opacity-50')}
+                title={!puedeCaja ? 'Necesitás permiso para editar la Caja diaria' : undefined}>
+                <input type="radio" name="excedente" checked={destino === 'dinero'} disabled={!puedeCaja} onChange={() => setDestino('dinero')} className="accent-acento" />
+                Devolver la diferencia en efectivo (sale de la caja)
+              </label>
+              <label className={cn('flex items-center gap-2 text-[13px]', !cliente && 'cursor-not-allowed opacity-50')}>
+                <input type="radio" name="excedente" checked={destino === 'saldo'} disabled={!cliente} onChange={() => setDestino('saldo')} className="accent-acento" />
+                Dejarla como saldo a favor{cliente ? ` de ${cliente.nombre}` : ''}
+              </label>
+              {!cliente && <span className="text-[12px] text-texto-3">Para dejarla como saldo a favor, elegí el cliente en la venta.</span>}
+            </fieldset>
+          )}
 
           {/* Efectivo: vuelto */}
-          {formaPago === 'efectivo' && (
+          {enEfectivo && (
             <div className="flex flex-col gap-2 rounded-tarjeta border border-borde bg-fondo p-3">
               <div className="flex items-center justify-between gap-3">
                 <label htmlFor="pos-recibido" className="text-[13px] text-texto-2">Monto recibido</label>

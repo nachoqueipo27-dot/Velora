@@ -101,7 +101,7 @@ const nivelDe = (n: number): NivelCarga => (n >= SATURACION ? 'saturado' : n >= 
 // Datos agregados de un rango (para el comparativo)
 async function datosRango(db: Db, desde: string, hasta: string, label: string): Promise<PuntoComparativo> {
   const cob = await db.select<{ total: number | null; n: number }[]>(
-    `SELECT COALESCE(SUM(monto),0) as total, COUNT(*) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
+    `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
   const gas = await db.select<{ total: number | null }[]>(
     `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
   const ots = await db.select<{ n: number }[]>(
@@ -185,7 +185,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
 
       // Caja hoy
       const cob = await db.select<{ total: number | null; n: number }[]>(
-        `SELECT COALESCE(SUM(monto),0) as total, COUNT(*) as n FROM cobros_caja WHERE substr(fecha,1,10) = ?`, [hoy])
+        `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) = ?`, [hoy])
       const gas = await db.select<{ total: number | null }[]>(
         `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) = ?`, [hoy])
       const ingresosHoy = cob[0]?.total ?? 0
@@ -266,7 +266,7 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       const { desde, hasta } = rango
 
       const cob = await db.select<{ total: number | null; n: number }[]>(
-        `SELECT COALESCE(SUM(monto),0) as total, COUNT(*) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
+        `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
       const gas = await db.select<{ total: number | null }[]>(
         `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
       const ingresos = cob[0]?.total ?? 0

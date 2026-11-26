@@ -28,7 +28,8 @@ const resumenVenta = (items: ItemVentaCaja[] | undefined) => {
   return items.length > 3 ? `${partes} +${items.length - 3}` : partes
 }
 
-const origenDe = (c: CobroCaja): { label: string; tono: 'neutro' | 'ok' | 'info' } => {
+const origenDe = (c: CobroCaja): { label: string; tono: 'neutro' | 'ok' | 'info' | 'alerta' } => {
+  if (c.devolucionId != null) return { label: 'Devolución', tono: 'alerta' }
   if (c.otId != null) return { label: 'OT', tono: 'info' }
   if (c.ventaPosId != null) return { label: 'POS', tono: 'ok' }
   return { label: 'Manual', tono: 'neutro' }
@@ -114,7 +115,7 @@ export const RegistroCobros = () => {
         <div className="p-10 text-center text-texto-3">Sin cobros registrados hoy</div>
       ) : lista.map(c => {
         const o = origenDe(c)
-        const manual = c.otId == null && c.ventaPosId == null
+        const manual = c.otId == null && c.ventaPosId == null && c.devolucionId == null
         const esVenta = c.ventaPosId != null
         const items = esVenta ? itemsPorVenta[c.ventaPosId!] : undefined
         const datos = esVenta ? ventas[c.ventaPosId!] : undefined
@@ -127,11 +128,11 @@ export const RegistroCobros = () => {
             <span className="w-11 shrink-0 font-mono text-[12px] text-texto-2">{hora(c.fecha)}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-seccion font-medium">{titulo}</span>
-              <span className="mt-0.5 block truncate text-[12px] text-texto-2">{esVenta ? resumenVenta(items) : o.label === 'OT' ? c.concepto ?? 'Orden de trabajo' : 'Cobro manual'}</span>
+              <span className="mt-0.5 block truncate text-[12px] text-texto-2">{esVenta ? resumenVenta(items) : o.label === 'OT' ? c.concepto ?? 'Orden de trabajo' : c.devolucionId != null ? 'Se le devolvió al cliente: sale de la caja' : 'Cobro manual'}</span>
             </span>
             {!esVenta && <Pastilla tono={o.tono}>{o.label}</Pastilla>}
             <Pastilla>{FORMA[c.formaPago] ?? c.formaPago}</Pastilla>
-            <span className="w-24 shrink-0 text-right font-mono text-[15px] font-semibold tabular-nums">{money(c.monto)}</span>
+            <span className={cn('w-24 shrink-0 text-right font-mono text-[15px] font-semibold tabular-nums', c.monto < 0 && 'text-error')}>{money(c.monto)}</span>
           </>
         )
         return (

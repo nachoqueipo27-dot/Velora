@@ -39,6 +39,16 @@ export async function origenDeMovimiento(m: MovimientoFin): Promise<OrigenDetall
     }
     return { titulo: 'Cobro de caja', lineas, ir: { modulo: 'caja-diaria', texto: 'Ir a Caja diaria' } }
   }
+  if (m.origen === 'devolucion') {
+    const d = (await db.select<any[]>('SELECT * FROM devoluciones WHERE id = ?', [m.origenId]))[0]
+    if (!d) return { titulo: 'Devolución', lineas: [] }
+    const lineas: [string, string][] = [
+      ['Devolución', `#${String(d.numero).padStart(3, '0')}`], ['Motivo', d.motivo ?? '—'],
+      ['Cliente', d.cliente_nombre ?? '—'], ['Se devolvió en', FORMA[d.forma_devolucion] ?? d.forma_devolucion ?? 'Efectivo'], ['Fecha', fecha(d.fecha)],
+    ]
+    if (m.descripcion?.startsWith('Diferencia de cambio')) lineas.unshift(['Concepto', m.descripcion])
+    return { titulo: 'Reintegro de una devolución', lineas, ir: { modulo: 'devoluciones', texto: 'Ir a Devoluciones' } }
+  }
   if (m.origen === 'gasto') {
     const g = (await db.select<any[]>('SELECT * FROM gastos_operativos WHERE id = ?', [m.origenId]))[0]
     if (!g) return { titulo: 'Gasto (ya no está en la caja)', lineas: [] }

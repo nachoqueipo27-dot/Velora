@@ -37,7 +37,8 @@ const Tarjeta = ({ label, valor, nota, tono, extra }: { label: string; valor: nu
 
 /** Resumen del día de la Caja (Caja.dc.html): ingresos, gastos, saldo neto y ticket promedio. */
 export const ResumenDia = ({ resumen }: { resumen: ResumenCaja }) => {
-  const nCobros = resumen.cobros.length
+  // Los reintegros de devoluciones no cuentan como cobros (se muestran aparte).
+  const nCobros = resumen.cobros.filter(c => c.monto > 0).length
   const nGastos = resumen.gastos.length
   const ticket = nCobros > 0 ? Math.round(resumen.totalIngresos / nCobros) : 0
   // Contra el mismo día de la semana pasada, hasta la misma hora (se recalcula al cambiar el día).
@@ -51,6 +52,16 @@ export const ResumenDia = ({ resumen }: { resumen: ResumenCaja }) => {
       <Tarjeta label="Gastos" valor={resumen.totalGastos} nota={`${nGastos} gasto${nGastos === 1 ? '' : 's'}`} extra={<Comparacion c={comp?.gastos} invertir />} />
       <Tarjeta label="Saldo neto" valor={resumen.saldoNeto} nota={`Efectivo ${formatearPesos(resumen.totalEfectivo)}`} tono={resumen.saldoNeto < 0 ? 'error' : undefined} extra={<Comparacion c={comp?.saldo} />} />
       <Tarjeta label="Ticket promedio" valor={ticket} nota="Ingresos ÷ cobros del día" extra={<Comparacion c={comp?.ticket} />} />
+      {(resumen.totalDevoluciones > 0 || resumen.saldoFavorUsado > 0) && (
+        <div className="col-span-full flex flex-wrap gap-x-6 gap-y-1 rounded-tarjeta border border-borde bg-fondo px-4 py-2.5 text-[13px] text-texto-2">
+          {resumen.totalDevoluciones > 0 && (
+            <span>Devoluciones <span className="font-mono font-semibold text-error">− {formatearPesos(resumen.totalDevoluciones)}</span> · salieron de la caja y ya están restadas del saldo y de su medio</span>
+          )}
+          {resumen.saldoFavorUsado > 0 && (
+            <span>Saldo a favor usado <span className="font-mono font-semibold text-texto">{formatearPesos(resumen.saldoFavorUsado)}</span> · no es dinero: no suma a la caja</span>
+          )}
+        </div>
+      )}
     </div>
   )
 }

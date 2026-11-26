@@ -50,6 +50,18 @@ export function sqlMovimientoDeCobro(idCobro: string, ahora: string, o: { origen
   WHERE c.id = ${idCobro};`
 }
 
+/**
+ * Egreso del reintegro de una devolución: el cobro de caja tiene monto negativo y
+ * devolucion_id. Sale de la cuenta del medio con que se devolvió (o de Caja); sin comisión.
+ */
+export function sqlMovimientoDeReintegro(idCobro: string, ahora: string): string {
+  return `INSERT INTO movimientos_fin (fecha, cuenta_id, tipo, monto, comision, origen, origen_id, categoria, descripcion, empleado_id, creado_en)
+  SELECT c.fecha, COALESCE(m.cuenta_id, ${CUENTA_CAJA}), 'egreso', -c.monto, 0, 'devolucion', c.devolucion_id,
+         'Devoluciones', c.concepto, c.empleado_id, ${fechaSql(ahora)}
+  FROM cobros_caja c LEFT JOIN medios_pago m ON m.forma_pago = c.forma_pago
+  WHERE c.id = ${idCobro};`
+}
+
 /** Movimiento de egreso de un gasto de caja: sale de la cuenta de "Pagado con"; los gastos
  *  sin cuenta (los de antes de 1.9.0) salen de la cuenta del efectivo. */
 export function sqlMovimientoDeGasto(idGasto: string, ahora: string): string {

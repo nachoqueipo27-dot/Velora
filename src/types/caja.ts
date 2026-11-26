@@ -25,6 +25,8 @@ export interface CobroCaja {
   otId: number | null
   ventaPosId: number | null
   empleadoId: number | null
+  /** Reintegro de una devolución (monto negativo: sale de la caja). */
+  devolucionId?: number | null
 }
 
 export interface GastoOperativo {
@@ -43,11 +45,16 @@ export interface ResumenCaja {
   totalEfectivo: number
   totalTransferencia: number
   totalTarjeta: number
+  /** Solo cobros (sin los reintegros de devoluciones). */
   totalIngresos: number
+  /** Reintegros de devoluciones del día, en positivo (restan del saldo y de su medio). */
+  totalDevoluciones: number
   totalGastos: number
   saldoNeto: number
   cobros: CobroCaja[]
   gastos: GastoOperativo[]
+  /** Saldo a favor de clientes usado en ventas del día (no es dinero: no suma a la caja). */
+  saldoFavorUsado: number
 }
 
 export interface CierreCaja {

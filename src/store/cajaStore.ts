@@ -20,6 +20,7 @@ const mapCobro = (r: any): CobroCaja => ({
   id: r.id, fecha: r.fecha, monto: r.monto, formaPago: r.forma_pago,
   concepto: r.concepto ?? null, otId: r.ot_id ?? null,
   ventaPosId: r.venta_pos_id ?? null, empleadoId: r.empleado_id ?? null,
+  devolucionId: r.devolucion_id ?? null,
 })
 
 const mapGasto = (r: any): GastoOperativo => ({
@@ -78,7 +79,7 @@ interface CajaStore {
   cierresMes: CierreMes[]
   diaYaCerrado: boolean
 
-  calcularResumen: (cobros: CobroCaja[], gastos: GastoOperativo[]) => ResumenCaja
+  calcularResumen: (cobros: CobroCaja[], gastos: GastoOperativo[], saldoFavorUsado?: number) => ResumenCaja
   cargarCajaHoy: () => Promise<void>
   agregarCobro: (data: AgregarCobroData) => Promise<void>
   eliminarCobro: (id: number) => Promise<void>
@@ -100,7 +101,8 @@ interface CajaStore {
 async function datosDeMes(db: Awaited<ReturnType<typeof getDb>>, anio: number, mes: number): Promise<DatosComparativo> {
   const prefijo = padMes(anio, mes)
   const cobros = await db.select<{ total: number | null; n: number }[]>(
-    `SELECT SUM(monto) as total, COUNT(*) as n FROM cobros_caja WHERE substr(fecha,1,7) = ?`, [prefijo]
+    // Los reintegros de devoluciones (monto negativo) restan del total pero no son transacciones.
+    `SELECT SUM(monto) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,7) = ?`, [prefijo]
   )
   const gastos = await db.select<{ total: number | null }[]>(
     `SELECT SUM(monto) as total FROM gastos_operativos WHERE substr(fecha,1,7) = ?`, [prefijo]
@@ -126,19 +128,23 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
   cierresMes: [],
   diaYaCerrado: false,
 
-  calcularResumen: (cobros, gastos) => {
+  calcularResumen: (cobros, gastos, saldoFavorUsado = 0) => {
+    // Cada forma neta de reintegros: una devolución en efectivo resta del efectivo.
     const por = (f: FormaPago) => cobros.filter(c => c.formaPago === f).reduce((s, c) => s + c.monto, 0)
-    const totalIngresos = cobros.reduce((s, c) => s + c.monto, 0)
+    const totalIngresos = cobros.filter(c => c.monto > 0).reduce((s, c) => s + c.monto, 0)
+    const totalDevoluciones = -cobros.filter(c => c.monto < 0).reduce((s, c) => s + c.monto, 0)
     const totalGastos = gastos.reduce((s, g) => s + g.monto, 0)
     return {
       totalEfectivo: por('efectivo'),
       totalTransferencia: por('transferencia'),
       totalTarjeta: por('tarjeta'),
       totalIngresos,
+      totalDevoluciones,
       totalGastos,
-      saldoNeto: totalIngresos - totalGastos,
+      saldoNeto: totalIngresos - totalDevoluciones - totalGastos,
       cobros,
       gastos,
+      saldoFavorUsado,
     }
   },
 
@@ -153,13 +159,16 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     )
     const cobros = cobrosRows.map(mapCobro)
     const gastos = gastosRows.map(mapGasto)
+    const saldo = await db.select<{ s: number | null }[]>(
+      `SELECT -SUM(monto) AS s FROM saldo_clientes WHERE origen = 'venta' AND substr(fecha,1,10) = ?`, [hoy]
+    )
     const cerrado = await db.select<{ n: number }[]>(
       `SELECT COUNT(*) as n FROM cierres_caja WHERE fecha = ?`, [hoy]
     )
     set({
       cobrosHoy: cobros,
       gastosHoy: gastos,
-      resumenHoy: get().calcularResumen(cobros, gastos),
+      resumenHoy: get().calcularResumen(cobros, gastos, saldo[0]?.s ?? 0),
       diaYaCerrado: (cerrado[0]?.n ?? 0) > 0,
     })
   },
@@ -183,7 +192,7 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
   eliminarCobro: async (id) => {
     exigirEditar('caja-diaria')
     const cobro = get().cobrosHoy.find(c => c.id === id)
-    if (!cobro || cobro.otId != null || cobro.ventaPosId != null) return // OT/POS no se eliminan
+    if (!cobro || cobro.otId != null || cobro.ventaPosId != null || cobro.devolucionId != null) return // OT/POS/devoluciones no se eliminan
     const db = await getDb()
     const cid = entero(id, 'cobro')
     await ejecutarScript(db, [
@@ -251,7 +260,8 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
         `INSERT INTO cierres_caja
          (fecha, total_efectivo, total_transferencia, total_tarjeta, total_ingresos, total_gastos, saldo_neto, cerrado_por, notas, creado_en)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [hoy, r.totalEfectivo, r.totalTransferencia, r.totalTarjeta, r.totalIngresos, r.totalGastos, r.saldoNeto, cerradoPor, notas || null, now]
+        // Ingresos del cierre netos de devoluciones: así ingresos − gastos = saldo neto en el historial.
+        [hoy, r.totalEfectivo, r.totalTransferencia, r.totalTarjeta, r.totalIngresos - r.totalDevoluciones, r.totalGastos, r.saldoNeto, cerradoPor, notas || null, now]
       )
       set({ diaYaCerrado: true })
       await registrarActividad({ modulo: 'Caja Diaria', accion: 'Cerró la caja del día', detalle: `${hoy} · neto ${formatearPesos(r.saldoNeto)}` })

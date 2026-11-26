@@ -79,7 +79,7 @@ export async function comparacionesDelDia(): Promise<ComparacionesDelDia> {
   const rango = async (momento: Date) => {
     const dia = momento.toISOString().slice(0, 10)
     const [c] = await db.select<{ total: number | null; n: number }[]>(
-      'SELECT SUM(monto) AS total, COUNT(*) AS n FROM cobros_caja WHERE substr(fecha, 1, 10) = ? AND fecha <= ?', [dia, momento.toISOString()])
+      'SELECT SUM(monto) AS total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) AS n FROM cobros_caja WHERE substr(fecha, 1, 10) = ? AND fecha <= ?', [dia, momento.toISOString()])
     const [g] = await db.select<{ total: number | null }[]>(
       'SELECT SUM(monto) AS total FROM gastos_operativos WHERE substr(fecha, 1, 10) = ?', [dia])
     return { ingresos: c?.total ?? 0, cobros: c?.n ?? 0, gastos: g?.total ?? 0 }

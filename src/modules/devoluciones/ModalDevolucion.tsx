@@ -1,19 +1,30 @@
 import { useEffect, useMemo, useState } from 'react'
 import { cn } from '../../lib/utils'
-import { useDevolucionesStore } from '../../store/devolucionesStore'
+import { useDevolucionesStore, numeroDevolucion } from '../../store/devolucionesStore'
+import { usePosStore } from '../../store/posStore'
+import { useNavigationStore } from '../../store/navigationStore'
+import { useSessionStore } from '../../store/sessionStore'
+import { toast } from '../../store/toastStore'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFDevolucion } from '../../lib/pdf/documentos/PDFDevolucion'
-import { MOTIVOS_DEVOLUCION, type Devolucion, type OrigenDevolucion, type TipoDevolucion } from '../../types/devoluciones'
-import { Search, Minus, Plus, CheckCircle2, Download } from 'lucide-react'
+import {
+  MOTIVOS_DEVOLUCION, MOTIVOS_SIN_STOCK, type Devolucion, type OrigenDevolucion, type ResolucionDevolucion, type TipoDevolucion,
+} from '../../types/devoluciones'
+import { ETIQUETA_FORMA } from '../../types/pos'
+import { Search, Minus, Plus, CheckCircle2, Download, AlertTriangle } from 'lucide-react'
 import { format } from 'date-fns'
 import { formatearPesos, porCantidad } from '../../lib/dinero'
-import { useEdicion } from '../../lib/permisos'
+import { useEdicion, usePermiso } from '../../lib/permisos'
+import { diasDesde, leerDiasDevolucion, DIAS_DEVOLUCION_DEFAULT } from '../../lib/plazoDevolucion'
 import { Boton, Dialogo, Segmentado, campo, etiqueta } from '../../components/ui/kit'
+import { ElegirCliente, type ClienteElegido } from '../../components/ui/ElegirCliente'
 
 // Nueva devolución (Devoluciones.dc.html): buscar la venta del POS o la OT, elegir qué se
-// devuelve y cuánto, el motivo, y confirmar. Cada ítem se identifica por su itemId (dos
-// "Producto X" de la misma venta tienen productoId 0).
+// devuelve y cuánto, si vuelve al stock, el motivo y cómo se le devuelve (dinero, cambio por
+// otro producto o saldo a favor). Cada ítem se identifica por su itemId (dos "Producto X" de
+// la misma venta tienen productoId 0). El código del ticket, cuando se imprima, va a traer
+// el número de venta: la búsqueda ya funciona por número.
 
 const money = formatearPesos
 
@@ -24,9 +35,20 @@ interface ModalDevolucionProps {
   onDevolucion?: (d: Devolucion) => void
 }
 
+/** Estado de cada ítem en el origen: cuánto devuelve y si vuelve al stock. */
+interface Marca { cantidad: number; vuelveStock: boolean; motivoSinStock: string }
+
+const OPCIONES: { id: ResolucionDevolucion; titulo: string }[] = [
+  { id: 'dinero', titulo: 'Dinero' },
+  { id: 'cambio', titulo: 'Cambio por otro producto' },
+  { id: 'saldo', titulo: 'Saldo a favor para la próxima compra' },
+]
+
 export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }: ModalDevolucionProps) => {
   const { buscarOT, buscarVentaPOS, crearDevolucion } = useDevolucionesStore()
   const ed = useEdicion('devoluciones')
+  const puedeCaja = usePermiso('caja-diaria') === 'editar'
+  const usuario = useSessionStore(s => s.usuario)
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
 
@@ -35,24 +57,30 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }
   const [origen, setOrigen] = useState<OrigenDevolucion | null>(null)
   const [buscando, setBuscando] = useState(false)
   const [errorBusqueda, setErrorBusqueda] = useState('')
+  const [plazo, setPlazo] = useState(DIAS_DEVOLUCION_DEFAULT)
 
-  const [cantidades, setCantidades] = useState<Record<number, number>>({})
+  const [marcas, setMarcas] = useState<Record<number, Marca>>({})
   const [motivo, setMotivo] = useState('')
   const [motivoOtro, setMotivoOtro] = useState('')
   const [observacion, setObservacion] = useState('')
+  const [resolucion, setResolucion] = useState<ResolucionDevolucion>('dinero')
+  const [forma, setForma] = useState('efectivo')
+  const [cliente, setCliente] = useState<ClienteElegido | null>(null)
 
   const [procesando, setProcesando] = useState(false)
   const [creada, setCreada] = useState<Devolucion | null>(null)
 
   const reset = () => {
     setTipo('pos'); setNumeroInput(''); setOrigen(null); setBuscando(false); setErrorBusqueda('')
-    setCantidades({}); setMotivo(''); setMotivoOtro(''); setObservacion(''); setProcesando(false); setCreada(null)
+    setMarcas({}); setMotivo(''); setMotivoOtro(''); setObservacion(''); setResolucion(puedeCaja ? 'dinero' : 'cambio')
+    setForma('efectivo'); setCliente(null); setProcesando(false); setCreada(null)
   }
 
   // Pre-carga desde DetalleOT
   useEffect(() => {
     if (!open) return
     reset()
+    leerDiasDevolucion().then(setPlazo).catch(e => console.error('plazo de devolución', e))
     if (otNumeroInicial != null) {
       setTipo('ot'); setNumeroInput(String(otNumeroInicial))
       ;(async () => {
@@ -65,10 +93,12 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, otNumeroInicial])
 
-  // Al encontrar el origen, arranca con todo marcado (como antes): se destilda lo que no vuelve.
+  // Al encontrar el origen, arranca con todo marcado y volviendo al stock: se destilda lo que no.
   const aplicarOrigen = (o: OrigenDevolucion) => {
     setOrigen(o)
-    setCantidades(Object.fromEntries(o.items.map(it => [it.itemId, it.cantidadOriginal])))
+    setMarcas(Object.fromEntries(o.items.map(it => [it.itemId, { cantidad: it.cantidadOriginal, vuelveStock: it.productoId !== 0, motivoSinStock: '' }])))
+    setCliente(o.clienteId && o.clienteNombre ? { id: o.clienteId, nombre: o.clienteNombre } : null)
+    setForma('efectivo')
   }
 
   const buscar = async () => {
@@ -81,53 +111,97 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }
     else setErrorBusqueda(tipo === 'ot' ? `No se encontró la OT #${num}` : `No se encontró la venta #${num}`)
   }
 
+  const marcar = (itemId: number, cambios: Partial<Marca>) =>
+    setMarcas(m => ({ ...m, [itemId]: { ...m[itemId], ...cambios } }))
   const setCantidad = (itemId: number, cant: number, max: number) =>
-    setCantidades(c => ({ ...c, [itemId]: Math.max(0, Math.min(max, cant)) }))
+    marcar(itemId, { cantidad: Math.max(0, Math.min(max, cant)) })
+
+  // "Producto defectuoso": lo devuelto no vuelve al stock (se puede volver a tildar).
+  const cambiarMotivo = (m: string) => {
+    setMotivo(m)
+    if (!origen) return
+    if (m === 'Producto defectuoso') {
+      setMarcas(prev => Object.fromEntries(Object.entries(prev).map(([k, v]) => [k, { ...v, vuelveStock: false, motivoSinStock: v.motivoSinStock || 'Dañado' }])))
+    }
+  }
 
   const totalDevuelto = useMemo(() => {
     if (!origen) return 0
-    return origen.items.reduce((s, it) => s + porCantidad(it.precioUnitario, cantidades[it.itemId] ?? 0), 0)
-  }, [origen, cantidades])
+    return origen.items.reduce((s, it) => s + porCantidad(it.precioUnitario, marcas[it.itemId]?.cantidad ?? 0), 0)
+  }, [origen, marcas])
 
   const itemsADevolver = useMemo(() =>
-    origen ? origen.items.filter(it => (cantidades[it.itemId] ?? 0) > 0) : [],
-  [origen, cantidades])
+    origen ? origen.items.filter(it => (marcas[it.itemId]?.cantidad ?? 0) > 0) : [],
+  [origen, marcas])
+
+  const diasPasados = origen ? diasDesde(origen.fecha) : 0
+  const fueraDePlazo = origen != null && diasPasados > plazo
 
   const motivoFinal = motivo === 'Otro' ? motivoOtro.trim() : motivo
-  const puedeConfirmar = itemsADevolver.length > 0 && motivoFinal !== '' && !procesando
+  const faltaMotivoStock = itemsADevolver.some(it => it.productoId !== 0 && !marcas[it.itemId]?.vuelveStock && !marcas[it.itemId]?.motivoSinStock)
+  const faltaCliente = resolucion === 'saldo' && !cliente
+  const sinPermisoDinero = resolucion === 'dinero' && !puedeCaja
+  const puedeConfirmar = itemsADevolver.length > 0 && motivoFinal !== '' && !faltaMotivoStock && !faltaCliente && !sinPermisoDinero && !procesando
+
+  // El medio original (si no fue efectivo) para devolver por el mismo.
+  const formaOriginal = origen?.formaPago && ['transferencia', 'tarjeta'].includes(origen.formaPago) ? origen.formaPago : null
 
   const confirmar = async () => {
     if (!origen || !puedeConfirmar) return
     setProcesando(true)
-    const d = await crearDevolucion({
-      tipo: origen.tipo,
-      otId: origen.otId,
-      ventaPosId: origen.ventaPosId,
-      clienteId: origen.clienteId,
-      clienteNombre: origen.clienteNombre,
-      motivo: motivoFinal,
-      observacion: observacion.trim() || null,
-      items: itemsADevolver.map(it => {
-        const cd = cantidades[it.itemId] ?? 0
-        return {
-          itemOrigenId: it.itemId, productoId: it.productoId, nombre: it.nombre, cantidadOriginal: it.cantidadOriginal,
-          cantidadDevuelta: cd, precioUnitario: it.precioUnitario, subtotalDevuelto: porCantidad(it.precioUnitario, cd),
-        }
-      }),
-    })
-    setProcesando(false)
-    if (d) { setCreada(d); onDevolucion?.(d) }
+    try {
+      const d = await crearDevolucion({
+        tipo: origen.tipo,
+        otId: origen.otId,
+        ventaPosId: origen.ventaPosId,
+        clienteId: cliente?.id ?? origen.clienteId,
+        clienteNombre: cliente?.nombre ?? origen.clienteNombre,
+        motivo: motivoFinal,
+        observacion: observacion.trim() || null,
+        resolucion,
+        formaDevolucion: resolucion === 'dinero' ? forma : null,
+        fueraPlazoDias: fueraDePlazo ? diasPasados : null,
+        items: itemsADevolver.map(it => {
+          const m = marcas[it.itemId]
+          const vuelve = it.productoId !== 0 && m.vuelveStock
+          return {
+            itemOrigenId: it.itemId, productoId: it.productoId, nombre: it.nombre, cantidadOriginal: it.cantidadOriginal,
+            cantidadDevuelta: m.cantidad, precioUnitario: it.precioUnitario, subtotalDevuelto: porCantidad(it.precioUnitario, m.cantidad),
+            vuelveStock: vuelve, motivoSinStock: vuelve ? null : (it.productoId === 0 ? 'Producto X' : m.motivoSinStock),
+          }
+        }),
+      })
+      onDevolucion?.(d)
+      if (resolucion === 'cambio') {
+        // Cambio: se abre el punto de venta con el crédito, que se descuenta del carrito.
+        const pos = usePosStore.getState()
+        pos.setCredito({ devolucionId: d.id, numero: d.numero, monto: d.totalDevuelto })
+        if (d.clienteId && d.clienteNombre) await pos.setCliente({ id: d.clienteId, nombre: d.clienteNombre })
+        toast.success(`Crédito de ${money(d.totalDevuelto)} listo en el punto de venta`)
+        onClose()
+        useNavigationStore.getState().setModule('punto-venta')
+        return
+      }
+      setCreada(d)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo registrar la devolución')
+    } finally {
+      setProcesando(false)
+    }
   }
 
   // ─── Devolución registrada ───────────────────────────────────
   if (creada) {
+    const comoSeDevolvio = creada.resolucion === 'dinero'
+      ? `Salió de la caja de hoy (${(ETIQUETA_FORMA[creada.formaDevolucion ?? 'efectivo'] ?? creada.formaDevolucion ?? '').toLowerCase()})`
+      : `Quedó como saldo a favor de ${creada.clienteNombre ?? 'el cliente'}`
     return (
       <Dialogo abierto={open} titulo="Devolución registrada" onCerrar={onClose} acciones={<Boton principal onClick={onClose}>Cerrar</Boton>}>
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ok-suave"><CheckCircle2 size={26} className="text-ok" /></div>
           <div>
-            <div className="text-titulo font-semibold">Devolución <span className="font-mono">#{String(creada.numero).padStart(3, '0')}</span></div>
-            <div className="text-[13px] text-texto-2">Stock recuperado · Total devuelto <span className="font-mono">{money(creada.totalDevuelto)}</span></div>
+            <div className="text-titulo font-semibold">Devolución <span className="font-mono">{numeroDevolucion(creada.numero)}</span></div>
+            <div className="text-[13px] text-texto-2">Total devuelto <span className="font-mono">{money(creada.totalDevuelto)}</span> · {comoSeDevolvio}</div>
           </div>
           <Boton disabled={generando}
             onClick={() => descargar(<PDFDevolucion devolucion={creada} negocio={negocio} />, `Devolucion-${String(creada.numero).padStart(3, '0')}.pdf`)}>
@@ -138,10 +212,14 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }
     )
   }
 
+  const pie = resolucion === 'dinero' ? 'Sale de la caja de hoy y queda el comprobante para descargar.'
+    : resolucion === 'cambio' ? 'Al confirmar se abre el punto de venta con el crédito para elegir lo nuevo.'
+    : 'Queda en la cuenta del cliente para su próxima compra.'
+
   return (
     <Dialogo abierto={open} titulo="Devolución o cambio" onCerrar={onClose} ancho="w-[960px]">
       <div className="flex flex-col gap-4 pb-5">
-        <p className="-mt-2 text-seccion text-texto-2">Buscá la venta del punto de venta o la orden de trabajo por su número.</p>
+        <p className="-mt-2 text-seccion text-texto-2">Escribí el número de venta o de la orden de trabajo.</p>
 
         {/* Búsqueda */}
         <div className="flex flex-wrap items-center gap-2">
@@ -162,42 +240,82 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }
           <>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-tarjeta border border-borde bg-fondo px-3.5 py-3">
               <span className="font-mono text-[15px]">{origen.tipo === 'ot' ? 'OT' : 'Venta'} #{String(origen.numeroOrigen).padStart(origen.tipo === 'ot' ? 3 : 4, '0')}</span>
-              <span className="text-[13px] text-texto-2">· {format(new Date(origen.fecha), 'dd/MM HH:mm')} · {origen.clienteNombre ?? 'Sin cliente'}</span>
+              <span className="text-[13px] text-texto-2">
+                · {format(new Date(origen.fecha), 'dd/MM HH:mm')} · {origen.clienteNombre ?? 'Sin cliente'}
+                {origen.formaPago && ` · ${ETIQUETA_FORMA[origen.formaPago] ?? origen.formaPago}`}
+                {!fueraDePlazo && ' · Dentro del plazo de cambio'}
+              </span>
               <span className="ml-auto text-[13px] text-texto-2">Total original <span className="font-mono font-medium text-texto">{money(origen.totalOriginal)}</span></span>
             </div>
+
+            {fueraDePlazo && (
+              <div role="alert" className="flex items-start gap-2.5 rounded-tarjeta border border-alerta/40 bg-alerta-suave px-3.5 py-3 text-[13px]">
+                <AlertTriangle size={16} className="mt-0.5 shrink-0 text-alerta" aria-hidden="true" />
+                <span>
+                  <strong className="font-semibold">Fuera del plazo de cambio (hace {diasPasados} días).</strong>{' '}
+                  El plazo es de {plazo} días. Podés seguir: queda registrado que lo autorizó {usuario?.nombre ?? 'el usuario actual'}.
+                </span>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-start gap-4">
               <section className="min-w-0 flex-[999_1_460px] rounded-panel border border-borde bg-superficie px-5 py-1.5">
                 <h3 className="mb-1 mt-3 text-[15px] font-semibold">¿Qué devuelve?</h3>
                 {origen.items.map(it => {
-                  const cd = cantidades[it.itemId] ?? 0
+                  const m = marcas[it.itemId] ?? { cantidad: 0, vuelveStock: false, motivoSinStock: '' }
+                  const cd = m.cantidad
+                  const libre = it.productoId === 0
                   return (
-                    <div key={it.itemId} className="flex items-center gap-3 border-t border-borde py-3.5 text-seccion">
-                      <input type="checkbox" checked={cd > 0} aria-label={`Devolver ${it.nombre}`} className="h-[18px] w-[18px] accent-texto"
-                        onChange={e => setCantidad(it.itemId, e.target.checked ? it.cantidadOriginal : 0, it.cantidadOriginal)} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{it.nombre}</span>
-                        <span className="mt-0.5 block text-[12px] text-texto-2">
-                          <span className="font-mono">{it.cantidadOriginal}</span> en la venta · <span className="font-mono">{money(it.precioUnitario)}</span> c/u
-                          {it.productoId === 0 && ' · Producto X (no vuelve al stock)'}
+                    <div key={it.itemId} className="flex flex-col gap-2 border-t border-borde py-3.5 text-seccion">
+                      <div className="flex items-center gap-3">
+                        <input type="checkbox" checked={cd > 0} aria-label={`Devolver ${it.nombre}`} className="h-[18px] w-[18px] accent-texto"
+                          onChange={e => setCantidad(it.itemId, e.target.checked ? it.cantidadOriginal : 0, it.cantidadOriginal)} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{it.nombre}</span>
+                          <span className="mt-0.5 block text-[12px] text-texto-2">
+                            <span className="font-mono">{it.cantidadOriginal}</span> en la venta · <span className="font-mono">{money(it.precioUnitario)}</span> c/u
+                          </span>
                         </span>
-                      </span>
-                      <span className="flex h-8 shrink-0 items-center rounded-pastilla border border-borde">
-                        <button type="button" onClick={() => setCantidad(it.itemId, cd - 1, it.cantidadOriginal)} disabled={cd <= 0} aria-label="Restar uno"
-                          className="flex h-8 w-8 items-center justify-center rounded-l-pastilla text-texto-2 hover:bg-superficie-suave disabled:opacity-30"><Minus size={12} /></button>
-                        <span className="w-8 text-center font-mono text-[13px] tabular-nums">{cd}</span>
-                        <button type="button" onClick={() => setCantidad(it.itemId, cd + 1, it.cantidadOriginal)} disabled={cd >= it.cantidadOriginal} aria-label="Sumar uno"
-                          className="flex h-8 w-8 items-center justify-center rounded-r-pastilla text-texto-2 hover:bg-superficie-suave disabled:opacity-30"><Plus size={12} /></button>
-                      </span>
-                      <span className={cn('w-24 shrink-0 text-right font-mono font-medium tabular-nums', cd === 0 && 'text-texto-3')}>{money(porCantidad(it.precioUnitario, cd))}</span>
+                        <span className="flex h-8 shrink-0 items-center rounded-pastilla border border-borde">
+                          <button type="button" onClick={() => setCantidad(it.itemId, cd - 1, it.cantidadOriginal)} disabled={cd <= 0} aria-label="Restar uno"
+                            className="flex h-8 w-8 items-center justify-center rounded-l-pastilla text-texto-2 hover:bg-superficie-suave disabled:opacity-30"><Minus size={12} /></button>
+                          <span className="w-8 text-center font-mono text-[13px] tabular-nums">{cd}</span>
+                          <button type="button" onClick={() => setCantidad(it.itemId, cd + 1, it.cantidadOriginal)} disabled={cd >= it.cantidadOriginal} aria-label="Sumar uno"
+                            className="flex h-8 w-8 items-center justify-center rounded-r-pastilla text-texto-2 hover:bg-superficie-suave disabled:opacity-30"><Plus size={12} /></button>
+                        </span>
+                        <span className={cn('w-24 shrink-0 text-right font-mono font-medium tabular-nums', cd === 0 && 'text-texto-3')}>{money(porCantidad(it.precioUnitario, cd))}</span>
+                      </div>
+                      {cd > 0 && (
+                        <div className="ml-[30px] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
+                          {libre ? (
+                            <span className="text-texto-3">Producto X: no está en el inventario, no vuelve al stock.</span>
+                          ) : (
+                            <>
+                              <label className="flex items-center gap-2">
+                                <input type="checkbox" checked={m.vuelveStock} className="accent-acento"
+                                  onChange={e => marcar(it.itemId, { vuelveStock: e.target.checked })} />
+                                Vuelve al stock
+                              </label>
+                              {!m.vuelveStock && (
+                                <select value={m.motivoSinStock} onChange={e => marcar(it.itemId, { motivoSinStock: e.target.value })}
+                                  aria-label={`Por qué ${it.nombre} no vuelve al stock`}
+                                  className={cn(campo, 'h-8 w-auto py-0 text-[13px]', !m.motivoSinStock && 'border-alerta')}>
+                                  <option value="">¿Por qué no vuelve?</option>
+                                  {MOTIVOS_SIN_STOCK.map(x => <option key={x} value={x}>{x}</option>)}
+                                </select>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )
                 })}
                 <div className="flex flex-col gap-3 border-t border-borde py-3.5">
                   <label className={etiqueta}>Motivo *
-                    <select value={motivo} onChange={e => setMotivo(e.target.value)} className={campo}>
+                    <select value={motivo} onChange={e => cambiarMotivo(e.target.value)} className={campo}>
                       <option value="">Elegí el motivo</option>
-                      {MOTIVOS_DEVOLUCION.map(m => <option key={m} value={m}>{m}</option>)}
+                      {MOTIVOS_DEVOLUCION.map(x => <option key={x} value={x}>{x}</option>)}
                     </select>
                   </label>
                   {motivo === 'Otro' && (
@@ -211,25 +329,67 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }
               </section>
 
               <aside className="flex min-w-0 max-w-[420px] flex-[1_1_300px] flex-col gap-3 rounded-panel border border-borde bg-superficie px-5 py-[18px]">
-                <h3 className="text-[15px] font-semibold">Resumen</h3>
-                {itemsADevolver.length === 0 ? (
-                  <p className="text-[13px] text-texto-3">Marcá lo que devuelve.</p>
-                ) : itemsADevolver.map(it => (
-                  <div key={it.itemId} className="flex items-baseline justify-between gap-2 text-[13px]">
-                    <span className="min-w-0 truncate"><span className="font-mono">+{cantidades[it.itemId]}</span> {it.nombre}</span>
-                    {/* "Producto X" (producto_id 0) no está en el inventario: no recupera stock. */}
-                    <span className="shrink-0 text-[12px] text-texto-3">{it.productoId === 0 ? 'sin stock' : 'vuelve al stock'}</span>
+                <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+                  <legend className="mb-1.5 p-0 text-[15px] font-semibold">¿Cómo se le devuelve?</legend>
+                  {OPCIONES.map(o => {
+                    const bloqueada = o.id === 'dinero' && !puedeCaja
+                    const elegida = resolucion === o.id
+                    return (
+                      <div key={o.id} className={cn('rounded-tarjeta border px-3 py-2.5', elegida ? 'border-texto' : 'border-borde')}>
+                        <label className={cn('flex items-center gap-2.5 text-seccion', bloqueada ? 'cursor-not-allowed opacity-50' : 'cursor-pointer')}
+                          title={bloqueada ? 'Necesitás permiso para editar la Caja diaria' : undefined}>
+                          <input type="radio" name="resolucion" checked={elegida} disabled={bloqueada} onChange={() => setResolucion(o.id)} className="accent-acento" />
+                          <span className="font-medium">{o.titulo}</span>
+                        </label>
+                        {elegida && o.id === 'dinero' && (
+                          <div className="ml-[26px] mt-2 flex flex-col gap-1.5 text-[13px]">
+                            <label className="flex items-center gap-2"><input type="radio" name="forma" checked={forma === 'efectivo'} onChange={() => setForma('efectivo')} className="accent-acento" />Efectivo de la caja</label>
+                            {formaOriginal && (
+                              <label className="flex items-center gap-2"><input type="radio" name="forma" checked={forma === formaOriginal} onChange={() => setForma(formaOriginal)} className="accent-acento" />
+                                Por el medio original ({(ETIQUETA_FORMA[formaOriginal] ?? formaOriginal).toLowerCase()})</label>
+                            )}
+                          </div>
+                        )}
+                        {elegida && o.id === 'cambio' && (
+                          <p className="ml-[26px] mt-1.5 text-[12px] text-texto-2">El crédito se descuenta del carrito. Si lo nuevo cuesta más, se cobra la diferencia; si cuesta menos, se devuelve o queda como saldo a favor.</p>
+                        )}
+                        {elegida && o.id === 'saldo' && (
+                          <div className="ml-[26px] mt-2 flex flex-col gap-1.5">
+                            <ElegirCliente valor={cliente} onCambiar={setCliente} placeholder="¿A qué cliente?" />
+                            {!cliente && <p className="text-[12px] text-texto-3">Elegí o creá el cliente: el saldo queda en su cuenta.</p>}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </fieldset>
+
+                {itemsADevolver.length > 0 && (
+                  <div className="flex flex-col gap-1 border-t border-borde pt-3">
+                    {itemsADevolver.map(it => {
+                      const m = marcas[it.itemId]
+                      return (
+                        <div key={it.itemId} className="flex items-baseline justify-between gap-2 text-[13px]">
+                          <span className="min-w-0 truncate"><span className="font-mono">+{m.cantidad}</span> {it.nombre}</span>
+                          <span className="shrink-0 text-[12px] text-texto-3">
+                            {it.productoId === 0 ? 'sin stock' : m.vuelveStock ? 'vuelve al stock' : `no vuelve${m.motivoSinStock ? ` · ${m.motivoSinStock.toLowerCase()}` : ''}`}
+                          </span>
+                        </div>
+                      )
+                    })}
                   </div>
-                ))}
+                )}
                 <div className="flex items-baseline justify-between border-t border-borde pt-3">
-                  <span className="text-seccion">A devolver</span>
+                  <span className="text-seccion">{resolucion === 'cambio' ? 'Crédito para el cambio' : 'A devolver'}</span>
                   <span className="font-mono text-[26px] font-semibold tabular-nums">{money(totalDevuelto)}</span>
                 </div>
                 <button type="button" onClick={confirmar} disabled={!puedeConfirmar} {...ed}
                   className="h-12 rounded-pastilla bg-texto text-[15px] font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-                  {procesando ? 'Procesando…' : 'Confirmar devolución'}
+                  {procesando ? 'Procesando…' : resolucion === 'cambio' ? 'Confirmar e ir al punto de venta' : 'Confirmar devolución'}
                 </button>
-                <p className="text-center text-[12px] text-texto-3">Lo devuelto vuelve al stock y queda el comprobante para descargar.</p>
+                <p className="text-center text-[12px] text-texto-3">
+                  {faltaMotivoStock ? 'Decí por qué lo que no vuelve al stock no vuelve.' : itemsADevolver.length === 0 ? 'Marcá lo que devuelve.' : pie}
+                </p>
               </aside>
             </div>
           </>

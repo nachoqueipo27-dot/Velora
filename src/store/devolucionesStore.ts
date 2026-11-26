@@ -4,6 +4,9 @@ import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { exigirEditar } from '../lib/permisos'
 import { devolverALote } from '../lib/lotes'
+import { useCajaStore } from './cajaStore'
+import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeReintegro, textoSql } from '../lib/finanzas/sql'
+import { sqlMovimientoSaldo } from '../lib/saldoClientes'
 import type {
   Devolucion, ItemDevolucion, OrigenDevolucion, NuevaDevolucion,
 } from '../types/devoluciones'
@@ -14,14 +17,24 @@ const mapItem = (r: any): ItemDevolucion => ({
   id: r.id, devolucionId: r.devolucion_id, productoId: r.producto_id, nombre: r.nombre,
   cantidadOriginal: r.cantidad_original, cantidadDevuelta: r.cantidad_devuelta,
   precioUnitario: r.precio_unitario, subtotalDevuelto: r.subtotal_devuelto,
+  vuelveStock: r.vuelve_stock !== 0, motivoSinStock: r.motivo_sin_stock ?? null,
 })
 
 const mapDevolucion = (r: any, items: ItemDevolucion[]): Devolucion => ({
   id: r.id, numero: r.numero, tipo: r.tipo, otId: r.ot_id ?? null, ventaPosId: r.venta_pos_id ?? null,
   clienteId: r.cliente_id ?? null, clienteNombre: r.cliente_nombre ?? null, motivo: r.motivo,
   observacion: r.observacion ?? null, totalDevuelto: r.total_devuelto ?? 0, procesadoPor: r.procesado_por,
-  fecha: r.fecha, items,
+  fecha: r.fecha, resolucion: r.resolucion ?? null, formaDevolucion: r.forma_devolucion ?? null,
+  fueraPlazoDias: r.fuera_plazo_dias ?? null, autorizadoPor: r.autorizado_por ?? null, items,
 })
+
+/** Cantidad (puede tener decimales: kg, metros) como literal SQL validado. */
+const cantidadSql = (n: number) => {
+  if (typeof n !== 'number' || !Number.isFinite(n) || n < 0) throw new Error('Cantidad inválida.')
+  return String(n)
+}
+
+export const numeroDevolucion = (n: number) => `#${String(n).padStart(3, '0')}`
 
 interface DevolucionesStore {
   devoluciones: Devolucion[]
@@ -30,7 +43,8 @@ interface DevolucionesStore {
   cargarDevoluciones: () => Promise<void>
   buscarOT: (numeroOT: number) => Promise<OrigenDevolucion | null>
   buscarVentaPOS: (numeroVenta: number) => Promise<OrigenDevolucion | null>
-  crearDevolucion: (data: NuevaDevolucion) => Promise<Devolucion | null>
+  /** Lanza Error con un mensaje para mostrar si no se puede. */
+  crearDevolucion: (data: NuevaDevolucion) => Promise<Devolucion>
   cargarItemsDevolucion: (devolucionId: number) => Promise<ItemDevolucion[]>
   seleccionar: (d: Devolucion | null) => void
 }
@@ -61,6 +75,8 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
     )
     if (rows.length === 0) return null
     const o = rows[0]
+    const cobro = await db.select<{ forma_pago: string }[]>(
+      'SELECT forma_pago FROM cobros_caja WHERE ot_id = ? AND monto > 0 ORDER BY id DESC LIMIT 1', [o.id])
     return {
       tipo: 'ot',
       otId: o.id,
@@ -70,6 +86,7 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
       numeroOrigen: o.numero,
       fecha: o.creado_en,
       totalOriginal: o.total_final,
+      formaPago: cobro[0]?.forma_pago ?? null,
       items: [{
         itemId: o.id,
         productoId: o.producto_id,
@@ -82,7 +99,8 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
 
   buscarVentaPOS: async (numeroVenta) => {
     const db = await getDb()
-    const rows = await db.select<any[]>('SELECT * FROM ventas_pos WHERE numero = ?', [numeroVenta])
+    const rows = await db.select<any[]>(
+      'SELECT v.*, c.nombre AS cliente FROM ventas_pos v LEFT JOIN clientes c ON c.id = v.cliente_id WHERE v.numero = ?', [numeroVenta])
     if (rows.length === 0) return null
     const v = rows[0]
     const itemRows = await db.select<any[]>('SELECT * FROM items_venta_pos WHERE venta_id = ?', [v.id])
@@ -90,11 +108,12 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
       tipo: 'pos',
       otId: null,
       ventaPosId: v.id,
-      clienteId: null,
-      clienteNombre: v.empleado_nombre ? `Venta POS (${v.empleado_nombre})` : null,
+      clienteId: v.cliente_id ?? null,
+      clienteNombre: v.cliente ?? null,
       numeroOrigen: v.numero,
       fecha: v.fecha,
       totalOriginal: v.total_final,
+      formaPago: v.forma_pago ?? null,
       items: itemRows.map(r => ({
         itemId: r.id,
         productoId: r.producto_id,
@@ -107,67 +126,84 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
 
   crearDevolucion: async (data) => {
     exigirEditar('devoluciones')
+    // El reintegro en dinero sale de la caja: necesita poder editar la caja del día.
+    if (data.resolucion === 'dinero') exigirEditar('caja-diaria')
+    if (data.resolucion === 'saldo' && !data.clienteId) throw new Error('Elegí el cliente: el saldo a favor queda en su cuenta.')
     const db = await getDb()
     const now = new Date().toISOString()
+    const usuario = useSessionStore.getState().usuario
+    const items = data.items.filter(it => it.cantidadDevuelta > 0)
+    if (items.length === 0) throw new Error('Marcá lo que devuelve.')
     try {
       const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM devoluciones')
       const numero = (maxRows[0].max ?? 0) + 1
-      const totalDevuelto = data.items.reduce((s, it) => s + it.subtotalDevuelto, 0)
+      const totalDevuelto = items.reduce((s, it) => s + it.subtotalDevuelto, 0)
+      const etiqueta = `Devolución ${numeroDevolucion(numero)}`
+      const forma = data.resolucion === 'dinero' ? (data.formaDevolucion ?? 'efectivo') : null
+      const idDev = `(SELECT MAX(id) FROM devoluciones WHERE numero = ${entero(numero, 'número')})`
 
-      const res = await db.execute(
+      // La devolución, sus ítems y la plata (reintegro o saldo a favor) van en una sola transacción.
+      const script = [
         `INSERT INTO devoluciones
-         (numero, tipo, ot_id, venta_pos_id, cliente_id, cliente_nombre, motivo, observacion, total_devuelto, procesado_por, fecha, creado_en)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [numero, data.tipo, data.otId, data.ventaPosId, data.clienteId, data.clienteNombre,
-         data.motivo, data.observacion, totalDevuelto, usuarioActual(), now, now]
-      )
-      const devolucionId = Number(res.lastInsertId)
-      const motivoMov = `Devolución #${String(numero).padStart(3, '0')}`
-
-      const itemsCreados: ItemDevolucion[] = []
-      for (const it of data.items) {
-        if (it.cantidadDevuelta <= 0) continue
-        const itemRes = await db.execute(
+         (numero, tipo, ot_id, venta_pos_id, cliente_id, cliente_nombre, motivo, observacion, total_devuelto, procesado_por, fecha, creado_en,
+          resolucion, forma_devolucion, fuera_plazo_dias, autorizado_por)
+         VALUES (${numero}, ${textoSql(data.tipo)}, ${enteroONull(data.otId, 'OT')}, ${enteroONull(data.ventaPosId, 'venta')},
+                 ${enteroONull(data.clienteId, 'cliente')}, ${textoSql(data.clienteNombre)}, ${textoSql(data.motivo)}, ${textoSql(data.observacion)},
+                 ${entero(totalDevuelto, 'total')}, ${textoSql(usuarioActual())}, ${fechaSql(now)}, ${fechaSql(now)},
+                 ${textoSql(data.resolucion)}, ${textoSql(forma)}, ${enteroONull(data.fueraPlazoDias, 'días')},
+                 ${textoSql(data.fueraPlazoDias != null ? usuarioActual() : null)});`,
+        ...items.map(it =>
           `INSERT INTO items_devolucion
-           (devolucion_id, producto_id, nombre, cantidad_original, cantidad_devuelta, precio_unitario, subtotal_devuelto)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [devolucionId, it.productoId, it.nombre, it.cantidadOriginal, it.cantidadDevuelta, it.precioUnitario, it.subtotalDevuelto]
+           (devolucion_id, producto_id, nombre, cantidad_original, cantidad_devuelta, precio_unitario, subtotal_devuelto, vuelve_stock, motivo_sin_stock)
+           VALUES (${idDev}, ${entero(it.productoId, 'producto')}, ${textoSql(it.nombre)}, ${cantidadSql(it.cantidadOriginal)}, ${cantidadSql(it.cantidadDevuelta)},
+                   ${entero(it.precioUnitario, 'precio')}, ${entero(it.subtotalDevuelto, 'subtotal')}, ${it.vuelveStock ? 1 : 0},
+                   ${textoSql(it.vuelveStock ? null : it.motivoSinStock)});`),
+      ]
+      if (data.resolucion === 'dinero' && totalDevuelto > 0) {
+        // Reintegro: cobro negativo en la caja del día + egreso en Finanzas (cuenta del medio).
+        script.push(
+          `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, devolucion_id, empleado_id, creado_en)
+           VALUES (${fechaSql(now)}, ${-totalDevuelto}, ${textoSql(forma)}, ${textoSql(etiqueta)}, ${idDev}, ${enteroONull(usuario?.id, 'empleado')}, ${fechaSql(now)});`,
+          sqlMovimientoDeReintegro('last_insert_rowid()', now))
+      }
+      if (data.resolucion === 'saldo' && totalDevuelto > 0 && data.clienteId) {
+        script.push(sqlMovimientoSaldo({
+          clienteId: data.clienteId, monto: totalDevuelto, origen: 'devolucion', origenIdSql: idDev,
+          nota: etiqueta, empleadoId: usuario?.id ?? null, fecha: now,
+        }))
+      }
+      await ejecutarScript(db, script)
+
+      const fila = (await db.select<any[]>('SELECT * FROM devoluciones WHERE numero = ? ORDER BY id DESC LIMIT 1', [numero]))[0]
+      const devolucionId = Number(fila.id)
+      const itemsCreados = (await db.select<any[]>('SELECT * FROM items_devolucion WHERE devolucion_id = ? ORDER BY id', [devolucionId])).map(mapItem)
+
+      // Reingreso de stock de lo que vuelve (no "Producto X", producto_id 0: no está en el
+      // inventario; ni lo destildado: dañado, abierto o vencido).
+      for (const it of itemsCreados) {
+        if (it.productoId === 0 || !it.vuelveStock) continue
+        await db.execute(
+          'UPDATE productos SET stock = stock + ?, actualizado_en = ? WHERE id = ?',
+          [it.cantidadDevuelta, now, it.productoId]
         )
-        // Reingreso de stock (salvo "Producto X", producto_id 0: no está en el inventario)
-        if (it.productoId !== 0) {
-          await db.execute(
-            'UPDATE productos SET stock = stock + ?, actualizado_en = ? WHERE id = ?',
-            [it.cantidadDevuelta, now, it.productoId]
-          )
-          // Productos por lote: vuelve al lote más reciente.
-          const lote = await devolverALote(db, it.productoId, it.cantidadDevuelta)
-          await db.execute(
-            `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
-             VALUES (?, 'entrada', ?, ?, ?, ?, ?, ?)`,
-            [it.productoId, it.cantidadDevuelta, motivoMov, devolucionId, lote, now, now]
-          )
-        }
-        itemsCreados.push({
-          id: Number(itemRes.lastInsertId), devolucionId, productoId: it.productoId, nombre: it.nombre,
-          cantidadOriginal: it.cantidadOriginal, cantidadDevuelta: it.cantidadDevuelta,
-          precioUnitario: it.precioUnitario, subtotalDevuelto: it.subtotalDevuelto,
-        })
+        // Productos por lote: vuelve al lote más reciente.
+        const lote = await devolverALote(db, it.productoId, it.cantidadDevuelta)
+        await db.execute(
+          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
+           VALUES (?, 'entrada', ?, ?, ?, ?, ?, ?)`,
+          [it.productoId, it.cantidadDevuelta, etiqueta, devolucionId, lote, now, now]
+        )
       }
 
-      const devolucion: Devolucion = {
-        id: devolucionId, numero, tipo: data.tipo, otId: data.otId, ventaPosId: data.ventaPosId,
-        clienteId: data.clienteId, clienteNombre: data.clienteNombre, motivo: data.motivo,
-        observacion: data.observacion, totalDevuelto, procesadoPor: usuarioActual(), fecha: now,
-        items: itemsCreados,
-      }
-
+      const devolucion = mapDevolucion(fila, itemsCreados)
       await get().cargarDevoluciones()
-      // Refrescar inventario para reflejar el stock recuperado
+      // Refrescar inventario (stock recuperado) y la caja (reintegro).
       await useInventarioStore.getState().cargarProductos()
+      if (data.resolucion === 'dinero') await useCajaStore.getState().cargarCajaHoy()
       return devolucion
     } catch (e) {
       console.error('crearDevolucion', e)
-      return null
+      throw e instanceof Error ? e : new Error('No se pudo registrar la devolución.')
     }
   },
 

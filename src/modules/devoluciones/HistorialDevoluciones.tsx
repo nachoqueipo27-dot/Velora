@@ -10,8 +10,13 @@ import { BotonIcono, Pastilla, cabeceraTabla, campo, etiqueta } from '../../comp
 import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 
+import { ETIQUETA_FORMA } from '../../types/pos'
+import type { ResolucionDevolucion } from '../../types/devoluciones'
+
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
+
+const RESOLUCION: Record<ResolucionDevolucion, string> = { dinero: 'Dinero', cambio: 'Cambio', saldo: 'Saldo a favor' }
 
 interface HistorialDevolucionesProps {
   filtroOtId?: number
@@ -99,6 +104,8 @@ const DevolucionFila = ({ d, abierta, onToggle, onPdf }: { d: Devolucion; abiert
             </span>
             <span className="mt-0.5 block truncate text-[12px] text-texto-2">{d.motivo}{d.clienteNombre ? ` · ${d.clienteNombre}` : ''}</span>
           </span>
+          {d.resolucion && <Pastilla tono={d.resolucion === 'dinero' ? 'alerta' : 'ok'}>{RESOLUCION[d.resolucion]}</Pastilla>}
+          {d.fueraPlazoDias != null && <Pastilla tono="alerta">Fuera de plazo</Pastilla>}
           <Pastilla tono={d.tipo === 'ot' ? 'info' : 'neutro'}>{d.tipo === 'ot' ? 'OT' : 'Venta'}</Pastilla>
           <span className="w-24 shrink-0 text-right font-mono text-[15px] font-semibold tabular-nums">{money(d.totalDevuelto)}</span>
           <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 text-texto-3 transition-transform', abierta && 'rotate-180')} />
@@ -117,7 +124,8 @@ const DevolucionFila = ({ d, abierta, onToggle, onPdf }: { d: Devolucion; abiert
             <tbody>
               {d.items.map(it => (
                 <tr key={it.id} className="border-t border-borde">
-                  <td className="py-2">{it.nombre}{it.productoId === 0 && <span className="ml-2 text-[11px] text-texto-3">Producto X</span>}</td>
+                  <td className="py-2">{it.nombre}{it.productoId === 0 && <span className="ml-2 text-[11px] text-texto-3">Producto X</span>}
+                    {it.productoId !== 0 && !it.vuelveStock && <span className="ml-2 text-[11px] text-alerta">No volvió al stock{it.motivoSinStock ? ` · ${it.motivoSinStock.toLowerCase()}` : ''}</span>}</td>
                   <td className="py-2 text-right font-mono">{it.cantidadDevuelta} de {it.cantidadOriginal}</td>
                   <td className="py-2 text-right font-mono text-texto-2">{money(it.precioUnitario)}</td>
                   <td className="py-2 text-right font-mono font-medium">{money(it.subtotalDevuelto)}</td>
@@ -126,7 +134,11 @@ const DevolucionFila = ({ d, abierta, onToggle, onPdf }: { d: Devolucion; abiert
             </tbody>
           </table>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-borde-fuerte pt-2.5 text-[13px] text-texto-2">
-            <span>{d.observacion ? `Obs.: ${d.observacion} · ` : ''}Procesó {d.procesadoPor}</span>
+            <span>
+              {d.observacion ? `Obs.: ${d.observacion} · ` : ''}Procesó {d.procesadoPor}
+              {d.resolucion === 'dinero' && ` · Se devolvió en ${(ETIQUETA_FORMA[d.formaDevolucion ?? 'efectivo'] ?? d.formaDevolucion ?? '').toLowerCase()}`}
+              {d.fueraPlazoDias != null && ` · Fuera del plazo (hace ${d.fueraPlazoDias} días), autorizó ${d.autorizadoPor ?? '—'}`}
+            </span>
             <span className="font-mono font-semibold text-texto">Total {money(d.totalDevuelto)}</span>
           </div>
         </div>

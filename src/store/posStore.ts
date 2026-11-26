@@ -4,12 +4,13 @@ import { verificarClaveEmpleado } from '../db/claves'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { permiteDecimales } from '../types/inventario'
-import type { FormaPago, ItemCarrito, VentaPOS } from '../types/pos'
+import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, VentaPOS } from '../types/pos'
 import type { Producto } from '../types/inventario'
 import { aCentavos, aplicarPorcentaje, porCantidad } from '../lib/dinero'
 import { exigirEditar } from '../lib/permisos'
 import { descontarDeLotes } from '../lib/lotes'
-import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, textoSql } from '../lib/finanzas/sql'
+import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, sqlMovimientoDeReintegro, textoSql } from '../lib/finanzas/sql'
+import { saldoDeCliente, sqlMovimientoSaldo } from '../lib/saldoClientes'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -23,6 +24,14 @@ interface PosStore {
   // agregarProducto() al re-tocar un producto fraccionable ya en el carrito;
   // ItemCarrito.tsx lo consume y lo limpia después de enfocar.
   itemEnEdicion: number | null
+  /** Cliente de la venta (opcional). Con saldo a favor, se puede usar para pagar. */
+  cliente: { id: number; nombre: string } | null
+  /** Saldo a favor que tiene el cliente elegido (centavos). */
+  saldoCliente: number
+  /** Saldo a favor que se usa en esta venta (centavos; se recorta a lo que falta pagar). */
+  saldoUsado: number
+  /** Crédito de una devolución "Cambio por otro producto". */
+  credito: CreditoCambio | null
 
   agregarProducto: (productoId: number, tipoItem: 'simple' | 'conjunto') => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
@@ -37,12 +46,24 @@ interface PosStore {
   setFormaPago: (forma: FormaPago) => void
   setEmpleadoPOS: (empleado: { id: number; nombre: string } | null) => void
   limpiarCarrito: () => void
+  setCliente: (cliente: { id: number; nombre: string } | null) => Promise<void>
+  setSaldoUsado: (centavos: number) => void
+  setCredito: (credito: CreditoCambio | null) => void
 
   calcularSubtotal: () => number
   calcularDescuentoGlobal: () => number
   calcularTotal: () => number
+  /** Crédito del cambio que se aplica a esta venta (hasta el total). */
+  calcularCredito: () => number
+  /** Saldo a favor aplicado (hasta lo que queda después del crédito). */
+  calcularSaldo: () => number
+  /** Lo que se cobra de verdad: total − crédito − saldo. */
+  calcularACobrar: () => number
+  /** Crédito del cambio que sobra (el nuevo producto cuesta menos). */
+  calcularExcedente: () => number
 
-  confirmarVenta: () => Promise<VentaPOS | null>
+  /** Con excedente de crédito hay que decir qué se hace con la diferencia. Lanza Error con mensaje. */
+  confirmarVenta: (opciones?: { excedente?: DestinoExcedente }) => Promise<VentaPOS | null>
   verificarPIN: (pin: string) => Promise<boolean>
 }
 
@@ -97,6 +118,10 @@ export const usePosStore = create<PosStore>((set, get) => ({
   procesando: false,
   errorPIN: null,
   itemEnEdicion: null,
+  cliente: null,
+  saldoCliente: 0,
+  saldoUsado: 0,
+  credito: null,
 
   agregarProducto: async (productoId, tipoItem) => {
     const { productos, cargarProductos } = useInventarioStore.getState()
@@ -170,7 +195,19 @@ export const usePosStore = create<PosStore>((set, get) => ({
     set({ descuentoGlobal: Math.max(0, descuento), tipoDescuentoGlobal: tipo, carrito: recomputar(get().carrito, tipo) }),
   setFormaPago: (forma) => set({ formaPago: forma }),
   setEmpleadoPOS: (empleado) => set({ empleadoPOS: empleado }),
-  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null }),
+  // Vaciar el carrito no saca el cliente ni el crédito del cambio (siguen esperando la venta).
+  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0 }),
+
+  setCliente: async (cliente) => {
+    set({ cliente, saldoCliente: 0, saldoUsado: 0 })
+    if (!cliente) return
+    try {
+      const saldo = await saldoDeCliente(cliente.id)
+      if (get().cliente?.id === cliente.id) set({ saldoCliente: Math.max(0, saldo) })
+    } catch (e) { console.error('saldo del cliente', e) }
+  },
+  setSaldoUsado: (centavos) => set({ saldoUsado: Math.max(0, Math.min(Math.round(centavos) || 0, get().saldoCliente)) }),
+  setCredito: (credito) => set({ credito }),
 
   calcularSubtotal: () => get().carrito.reduce((s, i) => s + subtotalItem(i, get().tipoDescuentoGlobal), 0),
 
@@ -182,11 +219,27 @@ export const usePosStore = create<PosStore>((set, get) => ({
   },
 
   calcularTotal: () => Math.max(0, get().calcularSubtotal() - get().calcularDescuentoGlobal()),
+  calcularCredito: () => Math.min(get().credito?.monto ?? 0, get().calcularTotal()),
+  calcularSaldo: () => Math.min(get().saldoUsado, get().saldoCliente, Math.max(0, get().calcularTotal() - get().calcularCredito())),
+  calcularACobrar: () => Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSaldo()),
+  calcularExcedente: () => Math.max(0, (get().credito?.monto ?? 0) - get().calcularTotal()),
 
-  confirmarVenta: async () => {
+  confirmarVenta: async (opciones = {}) => {
     exigirEditar('punto-venta')
-    const { carrito, tipoDescuentoGlobal } = get()
+    const { carrito, tipoDescuentoGlobal, cliente, credito } = get()
     if (carrito.length === 0) return null
+    const excedente = get().calcularExcedente()
+    if (excedente > 0) {
+      if (!opciones.excedente) throw new Error('Elegí qué hacer con la diferencia del cambio.')
+      if (opciones.excedente === 'dinero') exigirEditar('caja-diaria')
+      if (opciones.excedente === 'saldo' && !cliente) throw new Error('Para dejar la diferencia como saldo a favor, elegí el cliente.')
+    }
+    const saldo = get().calcularSaldo()
+    if (saldo > 0) {
+      if (!cliente) throw new Error('Elegí el cliente para usar su saldo a favor.')
+      // Por si cambió desde que se eligió el cliente (otra venta en otra pantalla).
+      if (saldo > await saldoDeCliente(cliente.id)) throw new Error('El cliente ya no tiene ese saldo a favor. Volvé a elegirlo.')
+    }
     // En la base: centavos si el descuento del ítem es monto, el % tal cual si es porcentaje.
     const descuentoItemGuardado = (valor: number) =>
       tipoDescuentoGlobal === 'monto' ? aCentavos(valor || 0) : (valor || 0)
@@ -197,7 +250,10 @@ export const usePosStore = create<PosStore>((set, get) => ({
       const subtotal = get().calcularSubtotal()
       const descuento = get().calcularDescuentoGlobal()
       const totalFinal = get().calcularTotal()
-      const formaPago = get().formaPago
+      const creditoAplicado = get().calcularCredito()
+      const aCobrar = get().calcularACobrar()
+      // Sin nada que cobrar, la venta queda con la forma que la pagó.
+      const formaPago: FormaVenta = aCobrar > 0 ? get().formaPago : saldo > 0 ? 'saldo_favor' : 'cambio'
       const empleado = get().empleadoPOS ?? (() => {
         const u = useSessionStore.getState().usuario
         return u ? { id: u.id, nombre: u.nombre } : null
@@ -207,9 +263,11 @@ export const usePosStore = create<PosStore>((set, get) => ({
       const numero = (maxRows[0].max ?? 0) + 1
 
       const res = await db.execute(
-        `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now]
+        `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
+                                 cliente_id, credito, credito_devolucion_id, saldo_usado)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
+         cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo]
       )
       const ventaId = Number(res.lastInsertId)
 
@@ -225,13 +283,40 @@ export const usePosStore = create<PosStore>((set, get) => ({
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)
       }
 
-      // Registrar cobro en caja, junto con su movimiento de Finanzas (con la comisión del medio).
-      await ejecutarScript(db, [
-        `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, empleado_id, creado_en)
-         VALUES (${fechaSql(now)}, ${entero(Math.round(totalFinal), 'total')}, ${textoSql(formaPago)}, ${textoSql(`Venta POS #${String(numero).padStart(3, '0')}`)},
-                 ${entero(ventaId, 'venta')}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)});`,
-        sqlMovimientoDeCobro('last_insert_rowid()', now),
-      ])
+      // La plata, en un solo script: el cobro de lo que falta pagar (con su movimiento de Finanzas
+      // y la comisión del medio), el saldo a favor usado (no entra a la caja) y, si el crédito del
+      // cambio sobra, su diferencia (reintegro en efectivo o saldo a favor).
+      const etiquetaVenta = `Venta POS #${String(numero).padStart(3, '0')}`
+      const script: string[] = []
+      if (aCobrar > 0) {
+        script.push(
+          `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, empleado_id, creado_en)
+           VALUES (${fechaSql(now)}, ${entero(Math.round(aCobrar), 'total')}, ${textoSql(formaPago)}, ${textoSql(etiquetaVenta)},
+                   ${entero(ventaId, 'venta')}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)});`,
+          sqlMovimientoDeCobro('last_insert_rowid()', now))
+      }
+      if (saldo > 0 && cliente) {
+        script.push(sqlMovimientoSaldo({
+          clienteId: cliente.id, monto: -saldo, origen: 'venta', origenIdSql: String(entero(ventaId, 'venta')),
+          nota: etiquetaVenta, empleadoId: empleado?.id ?? null, fecha: now,
+        }))
+      }
+      if (excedente > 0 && credito) {
+        const nota = `Diferencia de cambio · Devolución #${String(credito.numero).padStart(3, '0')}`
+        if (opciones.excedente === 'dinero') {
+          script.push(
+            `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, devolucion_id, empleado_id, creado_en)
+             VALUES (${fechaSql(now)}, ${-entero(excedente, 'diferencia')}, 'efectivo', ${textoSql(nota)}, ${entero(credito.devolucionId, 'devolución')},
+                     ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)});`,
+            sqlMovimientoDeReintegro('last_insert_rowid()', now))
+        } else if (cliente) {
+          script.push(sqlMovimientoSaldo({
+            clienteId: cliente.id, monto: excedente, origen: 'devolucion', origenIdSql: String(entero(credito.devolucionId, 'devolución')),
+            nota, empleadoId: empleado?.id ?? null, fecha: now,
+          }))
+        }
+      }
+      if (script.length) await ejecutarScript(db, script)
 
       const venta: VentaPOS = {
         id: ventaId, numero, empleadoId: empleado?.id ?? null, empleadoNombre: empleado?.nombre ?? null,
@@ -242,14 +327,16 @@ export const usePosStore = create<PosStore>((set, get) => ({
           cantidad: it.cantidad, precioUnitario: it.precioUnitario, descuentoItem: descuentoItemGuardado(it.descuentoItem),
           tipoDescuentoItem: tipoDescuentoGlobal, subtotal: it.subtotal,
         })),
+        clienteId: cliente?.id ?? null, credito: creditoAplicado, saldoUsado: saldo, cobrado: aCobrar,
       }
 
       get().limpiarCarrito()
+      set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null })
       await useInventarioStore.getState().cargarProductos()
       return venta
     } catch (e) {
       console.error('confirmarVenta', e)
-      return null
+      throw e instanceof Error ? e : new Error('No se pudo registrar la venta.')
     } finally {
       set({ procesando: false })
     }
