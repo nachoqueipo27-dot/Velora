@@ -1,6 +1,7 @@
 import { getDb } from '../../db'
 import { URL_FUNCIONES } from '../funcionesNube'
 import { ejecutarScript, textoSql } from './sql'
+import type { Casa, Cotizacion, DatosConversion, IndiceIpc } from './conversion'
 
 // Cotizaciones del dólar (oficial, MEP y blue, por día) e IPC nacional mensual.
 //  - Se bajan de la Edge Function `cotizaciones` al entrar a Finanzas, como mucho una vez por
@@ -9,20 +10,8 @@ import { ejecutarScript, textoSql } from './sql'
 //  - Sin internet se usa lo guardado. Son datos públicos: no dependen de la licencia ni del
 //    soporte, y al pedirlos no se manda nada del comercio (solo las fechas desde cuándo).
 
-export type Casa = 'oficial' | 'mep' | 'blue'
-export const CASAS: { id: Casa; label: string }[] = [
-  { id: 'oficial', label: 'Oficial' }, { id: 'mep', label: 'MEP' }, { id: 'blue', label: 'Blue' },
-]
-export const etiquetaCasa = (c: Casa) => CASAS.find(x => x.id === c)?.label ?? c
-
-export interface Cotizacion { fecha: string; venta: number }
-export interface IndiceIpc { mes: string; indice: number }
-
-/** Lo guardado en la PC, ordenado por fecha (para convertir montos). */
-export interface DatosConversion {
-  dolar: Record<Casa, Cotizacion[]>
-  ipc: IndiceIpc[]
-}
+export { CASAS, etiquetaCasa } from './conversion'
+export type { Casa, Cotizacion, IndiceIpc, DatosConversion } from './conversion'
 
 const CLAVE_DESCARGA = 'cotizaciones_ultima_descarga'
 export const CLAVE_DOLAR_PREFERIDO = 'finanzas_dolar_preferido'

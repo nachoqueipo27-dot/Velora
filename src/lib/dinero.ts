@@ -88,6 +88,11 @@ export function formatearPesos(centavos: Centavos | null | undefined, opciones: 
   return `${negativo ? '-' : ''}$ ${miles}${decimales}`
 }
 
+/** Centavos de dólar → "US$ 1.234,56" (Finanzas en dólares). Negativos: "-US$ 1.234,56". */
+export function formatearUSD(centavos: number | null | undefined, opciones: OpcionesFormato = {}): string {
+  return formatearPesos(centavos, opciones).replace('$', 'US$')
+}
+
 /**
  * Centavos → pesos como número, SOLO para precargar un input de edición.
  * No usar para calcular: toda la aritmética se hace en centavos.

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { cn } from '../../lib/utils'
-import { formatearPesos } from '../../lib/dinero'
+import type { Conversor } from '../../lib/finanzas/conversion'
 import { ETIQUETA_ORIGEN, ETIQUETA_TIPO_MOV, type Cuenta, type MovimientoFin, type OrigenMovimiento, type TipoMovimiento } from '../../lib/finanzas/cuentas'
 import { AYUDA_SOLO_VER } from '../../lib/permisos'
 import { campo } from '../../components/finanzas/Dialogos'
@@ -10,9 +10,11 @@ const fecha = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
 const entra = (m: MovimientoFin) => m.tipo === 'ingreso' || m.tipo === 'transferencia_entrada' || (m.tipo === 'ajuste' && m.monto > 0)
 
 /** Pestaña Movimientos: el libro del mes, con filtros y buscador. Cada uno se abre. */
-export const Movimientos = ({ movimientos, cuentas, puedeEditar, onCambio }: {
-  movimientos: MovimientoFin[]; cuentas: Cuenta[]; puedeEditar: boolean; onCambio: () => void
+export const Movimientos = ({ movimientos, cuentas, conversor: cv, puedeEditar, onCambio }: {
+  movimientos: MovimientoFin[]; cuentas: Cuenta[]; conversor: Conversor; puedeEditar: boolean; onCambio: () => void
 }) => {
+  // Montos en la vista elegida (Nominal, Real o USD), según el día de cada movimiento.
+  const enVista = (centavos: number, m: MovimientoFin) => cv.convertir(centavos, m.fecha)
   const [cuenta, setCuenta] = useState<number | ''>('')
   const [tipo, setTipo] = useState<TipoMovimiento | ''>('')
   const [origen, setOrigen] = useState<OrigenMovimiento | ''>('')
@@ -26,7 +28,7 @@ export const Movimientos = ({ movimientos, cuentas, puedeEditar, onCambio }: {
       (cuenta === '' || m.cuentaId === cuenta) && (tipo === '' || m.tipo === tipo) && (origen === '' || m.origen === origen)
       && (!q || `${m.descripcion} ${m.categoria} ${ETIQUETA_ORIGEN[m.origen]} ${m.cuentaNombre}`.toLowerCase().includes(q)))
   }, [movimientos, cuenta, tipo, origen, busqueda])
-  const neto = filtrados.reduce((s, m) => s + (entra(m) ? Math.abs(m.monto) - m.comision : -Math.abs(m.monto)), 0)
+  const neto = filtrados.reduce((s, m) => s + (entra(m) ? enVista(Math.abs(m.monto), m) - enVista(m.comision, m) : -enVista(Math.abs(m.monto), m)), 0)
 
   return (
     <section className="flex flex-col gap-3 rounded-panel border border-borde bg-superficie p-4">
@@ -65,8 +67,8 @@ export const Movimientos = ({ movimientos, cuentas, puedeEditar, onCambio }: {
                     {m.descripcion && m.categoria && <span className="ml-2 text-[12px] text-texto-3">{m.categoria}</span>}</td>
                   <td className="px-2 py-2.5 text-texto-2">{m.cuentaNombre}</td>
                   <td className="px-2 py-2.5 text-texto-2">{ETIQUETA_ORIGEN[m.origen]}</td>
-                  <td className="px-2 py-2.5 text-right text-texto-2">{m.comision ? formatearPesos(m.comision) : '—'}</td>
-                  <td className={cn('px-2 py-2.5 text-right font-medium', entra(m) ? 'text-ok' : 'text-texto')}>{entra(m) ? '+' : '−'} {formatearPesos(Math.abs(m.monto))}</td>
+                  <td className="px-2 py-2.5 text-right text-texto-2">{m.comision ? cv.formatear(enVista(m.comision, m)) : '—'}</td>
+                  <td className={cn('px-2 py-2.5 text-right font-medium', entra(m) ? 'text-ok' : 'text-texto')}>{entra(m) ? '+' : '−'} {cv.formatear(enVista(Math.abs(m.monto), m))}</td>
                 </tr>
               ))}
             </tbody>
@@ -75,7 +77,7 @@ export const Movimientos = ({ movimientos, cuentas, puedeEditar, onCambio }: {
       )}
       <div className="flex justify-between bg-fondo px-2 py-2.5 text-[13px] text-texto-2">
         <span>{filtrados.length} movimiento{filtrados.length === 1 ? '' : 's'}</span>
-        <span>Neto (después de comisiones): <strong className={cn('tabular-nums', neto >= 0 ? 'text-ok' : 'text-error')}>{formatearPesos(neto)}</strong></span>
+        <span>Neto (después de comisiones): <strong className={cn('tabular-nums', neto >= 0 ? 'text-ok' : 'text-error')}>{cv.formatear(neto)}</strong></span>
       </div>
 
       {abierto && <DetalleMovimiento m={abierto} puedeEditar={puedeEditar} onCerrar={() => setAbierto(null)} onCambio={() => { setAbierto(null); onCambio() }} />}

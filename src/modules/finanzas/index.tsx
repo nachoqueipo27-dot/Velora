@@ -11,16 +11,20 @@ import { toast } from '../../store/toastStore'
 import { useNegocio } from '../../hooks/useNegocio'
 import { usePDF } from '../../hooks/usePDF'
 import { PDFFinanzasMes } from '../../lib/pdf/documentos/PDFFinanzasMes'
-import { actualizarCotizaciones } from '../../lib/finanzas/cotizaciones'
+import { actualizarCotizaciones, leerDatosConversion, leerDolarPreferido } from '../../lib/finanzas/cotizaciones'
+import {
+  CASAS, LENTES, crearConversor, hayDatos, mesSinIpc, nombreDelMes,
+  type Casa, type Conversor, type DatosConversion, type Lente,
+} from '../../lib/finanzas/conversion'
 import { Asistente } from './DialogosFinanzas'
 import { Resumen } from './Resumen'
 import { Movimientos } from './Movimientos'
 import { MediosCobro } from './MediosCobro'
 import { CuentasConfig } from './CuentasConfig'
 
-// Finanzas (Finanzas.dc.html): se monta encima de la caja. Lo que el prompt 17 suma (selector
-// Real (IPC) / USD, pronóstico a 90 días, alerta de reposición y posibles fugas) tiene su
-// lugar marcado en Resumen.tsx, sin mostrarse todavía.
+// Finanzas (Finanzas.dc.html): se monta encima de la caja. El selector Nominal / Real (IPC) / USD
+// cambia las 4 tarjetas, "Por qué este número", la lista de movimientos y el PDF del mes (los
+// saldos de las cuentas y las deudas siguen en pesos de hoy).
 
 type Pestana = 'resumen' | 'movimientos' | 'medios' | 'cuentas'
 const PESTANAS: { id: Pestana; label: string }[] = [
@@ -38,9 +42,13 @@ const moverMes = (mes: string, delta: number) => {
 export const nombreMes = (mes: string) => { const [a, m] = mes.split('-').map(Number); return `${MESES[m - 1]} ${a}` }
 
 const CLAVE_ASISTENTE = 'finanzas_asistente'
+const AYUDA_SIN_COTIZACIONES = 'Conectate a internet una vez para descargar las cotizaciones'
 
 export interface DatosFinanzas {
+  /** En la vista elegida (Nominal, Real o USD). */
   resumen: ResumenFinanzas | null
+  /** El mismo resumen en pesos nominales (para explicar el ajuste en "Por qué este número"). */
+  nominal: ResumenFinanzas | null
   cuentas: Cuenta[]
   movimientos: MovimientoFin[]
   deudas: { cobrar: { total: number; vencidas: number; proximas: PorCobrar[]; cantidad: number }; pagar: { total: number; vencidas: number; proximas: PorPagar[]; cantidad: number } } | null
@@ -54,25 +62,37 @@ const Finanzas = () => {
   const { descargar, generando } = usePDF()
   const [mes, setMes] = useState(mesActual())
   const [pestana, setPestana] = useState<Pestana>('resumen')
-  const [datos, setDatos] = useState<DatosFinanzas>({ resumen: null, cuentas: [], movimientos: [], deudas: null })
+  const [datos, setDatos] = useState<DatosFinanzas>({ resumen: null, nominal: null, cuentas: [], movimientos: [], deudas: null })
   const [asistente, setAsistente] = useState(false)
+  const [lente, setLente] = useState<Lente>('nominal')
+  const [casa, setCasa] = useState<Casa>('mep')
+  const [datosConv, setDatosConv] = useState<DatosConversion | null>(null)
+  const conversor: Conversor = useMemo(() => crearConversor(lente, datosConv, casa), [lente, datosConv, casa])
 
   const cargar = useCallback(async () => {
     try {
       const { desde, hasta } = rangoDelMes(mes)
-      const [resumen, cuentas, movimientos, deudas] = await Promise.all([
-        resumenFinanzas(desde, hasta), listarCuentas(), movimientosDelMes(mes), resumenDeudas(),
+      const convertir = conversor.lente === 'nominal' ? undefined : conversor.convertir
+      const [resumen, nominal, cuentas, movimientos, deudas] = await Promise.all([
+        resumenFinanzas(desde, hasta, convertir), convertir ? resumenFinanzas(desde, hasta) : Promise.resolve(null),
+        listarCuentas(), movimientosDelMes(mes), resumenDeudas(),
       ])
-      setDatos({ resumen, cuentas, movimientos, deudas })
+      setDatos({ resumen, nominal: nominal ?? resumen, cuentas, movimientos, deudas })
     } catch (e) {
       console.error('finanzas', e)
       toast.error('No se pudieron cargar las finanzas')
     }
-  }, [mes])
+  }, [mes, conversor])
   useEffect(() => { void cargar() }, [cargar])
 
   // Cotizaciones e IPC: lo nuevo, como mucho una vez por día. Sin internet queda lo guardado.
-  useEffect(() => { actualizarCotizaciones().catch(e => console.error('cotizaciones', e)) }, [])
+  useEffect(() => {
+    let vivo = true
+    leerDolarPreferido().then(c => { if (vivo) setCasa(c) }).catch(() => {})
+    actualizarCotizaciones().catch(e => console.error('cotizaciones', e))
+      .finally(() => leerDatosConversion().then(d => { if (vivo) setDatosConv(d) }).catch(e => console.error('cotizaciones guardadas', e)))
+    return () => { vivo = false }
+  }, [])
 
   // Primera vez del dueño: el saldo de hoy de cada cuenta.
   useEffect(() => {
@@ -89,25 +109,32 @@ const Finanzas = () => {
     void cargar()
   }
 
+  // Real: si el mes todavía no tiene IPC, sus montos quedan como están (en pesos del último IPC).
+  const aclaracion = conversor.lente === 'real' && conversor.ultimoIpc && mesSinIpc(datosConv, mes)
+    ? `El IPC de ${nombreMes(mes)} todavía no se publicó: se usa el de ${nombreDelMes(conversor.ultimoIpc)}.`
+    : ''
+
   const exportarPDF = async () => {
     if (!datos.resumen) return
     const titulo = nombreMes(mes).replace(/^./, c => c.toUpperCase())
     const ok = await descargar(
       <PDFFinanzasMes negocio={negocio} mes={titulo} resumen={datos.resumen} cuentas={datos.cuentas}
-        movimientos={[...datos.movimientos].reverse()} fecha={new Date().toLocaleDateString('es-AR')} />,
-      `Finanzas-${mes}.pdf`)
+        movimientos={[...datos.movimientos].reverse()} fecha={new Date().toLocaleDateString('es-AR')}
+        conversor={conversor} aclaracion={aclaracion} />,
+      `Finanzas-${mes}${conversor.lente === 'nominal' ? '' : conversor.lente === 'real' ? '-real' : `-usd-${conversor.casa}`}.pdf`)
     if (ok) toast.success('PDF guardado')
   }
 
   const esMesActual = mes === mesActual()
   const contenido = useMemo(() => {
     switch (pestana) {
-      case 'resumen': return <Resumen datos={datos} puedeEditar={puedeEditar} onCambio={() => void cargar()} />
-      case 'movimientos': return <Movimientos movimientos={datos.movimientos} cuentas={datos.cuentas} puedeEditar={puedeEditar} onCambio={() => void cargar()} />
+      case 'resumen': return <Resumen datos={datos} conversor={conversor} datosConv={datosConv} mes={mes} puedeEditar={puedeEditar} onCambio={() => void cargar()} />
+      case 'movimientos': return <Movimientos movimientos={datos.movimientos} cuentas={datos.cuentas} conversor={conversor} puedeEditar={puedeEditar} onCambio={() => void cargar()} />
       case 'medios': return <MediosCobro cuentas={datos.cuentas} puedeEditar={puedeEditar} />
       case 'cuentas': return <CuentasConfig puedeEditar={puedeEditar} onCambio={() => void cargar()} />
     }
-  }, [pestana, datos, puedeEditar, cargar])
+  }, [pestana, datos, conversor, datosConv, mes, puedeEditar, cargar])
+  const sinDatosConv = !hayDatos(datosConv, 'real', casa) && !hayDatos(datosConv, 'usd', casa)
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-6 text-cuerpo text-texto">
@@ -120,9 +147,40 @@ const Finanzas = () => {
             {!esMesActual && <button type="button" onClick={() => setMes(mesActual())} className="ml-2 normal-case tracking-normal text-[12px] text-texto-2 underline-offset-2 hover:underline">Ir a este mes</button>}
           </div>
           <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em]">Finanzas</h1>
+          {(conversor.leyenda || aclaracion) && (pestana === 'resumen' || pestana === 'movimientos') && (
+            <p className="mt-1 text-[12px] text-texto-2">{conversor.leyenda}{conversor.leyenda && aclaracion ? ' · ' : ''}{aclaracion}</p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Prompt 17: acá va el selector Nominal / Real (IPC) / USD. */}
+          {(pestana === 'resumen' || pestana === 'movimientos') && (
+            <div className="flex flex-wrap items-center gap-2" title={sinDatosConv ? AYUDA_SIN_COTIZACIONES : undefined}>
+              <div role="radiogroup" aria-label="Ver montos en" className="flex gap-1 rounded-tarjeta bg-superficie-suave p-1">
+                {LENTES.map(l => {
+                  const deshabilitado = !hayDatos(datosConv, l.id, casa) && !(l.id === 'usd' && CASAS.some(c => hayDatos(datosConv, 'usd', c.id)))
+                  return (
+                    <button key={l.id} type="button" role="radio" aria-checked={lente === l.id} disabled={deshabilitado}
+                      title={deshabilitado ? AYUDA_SIN_COTIZACIONES : undefined} onClick={() => setLente(l.id)}
+                      className={cn('h-8 rounded-control px-3.5 text-[13px] disabled:cursor-not-allowed disabled:opacity-40',
+                        lente === l.id ? 'border border-borde-fuerte bg-superficie font-medium' : 'border border-transparent text-texto-2 hover:text-texto')}>
+                      {l.label}
+                    </button>
+                  )
+                })}
+              </div>
+              {lente === 'usd' && (
+                <div role="radiogroup" aria-label="Qué dólar" className="flex gap-0.5 rounded-control bg-superficie-suave p-0.5">
+                  {CASAS.map(c => (
+                    <button key={c.id} type="button" role="radio" aria-checked={casa === c.id} onClick={() => setCasa(c.id)}
+                      disabled={!hayDatos(datosConv, 'usd', c.id)}
+                      className={cn('h-7 rounded-control px-2.5 text-[12px] disabled:opacity-40',
+                        casa === c.id ? 'bg-superficie font-medium' : 'text-texto-2 hover:text-texto')}>
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <div role="tablist" aria-label="Secciones de Finanzas" className="flex gap-1 rounded-tarjeta bg-superficie-suave p-1">
             {PESTANAS.map(p => (
               <button key={p.id} type="button" role="tab" aria-selected={pestana === p.id} onClick={() => setPestana(p.id)}

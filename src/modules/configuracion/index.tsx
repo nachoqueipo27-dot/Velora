@@ -17,17 +17,18 @@ import { Backup } from './Backup'
 import { ConfigGeneral } from './ConfigGeneral'
 import { ConfigPuntoVenta } from './ConfigPuntoVenta'
 import { ConfigInventario } from './ConfigInventario'
+import { ConfigFinanzas } from './ConfigFinanzas'
 import { Licencia } from './Licencia'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import {
   Building2, Users, ToggleLeft, Tags, Wallet, Tag, LayoutTemplate,
-  Ban, DollarSign, Bell, FileText, History, DatabaseBackup, SlidersHorizontal, ScanBarcode, KeyRound, CalendarClock,
+  Ban, DollarSign, Bell, FileText, History, DatabaseBackup, SlidersHorizontal, ScanBarcode, KeyRound, CalendarClock, Landmark,
 } from 'lucide-react'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas'
 
 const GRUPOS: { titulo: string; items: { id: Seccion; label: string; icon: React.ReactNode }[] }[] = [
   { titulo: 'Negocio', items: [
@@ -46,6 +47,7 @@ const GRUPOS: { titulo: string; items: { id: Seccion; label: string; icon: React
     { id: 'general',     label: 'General',         icon: <SlidersHorizontal size={15} /> },
     { id: 'punto-venta', label: 'Punto de venta',  icon: <ScanBarcode size={15} /> },
     { id: 'inventario',  label: 'Inventario',      icon: <CalendarClock size={15} /> },
+    { id: 'finanzas',    label: 'Finanzas',        icon: <Landmark size={15} /> },
     { id: 'multimoneda', label: 'Multimoneda',     icon: <DollarSign size={15} /> },
     { id: 'alertas',     label: 'Alertas globales', icon: <Bell size={15} /> },
     { id: 'pdf',         label: 'Editor de PDFs',   icon: <FileText size={15} /> },
@@ -78,6 +80,7 @@ const Configuracion = () => {
       case 'general':    return <ConfigGeneral />
       case 'punto-venta':return <ConfigPuntoVenta />
       case 'inventario': return <ConfigInventario />
+      case 'finanzas':   return <ConfigFinanzas />
       case 'multimoneda':return <Multimoneda />
       case 'alertas':    return <AlertasGlobales />
       case 'pdf':        return <EditorPDF />

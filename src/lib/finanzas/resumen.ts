@@ -8,7 +8,16 @@ import { listarPorCobrar, listarPorPagar, vencida, type PorCobrar, type PorPagar
 //  - Resultado: ingresos (todos) − comisiones − gastos. Transferencias y ajustes no cuentan:
 //    mueven plata entre cuentas o corrigen saldos, no son ganancia ni gasto.
 
-export interface Linea { concepto: string; monto: number }
+export interface Linea {
+  concepto: string
+  monto: number
+  /** Si está, se muestra este texto en vez del monto (ej. la cotización usada). */
+  texto?: string
+}
+
+/** Pasa un monto (centavos) del día 'YYYY-MM-DD' a la vista elegida (Real, USD). Nominal: igual. */
+export type Convertir = (centavos: number, dia: string) => number
+const NOMINAL: Convertir = c => c
 
 export interface ResumenFinanzas {
   ventas: number
@@ -27,41 +36,47 @@ export interface ResumenFinanzas {
 const ETIQUETA_FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' }
 const forma = (f: string | null) => (f ? ETIQUETA_FORMA[f] ?? f : 'Sin forma de pago')
 
-/** Resumen entre dos fechas 'YYYY-MM-DD' (incluidas). */
-export async function resumenFinanzas(desde: string, hasta: string): Promise<ResumenFinanzas> {
+/**
+ * Resumen entre dos fechas 'YYYY-MM-DD' (incluidas). Con `convertir`, cada monto se pasa a la
+ * vista elegida según el día del movimiento (por eso todo se agrupa también por día).
+ */
+export async function resumenFinanzas(desde: string, hasta: string, convertir: Convertir = NOMINAL): Promise<ResumenFinanzas> {
   const db = await getDb()
   const rango = `substr(f.fecha, 1, 10) BETWEEN ? AND ?`
+  const dia = `substr(f.fecha, 1, 10) AS dia`
   const p = [desde, hasta]
   const tot = await db.select<any[]>(
-    `SELECT
+    `SELECT ${dia},
        COALESCE(SUM(CASE WHEN f.tipo = 'ingreso' AND f.origen IN ('cobro', 'cobro_deuda') THEN f.monto END), 0) AS ventas,
        COALESCE(SUM(CASE WHEN f.tipo = 'ingreso' AND f.origen NOT IN ('cobro', 'cobro_deuda') THEN f.monto END), 0) AS otros_ingresos,
        COALESCE(SUM(CASE WHEN f.tipo = 'ingreso' THEN f.comision END), 0) AS comisiones,
        COALESCE(SUM(CASE WHEN f.tipo = 'egreso' AND f.origen = 'gasto' THEN f.monto END), 0) AS gastos_caja,
        COALESCE(SUM(CASE WHEN f.tipo = 'egreso' AND f.origen = 'pago_proveedor' THEN f.monto END), 0) AS pagos,
        COALESCE(SUM(CASE WHEN f.tipo = 'egreso' AND f.origen NOT IN ('gasto', 'pago_proveedor') THEN f.monto END), 0) AS otros_egresos
-     FROM movimientos_fin f WHERE ${rango}`, p)
-  const t = tot[0] ?? {}
+     FROM movimientos_fin f WHERE ${rango} GROUP BY dia`, p)
+  const sumar = (campo: string) => tot.reduce((s, r) => s + convertir(r[campo] ?? 0, r.dia), 0)
 
   // Ventas y comisiones por forma de pago (los cobros de caja la tienen).
-  const porForma = await db.select<{ forma_pago: string | null; bruto: number; comision: number }[]>(
-    `SELECT c.forma_pago, SUM(f.monto) AS bruto, SUM(f.comision) AS comision
+  const porForma = agrupar(await db.select<any[]>(
+    `SELECT c.forma_pago, ${dia}, SUM(f.monto) AS bruto, SUM(f.comision) AS comision
      FROM movimientos_fin f LEFT JOIN cobros_caja c ON c.id = f.origen_id
      WHERE f.tipo = 'ingreso' AND f.origen IN ('cobro', 'cobro_deuda') AND ${rango}
-     GROUP BY c.forma_pago ORDER BY bruto DESC`, p)
-  const porCategoriaIngreso = await db.select<{ categoria: string | null; monto: number }[]>(
-    `SELECT f.categoria, SUM(f.monto) AS monto FROM movimientos_fin f
-     WHERE f.tipo = 'ingreso' AND f.origen IN ('cobro', 'cobro_deuda') AND ${rango} GROUP BY f.categoria ORDER BY monto DESC`, p)
-  const porCategoriaGasto = await db.select<{ categoria: string | null; origen: string; monto: number }[]>(
-    `SELECT f.categoria, f.origen, SUM(f.monto) AS monto FROM movimientos_fin f
-     WHERE f.tipo = 'egreso' AND ${rango} GROUP BY f.categoria, f.origen ORDER BY monto DESC`, p)
+     GROUP BY c.forma_pago, dia`, p), ['forma_pago'], ['bruto', 'comision'], convertir, 'bruto')
+  const porCategoriaIngreso = agrupar(await db.select<any[]>(
+    `SELECT f.categoria, ${dia}, SUM(f.monto) AS monto FROM movimientos_fin f
+     WHERE f.tipo = 'ingreso' AND f.origen IN ('cobro', 'cobro_deuda') AND ${rango} GROUP BY f.categoria, dia`, p),
+    ['categoria'], ['monto'], convertir, 'monto')
+  const porCategoriaGasto = agrupar(await db.select<any[]>(
+    `SELECT f.categoria, f.origen, ${dia}, SUM(f.monto) AS monto FROM movimientos_fin f
+     WHERE f.tipo = 'egreso' AND ${rango} GROUP BY f.categoria, f.origen, dia`, p),
+    ['categoria', 'origen'], ['monto'], convertir, 'monto')
 
-  const ventas = t.ventas ?? 0
-  const otrosIngresos = t.otros_ingresos ?? 0
-  const comisiones = t.comisiones ?? 0
-  const gastosCaja = t.gastos_caja ?? 0
-  const pagosProveedores = t.pagos ?? 0
-  const otrosEgresos = t.otros_egresos ?? 0
+  const ventas = sumar('ventas')
+  const otrosIngresos = sumar('otros_ingresos')
+  const comisiones = sumar('comisiones')
+  const gastosCaja = sumar('gastos_caja')
+  const pagosProveedores = sumar('pagos')
+  const otrosEgresos = sumar('otros_egresos')
   const gastos = gastosCaja + pagosProveedores + otrosEgresos
   const resultado = ventas + otrosIngresos - comisiones - gastos
 
@@ -87,6 +102,21 @@ export async function resumenFinanzas(desde: string, hasta: string): Promise<Res
       ],
     },
   }
+}
+
+/**
+ * Junta las filas por día en una por `claves`, sumando `campos` ya convertidos según el día.
+ * Ordena de mayor a menor por `orden`.
+ */
+function agrupar(filas: any[], claves: string[], campos: string[], convertir: Convertir, orden: string): any[] {
+  const grupos = new Map<string, any>()
+  for (const r of filas) {
+    const k = JSON.stringify(claves.map(c => r[c] ?? null))
+    let g = grupos.get(k)
+    if (!g) { g = Object.fromEntries([...claves.map(c => [c, r[c] ?? null]), ...campos.map(c => [c, 0])]); grupos.set(k, g) }
+    for (const c of campos) g[c] += convertir(r[c] ?? 0, r.dia)
+  }
+  return [...grupos.values()].sort((a, b) => b[orden] - a[orden])
 }
 
 export interface ResumenDeudas<T> { total: number; vencidas: number; proximas: T[]; cantidad: number }

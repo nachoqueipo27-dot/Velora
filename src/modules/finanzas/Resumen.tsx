@@ -3,7 +3,12 @@ import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
 import { vencida, type PorCobrar, type PorPagar } from '../../lib/finanzas/deudas'
 import type { Cuenta } from '../../lib/finanzas/cuentas'
-import type { Linea } from '../../lib/finanzas/resumen'
+import type { Linea, ResumenFinanzas } from '../../lib/finanzas/resumen'
+import {
+  etiquetaCasa, inflacionDesde, nombreDelMes, promedioCotizacion, type Conversor, type DatosConversion,
+} from '../../lib/finanzas/conversion'
+import { aCentavos } from '../../lib/dinero'
+import { rangoDelMes } from '../../lib/finanzas/resumen'
 import { AYUDA_SOLO_VER, usePermiso } from '../../lib/permisos'
 import { DialogoCobrar, DialogoPagar } from '../../components/finanzas/Dialogos'
 import { DialogoAjustar, DialogoNuevaDeuda, DialogoTransferir } from './DialogosFinanzas'
@@ -14,8 +19,27 @@ const fecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') 
 const etiquetaChica = 'font-mono text-etiqueta uppercase text-texto-3'
 const panel = 'rounded-panel border border-borde bg-superficie p-[18px]'
 
+/** Cómo se llegó al número en Real o en USD (va al final de "Por qué este número"). */
+function lineasDelAjuste(cv: Conversor, d: DatosConversion | null, mes: string, nominal: ResumenFinanzas | null, tarjeta: Tarjeta): Linea[] {
+  if (cv.lente === 'nominal' || !d || !nominal) return []
+  const sinAjustar = { concepto: 'Sin ajustar (pesos de cada día)', monto: 0, texto: formatearPesos(nominal[tarjeta]) }
+  if (cv.lente === 'real') {
+    const pct = (inflacionDesde(d, mes) * 100).toFixed(1).replace('.', ',')
+    return [sinAjustar, { concepto: `Inflación de ${nombreDelMes(mes)} a ${nombreDelMes(cv.ultimoIpc ?? mes)}`, monto: 0, texto: `${pct}% (IPC del INDEC)` }]
+  }
+  const { desde, hasta } = rangoDelMes(mes)
+  const prom = promedioCotizacion(d, cv.casa, desde, hasta)
+  return [
+    sinAjustar,
+    { concepto: 'Cotización usada', monto: 0, texto: `${etiquetaCasa(cv.casa)} del día de cada movimiento` },
+    ...(prom ? [{ concepto: 'Promedio del mes', monto: 0, texto: formatearPesos(aCentavos(prom)) }] : []),
+  ]
+}
+
 /** Pestaña Resumen: las 4 tarjetas, "Por qué este número", cuentas y por cobrar / por pagar. */
-export const Resumen = ({ datos, puedeEditar, onCambio }: { datos: DatosFinanzas; puedeEditar: boolean; onCambio: () => void }) => {
+export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onCambio }: {
+  datos: DatosFinanzas; conversor: Conversor; datosConv: DatosConversion | null; mes: string; puedeEditar: boolean; onCambio: () => void
+}) => {
   const { resumen: r, cuentas, deudas } = datos
   const [tarjeta, setTarjeta] = useState<Tarjeta>('resultado')
   const [transferir, setTransferir] = useState<number | null>(null)
@@ -29,12 +53,12 @@ export const Resumen = ({ datos, puedeEditar, onCambio }: { datos: DatosFinanzas
   if (!r) return <div className="p-8 text-center text-texto-3">Cargando…</div>
 
   const tarjetas: { id: Tarjeta; label: string; valor: number; nota: string; clase?: string }[] = [
-    { id: 'ventas', label: 'VENDISTE', valor: r.ventas, nota: `Te quedan ${formatearPesos(r.ventas - r.comisiones)} después de comisiones` },
+    { id: 'ventas', label: 'VENDISTE', valor: r.ventas, nota: `Te quedan ${cv.formatear(r.ventas - r.comisiones)} después de comisiones` },
     { id: 'comisiones', label: 'COMISIONES DE COBRO', valor: r.comisiones, nota: 'Mercado Pago y tarjetas' },
     { id: 'gastos', label: 'GASTOS DEL MES', valor: r.gastos, nota: 'Alquiler, sueldos, proveedores' },
     { id: 'resultado', label: 'RESULTADO', valor: r.resultado, nota: 'Lo que te quedó en el mes', clase: r.resultado >= 0 ? 'text-ok' : 'text-error' },
   ]
-  const porque: Linea[] = r.porque[tarjeta]
+  const porque: Linea[] = [...r.porque[tarjeta], ...lineasDelAjuste(cv, datosConv, mes, datos.nominal, tarjeta)]
   const totalDisponible = cuentas.reduce((s, c) => s + c.saldo, 0)
   const btnChico = 'h-7 rounded-pastilla border border-borde-fuerte px-2.5 text-[12px] hover:bg-superficie-suave disabled:opacity-40'
   const titulo = (puede: boolean) => (puede ? undefined : AYUDA_SOLO_VER)
@@ -46,7 +70,7 @@ export const Resumen = ({ datos, puedeEditar, onCambio }: { datos: DatosFinanzas
           <button key={t.id} type="button" onClick={() => setTarjeta(t.id)} aria-pressed={tarjeta === t.id}
             className={cn('rounded-tarjeta border bg-superficie p-4 text-left transition-colors', tarjeta === t.id ? 'border-texto' : 'border-borde hover:border-borde-fuerte')}>
             <div className="font-mono text-etiqueta text-texto-3">{t.label}</div>
-            <div className={cn('mt-2 text-[28px] font-semibold tracking-[-0.02em] tabular-nums', t.clase)}>{formatearPesos(t.valor)}</div>
+            <div className={cn('mt-2 text-[28px] font-semibold tracking-[-0.02em] tabular-nums', t.clase)}>{cv.formatear(t.valor)}</div>
             <div className="mt-1 text-[12px] text-texto-2">{t.nota}</div>
           </button>
         ))}
@@ -104,7 +128,7 @@ export const Resumen = ({ datos, puedeEditar, onCambio }: { datos: DatosFinanzas
               {porque.length === 0 ? <p className="border-t border-borde py-2.5 text-[13px] text-texto-2">Sin movimientos en el mes.</p> : porque.map((y, i) => (
                 <div key={`${y.concepto}-${i}`} className="flex justify-between gap-3 border-t border-borde py-2.5 text-[13px]">
                   <span className="text-texto-2">{y.concepto}</span>
-                  <span className="text-right font-medium tabular-nums">{y.monto === 0 && y.concepto.startsWith('Sin') ? '' : formatearPesos(y.monto)}</span>
+                  <span className="text-right font-medium tabular-nums">{y.texto ?? (y.monto === 0 && y.concepto.startsWith('Sin') ? '' : cv.formatear(y.monto))}</span>
                 </div>
               ))}
             </div>
