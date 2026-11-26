@@ -49,11 +49,13 @@ export const Dialogo = ({ abierto, titulo, onCerrar, children, acciones, ancho =
 }
 
 /** Pastilla chica (forma de pago, origen, estado). */
-export const Pastilla = ({ children, tono = 'neutro' }: { children: ReactNode; tono?: 'neutro' | 'ok' | 'info' | 'alerta' }) => (
+export const Pastilla = ({ children, tono = 'neutro' }: { children: ReactNode; tono?: 'neutro' | 'ok' | 'info' | 'alerta' | 'error' | 'acento' }) => (
   <span className={cn('inline-flex shrink-0 items-center rounded-pastilla border px-2.5 py-0.5 text-[12px]',
     tono === 'ok' ? 'border-ok/30 bg-ok-suave text-ok'
       : tono === 'info' ? 'border-info/30 text-info'
       : tono === 'alerta' ? 'border-alerta/30 bg-alerta-suave text-alerta'
+      : tono === 'error' ? 'border-error/30 bg-error/10 text-error'
+      : tono === 'acento' ? 'border-acento/30 bg-acento-suave text-acento-texto'
       : 'border-borde text-texto-2')}>{children}</span>
 )
 

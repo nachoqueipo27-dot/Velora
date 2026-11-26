@@ -1,195 +1,189 @@
 import { useEffect, useState } from 'react'
-import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
-import { Select } from '../../components/ui/Select'
-import { Input } from '../../components/ui/Input'
-import { Modal } from '../../components/ui/Modal'
+import { ArrowLeft, Check, Copy, Download, MessageCircle, Pencil, RefreshCw, Send, Trash2, Wrench, X } from 'lucide-react'
 import { usePresupuestosStore } from '../../store/presupuestosStore'
-import { MOTIVOS_RECHAZO, type Presupuesto } from '../../types/presupuestos'
+import { useNavigationStore } from '../../store/navigationStore'
+import { toast } from '../../store/toastStore'
+import { getDb } from '../../db'
+import type { Presupuesto } from '../../types/presupuestos'
 import { UNIDADES_MEDIDA } from '../../types/inventario'
-import { EstadoBadge } from './components/EstadoBadge'
-import { VigenciaIndicador } from './components/VigenciaIndicador'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFPresupuesto } from '../../lib/pdf/documentos/PDFPresupuesto'
-import { ArrowLeft, Download, Send, Check, X, RefreshCw, ArrowRightCircle } from 'lucide-react'
-import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { cn } from '../../lib/utils'
 import { DejarACobrar } from '../../components/finanzas/DejarACobrar'
+import { Boton, Dialogo, cabeceraTabla, panel } from '../../components/ui/kit'
+import {
+  BarraVigencia, DialogoConvertir, DialogoEnviar, DialogoRechazo, PastillaPresupuesto, duplicarPresupuesto, estadoVisible,
+  numeroPresupuesto, renovarConPreciosDeHoy, telefonoDeCliente,
+} from './acciones'
 
 interface DetallePresupuestoProps {
   onVolver: () => void
   onEditar: (p: Presupuesto) => void
 }
 
-// Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
-const numFmt = (n: number) => `#${String(n).padStart(3, '0')}`
 const LABEL_UNIDAD: Record<string, string> = Object.fromEntries(UNIDADES_MEDIDA.map(u => [u.value, u.label]))
+const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-AR')
 
+const Fila = ({ label, valor, fuerte }: { label: string; valor: React.ReactNode; fuerte?: boolean }) => (
+  <div className={cn('flex items-baseline justify-between gap-3', fuerte ? 'border-t border-borde pt-2.5' : 'text-[13px]')}>
+    <span className={fuerte ? 'text-seccion font-medium' : 'text-texto-2'}>{label}</span>
+    <span className={cn('font-mono tabular-nums', fuerte && 'text-[22px] font-semibold')}>{valor}</span>
+  </div>
+)
+
+/** Detalle del presupuesto: ítems, descuento, total, vigencia, cliente y las acciones que siguen. */
 export const DetallePresupuesto = ({ onVolver, onEditar }: DetallePresupuestoProps) => {
-  const { presupuestoActivo: p, items, cargarItems, cambiarEstado, reenviar, convertirAOT } = usePresupuestosStore()
+  const { presupuestoActivo: p, items, cargarItems, cambiarEstado, eliminarPresupuesto } = usePresupuestosStore()
   const ed = useEdicion('presupuestos')
-  const edConvertir = useEdicion('presupuestos', 'ordenes-trabajo') // convertir crea una OT
+  const edConvertir = useEdicion('presupuestos', 'ordenes-trabajo')
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
+  const [enviar, setEnviar] = useState(false)
   const [rechazar, setRechazar] = useState(false)
-  const [motivo, setMotivo] = useState(MOTIVOS_RECHAZO[0])
-  const [motivoOtro, setMotivoOtro] = useState('')
   const [convertir, setConvertir] = useState(false)
+  const [eliminar, setEliminar] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [telefono, setTelefono] = useState('')
+  const [otNumero, setOtNumero] = useState<number | null>(null)
 
-  useEffect(() => { if (p) cargarItems(p.id) }, [p, cargarItems])
+  useEffect(() => { if (p) void cargarItems(p.id) }, [p, cargarItems])
+  useEffect(() => {
+    if (!p) return
+    telefonoDeCliente(p.clienteId).then(setTelefono).catch(() => setTelefono(''))
+    if (p.otId) getDb().then(db => db.select<{ numero: number }[]>('SELECT numero FROM ordenes_trabajo WHERE id = ?', [p.otId]))
+      .then(f => setOtNumero(f[0]?.numero ?? null)).catch(() => setOtNumero(null))
+  }, [p])
 
   if (!p) return null
+  const est = estadoVisible(p)
 
   const descargarPDF = async () => {
-    await descargar(
-      <PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />,
-      `Presupuesto-${String(p.numero).padStart(3, '0')}.pdf`,
-    )
+    try {
+      await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, `Presupuesto-${String(p.numero).padStart(4, '0')}.pdf`)
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
-
-  const confirmarRechazo = () => {
-    const m = motivo === 'Otro' ? (motivoOtro.trim() || 'Otro') : motivo
-    cambiarEstado(p.id, 'rechazado', m)
-    setRechazar(false); setMotivoOtro(''); setMotivo(MOTIVOS_RECHAZO[0])
+  const correr = async (fn: () => Promise<void>, ok: string) => {
+    setOcupado(true)
+    try { await fn(); await cargarItems(p.id); toast.success(ok) } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo completar") } finally { setOcupado(false) }
   }
+  const descuentoMonto = Math.max(0, p.subtotal - p.totalFinal)
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto pr-1">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <button onClick={onVolver} className="p-1.5 rounded-input text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5 transition-all"><ArrowLeft size={16} /></button>
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-semibold text-white light:text-black">Presupuesto {numFmt(p.numero)}</h2>
-              <EstadoBadge estado={p.estado} />
-            </div>
-            <span className="text-[11px] text-[#606060]">{p.clienteNombre} · creado {format(new Date(p.creadoEn), 'dd/MM/yyyy')}</span>
+    <div className="flex flex-col gap-4">
+      <button type="button" onClick={onVolver} className="flex w-fit items-center gap-1.5 text-[13px] text-texto-2 hover:text-texto">
+        <ArrowLeft size={14} />Presupuestos
+      </button>
+
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Presupuesto <span className="font-mono">{numeroPresupuesto(p.numero)}</span></h1>
+            <PastillaPresupuesto p={p} />
           </div>
+          <p className="mt-1 text-seccion text-texto-2">{p.clienteNombre} · creado el {fecha(p.creadoEn)}{p.creadoPor ? ` por ${p.creadoPor}` : ''}</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={descargarPDF} disabled={generando}><Download size={14} className="mr-1.5" /> {generando ? 'Generando...' : 'PDF'}</Button>
-          {p.estado === 'aprobado' && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Boton onClick={() => void descargarPDF()} disabled={generando}><Download size={14} />{generando ? 'Generando…' : 'PDF'}</Boton>
+          {est === 'borrador' && <>
+            <Boton onClick={() => setEliminar(true)} {...ed}><Trash2 size={14} />Eliminar</Boton>
+            <Boton onClick={() => onEditar(p)} {...ed}><Pencil size={14} />Editar</Boton>
+            <Boton principal onClick={() => setEnviar(true)} {...ed}><Send size={14} />Enviar</Boton>
+          </>}
+          {(est === 'enviado' || est === 'vencido') && <>
+            {est === 'vencido'
+              ? <Boton onClick={() => void correr(() => renovarConPreciosDeHoy(p), 'Presupuesto renovado con los precios de hoy')} disabled={ocupado} {...ed}><RefreshCw size={14} />Renovar con precios de hoy</Boton>
+              : <Boton onClick={() => setEnviar(true)} {...ed}><MessageCircle size={14} />Recordar</Boton>}
+            <Boton onClick={() => setRechazar(true)} {...ed}><X size={14} />Rechazar</Boton>
+            <Boton principal onClick={() => void correr(() => cambiarEstado(p.id, 'aprobado'), 'Presupuesto aprobado')} disabled={ocupado} {...ed}><Check size={14} />Aprobar</Boton>
+          </>}
+          {est === 'aprobado' && <>
             <DejarACobrar origen="presupuesto" origenId={p.id} clienteId={p.clienteId} clienteNombre={p.clienteNombre}
-              descripcion={`Presupuesto ${numFmt(p.numero)}`} monto={p.totalFinal} puedeEditar={!('disabled' in ed)} />
+              descripcion={`Presupuesto ${numeroPresupuesto(p.numero)}`} monto={p.totalFinal} puedeEditar={!('disabled' in ed)} />
+            <Boton principal onClick={() => setConvertir(true)} {...edConvertir}><Wrench size={14} />Pasar a orden</Boton>
+          </>}
+          {est === 'convertido' && p.otId && (
+            <Boton principal onClick={() => useNavigationStore.getState().pedir({ modulo: 'ordenes-trabajo', seccion: 'ficha', id: p.otId! })}>
+              <Wrench size={14} />Ver orden {otNumero ? `#${String(otNumero).padStart(4, '0')}` : ''}
+            </Boton>
           )}
-          {accionesEstado(p, { onEditar, cambiarEstado, reenviar, setRechazar, setConvertir, ed, edConvertir })}
+          {est === 'rechazado' && (
+            <Boton onClick={() => void correr(() => duplicarPresupuesto(p), 'Se creó un borrador nuevo con los mismos ítems')} disabled={ocupado} {...ed}><Copy size={14} />Duplicar</Boton>
+          )}
         </div>
-      </div>
+      </header>
 
-      {/* Vigencia */}
-      <div className="mb-4">
-        <VigenciaIndicador fechaVigencia={p.fechaVigencia} estado={p.estado} className="text-sm font-medium" />
-        {p.estado === 'rechazado' && p.motivoRechazo && (
-          <span className="ml-3 text-[11px] text-[#C0392B]">Motivo: {p.motivoRechazo}</span>
-        )}
-        {p.estado === 'convertido' && (
-          <span className="ml-3 text-[11px] text-[#9B86FF]">{p.otId ? `Convertido en OT #${p.otId}` : 'Convertido (OT se vinculará en Paso 9)'}</span>
-        )}
-      </div>
-
-      {p.descripcion && <p className="text-[13px] text-[#A0A0A0] light:text-[#404040] mb-4">{p.descripcion}</p>}
-
-      {/* Items */}
-      <table className="w-full text-sm border-collapse mb-4">
-        <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-          <th className="text-left font-medium px-3 py-2">Item</th>
-          <th className="text-left font-medium px-3 py-2">Tipo</th>
-          <th className="text-right font-medium px-3 py-2">Cant.</th>
-          <th className="text-right font-medium px-3 py-2">P. unit.</th>
-          <th className="text-right font-medium px-3 py-2">Desc.</th>
-          <th className="text-right font-medium px-3 py-2">Subtotal</th>
-        </tr></thead>
-        <tbody>
-          {items.map(i => (
-            <tr key={i.id} className="border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-              <td className="px-3 py-2.5 text-white light:text-black font-medium">{i.nombre}</td>
-              <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{i.tipoItem === 'conjunto' ? 'Conjunto' : 'Simple'}</td>
-              <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040]">{i.cantidad} {LABEL_UNIDAD[i.unidadMedida] ?? ''}</td>
-              <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040]">{money(i.precioUnitario)}</td>
-              <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040]">{i.descuentoItem ? money(i.descuentoItem) : '—'}</td>
-              <td className="px-3 py-2.5 text-right text-white light:text-black">{money(i.subtotal)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-
-      {/* Resumen financiero */}
-      <Card className="self-end w-64 hover:border-[#2A2A2A]">
-        <div className="flex justify-between text-sm py-1">
-          <span className="text-[#606060]">Subtotal</span>
-          <span className="text-white light:text-black">{money(p.subtotal)}</span>
-        </div>
-        {p.descuento > 0 && (
-          <div className="flex justify-between text-sm py-1">
-            <span className="text-[#606060]">Descuento</span>
-            <span className="text-[#C0392B]">- {p.tipoDescuento === 'porcentaje' ? `${p.descuento}%` : money(p.descuento)}</span>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <section className={cn(panel, 'overflow-hidden')}>
+          {p.descripcion && <p className="border-b border-borde px-[18px] py-3.5 text-[13px] text-texto-2">{p.descripcion}</p>}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] border-collapse text-[13px] tabular-nums">
+              <thead>
+                <tr className={cabeceraTabla}>
+                  <th className="px-[18px] py-3 font-normal">Ítem</th>
+                  <th className="px-2 py-3 text-right font-normal">Cantidad</th>
+                  <th className="px-2 py-3 text-right font-normal">Precio</th>
+                  <th className="px-2 py-3 text-right font-normal">Descuento</th>
+                  <th className="px-[18px] py-3 text-right font-normal">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map(i => (
+                  <tr key={i.id} className="border-b border-borde last:border-0">
+                    <td className="px-[18px] py-2.5">
+                      <div className="font-medium">{i.nombre}</div>
+                      {i.tipoItem === 'conjunto' && <div className="text-[12px] text-texto-3">Conjunto</div>}
+                    </td>
+                    <td className="px-2 py-2.5 text-right font-mono">{i.cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })} <span className="text-texto-3">{LABEL_UNIDAD[i.unidadMedida] ?? ''}</span></td>
+                    <td className="px-2 py-2.5 text-right font-mono">{money(i.precioUnitario)}</td>
+                    <td className="px-2 py-2.5 text-right font-mono text-texto-2">{i.descuentoItem ? `− ${money(i.descuentoItem)}` : '—'}</td>
+                    <td className="px-[18px] py-2.5 text-right font-mono font-medium">{money(i.subtotal)}</td>
+                  </tr>
+                ))}
+                {items.length === 0 && <tr><td colSpan={5} className="px-[18px] py-6 text-center text-texto-3">Sin ítems.</td></tr>}
+              </tbody>
+            </table>
           </div>
-        )}
-        <div className="flex justify-between items-baseline pt-2 mt-1 border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-          <span className="text-[11px] uppercase tracking-wider text-[#606060]">Total final</span>
-          <span className="text-xl font-bold text-white light:text-black">{money(p.totalFinal)}</span>
-        </div>
-      </Card>
+        </section>
 
-      {/* Modal rechazo */}
-      <Modal open={rechazar} onClose={() => setRechazar(false)} title="Rechazar presupuesto"
-        footer={<>
-          <Button variant="ghost" onClick={() => setRechazar(false)}>Cancelar</Button>
-          <Button variant="danger" onClick={confirmarRechazo}>Rechazar</Button>
-        </>}>
-        <div className="flex flex-col gap-3 pb-1">
-          <Select label="Motivo del rechazo" value={motivo} onChange={e => setMotivo(e.target.value)}>
-            {MOTIVOS_RECHAZO.map(m => <option key={m} value={m} className="bg-[#141414] light:bg-white">{m}</option>)}
-          </Select>
-          {motivo === 'Otro' && <Input label="Especificar" value={motivoOtro} onChange={e => setMotivoOtro(e.target.value)} autoFocus />}
-        </div>
-      </Modal>
+        <aside className="flex flex-col gap-4">
+          <section className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
+            <span className="font-mono text-etiqueta uppercase text-texto-3">Resumen</span>
+            <Fila label="Subtotal" valor={money(p.subtotal)} />
+            {p.descuento > 0 && <Fila label={`Descuento${p.tipoDescuento === 'porcentaje' ? ` ${p.descuento}%` : ''}`} valor={`− ${money(descuentoMonto)}`} />}
+            <Fila label="Total" valor={money(p.totalFinal)} fuerte />
+          </section>
 
-      {/* Modal convertir */}
-      <Modal open={convertir} onClose={() => setConvertir(false)} title="Convertir a Orden de Trabajo"
-        footer={<>
-          <Button variant="ghost" onClick={() => setConvertir(false)}>Cancelar</Button>
-          <Button onClick={() => { convertirAOT(p.id); setConvertir(false) }}>Convertir</Button>
-        </>}>
-        <p className="text-sm text-white light:text-black pb-1">¿Convertir este presupuesto en una Orden de Trabajo?</p>
-        <p className="text-[11px] text-[#606060] pb-2">Se creará la OT con los productos del presupuesto.</p>
-      </Modal>
+          <section className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
+            <span className="font-mono text-etiqueta uppercase text-texto-3">Vigencia</span>
+            <BarraVigencia p={p} />
+            <span className="text-[12px] text-texto-3">
+              {p.vigenciaDias} día{p.vigenciaDias === 1 ? '' : 's'} desde que se envía{p.fechaVigencia && p.estado !== 'borrador' ? ` · hasta el ${fecha(p.fechaVigencia)}` : ''}
+            </span>
+            {p.estado === 'rechazado' && p.motivoRechazo && <span className="text-[13px] text-texto-2">Motivo del rechazo: <span className="text-texto">{p.motivoRechazo}</span></span>}
+          </section>
+
+          <section className={cn(panel, 'flex flex-col gap-1.5 p-[18px]')}>
+            <span className="font-mono text-etiqueta uppercase text-texto-3">Cliente</span>
+            <span className="text-seccion font-medium">{p.clienteNombre}</span>
+            {telefono ? <span className="font-mono text-[13px] text-texto-2">{telefono}</span> : <span className="text-[12px] text-texto-3">Sin teléfono cargado.</span>}
+            <button type="button" onClick={() => useNavigationStore.getState().pedir({ modulo: 'clientes', seccion: 'ficha', id: p.clienteId })}
+              className="mt-1 w-fit text-[12px] text-acento-texto hover:underline">Ver ficha del cliente</button>
+          </section>
+        </aside>
+      </div>
+
+      {enviar && <DialogoEnviar presupuesto={p} onCerrar={() => setEnviar(false)} />}
+      <DialogoRechazo presupuesto={rechazar ? p : null} onCerrar={() => setRechazar(false)} />
+      <DialogoConvertir presupuesto={convertir ? p : null} onCerrar={() => setConvertir(false)} />
+      <Dialogo abierto={eliminar} titulo={`Eliminar el presupuesto ${numeroPresupuesto(p.numero)}`} onCerrar={() => setEliminar(false)}
+        acciones={<><Boton onClick={() => setEliminar(false)}>Cancelar</Boton>
+          <Boton peligro onClick={() => void eliminarPresupuesto(p.id).then(() => { setEliminar(false); onVolver() })} {...ed}>Eliminar</Boton></>}>
+        <p className="pb-1 text-[13px] text-texto-2">Solo se pueden eliminar los borradores. No se puede deshacer.</p>
+      </Dialogo>
     </div>
   )
-}
-
-function accionesEstado(
-  p: Presupuesto,
-  h: {
-    onEditar: (p: Presupuesto) => void
-    cambiarEstado: (id: number, estado: any, motivo?: string) => void
-    reenviar: (id: number) => void
-    setRechazar: (v: boolean) => void
-    setConvertir: (v: boolean) => void
-    ed: ReturnType<typeof useEdicion>
-    edConvertir: ReturnType<typeof useEdicion>
-  },
-) {
-  const { ed } = h
-  if (p.estado === 'borrador') return (
-    <>
-      <Button size="sm" variant="secondary" onClick={() => h.onEditar(p)} {...ed}>Editar</Button>
-      <Button size="sm" onClick={() => h.cambiarEstado(p.id, 'enviado')} {...ed}><Send size={14} className="mr-1.5" /> Enviar</Button>
-    </>
-  )
-  if (p.estado === 'enviado') return (
-    <>
-      <Button size="sm" variant="secondary" onClick={() => h.reenviar(p.id)} {...ed}><RefreshCw size={14} className="mr-1.5" /> Reenviar</Button>
-      <Button size="sm" variant="danger" onClick={() => h.setRechazar(true)} {...ed}><X size={14} className="mr-1.5" /> Rechazar</Button>
-      <Button size="sm" onClick={() => h.cambiarEstado(p.id, 'aprobado')} {...ed}><Check size={14} className="mr-1.5" /> Aprobar</Button>
-    </>
-  )
-  if (p.estado === 'aprobado') return (
-    <Button size="sm" onClick={() => h.setConvertir(true)} {...h.edConvertir}><ArrowRightCircle size={14} className="mr-1.5" /> Convertir a OT</Button>
-  )
-  return null
 }

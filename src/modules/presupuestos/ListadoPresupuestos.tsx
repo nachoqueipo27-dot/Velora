@@ -1,177 +1,149 @@
 import { useEffect, useMemo, useState } from 'react'
+import { FileText, Search } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
-import { Input } from '../../components/ui/Input'
-import { Modal } from '../../components/ui/Modal'
 import { usePresupuestosStore } from '../../store/presupuestosStore'
-import { MOTIVOS_RECHAZO, type Presupuesto } from '../../types/presupuestos'
-import { EstadoBadge } from './components/EstadoBadge'
-import { VigenciaIndicador } from './components/VigenciaIndicador'
-import { ModalPresupuesto } from './ModalPresupuesto'
-import { Search, Plus, Eye, Pencil, Send, Check, X, RefreshCw, ArrowRightCircle, Trash2, FileText } from 'lucide-react'
-import { format } from 'date-fns'
+import { useNavigationStore } from '../../store/navigationStore'
+import { toast } from '../../store/toastStore'
+import { getDb } from '../../db'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import type { Presupuesto } from '../../types/presupuestos'
+import { Segmentado, cabeceraTabla, panel } from '../../components/ui/kit'
+import {
+  BarraVigencia, DialogoConvertir, DialogoEnviar, PastillaPresupuesto, duplicarPresupuesto, estadoVisible,
+  numeroPresupuesto, renovarConPreciosDeHoy, type EstadoVisible,
+} from './acciones'
 
-interface ListadoPresupuestosProps {
-  onVer: (p: Presupuesto) => void
-  modo?: 'todos' | 'historial'
-  abrirNuevo?: boolean
-  onNuevoAbierto?: () => void
-}
+interface ListadoPresupuestosProps { onVer: (p: Presupuesto) => void }
 
-// Montos en centavos → "$ 1.234,56"
-const money = formatearPesos
-const numFmt = (n: number) => `#${String(n).padStart(3, '0')}`
+type Filtro = 'todos' | EstadoVisible
 
-export const ListadoPresupuestos = ({ onVer, modo = 'todos', abrirNuevo, onNuevoAbierto }: ListadoPresupuestosProps) => {
-  const { presupuestos, loading, cargarPresupuestos, cambiarEstado, reenviar, convertirAOT, eliminarPresupuesto } = usePresupuestosStore()
+const FILTROS: { id: Filtro; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'borrador', label: 'Borradores' },
+  { id: 'enviado', label: 'Enviados' },
+  { id: 'vencido', label: 'Vencidos' },
+  { id: 'aprobado', label: 'Aprobados' },
+  { id: 'convertido', label: 'Pasados a orden' },
+  { id: 'rechazado', label: 'Rechazados' },
+]
+
+/** Lista de Presupuestos.dc.html: número, cliente, estado, vigencia, total y la acción que sigue. */
+export const ListadoPresupuestos = ({ onVer }: ListadoPresupuestosProps) => {
+  const { presupuestos, loading, cargarPresupuestos } = usePresupuestosStore()
   const ed = useEdicion('presupuestos')
-  const edConvertir = useEdicion('presupuestos', 'ordenes-trabajo') // convertir crea una OT
+  const edConvertir = useEdicion('presupuestos', 'ordenes-trabajo')
   const [busqueda, setBusqueda] = useState('')
-  const [filtroEstado, setFiltroEstado] = useState('Todos')
-  const [modalEdit, setModalEdit] = useState<{ open: boolean; presupuesto: Presupuesto | null }>({ open: false, presupuesto: null })
-  const [confirmEliminar, setConfirmEliminar] = useState<number | null>(null)
-  const [rechazar, setRechazar] = useState<Presupuesto | null>(null)
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [enviar, setEnviar] = useState<Presupuesto | null>(null)
   const [convertir, setConvertir] = useState<Presupuesto | null>(null)
-  const [motivo, setMotivo] = useState(MOTIVOS_RECHAZO[0])
-  const [motivoOtro, setMotivoOtro] = useState('')
+  const [otNumero, setOtNumero] = useState<Map<number, number>>(new Map())
+  const [conTelefono, setConTelefono] = useState<Set<number>>(new Set())
+  const [ocupado, setOcupado] = useState<number | null>(null)
 
-  useEffect(() => { cargarPresupuestos() }, [cargarPresupuestos])
-
+  useEffect(() => { void cargarPresupuestos() }, [cargarPresupuestos])
   useEffect(() => {
-    if (abrirNuevo) { setModalEdit({ open: true, presupuesto: null }); onNuevoAbierto?.() }
-  }, [abrirNuevo, onNuevoAbierto])
+    ;(async () => {
+      const db = await getDb()
+      const ots = await db.select<{ id: number; numero: number }[]>('SELECT id, numero FROM ordenes_trabajo WHERE presupuesto_id IS NOT NULL')
+      setOtNumero(new Map(ots.map(o => [o.id, o.numero])))
+      const tel = await db.select<{ id: number }[]>("SELECT id FROM clientes WHERE TRIM(COALESCE(telefono, '')) <> ''")
+      setConTelefono(new Set(tel.map(t => t.id)))
+    })().catch(e => console.error('presupuestos: datos de la lista', e))
+  }, [presupuestos])
 
   const filtrados = useMemo(() => {
-    const q = busqueda.trim().toLowerCase()
+    const q = busqueda.trim().toLowerCase().replace(/^#/, '')
     return presupuestos.filter(p => {
-      const baseHistorial = modo === 'todos' || p.estado === 'rechazado' || p.estado === 'convertido'
-      const matchEstado = filtroEstado === 'Todos' || p.estado === filtroEstado
-      const matchQ = q === '' || p.clienteNombre.toLowerCase().includes(q) || numFmt(p.numero).includes(q) || String(p.numero) === q
-      return baseHistorial && matchEstado && matchQ
+      if (filtro !== 'todos' && estadoVisible(p) !== filtro) return false
+      if (!q) return true
+      return p.clienteNombre.toLowerCase().includes(q) || p.descripcion.toLowerCase().includes(q)
+        || String(p.numero) === q.replace(/^0+/, '') || String(p.numero).padStart(4, '0').includes(q)
     })
-  }, [presupuestos, busqueda, filtroEstado, modo])
+  }, [presupuestos, busqueda, filtro])
 
-  const confirmarRechazo = () => {
-    if (!rechazar) return
-    const m = motivo === 'Otro' ? (motivoOtro.trim() || 'Otro') : motivo
-    cambiarEstado(rechazar.id, 'rechazado', m)
-    setRechazar(null); setMotivoOtro(''); setMotivo(MOTIVOS_RECHAZO[0])
+  const correr = async (p: Presupuesto, fn: () => Promise<void>, ok: string) => {
+    setOcupado(p.id)
+    try { await fn(); toast.success(ok) } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo completar') } finally { setOcupado(null) }
+  }
+
+  /** La acción que sigue según el estado (una por fila, como en el diseño). */
+  const accion = (p: Presupuesto): { label: string; onClick: () => void; ed: ReturnType<typeof useEdicion> } | null => {
+    switch (estadoVisible(p)) {
+      case 'borrador': return { label: 'Enviar', onClick: () => setEnviar(p), ed }
+      case 'enviado': return conTelefono.has(p.clienteId) ? { label: 'Recordar por WhatsApp', onClick: () => setEnviar(p), ed } : null
+      case 'aprobado': return { label: 'Pasar a orden', onClick: () => setConvertir(p), ed: edConvertir }
+      case 'convertido': return p.otId
+        ? { label: `Ver orden #${String(otNumero.get(p.otId) ?? p.otId).padStart(4, '0')}`, onClick: () => useNavigationStore.getState().pedir({ modulo: 'ordenes-trabajo', seccion: 'ficha', id: p.otId! }), ed: {} }
+        : null
+      case 'vencido': return { label: 'Renovar con precios de hoy', onClick: () => void correr(p, () => renovarConPreciosDeHoy(p), `Presupuesto ${numeroPresupuesto(p.numero)} renovado`), ed }
+      case 'rechazado': return { label: 'Duplicar', onClick: () => void correr(p, () => duplicarPresupuesto(p), 'Se creó un borrador nuevo con los mismos ítems'), ed }
+    }
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="relative flex-1 max-w-xs">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#606060]" />
-          <input className={cn('w-full pl-9 pr-3 py-2 text-sm rounded-input border bg-transparent outline-none',
-            'placeholder:text-[#606060] border-[#2A2A2A] text-white focus:border-white',
-            'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]')}
-            placeholder="Buscar por cliente o número..." value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-        </div>
-        {modo === 'todos' && (
-          <div className="w-44"><Select value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)}>
-            <option value="Todos" className="bg-[#141414] light:bg-white">Todos los estados</option>
-            {['borrador', 'enviado', 'aprobado', 'rechazado', 'convertido'].map(e =>
-              <option key={e} value={e} className="bg-[#141414] light:bg-white capitalize">{e}</option>)}
-          </Select></div>
-        )}
-        <div className="flex-1" />
-        {modo === 'todos' && <Button size="sm" onClick={() => setModalEdit({ open: true, presupuesto: null })} {...ed}><Plus size={14} className="mr-1.5" /> Nuevo presupuesto</Button>}
+    <section className={cn(panel, 'flex min-h-0 flex-1 flex-col overflow-hidden')}>
+      <div className="flex flex-wrap items-center gap-2 border-b border-borde px-[18px] py-3.5">
+        <label className="flex h-[38px] min-w-[200px] flex-[1_1_220px] items-center gap-2 rounded-control border border-borde px-3 focus-within:border-texto">
+          <Search size={14} className="shrink-0 text-texto-3" aria-hidden="true" />
+          <span className="sr-only">Buscar presupuesto</span>
+          <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Cliente, número o descripción"
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-texto-3" />
+        </label>
+        <Segmentado etiqueta="Filtrar por estado" valor={filtro} onCambiar={setFiltro} opciones={FILTROS} chico />
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-auto">
         {loading && presupuestos.length === 0 ? (
-          <div className="flex flex-col gap-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 rounded-input animate-shimmer" />)}</div>
+          <div className="flex flex-col gap-2 p-[18px]">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-12 animate-pulse rounded-control bg-superficie-suave" />)}</div>
         ) : filtrados.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><FileText size={20} className="text-[#606060]" /></div>
-            <p className="text-sm text-[#A0A0A0] light:text-[#404040]">No hay presupuestos que coincidan</p>
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-texto-3">
+            <FileText size={22} aria-hidden="true" />
+            <p className="text-[13px]">{presupuestos.length === 0 ? 'Todavía no hay presupuestos.' : 'No hay presupuestos que coincidan.'}</p>
           </div>
         ) : (
-          <table className="w-full text-sm border-collapse">
-            <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-              <th className="text-left font-medium px-3 py-2">N°</th>
-              <th className="text-left font-medium px-3 py-2">Cliente</th>
-              <th className="text-left font-medium px-3 py-2">Estado</th>
-              <th className="text-right font-medium px-3 py-2">Total</th>
-              <th className="text-left font-medium px-3 py-2">Vigencia</th>
-              <th className="text-left font-medium px-3 py-2">Creación</th>
-              <th className="text-right font-medium px-3 py-2">Acciones</th>
-            </tr></thead>
+          <table className="w-full min-w-[760px] border-collapse text-seccion tabular-nums">
+            <thead>
+              <tr className={cabeceraTabla}>
+                <th className="px-[18px] py-3.5 font-normal">Número</th>
+                <th className="px-2 py-3.5 font-normal">Cliente</th>
+                <th className="px-2 py-3.5 font-normal">Estado</th>
+                <th className="px-2 py-3.5 font-normal">Vigencia</th>
+                <th className="px-2 py-3.5 text-right font-normal">Total</th>
+                <th className="px-[18px] py-3.5 text-right font-normal">Acción</th>
+              </tr>
+            </thead>
             <tbody>
-              {filtrados.map(p => (
-                <tr key={p.id} className={cn('border-t transition-colors', 'border-[#2A2A2A] hover:bg-white/[0.03]', 'light:border-[#E4E4E4] light:hover:bg-black/[0.02]')}>
-                  <td className="px-3 py-2.5 font-medium text-white light:text-black">{numFmt(p.numero)}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{p.clienteNombre}</td>
-                  <td className="px-3 py-2.5" title={p.estado === 'rechazado' ? (p.motivoRechazo ?? '') : ''}><EstadoBadge estado={p.estado} /></td>
-                  <td className="px-3 py-2.5 text-right text-white light:text-black">{money(p.totalFinal)}</td>
-                  <td className="px-3 py-2.5 text-[11px]"><VigenciaIndicador fechaVigencia={p.fechaVigencia} estado={p.estado} /></td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(p.creadoEn), 'dd/MM/yyyy')}</td>
-                  <td className="px-3 py-2.5">
-                    {confirmEliminar === p.id ? (
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="text-[11px] text-[#A0A0A0]">¿Eliminar?</span>
-                        <Button size="sm" variant="danger" onClick={() => { eliminarPresupuesto(p.id); setConfirmEliminar(null) }}>Sí</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setConfirmEliminar(null)}>No</Button>
-                      </div>
-                    ) : (
-                      <div className="flex items-center justify-end gap-1">
-                        <IconBtn title="Ver" onClick={() => onVer(p)}><Eye size={14} /></IconBtn>
-                        {p.estado === 'borrador' && <>
-                          <IconBtn title="Editar" onClick={() => setModalEdit({ open: true, presupuesto: p })} {...ed}><Pencil size={14} /></IconBtn>
-                          <IconBtn title="Enviar" onClick={() => cambiarEstado(p.id, 'enviado')} {...ed}><Send size={14} /></IconBtn>
-                          <IconBtn title="Eliminar" danger onClick={() => setConfirmEliminar(p.id)} {...ed}><Trash2 size={14} /></IconBtn>
-                        </>}
-                        {p.estado === 'enviado' && <>
-                          <IconBtn title="Reenviar" onClick={() => reenviar(p.id)} {...ed}><RefreshCw size={14} /></IconBtn>
-                          <IconBtn title="Aprobar" onClick={() => cambiarEstado(p.id, 'aprobado')} {...ed}><Check size={14} /></IconBtn>
-                          <IconBtn title="Rechazar" danger onClick={() => setRechazar(p)} {...ed}><X size={14} /></IconBtn>
-                        </>}
-                        {p.estado === 'aprobado' && <IconBtn title="Convertir a OT" onClick={() => setConvertir(p)} {...edConvertir}><ArrowRightCircle size={14} /></IconBtn>}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
+              {filtrados.map(p => {
+                const a = accion(p)
+                return (
+                  <tr key={p.id} onClick={() => onVer(p)} className="cursor-pointer border-b border-borde last:border-0 hover:bg-superficie-suave/60">
+                    <td className="px-[18px] py-3 font-mono text-[13px]">{numeroPresupuesto(p.numero)}</td>
+                    <td className="px-2 py-3">
+                      <div className="font-medium">{p.clienteNombre}</div>
+                      <div className="mt-0.5 max-w-[320px] truncate text-[12px] text-texto-2">{p.descripcion || 'Sin descripción'}</div>
+                    </td>
+                    <td className="px-2 py-3" title={p.estado === 'rechazado' ? (p.motivoRechazo ?? '') : undefined}><PastillaPresupuesto p={p} /></td>
+                    <td className="min-w-[150px] px-2 py-3"><BarraVigencia p={p} /></td>
+                    <td className="px-2 py-3 text-right font-mono font-semibold">{formatearPesos(p.totalFinal)}</td>
+                    <td className="px-[18px] py-3 text-right">
+                      {a && (
+                        <button type="button" onClick={e => { e.stopPropagation(); a.onClick() }} disabled={ocupado === p.id} {...a.ed}
+                          className="h-8 whitespace-nowrap rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] hover:bg-superficie-suave disabled:opacity-40">
+                          {ocupado === p.id ? 'Un momento…' : a.label}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         )}
       </div>
 
-      <ModalPresupuesto open={modalEdit.open} presupuesto={modalEdit.presupuesto} onClose={() => setModalEdit({ open: false, presupuesto: null })} />
-
-      <Modal open={rechazar !== null} onClose={() => setRechazar(null)} title="Rechazar presupuesto"
-        footer={<>
-          <Button variant="ghost" onClick={() => setRechazar(null)}>Cancelar</Button>
-          <Button variant="danger" onClick={confirmarRechazo}>Rechazar</Button>
-        </>}>
-        <div className="flex flex-col gap-3 pb-1">
-          <Select label="Motivo del rechazo" value={motivo} onChange={e => setMotivo(e.target.value)}>
-            {MOTIVOS_RECHAZO.map(m => <option key={m} value={m} className="bg-[#141414] light:bg-white">{m}</option>)}
-          </Select>
-          {motivo === 'Otro' && <Input label="Especificar" value={motivoOtro} onChange={e => setMotivoOtro(e.target.value)} autoFocus />}
-        </div>
-      </Modal>
-
-      <Modal open={convertir !== null} onClose={() => setConvertir(null)} title="Convertir a Orden de Trabajo"
-        footer={<>
-          <Button variant="ghost" onClick={() => setConvertir(null)}>Cancelar</Button>
-          <Button onClick={() => { if (convertir) convertirAOT(convertir.id); setConvertir(null) }}>Convertir</Button>
-        </>}>
-        <p className="text-sm text-white light:text-black pb-1">¿Convertir este presupuesto en una Orden de Trabajo?</p>
-        <p className="text-[11px] text-[#606060] pb-2">Se creará la OT con los productos del presupuesto.</p>
-      </Modal>
-    </div>
+      <DialogoEnviar presupuesto={enviar} onCerrar={() => setEnviar(null)} />
+      <DialogoConvertir presupuesto={convertir} onCerrar={() => setConvertir(null)} />
+    </section>
   )
 }
-
-const IconBtn = ({ children, onClick, title, danger, disabled }: { children: React.ReactNode; onClick: () => void; title: string; danger?: boolean; disabled?: boolean }) => (
-  <button title={title} onClick={onClick} disabled={disabled}
-    className={cn('p-1.5 rounded-input transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed',
-      danger ? 'text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10' : 'text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5')}>
-    {children}
-  </button>
-)

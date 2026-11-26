@@ -1,24 +1,16 @@
-import { cn } from '../../../lib/utils'
-import { Badge } from '../../../components/ui/Badge'
+import { Pastilla } from '../../../components/ui/kit'
 import type { EstadoPresupuesto } from '../../../types/presupuestos'
 
-const LABEL: Record<EstadoPresupuesto, string> = {
-  borrador: 'Borrador',
-  enviado: 'Enviado',
-  aprobado: 'Aprobado',
-  rechazado: 'Rechazado',
-  convertido: 'Convertido',
+const ESTADO: Record<EstadoPresupuesto, { label: string; tono: 'neutro' | 'ok' | 'info' | 'acento' }> = {
+  borrador: { label: 'Borrador', tono: 'neutro' },
+  enviado: { label: 'Enviado', tono: 'info' },
+  aprobado: { label: 'Aprobado', tono: 'ok' },
+  rechazado: { label: 'Rechazado', tono: 'neutro' },
+  convertido: { label: 'Pasado a orden', tono: 'acento' },
 }
 
+/** Estado guardado del presupuesto (para "vencido" ver PastillaPresupuesto en ../acciones). */
 export const EstadoBadge = ({ estado }: { estado: EstadoPresupuesto }) => {
-  if (estado === 'convertido') {
-    return (
-      <span className={cn('inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium',
-        'bg-[#7C5CFC]/15 text-[#9B86FF]')}>
-        Convertido
-      </span>
-    )
-  }
-  const variant = estado === 'enviado' ? 'info' : estado === 'aprobado' ? 'success' : estado === 'rechazado' ? 'error' : 'default'
-  return <Badge label={LABEL[estado]} variant={variant} />
+  const d = ESTADO[estado]
+  return d ? <Pastilla tono={d.tono}>{d.label}</Pastilla> : null
 }

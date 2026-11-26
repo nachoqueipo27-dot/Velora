@@ -1,69 +1,59 @@
-import { useState } from 'react'
-import { cn } from '../../lib/utils'
+import { useEffect, useMemo, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { usePresupuestosStore } from '../../store/presupuestosStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import type { Presupuesto } from '../../types/presupuestos'
+import { useEdicion } from '../../lib/permisos'
+import { Boton } from '../../components/ui/kit'
 import { ListadoPresupuestos } from './ListadoPresupuestos'
 import { DetallePresupuesto } from './DetallePresupuesto'
 import { ModalPresupuesto } from './ModalPresupuesto'
-import { FileText, FilePlus, History } from 'lucide-react'
 
-type Seccion = 'listado' | 'historial'
-
-const SUBMENU: { id: Seccion | 'crear'; label: string; icon: React.ReactNode }[] = [
-  { id: 'listado',   label: 'Listado',            icon: <FileText size={15} /> },
-  { id: 'crear',     label: 'Crear presupuesto',  icon: <FilePlus size={15} /> },
-  { id: 'historial', label: 'Historial',          icon: <History size={15} /> },
-]
-
+// Presupuestos (Presupuestos.dc.html): resumen del mes, la lista con filtros y el detalle.
 const Presupuestos = () => {
-  const { presupuestoActivo, seleccionar, cargarItems } = usePresupuestosStore()
-  const [seccion, setSeccion] = useState<Seccion>('listado')
-  const [nuevo, setNuevo] = useState(false)
-  const [editTarget, setEditTarget] = useState<Presupuesto | null>(null)
+  const { presupuestos, presupuestoActivo, seleccionar, cargarItems, cargarPresupuestos } = usePresupuestosStore()
+  const ed = useEdicion('presupuestos')
+  const [modal, setModal] = useState<{ open: boolean; presupuesto: Presupuesto | null }>({ open: false, presupuesto: null })
 
-  const ver = (p: Presupuesto) => { seleccionar(p); cargarItems(p.id) }
+  const ver = (p: Presupuesto) => { seleccionar(p); void cargarItems(p.id) }
+  useEffect(() => () => seleccionar(null), [seleccionar])
 
-  const irA = (id: Seccion | 'crear') => {
-    seleccionar(null)
-    if (id === 'crear') { setSeccion('listado'); setNuevo(true) }
-    else setSeccion(id)
-  }
+  // Otra pantalla (una OT, un cliente) pide abrir un presupuesto.
+  const pedido = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('presupuestos')
+    if (p?.seccion !== 'ficha' || !p.id) return
+    const abrir = () => { const x = usePresupuestosStore.getState().presupuestos.find(y => y.id === p.id); if (x) ver(x) }
+    if (usePresupuestosStore.getState().presupuestos.length) abrir()
+    else void cargarPresupuestos().then(abrir)
+  }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const renderContenido = () => {
-    if (presupuestoActivo) {
-      return <DetallePresupuesto onVolver={() => seleccionar(null)} onEditar={(p) => setEditTarget(p)} />
-    }
-    return (
-      <ListadoPresupuestos
-        onVer={ver}
-        modo={seccion === 'historial' ? 'historial' : 'todos'}
-        abrirNuevo={nuevo}
-        onNuevoAbierto={() => setNuevo(false)}
-      />
-    )
-  }
+  // "Este mes": los creados este mes que se enviaron (todo lo que no es borrador) y los aprobados.
+  const mes = useMemo(() => {
+    const hoy = new Date()
+    const delMes = presupuestos.filter(p => { const d = new Date(p.creadoEn); return d.getFullYear() === hoy.getFullYear() && d.getMonth() === hoy.getMonth() })
+    const enviados = delMes.filter(p => p.estado !== 'borrador').length
+    const aprobados = delMes.filter(p => p.estado === 'aprobado' || p.estado === 'convertido').length
+    return { enviados, aprobados, tasa: enviados ? Math.round((aprobados / enviados) * 100) : null }
+  }, [presupuestos])
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Presupuestos</span>
-        <nav className="flex flex-col">
-          {SUBMENU.map(item => {
-            const activo = item.id === seccion || (item.id === 'listado' && seccion === 'listado')
-            return (
-              <button key={item.id} onClick={() => irA(item.id)}
-                className={cn('flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
-                  activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]')}>
-                {item.icon}<span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-      </aside>
-      <section className="flex-1 overflow-hidden p-6">{renderContenido()}</section>
-      <ModalPresupuesto open={editTarget !== null} presupuesto={editTarget} onClose={() => setEditTarget(null)} />
+    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+      {presupuestoActivo ? (
+        <DetallePresupuesto onVolver={() => seleccionar(null)} onEditar={p => setModal({ open: true, presupuesto: p })} />
+      ) : (
+        <>
+          <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+            <p className="text-seccion text-texto-2">
+              Este mes: {mes.enviados} enviado{mes.enviados === 1 ? '' : 's'} · {mes.aprobados} aprobado{mes.aprobados === 1 ? '' : 's'}
+              {mes.tasa !== null && <> · tasa de aprobación {mes.tasa}%</>}
+            </p>
+            <Boton principal onClick={() => setModal({ open: true, presupuesto: null })} {...ed}><Plus size={14} />Nuevo presupuesto</Boton>
+          </header>
+          <ListadoPresupuestos onVer={ver} />
+        </>
+      )}
+      <ModalPresupuesto open={modal.open} presupuesto={modal.presupuesto} onClose={() => setModal({ open: false, presupuesto: null })} />
     </div>
   )
 }

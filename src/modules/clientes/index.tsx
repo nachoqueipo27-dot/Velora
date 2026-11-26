@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, Plus, Users } from 'lucide-react'
 import { useClientesStore } from '../../store/clientesStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import { toast } from '../../store/toastStore'
 import type { Cliente } from '../../types/clientes'
 import { useEdicion } from '../../lib/permisos'
@@ -24,6 +25,19 @@ const Clientes = () => {
   }, [])
   useEffect(() => { void cargarClientes(); recargarDatos() }, [cargarClientes, recargarDatos])
   useEffect(() => () => seleccionarCliente(null), [seleccionarCliente])
+
+  // Otra pantalla (un presupuesto, una OT) pide abrir la ficha de un cliente.
+  const pedido = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('clientes')
+    if (p?.seccion !== 'ficha' || !p.id) return
+    const abrir = () => {
+      const c = useClientesStore.getState().clientes.find(x => x.id === p.id)
+      if (c) seleccionarCliente(c)
+    }
+    if (useClientesStore.getState().clientes.length) abrir()
+    else void cargarClientes().then(abrir)
+  }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // La ficha muestra la versión al día del cliente (después de editarlo).
   const actual = clienteSeleccionado ? clientes.find(c => c.id === clienteSeleccionado.id) ?? clienteSeleccionado : null
