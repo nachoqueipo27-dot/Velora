@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { loginLocal, obtenerUsuarioMaster } from '../db/master'
 import { CLAVE_POR_DEFECTO } from '../db/claves'
 import { olvidarClaveHoy } from '../db/pin'
+import { ficharEntrada, ficharSalida } from '../lib/empleados/fichaje'
 import {
   resolverAcceso, estaDadoDeBaja, guardarClaveElegida, MENSAJE_BAJA, type UsuarioGlobal,
 } from '../db/acceso'
@@ -12,6 +13,13 @@ import {
 //    saber de quién era la sesión), nunca claves.
 //  - bloqueado: la pantalla de bloqueo tapa la app sin cerrarla (la venta en curso sigue).
 //    Al abrir Velora siempre arranca bloqueada.
+//  - Fichaje: entrar con el PIN registra la entrada del empleado; "Terminar mi turno", la salida.
+
+/** Entrada del fichaje (el dueño no ficha). Un error no impide entrar. */
+function fichar(u: UsuarioGlobal) {
+  if (u.esAdminGeneral || !u.empleadoId) return
+  ficharEntrada(u.empleadoId).catch(e => console.error('fichaje de entrada', e))
+}
 
 interface AuthGlobalStore {
   usuario: UsuarioGlobal | null
@@ -31,6 +39,8 @@ interface AuthGlobalStore {
   entrar: (dni: string, opciones?: { claveUsada?: string }) => Promise<{ ok: true; usuario: UsuarioGlobal } | { ok: false; mensaje: string }>
   /** Bloquea sin cerrar la sesión (inactividad, Ctrl+L, "Bloquear"). */
   bloquear: () => void
+  /** "Terminar mi turno": registra la salida del fichaje y bloquea. Devuelve la hora, si fichó. */
+  terminarTurno: () => Promise<string | null>
   /** Vuelve a resolver el acceso de la sesión guardada (al abrir la app): rol y bajas. */
   revalidar: () => Promise<void>
   completarCambioClave: (clave: string) => Promise<void>
@@ -79,6 +89,7 @@ export const useAuthGlobalStore = create<AuthGlobalStore>()(
             return { ok: true, usuario: acceso.usuario }
           }
           set({ usuario: acceso.usuario, bloqueado: false, loginError: null, ultimo: null })
+          fichar(acceso.usuario)
           return { ok: true, usuario: acceso.usuario }
         } catch (e) {
           console.error('entrar', e)
@@ -87,6 +98,14 @@ export const useAuthGlobalStore = create<AuthGlobalStore>()(
       },
 
       bloquear: () => { if (get().usuario) set({ bloqueado: true }) },
+
+      terminarTurno: async () => {
+        const u = get().usuario
+        if (!u) return null
+        const hora = u.empleadoId && !u.esAdminGeneral ? await ficharSalida(u.empleadoId) : null
+        set({ bloqueado: true })
+        return hora
+      },
 
       revalidar: async () => {
         const actual = get().usuario
@@ -114,6 +133,7 @@ export const useAuthGlobalStore = create<AuthGlobalStore>()(
         if (!usuario) return
         await guardarClaveElegida(usuario, clave)
         set({ usuario, pendienteClave: null, bloqueado: false })
+        fichar(usuario)
       },
 
       logout: () => {

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
   BarChart3, CalendarDays, ClipboardList, FileStack, FileText, Gauge, IdCard, Landmark, LayoutDashboard, Lock, LogOut, Package,
-  PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, Tags, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
+  PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, Tags, TimerOff, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { useNavigationStore, MODULES, GRUPOS_MENU, type ItemMenu } from '../../store/navigationStore'
 import { useNegocioStore } from '../../store/negocioStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
+import { toast } from '../../store/toastStore'
 import { useCajaStore } from '../../store/cajaStore'
 import { usePosStore } from '../../store/posStore'
 import { useLicenciaStore } from '../../lib/licencia'
@@ -98,6 +99,13 @@ export const Sidebar = () => {
   const usuario = useSessionStore(s => s.usuario)
   const logout = useAuthGlobalStore(s => s.logout)
   const bloquear = useAuthGlobalStore(s => s.bloquear)
+  // El dueño no ficha: "Terminar mi turno" es para los empleados.
+  const ficha = useAuthGlobalStore(s => !!s.usuario?.empleadoId && !s.usuario.esAdminGeneral)
+  const terminarTurno = () => {
+    useAuthGlobalStore.getState().terminarTurno()
+      .then(h => { if (h) toast.success(`Salida registrada a las ${h}`) })
+      .catch(e => { console.error('terminar turno', e); toast.error('No se pudo registrar la salida') })
+  }
   const licencia = useLicenciaStore(s => s.estado)
   const enLinea = useEnLinea()
   const [contraido, setContraido] = useState(leerContraido)
@@ -177,6 +185,8 @@ export const Sidebar = () => {
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-superficie-suave text-[11px] font-semibold text-texto-2">{iniciales}</span>
           <button type="button" onClick={bloquear} aria-label="Bloquear" title="Bloquear (Ctrl+L)"
             className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto"><Lock size={15} /></button>
+          {ficha && <button type="button" onClick={terminarTurno} aria-label="Terminar mi turno" title="Terminar mi turno: registra tu salida y bloquea"
+            className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto"><TimerOff size={15} /></button>}
           <button type="button" onClick={() => logout()} aria-label="Cerrar sesión" title="Cerrar sesión"
             className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-error"><LogOut size={15} /></button>
         </div>
@@ -210,6 +220,12 @@ export const Sidebar = () => {
             <button type="button" onClick={() => logout()} aria-label="Cerrar sesión" title="Cerrar sesión"
               className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-error"><LogOut size={15} /></button>
           </div>
+          {ficha && (
+            <button type="button" onClick={terminarTurno} title="Registra tu salida y bloquea Velora"
+              className="flex h-8 items-center justify-center gap-1.5 rounded-pastilla border border-borde-fuerte text-[12px] text-texto hover:bg-superficie-suave">
+              <TimerOff size={13} aria-hidden="true" />Terminar mi turno
+            </button>
+          )}
           <div className="font-mono text-etiqueta uppercase text-texto-3">
             {lineaLicencia(licencia)}{enLinea ? ' · En línea' : ''}
           </div>

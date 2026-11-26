@@ -4,12 +4,15 @@ import { cn } from '../../lib/utils'
 import { useEmpleadosStore } from '../../store/empleadosStore'
 import { formatMinutos } from '../../lib/time'
 import { useEdicion } from '../../lib/permisos'
-import { Boton, Segmentado, cabeceraTabla, panel } from '../../components/ui/kit'
+import { Boton, Pastilla, Segmentado, cabeceraTabla, panel } from '../../components/ui/kit'
+import { fichajesSinSalida, salidaSinRegistrar, type FichajeDelDia } from '../../lib/empleados/fichaje'
+import { DialogoCorregirFichaje, useContextoSalida, type FichajeACorregir } from './Fichajes'
 import { ModalHoraExtra } from './ModalHoraExtra'
 import { SelectorMes } from './comun'
 
 const TIPO_LABEL: Record<string, string> = { comun: 'Común', nocturna: 'Nocturna', feriado: 'Feriado' }
-const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-AR')
+// Una fecha sola ('YYYY-MM-DD') se lee como mediodía local: si no, en Argentina mostraría el día anterior.
+const fecha = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString('es-AR')
 
 /** Fichajes y horas extra del mes. */
 export const ControlHorario = () => {
@@ -21,10 +24,16 @@ export const ControlHorario = () => {
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [empleadoId, setEmpleadoId] = useState<number | ''>('')
   const [modalExtra, setModalExtra] = useState(false)
+  const contexto = useContextoSalida()
+  const [corregir, setCorregir] = useState<FichajeACorregir | null>(null)
+  const [sinSalida, setSinSalida] = useState<(FichajeDelDia & { fecha: string })[]>([])
+  const [recargar, setRecargar] = useState(0)
+  useEffect(() => { if (tab === 'fichajes') fichajesSinSalida().then(setSinSalida).catch(e => console.error('fichajes sin salida', e)) }, [tab, recargar])
+  const pendientes = sinSalida.filter(f => salidaSinRegistrar(f, contexto))
 
   useEffect(() => { void cargarEmpleados() }, [cargarEmpleados])
   useEffect(() => { void cargarHorasExtras(year, month) }, [year, month, cargarHorasExtras, modalExtra])
-  useEffect(() => { if (empleadoId !== '') void cargarFichajes(Number(empleadoId), year, month) }, [empleadoId, year, month, cargarFichajes])
+  useEffect(() => { if (empleadoId !== '') void cargarFichajes(Number(empleadoId), year, month) }, [empleadoId, year, month, cargarFichajes, recargar])
 
   const nombreEmp = (id: number) => empleados.find(e => e.id === id)?.nombre ?? `#${id}`
   const totales = useMemo(() => {
@@ -85,14 +94,31 @@ export const ControlHorario = () => {
               ))}
             </div>
           </>
-        )) : empleadoId === '' ? <Vacio texto="Elegí un empleado para ver sus fichajes." /> : fichajes.length === 0 ? <Vacio texto="Sin fichajes este mes." /> : (
+        )) : empleadoId === '' ? (pendientes.length === 0 ? <Vacio texto="Elegí un empleado para ver sus fichajes. No hay salidas sin registrar." /> : (
+          <>
+            <div className="border-b border-borde px-[18px] py-3 text-[13px] text-texto-2">Salidas sin registrar: corregilas con la hora en que se fue cada uno.</div>
+            <table className="w-full border-collapse text-[13px] tabular-nums">
+              <tbody>
+                {pendientes.map(f => (
+                  <tr key={f.id} className="border-b border-borde last:border-0">
+                    <td className="px-[18px] py-2.5 font-medium">{f.nombre}</td>
+                    <td className="px-2 py-2.5 font-mono text-texto-2">{fecha(f.fecha.slice(0, 10))}</td>
+                    <td className="px-2 py-2.5 font-mono text-texto-2">Entró {f.entrada}</td>
+                    <td className="px-[18px] py-2.5 text-right"><Boton className="h-8 px-3" onClick={() => setCorregir(f)} {...ed}>Corregir</Boton></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )) : fichajes.length === 0 ? <Vacio texto="Sin fichajes este mes." /> : (
           <table className="w-full border-collapse text-[13px] tabular-nums">
             <thead>
               <tr className={cabeceraTabla}>
                 <th className="px-[18px] py-3 font-normal">Fecha</th>
                 <th className="px-2 py-3 font-normal">Entrada</th>
                 <th className="px-2 py-3 font-normal">Salida</th>
-                <th className="px-[18px] py-3 text-right font-normal">Horas</th>
+                <th className="px-2 py-3 text-right font-normal">Horas</th>
+                <th className="px-[18px] py-3 font-normal"><span className="sr-only">Estado</span></th>
               </tr>
             </thead>
             <tbody>
@@ -101,7 +127,13 @@ export const ControlHorario = () => {
                   <td className="px-[18px] py-2.5 font-mono">{fecha(f.fecha)}</td>
                   <td className="px-2 py-2.5 font-mono text-texto-2">{f.entrada ?? '—'}</td>
                   <td className="px-2 py-2.5 font-mono text-texto-2">{f.salida ?? '—'}</td>
-                  <td className="px-[18px] py-2.5 text-right font-mono">{f.horasTrabajadas != null ? `${f.horasTrabajadas} h` : '—'}</td>
+                  <td className="px-2 py-2.5 text-right font-mono">{f.horasTrabajadas != null ? `${f.horasTrabajadas} h` : '—'}</td>
+                  <td className="px-[18px] py-2.5">
+                    <span className="flex items-center justify-end gap-2">
+                      {salidaSinRegistrar(f, contexto) ? <Pastilla tono="alerta">Salida sin registrar</Pastilla> : f.editadoPor ? <span className="text-[12px] text-texto-3">Corregido por {f.editadoPor}</span> : null}
+                      <Boton className="h-8 px-3" onClick={() => setCorregir({ id: f.id, nombre: nombreEmp(f.empleadoId), fecha: f.fecha, entrada: f.entrada, salida: f.salida })} {...ed}>Corregir</Boton>
+                    </span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -110,6 +142,7 @@ export const ControlHorario = () => {
       </section>
 
       <ModalHoraExtra open={modalExtra} onClose={() => setModalExtra(false)} />
+      <DialogoCorregirFichaje fichaje={corregir} onCerrar={() => setCorregir(null)} onListo={() => { setCorregir(null); setRecargar(n => n + 1) }} />
     </div>
   )
 }

@@ -7,6 +7,8 @@ import { TIPOS_AUSENCIA } from '../../types/empleados'
 export interface ResumenEmpleado {
   /** Ausencia que incluye hoy (vacaciones, licencia, falta). */
   ausenteHoy: { tipo: string; hasta: string } | null
+  /** Hora de entrada del fichaje abierto de hoy ("Trabajando desde 9:02"), desde 2.7.0. */
+  trabajandoDesde: string | null
   /** Horas fichadas esta semana (null si no hay fichajes). */
   horasSemana: number | null
   /** Minutos de horas extra en el mes. */
@@ -30,7 +32,7 @@ export async function resumenEmpleados(): Promise<Map<number, ResumenEmpleado>> 
   const inicioDia = new Date(hoy); inicioDia.setHours(0, 0, 0, 0)
   const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1)
 
-  const [aus, fich, extra, ventas, ots] = await Promise.all([
+  const [aus, fich, extra, ventas, ots, abiertos] = await Promise.all([
     db.select<{ empleado_id: number; tipo: string; fecha_fin: string }[]>(
       `SELECT empleado_id, tipo, fecha_fin FROM ausencias WHERE date(fecha_inicio) <= ? AND date(fecha_fin) >= ?`, [hoyIso, hoyIso]),
     db.select<{ empleado_id: number; h: number }[]>(
@@ -45,20 +47,23 @@ export async function resumenEmpleados(): Promise<Map<number, ResumenEmpleado>> 
               SUM(CASE WHEN estado IN ('finalizado', 'entregado') AND actualizado_en >= ? THEN 1 ELSE 0 END) AS terminadas,
               SUM(CASE WHEN estado IN ('recepcion', 'en_proceso') THEN 1 ELSE 0 END) AS abiertas
          FROM ordenes_trabajo WHERE empleado_id IS NOT NULL GROUP BY empleado_id`, [inicioMes.toISOString()]),
+    db.select<{ empleado_id: number; entrada: string }[]>(
+      `SELECT empleado_id, MIN(entrada) AS entrada FROM fichajes WHERE fecha = ? AND entrada IS NOT NULL AND salida IS NULL GROUP BY empleado_id`, [hoyIso]),
   ])
 
   const m = new Map<number, ResumenEmpleado>()
   const de = (id: number) => {
     let r = m.get(id)
-    if (!r) { r = { ausenteHoy: null, horasSemana: null, extraMes: 0, ventasHoy: 0, ventasMes: 0, totalVentasMes: 0, otsTerminadasMes: 0, otsAbiertas: 0 }; m.set(id, r) }
+    if (!r) { r = { ausenteHoy: null, trabajandoDesde: null, horasSemana: null, extraMes: 0, ventasHoy: 0, ventasMes: 0, totalVentasMes: 0, otsTerminadasMes: 0, otsAbiertas: 0 }; m.set(id, r) }
     return r
   }
   aus.forEach(a => { de(a.empleado_id).ausenteHoy = { tipo: TIPOS_AUSENCIA.find(t => t.value === a.tipo)?.label ?? a.tipo, hasta: a.fecha_fin } })
   fich.forEach(f => { de(f.empleado_id).horasSemana = Math.round((f.h ?? 0) * 10) / 10 })
   extra.forEach(x => { de(x.empleado_id).extraMes = x.m ?? 0 })
   ventas.forEach(v => { const r = de(v.empleado_id); r.ventasHoy = v.hoy ?? 0; r.ventasMes = v.mes ?? 0; r.totalVentasMes = v.total ?? 0 })
+  abiertos.forEach(a => { de(a.empleado_id).trabajandoDesde = a.entrada })
   ots.forEach(o => { const r = de(o.empleado_id); r.otsTerminadasMes = o.terminadas ?? 0; r.otsAbiertas = o.abiertas ?? 0 })
   return m
 }
 
-export const RESUMEN_VACIO: ResumenEmpleado = { ausenteHoy: null, horasSemana: null, extraMes: 0, ventasHoy: 0, ventasMes: 0, totalVentasMes: 0, otsTerminadasMes: 0, otsAbiertas: 0 }
+export const RESUMEN_VACIO: ResumenEmpleado = { ausenteHoy: null, trabajandoDesde: null, horasSemana: null, extraMes: 0, ventasHoy: 0, ventasMes: 0, totalVentasMes: 0, otsTerminadasMes: 0, otsAbiertas: 0 }

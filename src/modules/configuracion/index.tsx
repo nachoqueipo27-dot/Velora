@@ -21,11 +21,12 @@ import { ConfigPuntoVenta } from './ConfigPuntoVenta'
 import { ConfigInventario } from './ConfigInventario'
 import { ConfigFinanzas } from './ConfigFinanzas'
 import { Licencia } from './Licencia'
+import { ConfigEmpleados } from './ConfigEmpleados'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -54,6 +55,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
   ]},
   { titulo: 'Usuarios y permisos', items: [
     { id: 'usuarios', titulo: 'Usuarios y permisos', ayuda: 'Quién entra a Velora y qué puede ver o cambiar cada rol.' },
+    { id: 'empleados', titulo: 'Empleados', ayuda: 'Si cada empleado ficha su entrada al entrar con el PIN.' },
     { id: 'historial', titulo: 'Historial de actividad', ayuda: 'Quién hizo qué y cuándo: cambios de precio, cierres, devoluciones.' },
   ]},
   { titulo: 'Ticket y PDFs', items: [
@@ -97,6 +99,7 @@ const Configuracion = () => {
       case 'historial': return <HistorialActividad />
       case 'backup': return <Backup />
       case 'licencia': return <Licencia />
+      case 'empleados': return <ConfigEmpleados />
     }
   }
 

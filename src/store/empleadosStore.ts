@@ -9,6 +9,8 @@ import { useAuthGlobalStore } from './authGlobalStore'
 import { hashPassword } from '../lib/crypto'
 import { registrarActividad } from '../lib/registrarActividad'
 import { exigirEditar } from '../lib/permisos'
+import { horasEntre } from '../lib/empleados/fichaje'
+import { useSessionStore } from './sessionStore'
 import type {
   Empleado, Rol, Turno, Fichaje, HoraExtra, Ausencia, HorarioFijo, NivelPermiso,
 } from '../types/empleados'
@@ -66,6 +68,8 @@ interface EmpleadosStore {
   obtenerHorarioVigente: (empleadoId: number, fechaISO: string) => Promise<HorarioVigente | null>
 
   cargarFichajes: (empleadoId: number, year: number, month: number) => Promise<void>
+  /** Corrige la entrada o la salida de un fichaje (p. ej. "Salida sin registrar"). */
+  corregirFichaje: (id: number, entrada: string, salida: string | null) => Promise<void>
   cargarHorasExtras: (year: number, month: number) => Promise<void>
   registrarHoraExtra: (data: Omit<HoraExtra, 'id'>) => Promise<void>
   cargarAusencias: (filtros: AusenciaFiltros) => Promise<void>
@@ -459,6 +463,24 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
         horasTrabajadas: r.horas_trabajadas ?? null,
         editadoPor: r.editado_por ?? null,
       })),
+    })
+  },
+
+  corregirFichaje: async (id, entrada, salida) => {
+    exigirEditar('empleados')
+    const hora = /^([01]\d|2[0-3]):[0-5]\d$/
+    if (!hora.test(entrada) || (salida !== null && !hora.test(salida))) throw new ErrorValidacion('Usá horas como 09:00.')
+    const db = await getDb()
+    const antes = (await db.select<{ empleado_id: number; fecha: string; entrada: string | null; salida: string | null }[]>(
+      'SELECT empleado_id, fecha, entrada, salida FROM fichajes WHERE id = ?', [id]))[0]
+    if (!antes) throw new ErrorValidacion('Ese fichaje ya no existe.')
+    const quien = useSessionStore.getState().usuario?.nombre ?? 'Sistema'
+    await db.execute('UPDATE fichajes SET entrada = ?, salida = ?, horas_trabajadas = ?, editado_por = ? WHERE id = ?',
+      [entrada, salida, salida ? horasEntre(entrada, salida) : null, quien, id])
+    const emp = get().empleados.find(e => e.id === antes.empleado_id)
+    await registrarActividad({
+      modulo: 'Empleados', accion: 'Corrigió un fichaje', detalle: `${emp?.nombre ?? '#' + antes.empleado_id} · ${antes.fecha}`,
+      entidadTipo: 'fichaje', entidadId: id, campoAnterior: { entrada: antes.entrada, salida: antes.salida }, campoNuevo: { entrada, salida },
     })
   },
 

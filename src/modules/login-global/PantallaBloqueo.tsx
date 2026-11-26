@@ -10,6 +10,7 @@ import {
 import { dniConPuntos, problemaDelPin, PIN_MAX } from '../../lib/pin'
 import { registrarActividad } from '../../lib/registrarActividad'
 import { dejarEnEspera } from '../../lib/ventasEnEspera'
+import { fichajeActivo } from '../../lib/empleados/fichaje'
 import { cn, iniciales } from '../../lib/utils'
 import { Boton, Dialogo, campo } from '../../components/ui/kit'
 import { ToastContainer } from '../../components/ui/ToastContainer'
@@ -63,10 +64,12 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
   const [procesando, setProcesando] = useState(false)
   const [ventaDe, setVentaDe] = useState<string | null>(null)
   const [recuperar, setRecuperar] = useState(false)
+  const [ficha, setFicha] = useState(false)
   const claveRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     listarUsuariosIngreso().then(setUsuarios).catch(e => console.error('usuarios para ingresar', e))
+    fichajeActivo().then(setFicha).catch(() => setFicha(false))
     if (!negocioCargado) cargarNegocio().catch(e => console.error('cargarNegocio', e))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -359,6 +362,7 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
                   )}
                 </>
               )}
+              {ficha && sel.rol !== 'Dueño' && paso === 'pin' && <div className="text-center text-[12px] text-texto-3">Al entrar se registra tu fichaje de entrada.</div>}
               <button type="button" onClick={volver} className="text-[12px] text-texto-3 hover:text-texto">No soy {primerNombre(sel.nombre)}</button>
             </>
           )}

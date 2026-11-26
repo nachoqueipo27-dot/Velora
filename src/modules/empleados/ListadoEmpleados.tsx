@@ -83,6 +83,7 @@ export const ListadoEmpleados = ({ onVer, resumen }: ListadoEmpleadosProps) => {
             const r = resumen.get(e.id) ?? RESUMEN_VACIO
             const tecnico = r.otsTerminadasMes > 0 || r.otsAbiertas > 0
             const est = !e.activo ? { t: 'Inactivo', c: 'text-texto-3', p: 'bg-texto-3' }
+              : r.trabajandoDesde ? { t: `Trabajando desde ${r.trabajandoDesde.replace(/^0/, '')}`, c: 'text-ok', p: 'bg-ok' }
               : r.ausenteHoy ? { t: `${r.ausenteHoy.tipo} hasta el ${fechaCorta(r.ausenteHoy.hasta)}`, c: 'text-alerta', p: 'bg-alerta' }
               : { t: 'Disponible hoy', c: 'text-ok', p: 'bg-ok' }
             return (

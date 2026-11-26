@@ -12,6 +12,7 @@ import { AusenciasVacaciones } from './AusenciasVacaciones'
 import { HorariosTurnos } from './HorariosTurnos'
 import { ModalEmpleado } from './ModalEmpleado'
 import { ModalAusencia } from './ModalAusencia'
+import { FichajesDeHoy } from './Fichajes'
 
 type Seccion = 'equipo' | 'horarios' | 'horas' | 'ausencias'
 
@@ -58,6 +59,7 @@ const Empleados = () => {
           </header>
           <Segmentado etiqueta="Secciones de Empleados" valor={seccion} onCambiar={setSeccion} opciones={PESTANAS} />
           {seccion === 'equipo' && <ListadoEmpleados onVer={ver} resumen={resumen} />}
+          {seccion === 'equipo' && <FichajesDeHoy recargar={recargar} />}
           {seccion === 'horarios' && <HorariosTurnos />}
           {seccion === 'horas' && <ControlHorario />}
           {seccion === 'ausencias' && <AusenciasVacaciones recargar={recargar} />}
