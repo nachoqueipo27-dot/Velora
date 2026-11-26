@@ -9,7 +9,7 @@ import { describirError, type ErrorInitDb } from './hooks/useInitDb'
 import { Layout } from './components/layout/Layout'
 import { PantallaErrorBase } from './components/layout/PantallaErrorBase'
 import { Onboarding } from './modules/onboarding/Onboarding'
-import LoginGlobal from './modules/login-global/LoginGlobal'
+import { PantallaBloqueo } from './modules/login-global/PantallaBloqueo'
 import { CambiarClave } from './modules/login-global/CambiarClave'
 import { DevPanel } from './components/dev/DevPanel'
 import { VeloraLogo } from './components/ui/VeloraLogo'
@@ -28,7 +28,7 @@ async function determinarInicio(): Promise<Inicio> {
 
 function App() {
   const { theme } = useThemeStore()
-  const { usuario: usuarioGlobal, pendienteClave, revalidar } = useAuthGlobalStore()
+  const { usuario: usuarioGlobal, pendienteClave, revalidar, bloqueado } = useAuthGlobalStore()
   const { completado, relanzado } = useOnboardingStore()
   const { usuario: usuarioLocal, setUsuario, cerrarSesion } = useSessionStore()
   const [inicio, setInicio] = useState<Inicio | null>(null)
@@ -106,7 +106,8 @@ function App() {
 
   // NIVEL 1: instalación limpia → Onboarding crea el primer usuario (Admin General).
   //          No depende de localStorage: si se borra, se va al login.
-  // NIVEL 2: Auth global (login único del sistema)
+  // NIVEL 2: Auth global (login único del sistema): pantalla de bloqueo con DNI + PIN.
+  //          Con la sesión abierta, el bloqueo tapa la app sin cerrarla (la venta sigue).
   //          con la contraseña por defecto, antes de entrar tiene que elegir otra
   // NIVEL 3: Onboarding de nuevo, solo si el dueño lo pidió desde Configuración
   // NIVEL 4: Sistema operativo (sesión = usuario global)
@@ -124,10 +125,10 @@ function App() {
     : pendienteClave
       ? <CambiarClave />
     : !usuarioGlobal
-      ? <LoginGlobal sinUsuarios={inicio === 'sin-usuarios'} />
+      ? <PantallaBloqueo sola sinUsuarios={inicio === 'sin-usuarios'} />
       : relanzado && usuarioGlobal.esAdminGeneral
         ? <Onboarding />
-        : <Layout />
+        : <><Layout />{bloqueado && <PantallaBloqueo />}</>
 
   return (
     <>

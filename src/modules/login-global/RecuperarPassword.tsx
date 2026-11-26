@@ -2,8 +2,6 @@ import { useState } from 'react'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
-import { VeloraLogo } from '../../components/ui/VeloraLogo'
-import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { obtenerPreguntaSeguridad, cambiarPassword } from '../../db/master'
 import { verifyPassword } from '../../lib/crypto'
 import { labelPreguntaSeguridad } from '../../lib/preguntasSeguridad'
@@ -11,7 +9,8 @@ import { toast } from '../../store/toastStore'
 
 type PasoRecuperar = 1 | 2 | 3
 
-const RecuperarPassword = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
+/** Recuperar la contraseña con la pregunta de seguridad (DNI → respuesta → contraseña nueva). */
+export const RecuperarPassword = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
   const [paso, setPaso] = useState<PasoRecuperar>(1)
   const [dni, setDni] = useState('')
   const [preguntaId, setPreguntaId] = useState('')
@@ -114,84 +113,3 @@ const RecuperarPassword = ({ open, onClose }: { open: boolean; onClose: () => vo
     </Modal>
   )
 }
-
-const LoginGlobal = ({ sinUsuarios = false }: { sinUsuarios?: boolean }) => {
-  const { login, loginError, clearError } = useAuthGlobalStore()
-  const [dni, setDni] = useState('')
-  const [password, setPassword] = useState('')
-  const [cargando, setCargando] = useState(false)
-  const [recuperarOpen, setRecuperarOpen] = useState(false)
-
-  const dniValido = /^\d{7,}$/.test(dni.trim())
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!dniValido || password === '') return
-    setCargando(true)
-    try {
-      await login(dni.trim(), password)
-    } finally {
-      setCargando(false)
-    }
-  }
-
-  return (
-    <div className="flex h-screen w-screen items-center justify-center bg-fondo p-6 text-cuerpo text-texto">
-      <div className="w-full max-w-sm flex flex-col items-center gap-8">
-        {/* Marca */}
-        <div className="flex flex-col items-center gap-4">
-          <VeloraLogo size={56} />
-          <span className="text-[26px] font-semibold tracking-[-0.02em] text-texto">Velora</span>
-          <p className="-mt-3 text-seccion text-texto-2">Ingresá con tu DNI y tu contraseña</p>
-        </div>
-
-        {/* Formulario */}
-        <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 rounded-panel border border-borde bg-superficie p-6 shadow-sm">
-          <Input
-            label="DNI"
-            placeholder="Ingresá tu DNI"
-            inputMode="numeric"
-            value={dni}
-            onChange={e => { setDni(e.target.value.replace(/\D/g, '')); if (loginError) clearError() }}
-            autoFocus
-          />
-          <Input
-            label="Contraseña"
-            type="password"
-            placeholder="••••••••"
-            value={password}
-            onChange={e => { setPassword(e.target.value); if (loginError) clearError() }}
-          />
-
-          {sinUsuarios && (
-            <div className="rounded-control border border-alerta/30 bg-alerta-suave px-3 py-2 text-[12px] text-alerta">
-              Esta PC tiene los datos de un comercio pero ningún usuario para ingresar. Contactá a soporte.
-            </div>
-          )}
-
-          {loginError && (
-            <div role="alert" className="rounded-control border border-error/30 bg-error/10 px-3 py-2 text-[12px] text-error">
-              {loginError}
-            </div>
-          )}
-
-          <Button type="submit" size="lg" disabled={cargando} className="w-full mt-1">
-            {cargando ? 'Ingresando...' : 'Ingresar'}
-          </Button>
-
-          <button
-            type="button"
-            onClick={() => setRecuperarOpen(true)}
-            className="self-center text-[12px] text-texto-3 transition-colors hover:text-texto"
-          >
-            ¿Olvidaste tu contraseña?
-          </button>
-        </form>
-      </div>
-
-      <RecuperarPassword open={recuperarOpen} onClose={() => setRecuperarOpen(false)} />
-    </div>
-  )
-}
-
-export default LoginGlobal

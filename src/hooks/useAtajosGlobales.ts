@@ -5,11 +5,14 @@ import { useAtajosStore } from '../store/atajosStore'
 import { toast } from '../store/toastStore'
 import { puede } from '../lib/permisos'
 import { useCajaStore } from '../store/cajaStore'
+import { useAuthGlobalStore } from '../store/authGlobalStore'
 
 // Atajos de teclado de toda la app (se monta una vez en Layout):
 //  - Ctrl+K: buscador global (también con el foco en un campo: no escribe nada).
 //  - F2: va al Punto de venta; si ya está ahí y hay carrito, abre el cobro (también escribiendo).
 //  - F4: formulario de gasto de Caja.
+//  - Ctrl+L: bloquear Velora (la venta en curso sigue ahí).
+// Con Velora bloqueada no actúa ninguno.
 // F2 y F4 no actúan mientras se escribe en un campo de texto (salvo F2 en el POS) ni con un
 // diálogo abierto.
 
@@ -26,6 +29,12 @@ const hayDialogo = () => !!document.querySelector('[role="dialog"][aria-modal="t
 export function useAtajosGlobales(): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (useAuthGlobalStore.getState().bloqueado) return
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault()
+        useAuthGlobalStore.getState().bloquear()
+        return
+      }
       if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         useAtajosStore.getState().abrirBuscador()

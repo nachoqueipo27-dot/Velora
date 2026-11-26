@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  BarChart3, CalendarDays, ClipboardList, FileStack, FileText, Gauge, IdCard, Landmark, LayoutDashboard, LogOut, Package,
+  BarChart3, CalendarDays, ClipboardList, FileStack, FileText, Gauge, IdCard, Landmark, LayoutDashboard, Lock, LogOut, Package,
   PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, Tags, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { useNavigationStore, MODULES, GRUPOS_MENU, type ItemMenu } from '../../store/navigationStore'
@@ -97,6 +97,7 @@ export const Sidebar = () => {
   const negocio = useNegocioStore(s => s.datos)
   const usuario = useSessionStore(s => s.usuario)
   const logout = useAuthGlobalStore(s => s.logout)
+  const bloquear = useAuthGlobalStore(s => s.bloquear)
   const licencia = useLicenciaStore(s => s.estado)
   const enLinea = useEnLinea()
   const [contraido, setContraido] = useState(leerContraido)
@@ -174,6 +175,8 @@ export const Sidebar = () => {
         <div className="flex flex-col items-center gap-2 rounded-tarjeta border border-borde bg-superficie py-2.5" title={`${usuario?.nombre ?? ''} · ${usuario?.rol ?? ''}`}>
           {!enLinea && <span title={`Sin conexión. ${AYUDA_SIN_CONEXION}`}><WifiOff size={15} className="text-alerta" aria-label="Sin conexión" /></span>}
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-superficie-suave text-[11px] font-semibold text-texto-2">{iniciales}</span>
+          <button type="button" onClick={bloquear} aria-label="Bloquear" title="Bloquear (Ctrl+L)"
+            className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto"><Lock size={15} /></button>
           <button type="button" onClick={() => logout()} aria-label="Cerrar sesión" title="Cerrar sesión"
             className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-error"><LogOut size={15} /></button>
         </div>
@@ -202,6 +205,8 @@ export const Sidebar = () => {
               <div className="truncate text-seccion font-medium">{usuario?.nombre ?? 'Sin sesión'}</div>
               {usuario?.rol && <div className="truncate text-[12px] text-texto-2">{usuario.rol}</div>}
             </div>
+            <button type="button" onClick={bloquear} aria-label="Bloquear" title="Bloquear (Ctrl+L)"
+              className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto"><Lock size={15} /></button>
             <button type="button" onClick={() => logout()} aria-label="Cerrar sesión" title="Cerrar sesión"
               className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-error"><LogOut size={15} /></button>
           </div>

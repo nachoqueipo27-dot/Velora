@@ -295,7 +295,7 @@ export const DevPanel = () => {
       icon: <Navigation size={12} />,
       titulo: 'Navegación',
       acciones: [
-        { label: 'Ir a LoginGlobal', fn: async () => { addLog('Ir a LoginGlobal'); useAuthGlobalStore.getState().logout(); window.location.reload() } },
+        { label: 'Ir a la pantalla de bloqueo', fn: async () => { addLog('Ir a la pantalla de bloqueo'); useAuthGlobalStore.getState().logout(); window.location.reload() } },
         { label: 'Ir a Onboarding', fn: irAOnboarding },
         { label: 'Ir a Login', fn: irALogin },
         { label: 'Ir a Resumen General', fn: async () => { setModule('dashboard'); setAbierto(false) } },

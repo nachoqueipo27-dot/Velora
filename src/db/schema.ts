@@ -705,6 +705,14 @@ export const cambiosPendientes = sqliteTable('cambios_pendientes', {
   creadoEn:     text('creado_en').notNull(),
 })
 
+// Venta sin terminar que quedó en espera al desbloquear otra persona (desde 2.7.0).
+export const ventasEnEspera = sqliteTable('ventas_en_espera', {
+  id:             integer('id').primaryKey({ autoIncrement: true }),
+  empleadoNombre: text('empleado_nombre').notNull(),
+  carrito:        text('carrito').notNull(), // JSON: ítems, descuentos, forma de pago y cliente
+  creadoEn:       text('creado_en').notNull(),
+})
+
 // ─── Configuración ─────────────────────────────────────────────
 
 export const historialActividad = sqliteTable('historial_actividad', {

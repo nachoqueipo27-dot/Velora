@@ -867,6 +867,16 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_cambios_pendientes_estado ON cambios_pendientes(estado)`)
 
+  // Ventas que quedaron en espera al desbloquear otra persona (desde 2.7.0). El carrito va en JSON.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS ventas_en_espera (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      empleado_nombre TEXT NOT NULL,
+      carrito         TEXT NOT NULL,
+      creado_en       TEXT NOT NULL
+    )
+  `)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS historial_actividad (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,

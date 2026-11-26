@@ -5,6 +5,8 @@ import { StatusBar } from './StatusBar'
 import { AvisoEscaneo } from './AvisoEscaneo'
 import { BuscadorGlobal } from './BuscadorGlobal'
 import { useAtajosGlobales } from '../../hooks/useAtajosGlobales'
+import { useBloqueoInactividad } from '../../hooks/useBloqueoInactividad'
+import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useAtajosStore } from '../../store/atajosStore'
 import { ModalGasto } from '../../modules/caja-diaria/components/ModalGasto'
 import { useEtiquetasStore } from '../../store/etiquetasStore'
@@ -72,8 +74,11 @@ export const Layout = () => {
 
   // Lector de códigos de barras: uno solo para toda la app, con sus opciones (sonido, etc.).
   useLectorCodigos()
-  // Ctrl+K (buscador), F2 (cobrar) y F4 (gasto).
+  // Ctrl+K (buscador), F2 (cobrar), F4 (gasto) y Ctrl+L (bloquear).
   useAtajosGlobales()
+  // Bloqueo por inactividad (Configuración → General). Bloqueada, la app queda inerte debajo.
+  useBloqueoInactividad()
+  const bloqueado = useAuthGlobalStore(s => s.bloqueado)
   const { gastoAbierto, cerrarGasto } = useAtajosStore()
   const cargarEscaneo = useEscaneoStore(s => s.cargar)
   useEffect(() => { if (ready) cargarEscaneo().catch(e => console.error('cargarEscaneo', e)) }, [ready, cargarEscaneo])
@@ -102,7 +107,7 @@ export const Layout = () => {
   // Marco: menú lateral | (barra superior, pantalla, barra inferior).
   // Los avisos de actualización, licencia y reimprimir van en la barra superior.
   return (
-    <div className="flex h-screen overflow-hidden bg-fondo text-texto">
+    <div className="flex h-screen overflow-hidden bg-fondo text-texto" inert={bloqueado}>
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col border-l border-borde">
         <BarraSuperior />

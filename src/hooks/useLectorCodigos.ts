@@ -4,6 +4,7 @@ import { useEscaneoStore } from '../store/escaneoStore'
 import { buscarPorCodigo, normalizarCodigo } from '../lib/codigos'
 import { capturaActiva, emitirEscaneo } from '../lib/escaneo'
 import { sonarDesconocido, sonarEncontrado } from '../lib/sonidos'
+import { useAuthGlobalStore } from '../store/authGlobalStore'
 
 // Lector de códigos global (se monta una vez en Layout).
 //
@@ -91,6 +92,8 @@ export function useLectorCodigos(): void {
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
+      // Bloqueada: el lector no suma nada a la venta de abajo.
+      if (useAuthGlobalStore.getState().bloqueado) { limpiar(); return }
       // Los lectores mandan Shift para las mayúsculas: las teclas modificadoras solas no cortan la ráfaga.
       if (e.key === 'Shift' || e.key === 'CapsLock') return
       if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) { descartar(); return }
