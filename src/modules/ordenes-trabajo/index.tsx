@@ -1,65 +1,77 @@
 import { useEffect, useState } from 'react'
-import { cn } from '../../lib/utils'
+import { Plus } from 'lucide-react'
 import { useOTStore } from '../../store/otStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import type { OrdenTrabajo } from '../../types/ordenesTrabajo'
+import { useEdicion } from '../../lib/permisos'
+import { Boton, Segmentado } from '../../components/ui/kit'
 import { ListadoOTs } from './ListadoOTs'
 import { CrearOT } from './CrearOT'
 import { DetalleOT } from './DetalleOT'
 import { GarantiasActivas } from './GarantiasActivas'
 import { PlantillasOT } from './PlantillasOT'
-import { ClipboardList, FilePlus, LayoutTemplate, ShieldCheck } from 'lucide-react'
 
-type Seccion = 'listado' | 'crear' | 'plantillas' | 'garantias'
+type Seccion = 'lista' | 'tablero' | 'plantillas' | 'garantias'
 
-const SUBMENU: { id: Seccion; label: string; icon: React.ReactNode }[] = [
-  { id: 'listado',    label: 'Listado de OTs',    icon: <ClipboardList size={15} /> },
-  { id: 'crear',      label: 'Crear OT',          icon: <FilePlus size={15} /> },
-  { id: 'plantillas', label: 'Plantillas',        icon: <LayoutTemplate size={15} /> },
-  { id: 'garantias',  label: 'Garantías activas', icon: <ShieldCheck size={15} /> },
+const PESTANAS: { id: Seccion; label: string }[] = [
+  { id: 'lista', label: 'Lista' },
+  { id: 'tablero', label: 'Tablero' },
+  { id: 'plantillas', label: 'Plantillas' },
+  { id: 'garantias', label: 'Garantías activas' },
 ]
 
+// Órdenes de trabajo (OT.dc.html): resumen, lista o tablero por estado, plantillas y garantías.
 const OrdenesTrabajo = () => {
-  const { otActiva, seleccionar, procesarOTsRecurrentes } = useOTStore()
-  const [seccion, setSeccion] = useState<Seccion>('listado')
+  const { ots, garantias, otActiva, seleccionar, procesarOTsRecurrentes, cargarOTs, cargarGarantias } = useOTStore()
+  const ed = useEdicion('ordenes-trabajo')
+  const [seccion, setSeccion] = useState<Seccion>('lista')
+  const [creando, setCreando] = useState(false)
 
-  // Al entrar al módulo, procesar OTs recurrentes vencidas.
-  useEffect(() => { procesarOTsRecurrentes() }, [procesarOTsRecurrentes])
+  // Al entrar al módulo, procesar las OT recurrentes vencidas.
+  useEffect(() => { void procesarOTsRecurrentes(); void cargarGarantias() }, [procesarOTsRecurrentes, cargarGarantias])
+  useEffect(() => () => seleccionar(null), [seleccionar])
 
-  const ver = (ot: OrdenTrabajo) => seleccionar(ot)
-  const irA = (id: Seccion) => { seleccionar(null); setSeccion(id) }
-
-  const renderContenido = () => {
-    if (otActiva) return <DetalleOT onVolver={() => seleccionar(null)} />
-    switch (seccion) {
-      case 'listado':    return <ListadoOTs onVer={ver} onNueva={() => setSeccion('crear')} />
-      case 'crear':      return <CrearOT onCreada={() => setSeccion('listado')} />
-      case 'plantillas': return <PlantillasOT />
-      case 'garantias':  return <GarantiasActivas />
-    }
+  /** Abre una OT por id (después de crearla, o pedida desde Presupuestos o Inicio). */
+  const abrir = async (id: number | null) => {
+    setCreando(false)
+    if (!id) return
+    let ot = useOTStore.getState().ots.find(o => o.id === id)
+    if (!ot) { await cargarOTs(); ot = useOTStore.getState().ots.find(o => o.id === id) }
+    if (ot) seleccionar(ot)
   }
 
-  return (
-    <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Órdenes de Trabajo</span>
-        <nav className="flex flex-col">
-          {SUBMENU.map(item => {
-            const activo = seccion === item.id && !otActiva
-            return (
-              <button key={item.id} onClick={() => irA(item.id)}
-                className={cn('flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
-                  activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]')}>
-                {item.icon}<span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-      </aside>
-      <section className="flex-1 overflow-hidden p-6">{renderContenido()}</section>
-    </div>
-  )
+  const pedido = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('ordenes-trabajo')
+    if (p?.seccion === 'ficha' && p.id) void abrir(p.id)
+  }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const abiertas = ots.filter(o => o.estado !== 'entregado' && o.estado !== 'cancelado').length
+  const paraEntregar = ots.filter(o => o.estado === 'finalizado').length
+  const ver = (ot: OrdenTrabajo) => seleccionar(ot)
+
+  const contenido = () => {
+    if (otActiva) return <DetalleOT onVolver={() => seleccionar(null)} />
+    if (creando) return <CrearOT onCreada={id => void abrir(id)} onVolver={() => setCreando(false)} />
+    return (
+      <>
+        <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+          <p className="text-seccion text-texto-2">
+            {abiertas} abierta{abiertas === 1 ? '' : 's'} · {paraEntregar} para entregar · {garantias.length} garantía{garantias.length === 1 ? '' : 's'} activa{garantias.length === 1 ? '' : 's'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmentado etiqueta="Vista" valor={seccion} onCambiar={setSeccion} opciones={PESTANAS} />
+            <Boton principal onClick={() => setCreando(true)} {...ed}><Plus size={14} />Nueva orden</Boton>
+          </div>
+        </header>
+        {(seccion === 'lista' || seccion === 'tablero') && <ListadoOTs vista={seccion} onVer={ver} />}
+        {seccion === 'plantillas' && <PlantillasOT />}
+        {seccion === 'garantias' && <GarantiasActivas />}
+      </>
+    )
+  }
+
+  return <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">{contenido()}</div>
 }
 
 export default OrdenesTrabajo

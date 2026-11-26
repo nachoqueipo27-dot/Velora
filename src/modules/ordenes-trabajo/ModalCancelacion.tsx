@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
-import { Modal } from '../../components/ui/Modal'
+import { AlertTriangle } from 'lucide-react'
 import { useOTStore } from '../../store/otStore'
+import { toast } from '../../store/toastStore'
 import { MOTIVOS_CANCELACION_OT, type OrdenTrabajo, type ComponenteCancelacion } from '../../types/ordenesTrabajo'
 import { useEdicion } from '../../lib/permisos'
-import { AlertTriangle } from 'lucide-react'
+import { cn } from '../../lib/utils'
+import { Boton, Dialogo, campo, etiqueta } from '../../components/ui/kit'
+import { numeroOT } from './comun'
 
 interface ModalCancelacionProps {
   open: boolean
@@ -13,6 +14,7 @@ interface ModalCancelacionProps {
   ot: OrdenTrabajo | null
 }
 
+/** Cancelar una OT: motivo, qué vuelve al stock y confirmación escribiendo CANCELAR. */
 export const ModalCancelacion = ({ open, onClose, ot }: ModalCancelacionProps) => {
   const { cancelarOT, componentesDeConjunto } = useOTStore()
   const ed = useEdicion('ordenes-trabajo')
@@ -26,110 +28,85 @@ export const ModalCancelacion = ({ open, onClose, ot }: ModalCancelacionProps) =
   useEffect(() => {
     if (!open || !ot) return
     setMotivo(''); setMotivoOtro(''); setRecuperarGlobal(true); setConfirmText('')
-    if (ot.tipoItem === 'conjunto') {
-      componentesDeConjunto(ot.productoId).then(setComponentes)
-    } else {
-      setComponentes([{ productoId: ot.productoId, nombre: ot.productoNombre, cantidad: 1, recuperar: true }])
-    }
+    if (ot.tipoItem === 'conjunto') void componentesDeConjunto(ot.productoId).then(setComponentes)
+    else setComponentes([{ productoId: ot.productoId, nombre: ot.productoNombre, cantidad: 1, recuperar: true }])
   }, [open, ot, componentesDeConjunto])
 
   if (!ot) return null
   const esConjunto = ot.tipoItem === 'conjunto'
 
-  // Para simple: el checkbox global manda. Para conjunto: cada componente.
-  const componentesEfectivos: ComponenteCancelacion[] = esConjunto
-    ? componentes
-    : componentes.map(c => ({ ...c, recuperar: recuperarGlobal }))
-
+  // Simple: manda la opción general. Conjunto: cada componente.
+  const efectivos: ComponenteCancelacion[] = esConjunto ? componentes : componentes.map(c => ({ ...c, recuperar: recuperarGlobal }))
   const motivoFinal = motivo === 'Otro' ? motivoOtro.trim() : motivo
   const puedeConfirmar = motivoFinal !== '' && confirmText === 'CANCELAR' && !procesando
 
-  const toggleComp = (productoId: number) =>
-    setComponentes(cs => cs.map(c => c.productoId === productoId ? { ...c, recuperar: !c.recuperar } : c))
+  const toggleComp = (productoId: number) => setComponentes(cs => cs.map(c => c.productoId === productoId ? { ...c, recuperar: !c.recuperar } : c))
 
-  const handleConfirmar = async () => {
+  const confirmar = async () => {
     if (!puedeConfirmar) return
     setProcesando(true)
-    try {
-      await cancelarOT(ot.id, motivoFinal, componentesEfectivos)
-      onClose()
-    } finally {
-      setProcesando(false)
-    }
+    try { await cancelarOT(ot.id, motivoFinal, efectivos); onClose() }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cancelar la OT') }
+    finally { setProcesando(false) }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={`Cancelar OT #${String(ot.numero).padStart(3, '0')}`} maxWidth="max-w-lg"
-      footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={procesando}>Volver</Button>
-        <Button variant="danger" onClick={handleConfirmar} disabled={!puedeConfirmar} {...ed}>Confirmar</Button>
+    <Dialogo abierto={open} titulo={`Cancelar la OT ${numeroOT(ot.numero)}`} onCerrar={onClose} ancho="w-[520px]"
+      acciones={<>
+        <Boton onClick={onClose} disabled={procesando}>Volver</Boton>
+        <Boton peligro onClick={() => void confirmar()} disabled={!puedeConfirmar} {...ed}>{procesando ? 'Cancelando…' : 'Cancelar la OT'}</Boton>
       </>}>
       <div className="flex flex-col gap-4 pb-1">
-        <div className="flex items-start gap-2 rounded-input bg-[#C0392B]/10 px-3 py-2.5">
-          <AlertTriangle size={16} className="text-[#C0392B] shrink-0 mt-0.5" />
-          <p className="text-[13px] text-[#A0A0A0] light:text-[#404040]">Estás por cancelar esta orden de trabajo. Esta acción no se puede deshacer.</p>
+        <div className="flex items-start gap-2 rounded-control border border-error/30 bg-error/10 px-3 py-2.5 text-[13px] text-error">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
+          No se puede deshacer.
         </div>
 
-        {/* Motivo */}
-        <div className="flex flex-col gap-2">
-          <span className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">¿Por qué se cancela?</span>
-          <div className="flex flex-col gap-1">
-            {MOTIVOS_CANCELACION_OT.map(m => (
-              <label key={m} className="flex items-center gap-2 text-[13px] cursor-pointer text-[#A0A0A0] light:text-[#404040]">
-                <input type="radio" name="motivo-cancel" checked={motivo === m} onChange={() => setMotivo(m)} className="accent-[#C0392B]" />
-                {m}
-              </label>
-            ))}
+        <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+          <legend className="mb-1.5 p-0 text-[12px] font-medium text-texto-2">¿Por qué se cancela?</legend>
+          {MOTIVOS_CANCELACION_OT.map(m => (
+            <label key={m} className="flex cursor-pointer items-center gap-2 text-[13px]">
+              <input type="radio" name="motivo-cancel" checked={motivo === m} onChange={() => setMotivo(m)} className="accent-acento" />{m}
+            </label>
+          ))}
+          {motivo === 'Otro' && <input value={motivoOtro} onChange={e => setMotivoOtro(e.target.value)} placeholder="¿Cuál?" autoFocus className={campo} />}
+        </fieldset>
+
+        <fieldset className="m-0 flex flex-col gap-1.5 border-0 border-t border-borde p-0 pt-3">
+          <legend className="float-left mb-1.5 p-0 text-[12px] font-medium text-texto-2">¿Qué pasa con el stock? · {esConjunto ? 'Conjunto' : 'Producto'}</legend>
+          <div className="clear-both flex flex-col gap-1.5">
+            {!esConjunto ? (
+              [{ v: true, l: 'El producto se recupera (vuelve al stock)' }, { v: false, l: 'El producto se perdió (no vuelve)' }].map(opt => (
+                <label key={String(opt.v)} className="flex cursor-pointer items-center gap-2 text-[13px]">
+                  <input type="radio" name="recuperar-global" checked={recuperarGlobal === opt.v} onChange={() => setRecuperarGlobal(opt.v)} className="accent-acento" />{opt.l}
+                </label>
+              ))
+            ) : (
+              <>
+                <span className="text-[12px] text-texto-3">Tildá los componentes que vuelven al stock.</span>
+                {componentes.map(c => (
+                  <label key={c.productoId} className="flex cursor-pointer items-center gap-2 text-[13px]">
+                    <input type="checkbox" checked={c.recuperar} onChange={() => toggleComp(c.productoId)} className="accent-acento" />
+                    {c.nombre} <span className="font-mono text-[12px] text-texto-3">×{c.cantidad}</span>
+                  </label>
+                ))}
+              </>
+            )}
           </div>
-          {motivo === 'Otro' && <Input placeholder="Especificar motivo" value={motivoOtro} onChange={e => setMotivoOtro(e.target.value)} autoFocus />}
-        </div>
+        </fieldset>
 
-        {/* Productos */}
-        <div className="flex flex-col gap-2 pt-1 border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-          <span className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">
-            Productos en esta OT · <span className="text-[#606060]">{esConjunto ? 'Conjunto' : 'Simple'}</span>
-          </span>
-
-          {!esConjunto ? (
-            <div className="flex gap-3">
-              {[{ v: true, l: 'Se recuperan los productos' }, { v: false, l: 'Productos perdidos' }].map(opt => (
-                <label key={String(opt.v)} className="flex items-center gap-2 text-[13px] cursor-pointer text-[#A0A0A0] light:text-[#404040]">
-                  <input type="radio" name="recuperar-global" checked={recuperarGlobal === opt.v} onChange={() => setRecuperarGlobal(opt.v)} className="accent-[#4CAF7D]" />
-                  {opt.l}
-                </label>
-              ))}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] text-[#606060]">Tildá los componentes que se recuperan al stock:</span>
-              {componentes.map(c => (
-                <label key={c.productoId} className="flex items-center gap-2 text-[13px] cursor-pointer text-[#A0A0A0] light:text-[#404040]">
-                  <input type="checkbox" checked={c.recuperar} onChange={() => toggleComp(c.productoId)} className="accent-[#4CAF7D]" />
-                  {c.nombre} <span className="text-[11px] text-[#606060]">×{c.cantidad}</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Resumen de stock en tiempo real */}
-        <div className="flex flex-col gap-1 rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] p-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Resumen de stock</span>
-          {componentesEfectivos.map(c => (
-            <div key={c.productoId} className="flex items-center gap-2 text-[13px]">
-              {c.recuperar
-                ? <span className="text-[#4CAF7D]">+ {c.nombre} ×{c.cantidad} → se devuelve</span>
-                : <span className="text-[#C0392B]">− {c.nombre} ×{c.cantidad} → se pierde</span>}
-            </div>
+        <div className="flex flex-col gap-1 rounded-control border border-borde bg-fondo px-3 py-2.5">
+          {efectivos.map(c => (
+            <span key={c.productoId} className={cn('text-[13px]', c.recuperar ? 'text-ok' : 'text-error')}>
+              {c.recuperar ? '+' : '−'} {c.nombre} ×{c.cantidad} · {c.recuperar ? 'vuelve al stock' : 'se pierde'}
+            </span>
           ))}
         </div>
 
-        {/* Confirmación */}
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">Para confirmar escribí: <span className="text-white light:text-black font-semibold">CANCELAR</span></span>
-          <Input value={confirmText} onChange={e => setConfirmText(e.target.value)} placeholder="CANCELAR" />
-        </div>
+        <label className={etiqueta}>Para confirmar, escribí CANCELAR
+          <input value={confirmText} onChange={e => setConfirmText(e.target.value)} placeholder="CANCELAR" className={cn(campo, 'font-mono')} />
+        </label>
       </div>
-    </Modal>
+    </Dialogo>
   )
 }

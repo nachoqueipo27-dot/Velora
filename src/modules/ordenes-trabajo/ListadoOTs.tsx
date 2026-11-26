@@ -1,146 +1,142 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Check, ClipboardList, PackageCheck, Play, Search, X } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
 import { useOTStore } from '../../store/otStore'
 import { useEmpleadosStore } from '../../store/empleadosStore'
 import { ESTADOS_OT, UMBRAL_DIAS_SIN_MOVIMIENTO, type OrdenTrabajo } from '../../types/ordenesTrabajo'
+import { formatearPesos } from '../../lib/dinero'
+import { useEdicion } from '../../lib/permisos'
+import { BotonIcono, cabeceraTabla, campo, panel } from '../../components/ui/kit'
 import { EstadoBadgeOT } from './components/EstadoBadgeOT'
 import { EtiquetaChip } from './components/EtiquetaChip'
 import { KanbanOTs } from './KanbanOTs'
 import { ModalCancelacion } from './ModalCancelacion'
-import { useEdicion } from '../../lib/permisos'
-import { Search, Plus, Eye, Play, Check, PackageCheck, X, LayoutGrid, List, FileSpreadsheet, ClipboardList } from 'lucide-react'
+import { numeroOT } from './comun'
 
-interface ListadoOTsProps { onVer: (ot: OrdenTrabajo) => void; onNueva: () => void }
+interface ListadoOTsProps { vista: 'lista' | 'tablero'; onVer: (ot: OrdenTrabajo) => void }
 
-export const ListadoOTs = ({ onVer, onNueva }: ListadoOTsProps) => {
+const abierta = (o: OrdenTrabajo) => o.estado !== 'entregado' && o.estado !== 'cancelado'
+
+/** Lista o tablero de OT con los mismos filtros (buscador, estado, técnico y etiqueta). */
+export const ListadoOTs = ({ vista, onVer }: ListadoOTsProps) => {
   const { ots, etiquetas, loading, cargarOTs, cargarEtiquetas, cambiarEstado } = useOTStore()
   const ed = useEdicion('ordenes-trabajo')
   const { empleados, cargarEmpleados } = useEmpleadosStore()
-  const [vista, setVista] = useState<'lista' | 'kanban'>('lista')
   const [busqueda, setBusqueda] = useState('')
   const [fEstado, setFEstado] = useState('Todos')
   const [fEmpleado, setFEmpleado] = useState('Todos')
   const [fEtiqueta, setFEtiqueta] = useState('Todas')
   const [cancelar, setCancelar] = useState<OrdenTrabajo | null>(null)
 
-  useEffect(() => { cargarOTs(); cargarEtiquetas(); cargarEmpleados() }, [cargarOTs, cargarEtiquetas, cargarEmpleados])
+  useEffect(() => { void cargarOTs(); void cargarEtiquetas(); void cargarEmpleados() }, [cargarOTs, cargarEtiquetas, cargarEmpleados])
 
   const filtradas = useMemo(() => {
-    const q = busqueda.trim().toLowerCase()
+    const q = busqueda.trim().toLowerCase().replace(/^#/, '')
     return ots.filter(o =>
       (fEstado === 'Todos' || o.estado === fEstado) &&
       (fEmpleado === 'Todos' || String(o.empleadoId) === fEmpleado) &&
       (fEtiqueta === 'Todas' || o.etiquetas.some(e => String(e.id) === fEtiqueta)) &&
-      (q === '' || String(o.numero).includes(q) || o.clienteNombre.toLowerCase().includes(q) || o.productoNombre.toLowerCase().includes(q))
-    )
+      (q === '' || String(o.numero) === q.replace(/^0+/, '') || o.clienteNombre.toLowerCase().includes(q)
+        || o.productoNombre.toLowerCase().includes(q) || (o.descripcion ?? '').toLowerCase().includes(q)))
   }, [ots, busqueda, fEstado, fEmpleado, fEtiqueta])
 
-  return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 mb-4 flex-wrap">
-        <div className="flex gap-1 p-0.5 rounded-input border border-[#2A2A2A] light:border-[#E4E4E4]">
-          <button onClick={() => setVista('lista')} className={cn('px-2.5 py-1.5 rounded-[6px] transition-all', vista === 'lista' ? 'bg-white text-black light:bg-black light:text-white' : 'text-[#A0A0A0] hover:text-white light:text-[#404040]')}><List size={15} /></button>
-          <button onClick={() => setVista('kanban')} className={cn('px-2.5 py-1.5 rounded-[6px] transition-all', vista === 'kanban' ? 'bg-white text-black light:bg-black light:text-white' : 'text-[#A0A0A0] hover:text-white light:text-[#404040]')}><LayoutGrid size={15} /></button>
-        </div>
-        <div className="relative w-56">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#606060]" />
-          <input className={cn('w-full pl-9 pr-3 py-2 text-sm rounded-input border bg-transparent outline-none',
-            'placeholder:text-[#606060] border-[#2A2A2A] text-white focus:border-white',
-            'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]')}
-            placeholder="Buscar #, cliente o producto..." value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-        </div>
-        <div className="w-36"><Select value={fEstado} onChange={e => setFEstado(e.target.value)}>
-          <option value="Todos" className="bg-[#141414] light:bg-white">Estado: todos</option>
-          {ESTADOS_OT.map(e => <option key={e.value} value={e.value} className="bg-[#141414] light:bg-white">{e.label}</option>)}
-        </Select></div>
-        <div className="w-40"><Select value={fEmpleado} onChange={e => setFEmpleado(e.target.value)}>
-          <option value="Todos" className="bg-[#141414] light:bg-white">Empleado: todos</option>
-          {empleados.map(e => <option key={e.id} value={String(e.id)} className="bg-[#141414] light:bg-white">{e.nombre}</option>)}
-        </Select></div>
-        <div className="w-36"><Select value={fEtiqueta} onChange={e => setFEtiqueta(e.target.value)}>
-          <option value="Todas" className="bg-[#141414] light:bg-white">Etiqueta: todas</option>
-          {etiquetas.map(e => <option key={e.id} value={String(e.id)} className="bg-[#141414] light:bg-white">{e.nombre}</option>)}
-        </Select></div>
-        <div className="flex-1" />
-        <Button size="sm" variant="secondary" onClick={() => console.log('Exportar OTs:', filtradas)}><FileSpreadsheet size={14} className="mr-1.5" /> Excel</Button>
-        <Button size="sm" onClick={onNueva} {...ed}><Plus size={14} className="mr-1.5" /> Nueva OT</Button>
-      </div>
-
-      <div className="flex-1 overflow-hidden">
-        {vista === 'kanban' ? (
-          <KanbanOTs onVer={onVer} />
-        ) : (
-          <div className="h-full overflow-y-auto">
-            {loading && ots.length === 0 ? (
-              <div className="flex flex-col gap-2">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-12 rounded-input animate-shimmer" />)}</div>
-            ) : filtradas.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-                <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><ClipboardList size={20} className="text-[#606060]" /></div>
-                <p className="text-sm text-[#A0A0A0] light:text-[#404040]">No hay OTs que coincidan</p>
-              </div>
-            ) : (
-              <table className="w-full text-sm border-collapse">
-                <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-                  <th className="text-left font-medium px-3 py-2">#</th>
-                  <th className="text-left font-medium px-3 py-2">Cliente</th>
-                  <th className="text-left font-medium px-3 py-2">Producto</th>
-                  <th className="text-left font-medium px-3 py-2">Estado</th>
-                  <th className="text-left font-medium px-3 py-2">Empleado</th>
-                  <th className="text-left font-medium px-3 py-2">Etiquetas</th>
-                  <th className="text-right font-medium px-3 py-2">Días s/mov.</th>
-                  <th className="text-right font-medium px-3 py-2">Acciones</th>
-                </tr></thead>
-                <tbody>
-                  {filtradas.map(o => {
-                    const excedido = o.diasSinMovimiento > UMBRAL_DIAS_SIN_MOVIMIENTO && o.estado !== 'entregado' && o.estado !== 'cancelado'
-                    return (
-                      <tr key={o.id} className={cn('border-t transition-colors', 'border-[#2A2A2A] hover:bg-white/[0.03]', 'light:border-[#E4E4E4] light:hover:bg-black/[0.02]')}>
-                        <td className="px-3 py-2.5 font-medium text-white light:text-black">#{String(o.numero).padStart(3, '0')}</td>
-                        <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{o.clienteNombre}</td>
-                        <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{o.productoNombre}</td>
-                        <td className="px-3 py-2.5"><EstadoBadgeOT estado={o.estado} /></td>
-                        <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{o.empleadoNombre ?? '—'}</td>
-                        <td className="px-3 py-2.5"><div className="flex gap-1">{o.etiquetas.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}</div></td>
-                        <td className={cn('px-3 py-2.5 text-right', excedido ? 'text-[#D4921A] font-medium' : 'text-[#A0A0A0] light:text-[#404040]')}>{o.diasSinMovimiento}d</td>
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center justify-end gap-1">
-                            <IconBtn title="Ver" onClick={() => onVer(o)}><Eye size={14} /></IconBtn>
-                            {o.estado === 'recepcion' && <>
-                              <IconBtn title="A en proceso" onClick={() => cambiarEstado(o.id, 'en_proceso')} {...ed}><Play size={14} /></IconBtn>
-                              <IconBtn title="Cancelar" danger onClick={() => setCancelar(o)} {...ed}><X size={14} /></IconBtn>
-                            </>}
-                            {o.estado === 'en_proceso' && <>
-                              <IconBtn title="Finalizar" onClick={() => cambiarEstado(o.id, 'finalizado')} {...ed}><Check size={14} /></IconBtn>
-                              <IconBtn title="Entregar" onClick={() => cambiarEstado(o.id, 'entregado')} {...ed}><PackageCheck size={14} /></IconBtn>
-                              <IconBtn title="Cancelar" danger onClick={() => setCancelar(o)} {...ed}><X size={14} /></IconBtn>
-                            </>}
-                            {o.estado === 'finalizado' && <>
-                              <IconBtn title="Entregar" onClick={() => cambiarEstado(o.id, 'entregado')} {...ed}><PackageCheck size={14} /></IconBtn>
-                              <IconBtn title="Cancelar" danger onClick={() => setCancelar(o)} {...ed}><X size={14} /></IconBtn>
-                            </>}
-                          </div>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-        )}
-      </div>
-
-      <ModalCancelacion open={cancelar !== null} ot={cancelar} onClose={() => setCancelar(null)} />
+  const filtros = (
+    <div className="flex flex-wrap items-center gap-2">
+      <label className="flex h-[38px] min-w-[200px] flex-[1_1_220px] items-center gap-2 rounded-control border border-borde bg-superficie px-3 focus-within:border-texto">
+        <Search size={14} className="shrink-0 text-texto-3" aria-hidden="true" />
+        <span className="sr-only">Buscar orden</span>
+        <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Número, cliente o trabajo"
+          className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-texto-3" />
+      </label>
+      {vista === 'lista' && (
+        <select value={fEstado} onChange={e => setFEstado(e.target.value)} aria-label="Estado" className={cn(campo, 'h-[38px] w-auto')}>
+          <option value="Todos">Todos los estados</option>
+          {ESTADOS_OT.map(e => <option key={e.value} value={e.value}>{e.label}</option>)}
+        </select>
+      )}
+      <select value={fEmpleado} onChange={e => setFEmpleado(e.target.value)} aria-label="Técnico" className={cn(campo, 'h-[38px] w-auto')}>
+        <option value="Todos">Todos los técnicos</option>
+        {empleados.map(e => <option key={e.id} value={String(e.id)}>{e.nombre}</option>)}
+      </select>
+      {etiquetas.length > 0 && (
+        <select value={fEtiqueta} onChange={e => setFEtiqueta(e.target.value)} aria-label="Etiqueta" className={cn(campo, 'h-[38px] w-auto')}>
+          <option value="Todas">Todas las etiquetas</option>
+          {etiquetas.map(e => <option key={e.id} value={String(e.id)}>{e.nombre}</option>)}
+        </select>
+      )}
     </div>
   )
-}
 
-const IconBtn = ({ children, onClick, title, danger, disabled }: { children: React.ReactNode; onClick: () => void; title: string; danger?: boolean; disabled?: boolean }) => (
-  <button title={title} onClick={onClick} disabled={disabled}
-    className={cn('p-1.5 rounded-input transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed',
-      danger ? 'text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10' : 'text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5')}>
-    {children}
-  </button>
-)
+  if (vista === 'tablero') {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        {filtros}
+        <KanbanOTs ots={filtradas} onVer={onVer} />
+      </div>
+    )
+  }
+
+  return (
+    <section className={cn(panel, 'flex min-h-0 flex-1 flex-col overflow-hidden')}>
+      <div className="border-b border-borde px-[18px] py-3.5">{filtros}</div>
+      <div className="min-h-0 flex-1 overflow-auto">
+        {loading && ots.length === 0 ? (
+          <div className="flex flex-col gap-2 p-[18px]">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-12 animate-pulse rounded-control bg-superficie-suave" />)}</div>
+        ) : filtradas.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-texto-3">
+            <ClipboardList size={22} aria-hidden="true" />
+            <p className="text-[13px]">{ots.length === 0 ? 'Todavía no hay órdenes de trabajo.' : 'No hay órdenes que coincidan.'}</p>
+          </div>
+        ) : (
+          <table className="w-full min-w-[820px] border-collapse text-[13px] tabular-nums">
+            <thead>
+              <tr className={cabeceraTabla}>
+                <th className="px-[18px] py-3.5 font-normal">Número</th>
+                <th className="px-2 py-3.5 font-normal">Trabajo</th>
+                <th className="px-2 py-3.5 font-normal">Estado</th>
+                <th className="px-2 py-3.5 font-normal">Técnico</th>
+                <th className="px-2 py-3.5 font-normal">Fecha</th>
+                <th className="px-2 py-3.5 text-right font-normal">Total</th>
+                <th className="px-[18px] py-3.5 text-right font-normal">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtradas.map(o => {
+                const quieta = abierta(o) && o.diasSinMovimiento > UMBRAL_DIAS_SIN_MOVIMIENTO
+                return (
+                  <tr key={o.id} onClick={() => onVer(o)} className="cursor-pointer border-b border-borde last:border-0 hover:bg-superficie-suave/60">
+                    <td className="px-[18px] py-3 font-mono">{numeroOT(o.numero)}</td>
+                    <td className="px-2 py-3">
+                      <div className="font-medium">{o.productoNombre}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-texto-2">
+                        {o.clienteNombre}{o.etiquetas.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}
+                      </div>
+                    </td>
+                    <td className="px-2 py-3"><EstadoBadgeOT estado={o.estado} /></td>
+                    <td className="px-2 py-3 text-texto-2">{o.empleadoNombre ?? 'Sin asignar'}</td>
+                    <td className="px-2 py-3">
+                      <div className="font-mono text-texto-2">{new Date(o.creadoEn).toLocaleDateString('es-AR')}</div>
+                      {abierta(o) && <div className={cn('text-[12px]', quieta ? 'text-error' : 'text-texto-3')}>
+                        {o.diasSinMovimiento === 0 ? 'Movida hoy' : `Sin movimiento hace ${o.diasSinMovimiento} día${o.diasSinMovimiento === 1 ? '' : 's'}`}
+                      </div>}
+                    </td>
+                    <td className="px-2 py-3 text-right font-mono font-medium">{formatearPesos(o.totalFinal)}</td>
+                    <td className="px-[18px] py-3" onClick={e => e.stopPropagation()}>
+                      <div className="flex items-center justify-end gap-0.5">
+                        {o.estado === 'recepcion' && <BotonIcono title="Pasar a En proceso" aria-label="Pasar a En proceso" onClick={() => void cambiarEstado(o.id, 'en_proceso')} {...ed}><Play size={14} /></BotonIcono>}
+                        {o.estado === 'en_proceso' && <BotonIcono title="Finalizar" aria-label="Finalizar" onClick={() => void cambiarEstado(o.id, 'finalizado')} {...ed}><Check size={14} /></BotonIcono>}
+                        {(o.estado === 'en_proceso' || o.estado === 'finalizado') && <BotonIcono title="Entregar" aria-label="Entregar" onClick={() => void cambiarEstado(o.id, 'entregado')} {...ed}><PackageCheck size={14} /></BotonIcono>}
+                        {abierta(o) && <BotonIcono title="Cancelar" aria-label="Cancelar" onClick={() => setCancelar(o)} {...ed} className="hover:text-error"><X size={14} /></BotonIcono>}
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <ModalCancelacion open={cancelar !== null} ot={cancelar} onClose={() => setCancelar(null)} />
+    </section>
+  )
+}

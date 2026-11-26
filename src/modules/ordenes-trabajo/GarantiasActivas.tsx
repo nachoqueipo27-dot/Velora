@@ -1,73 +1,71 @@
 import { useEffect, useMemo } from 'react'
+import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Badge } from '../../components/ui/Badge'
 import { useOTStore } from '../../store/otStore'
-import { ShieldCheck, AlertTriangle } from 'lucide-react'
-import { format } from 'date-fns'
+import { Pastilla, cabeceraTabla, panel } from '../../components/ui/kit'
+import { numeroOT } from './comun'
 
+/** Garantías de las OT entregadas (se crean al entregar una OT con días de garantía). */
 export const GarantiasActivas = () => {
-  const { garantias, cargarGarantias } = useOTStore()
-  useEffect(() => { cargarGarantias() }, [cargarGarantias])
+  const { garantias, cargarGarantias, ots } = useOTStore()
+  useEffect(() => { void cargarGarantias() }, [cargarGarantias])
 
   const conDias = useMemo(() => garantias.map(g => ({
     ...g, diasRestantes: Math.ceil((new Date(g.fechaVence).getTime() - Date.now()) / 86400000),
   })), [garantias])
-
   const proximas = conDias.filter(g => g.diasRestantes >= 0 && g.diasRestantes <= 7).length
-
-  const badge = (dias: number) => {
-    if (dias < 0) return <Badge label="Vencida" variant="error" />
-    if (dias <= 7) return <Badge label="Por vencer" variant="warning" />
-    return <Badge label="Activa" variant="success" />
-  }
+  const numero = (otId: number) => numeroOT(ots.find(o => o.id === otId)?.numero ?? otId)
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-lg font-semibold text-white light:text-black">Garantías activas</h2>
-        {proximas > 0 && (
-          <div className="flex items-center gap-2 rounded-input bg-[#D4921A]/10 px-3 py-1.5 text-[13px] text-[#D4921A]">
-            <AlertTriangle size={15} /> {proximas} garantía{proximas === 1 ? '' : 's'} próxima{proximas === 1 ? '' : 's'} a vencer
-          </div>
-        )}
-      </div>
-
-      <div className="flex-1 overflow-y-auto">
+    <div className="flex flex-col gap-3">
+      {proximas > 0 && (
+        <div className="flex items-center gap-2 rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-2.5 text-[13px] text-alerta">
+          <AlertTriangle size={15} aria-hidden="true" /> {proximas} garantía{proximas === 1 ? '' : 's'} vence{proximas === 1 ? '' : 'n'} en los próximos 7 días
+        </div>
+      )}
+      <section className={cn(panel, 'overflow-hidden')}>
         {conDias.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><ShieldCheck size={20} className="text-[#606060]" /></div>
-            <p className="text-sm text-[#A0A0A0] light:text-[#404040]">No hay garantías activas</p>
-            <p className="text-[11px] text-[#606060]">Se crean automáticamente al entregar una OT con días de garantía.</p>
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-texto-3">
+            <ShieldCheck size={22} aria-hidden="true" />
+            <p className="text-[13px]">No hay garantías activas.</p>
+            <p className="text-[12px]">Se crean solas al entregar una OT con días de garantía.</p>
           </div>
         ) : (
-          <table className="w-full text-sm border-collapse">
-            <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-              <th className="text-left font-medium px-3 py-2">Cliente</th>
-              <th className="text-left font-medium px-3 py-2">Producto</th>
-              <th className="text-left font-medium px-3 py-2">OT</th>
-              <th className="text-right font-medium px-3 py-2">Días</th>
-              <th className="text-left font-medium px-3 py-2">Vence</th>
-              <th className="text-right font-medium px-3 py-2">Restantes</th>
-              <th className="text-left font-medium px-3 py-2">Estado</th>
-            </tr></thead>
-            <tbody>
-              {conDias.map(g => (
-                <tr key={g.id} className={cn('border-t border-[#2A2A2A] light:border-[#E4E4E4]', g.diasRestantes < 0 && 'bg-[#C0392B]/[0.06]')}>
-                  <td className="px-3 py-2.5 text-white light:text-black font-medium">{g.clienteNombre}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{g.productoNombre}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">#{String(g.otId).padStart(3, '0')}</td>
-                  <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040]">{g.diasGarantia}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(g.fechaVence), 'dd/MM/yyyy')}</td>
-                  <td className={cn('px-3 py-2.5 text-right', g.diasRestantes < 0 ? 'text-[#C0392B]' : g.diasRestantes <= 7 ? 'text-[#D4921A]' : 'text-[#A0A0A0] light:text-[#404040]')}>
-                    {g.diasRestantes < 0 ? `vencida` : `${g.diasRestantes}d`}
-                  </td>
-                  <td className="px-3 py-2.5">{badge(g.diasRestantes)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-[13px] tabular-nums">
+              <thead>
+                <tr className={cabeceraTabla}>
+                  <th className="px-[18px] py-3.5 font-normal">Cliente</th>
+                  <th className="px-2 py-3.5 font-normal">Producto</th>
+                  <th className="px-2 py-3.5 font-normal">OT</th>
+                  <th className="px-2 py-3.5 text-right font-normal">Días</th>
+                  <th className="px-2 py-3.5 font-normal">Vence</th>
+                  <th className="px-[18px] py-3.5 font-normal">Estado</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {conDias.map(g => (
+                  <tr key={g.id} className="border-b border-borde last:border-0">
+                    <td className="px-[18px] py-3 font-medium">{g.clienteNombre}</td>
+                    <td className="px-2 py-3 text-texto-2">{g.productoNombre}</td>
+                    <td className="px-2 py-3 font-mono text-texto-2">{numero(g.otId)}</td>
+                    <td className="px-2 py-3 text-right font-mono">{g.diasGarantia}</td>
+                    <td className="px-2 py-3">
+                      <span className="font-mono">{new Date(g.fechaVence).toLocaleDateString('es-AR')}</span>
+                      <span className={cn('ml-2 text-[12px]', g.diasRestantes < 0 ? 'text-error' : g.diasRestantes <= 7 ? 'text-alerta' : 'text-texto-3')}>
+                        {g.diasRestantes < 0 ? 'vencida' : `faltan ${g.diasRestantes} días`}
+                      </span>
+                    </td>
+                    <td className="px-[18px] py-3">
+                      {g.diasRestantes < 0 ? <Pastilla tono="error">Vencida</Pastilla> : g.diasRestantes <= 7 ? <Pastilla tono="alerta">Por vencer</Pastilla> : <Pastilla tono="ok">Activa</Pastilla>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      </div>
+      </section>
     </div>
   )
 }
