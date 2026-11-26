@@ -1,27 +1,82 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Info, Pencil, Power, Search, Trash2, Truck } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
+import { getDb } from '../../db'
 import { useProveedoresStore } from '../../store/proveedoresStore'
-import type { Proveedor } from '../../types/proveedores'
+import { formatearPesos } from '../../lib/dinero'
+import { useEdicion, usePermiso } from '../../lib/permisos'
+import { listarPorPagar } from '../../lib/finanzas/deudas'
+import { estadisticasProveedor, textoDemora, type EstadisticasProveedor } from '../../lib/proveedores/ficha'
+import type { OrdenCompra, Proveedor } from '../../types/proveedores'
+import { BotonIcono, Segmentado, cabeceraTabla, panel } from '../../components/ui/kit'
 import { ModalProveedor } from './ModalProveedor'
-import { useEdicion } from '../../lib/permisos'
-import { Search, Plus, Pencil, Power, Trash2, Truck } from 'lucide-react'
+import { PastillaOrden } from './comun'
 
-export const ListadoProveedores = ({ onAbrir }: { onAbrir: (p: Proveedor) => void }) => {
-  const { proveedores, loading, cargarProveedores, toggleActivoProveedor, eliminarProveedor } = useProveedoresStore()
+const pct = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`
+
+export interface ResumenProveedores { cantidad: number; deudaTotal: number | null }
+
+/**
+ * Lista de Proveedores.dc.html: entregas completas, demora, aumento del año, lo que se le
+ * debe y la última orden. Los números salen solos de las recepciones (lib/proveedores/ficha).
+ */
+export const ListadoProveedores = ({ onAbrir, onResumen }: { onAbrir: (p: Proveedor) => void; onResumen?: (r: ResumenProveedores) => void }) => {
+  const { proveedores, ordenes, loading, cargarProveedores, cargarOrdenes, toggleActivoProveedor, eliminarProveedor } = useProveedoresStore()
   const ed = useEdicion('proveedores')
+  const verCostos = usePermiso('proveedores') === 'editar'
+  const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
   const [busqueda, setBusqueda] = useState('')
+  const [filtro, setFiltro] = useState<'activos' | 'deuda' | 'todos'>('activos')
+  const [rubro, setRubro] = useState('')
   const [modal, setModal] = useState<{ open: boolean; proveedor: Proveedor | null }>({ open: false, proveedor: null })
   const [confirmId, setConfirmId] = useState<number | null>(null)
   const [aviso, setAviso] = useState<number | null>(null)
+  const [stats, setStats] = useState<Map<number, EstadisticasProveedor>>(new Map())
+  const [deuda, setDeuda] = useState<Map<number, number> | null>(null)
+  const [ultimaEntrega, setUltimaEntrega] = useState<Map<number, string>>(new Map())
 
-  useEffect(() => { cargarProveedores() }, [cargarProveedores])
+  useEffect(() => { void cargarProveedores(); void cargarOrdenes() }, [cargarProveedores, cargarOrdenes])
+
+  useEffect(() => {
+    let vivo = true
+    void (async () => {
+      const m = new Map<number, EstadisticasProveedor>()
+      for (const p of proveedores) {
+        try { m.set(p.id, await estadisticasProveedor(p.id)) } catch (e) { console.error('estadísticas del proveedor', p.id, e) }
+      }
+      if (vivo) setStats(m)
+      const db = await getDb()
+      const filas = await db.select<{ proveedor_id: number; f: string }[]>(
+        `SELECT proveedor_id, MAX(confirmado_en) AS f FROM recepciones WHERE estado = 'confirmada' AND confirmado_en IS NOT NULL GROUP BY proveedor_id`)
+      if (vivo) setUltimaEntrega(new Map(filas.map(f => [f.proveedor_id, f.f])))
+      if (verFinanzas) {
+        const deudas = await listarPorPagar()
+        const d = new Map<number, number>()
+        deudas.forEach(x => { if (x.proveedorId != null) d.set(x.proveedorId, (d.get(x.proveedorId) ?? 0) + x.saldo) })
+        if (vivo) setDeuda(d)
+      }
+    })().catch(e => console.error('datos de la lista de proveedores', e))
+    return () => { vivo = false }
+  }, [proveedores, verFinanzas])
+
+  const deudaTotal = deuda ? [...deuda.values()].reduce((s, x) => s + x, 0) : null
+  useEffect(() => { onResumen?.({ cantidad: proveedores.filter(p => p.activo).length, deudaTotal }) }, [proveedores, deudaTotal]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ultimaOrden = useMemo(() => {
+    const m = new Map<number, OrdenCompra>()
+    ordenes.forEach(o => { const ya = m.get(o.proveedorId); if (!ya || o.numero > ya.numero) m.set(o.proveedorId, o) })
+    return m
+  }, [ordenes])
+  const rubros = useMemo(() => [...new Set(proveedores.map(p => p.rubro.trim()).filter(Boolean))].sort(), [proveedores])
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
-    return proveedores.filter(p => q === '' || p.nombre.toLowerCase().includes(q) || p.rubro.toLowerCase().includes(q))
-  }, [proveedores, busqueda])
+    return proveedores.filter(p =>
+      (filtro !== 'activos' || p.activo) &&
+      (filtro !== 'deuda' || (deuda?.get(p.id) ?? 0) > 0) &&
+      (!rubro || p.rubro.trim() === rubro) &&
+      (q === '' || p.nombre.toLowerCase().includes(q) || p.rubro.toLowerCase().includes(q) || p.contacto.toLowerCase().includes(q)))
+  }, [proveedores, busqueda, filtro, rubro, deuda])
 
   const intentarEliminar = async (id: number) => {
     const ok = await eliminarProveedor(id)
@@ -30,81 +85,105 @@ export const ListadoProveedores = ({ onAbrir }: { onAbrir: (p: Proveedor) => voi
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="relative flex-1 max-w-xs">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#606060]" />
-          <input className={cn('w-full pl-9 pr-3 py-2 text-sm rounded-input border bg-transparent outline-none',
-            'placeholder:text-[#606060] border-[#2A2A2A] text-white focus:border-white',
-            'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]')}
-            placeholder="Buscar por nombre o rubro..." value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+    <div className="flex flex-col gap-3">
+      <section className={cn(panel, 'overflow-hidden')}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-borde px-[18px] py-3.5">
+          <label className="flex h-[38px] min-w-[200px] flex-[1_1_220px] items-center gap-2 rounded-control border border-borde px-3 focus-within:border-texto">
+            <Search size={14} className="shrink-0 text-texto-3" aria-hidden="true" />
+            <span className="sr-only">Buscar proveedor</span>
+            <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Nombre, rubro o contacto"
+              className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-texto-3" />
+          </label>
+          {rubros.length > 1 && (
+            <select value={rubro} onChange={e => setRubro(e.target.value)} aria-label="Rubro"
+              className="h-[38px] rounded-control border border-borde-fuerte bg-superficie px-2.5 text-[13px] text-texto outline-none focus:border-texto">
+              <option value="">Todos los rubros</option>
+              {rubros.map(r => <option key={r} value={r}>{r}</option>)}
+            </select>
+          )}
+          <Segmentado etiqueta="Filtro" chico valor={filtro} onCambiar={setFiltro}
+            opciones={[{ id: 'activos', label: 'Activos' }, ...(verFinanzas ? [{ id: 'deuda' as const, label: 'Con deuda' }] : []), { id: 'todos', label: 'Todos' }]} />
         </div>
-        <div className="flex-1" />
-        <Button size="sm" onClick={() => setModal({ open: true, proveedor: null })} {...ed}><Plus size={14} className="mr-1.5" /> Nuevo proveedor</Button>
-      </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {loading && proveedores.length === 0 ? (
-          <div className="flex flex-col gap-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 rounded-input animate-shimmer" />)}</div>
-        ) : filtrados.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><Truck size={20} className="text-[#606060]" /></div>
-            <p className="text-sm text-[#A0A0A0] light:text-[#404040]">No hay proveedores que coincidan</p>
-          </div>
-        ) : (
-          <table className="w-full text-sm border-collapse">
-            <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-              <th className="text-left font-medium px-3 py-2">Nombre</th>
-              <th className="text-left font-medium px-3 py-2">Rubro</th>
-              <th className="text-left font-medium px-3 py-2">Contacto</th>
-              <th className="text-left font-medium px-3 py-2">Teléfono</th>
-              <th className="text-left font-medium px-3 py-2">Estado</th>
-              <th className="text-right font-medium px-3 py-2">Acciones</th>
-            </tr></thead>
-            <tbody>
-              {filtrados.map(p => (
-                <tr key={p.id} className={cn('border-t transition-colors', 'border-[#2A2A2A] hover:bg-white/[0.03]', 'light:border-[#E4E4E4] light:hover:bg-black/[0.02]', !p.activo && 'opacity-50')}>
-                  <td className="px-3 py-2.5 font-medium text-white light:text-black">
-                    <button type="button" onClick={() => onAbrir(p)} title="Ver la ficha del proveedor"
-                      className="text-left underline-offset-2 hover:underline">{p.nombre}</button>
-                  </td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{p.rubro || '—'}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{p.contacto || '—'}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{p.telefono || '—'}</td>
-                  <td className="px-3 py-2.5"><Badge label={p.activo ? 'Activo' : 'Inactivo'} variant={p.activo ? 'success' : 'default'} /></td>
-                  <td className="px-3 py-2.5">
-                    {confirmId === p.id ? (
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="text-[11px] text-[#A0A0A0]">¿Eliminar?</span>
-                        <Button size="sm" variant="danger" onClick={() => intentarEliminar(p.id)}>Sí</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setConfirmId(null)}>No</Button>
-                      </div>
-                    ) : aviso === p.id ? (
-                      <span className="text-[11px] text-[#D4921A] flex items-center justify-end">Tiene órdenes asociadas</span>
-                    ) : (
-                      <div className="flex items-center justify-end gap-1">
-                        <IconBtn title="Editar" onClick={() => setModal({ open: true, proveedor: p })} {...ed}><Pencil size={14} /></IconBtn>
-                        <IconBtn title={p.activo ? 'Desactivar' : 'Activar'} onClick={() => toggleActivoProveedor(p.id)} {...ed}><Power size={14} /></IconBtn>
-                        <IconBtn title="Eliminar" danger onClick={() => setConfirmId(p.id)} {...ed}><Trash2 size={14} /></IconBtn>
-                      </div>
-                    )}
-                  </td>
+        <div className="overflow-x-auto">
+          {loading && proveedores.length === 0 ? (
+            <div className="flex flex-col gap-2 p-[18px]">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 animate-pulse rounded-control bg-superficie-suave" />)}</div>
+          ) : filtrados.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-2 py-16 text-texto-3">
+              <Truck size={22} aria-hidden="true" />
+              <p className="text-[13px]">{proveedores.length === 0 ? 'Todavía no hay proveedores.' : 'No hay proveedores que coincidan.'}</p>
+            </div>
+          ) : (
+            <table className="w-full min-w-[860px] border-collapse text-seccion tabular-nums">
+              <thead>
+                <tr className={cabeceraTabla}>
+                  <th className="px-[18px] py-3.5 font-normal">Proveedor</th>
+                  <th className="px-2 py-3.5 font-normal">Entregas completas</th>
+                  <th className="px-2 py-3.5 text-right font-normal">Demora promedio</th>
+                  {verCostos && <th className="px-2 py-3.5 text-right font-normal">Aumento en {new Date().getFullYear()}</th>}
+                  {verFinanzas && <th className="px-2 py-3.5 text-right font-normal">Le debés</th>}
+                  <th className="px-2 py-3.5 font-normal">Última orden</th>
+                  <th className="px-[18px] py-3.5 text-right font-normal"><span className="sr-only">Acciones</span></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+              </thead>
+              <tbody>
+                {filtrados.map(p => {
+                  const s = stats.get(p.id)
+                  const o = ultimaOrden.get(p.id)
+                  const ent = ultimaEntrega.get(p.id)
+                  const pctOk = s?.pctCompletas ?? null
+                  return (
+                    <tr key={p.id} onClick={() => onAbrir(p)} className={cn('cursor-pointer border-b border-borde last:border-0 hover:bg-superficie-suave/60', !p.activo && 'opacity-50')}>
+                      <td className="px-[18px] py-3">
+                        <div className="font-medium">{p.nombre}{!p.activo && <span className="ml-2 text-[12px] font-normal text-texto-3">Inactivo</span>}</div>
+                        <div className="mt-0.5 text-[12px] text-texto-2">{[p.rubro, ent && `Última entrega ${new Date(ent).toLocaleDateString('es-AR')}`].filter(Boolean).join(' · ') || '—'}</div>
+                      </td>
+                      <td className="min-w-[160px] px-2 py-3">
+                        {pctOk === null ? <span className="text-[13px] text-texto-3">Sin recepciones</span> : (
+                          <div className="flex items-center gap-2.5">
+                            <div className="h-1.5 flex-1 rounded-pastilla bg-superficie-suave">
+                              <div className={cn('h-1.5 rounded-pastilla', pctOk >= 85 ? 'bg-ok' : pctOk >= 70 ? 'bg-alerta' : 'bg-error')} style={{ width: `${Math.max(2, pctOk)}%` }} />
+                            </div>
+                            <span className="w-10 text-right text-[13px]">{Math.round(pctOk)}%</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-2 py-3 text-right text-texto-2">{s ? textoDemora(s.demoraDias) : '…'}</td>
+                      {verCostos && <td className={cn('px-2 py-3 text-right', (s?.aumentoPromedio ?? 0) > 30 ? 'text-error' : 'text-texto')}>{s?.aumentoPromedio == null ? '—' : pct(s.aumentoPromedio)}</td>}
+                      {verFinanzas && <td className="px-2 py-3 text-right font-mono font-semibold">{deuda ? formatearPesos(deuda.get(p.id) ?? 0) : '…'}</td>}
+                      <td className="px-2 py-3">{o ? <PastillaOrden estado={o.estado} /> : <span className="text-[13px] text-texto-3">—</span>}</td>
+                      <td className="px-[18px] py-3" onClick={e => e.stopPropagation()}>
+                        {confirmId === p.id ? (
+                          <div className="flex items-center justify-end gap-2 text-[12px]">
+                            <span className="text-texto-2">¿Eliminar?</span>
+                            <button type="button" onClick={() => void intentarEliminar(p.id)} className="font-medium text-error hover:underline">Sí</button>
+                            <button type="button" onClick={() => setConfirmId(null)} className="text-texto-2 hover:underline">No</button>
+                          </div>
+                        ) : aviso === p.id ? (
+                          <span className="flex justify-end text-[12px] text-alerta">Tiene órdenes asociadas</span>
+                        ) : (
+                          <div className="flex items-center justify-end gap-0.5">
+                            <BotonIcono title="Editar" aria-label="Editar" onClick={() => setModal({ open: true, proveedor: p })} {...ed}><Pencil size={14} /></BotonIcono>
+                            <BotonIcono title={p.activo ? 'Desactivar' : 'Activar'} aria-label={p.activo ? 'Desactivar' : 'Activar'} onClick={() => void toggleActivoProveedor(p.id)} {...ed}><Power size={14} /></BotonIcono>
+                            <BotonIcono title="Eliminar" aria-label="Eliminar" onClick={() => setConfirmId(p.id)} {...ed} className="hover:text-error"><Trash2 size={14} /></BotonIcono>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+
+      <div className="flex items-start gap-2 rounded-tarjeta border border-borde bg-superficie-suave/60 px-3.5 py-3 text-[13px] leading-relaxed text-texto-2">
+        <Info size={14} className="mt-0.5 shrink-0 text-texto-3" aria-hidden="true" />
+        <span>Estos números salen solos de cada recepción: cuántas entregas llegaron completas, cuántos días tardaron desde la orden y cuánto subieron los costos desde enero.</span>
       </div>
 
       <ModalProveedor open={modal.open} proveedor={modal.proveedor} onClose={() => setModal({ open: false, proveedor: null })} />
     </div>
   )
 }
-
-const IconBtn = ({ children, onClick, title, danger, disabled }: { children: React.ReactNode; onClick: () => void; title: string; danger?: boolean; disabled?: boolean }) => (
-  <button title={title} onClick={onClick} disabled={disabled}
-    className={cn('p-1.5 rounded-input transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed',
-      danger ? 'text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10' : 'text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5')}>
-    {children}
-  </button>
-)

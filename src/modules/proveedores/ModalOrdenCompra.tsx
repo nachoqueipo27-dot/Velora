@@ -1,179 +1,183 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ScanBarcode, Search, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
-import { Textarea } from '../../components/ui/Textarea'
-import { Modal } from '../../components/ui/Modal'
 import { useProveedoresStore, type ItemOrdenInput } from '../../store/proveedoresStore'
 import { useInventarioStore } from '../../store/inventarioStore'
-import { permiteDecimales } from '../../types/inventario'
-import { Search, Trash2 } from 'lucide-react'
+import { useEscaneoEnModulo } from '../../lib/escaneo'
+import { toast } from '../../store/toastStore'
+import { permiteDecimales, type Producto } from '../../types/inventario'
 import { aCentavos, aPesos, formatearPesos, porCantidad } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
+import { Boton, BotonIcono, Dialogo, cabeceraTabla, campo, etiqueta } from '../../components/ui/kit'
+import { Ayuda } from './comun'
 
 // El form trabaja el costo en pesos (editable); el store y la base, en centavos.
 const subtotalCentavos = (i: { cantidad: number; precioCosto: number }) => porCantidad(aCentavos(i.precioCosto), i.cantidad)
+const money = formatearPesos
+const celda = 'h-8 w-full rounded-control border border-borde-fuerte bg-superficie px-2 text-right font-mono text-[13px] text-texto outline-none focus:border-texto'
 
 interface ModalOrdenCompraProps {
   open: boolean
   onClose: () => void
+  /** Proveedor ya elegido (desde la ficha). */
+  proveedorInicial?: number | null
 }
 
-// Montos en centavos → "$ 1.234,56"
-const money = formatearPesos
+/** Nueva orden de compra: proveedor, productos (buscador o lector), cantidades y costos. */
+export const ModalOrdenCompra = ({ open, onClose, proveedorInicial }: ModalOrdenCompraProps) => (
+  <Dialogo abierto={open} titulo="Nueva orden de compra" onCerrar={onClose} ancho="w-[760px]">
+    <Formulario onClose={onClose} proveedorInicial={proveedorInicial ?? null} />
+  </Dialogo>
+)
 
-export const ModalOrdenCompra = ({ open, onClose }: ModalOrdenCompraProps) => {
+// Va adentro del diálogo: solo existe (y atiende el lector) mientras está abierto.
+const Formulario = ({ onClose, proveedorInicial }: { onClose: () => void; proveedorInicial: number | null }) => {
   const { proveedores, crearOrden, cargarProveedores } = useProveedoresStore()
   const ed = useEdicion('proveedores')
   const verCostos = usePermiso('proveedores') === 'editar'
   const { productos, cargarProductos } = useInventarioStore()
 
-  const [proveedorId, setProveedorId] = useState<number | ''>('')
+  const [proveedorId, setProveedorId] = useState<number | ''>(proveedorInicial ?? '')
   const [items, setItems] = useState<ItemOrdenInput[]>([])
   const [notas, setNotas] = useState('')
   const [busqueda, setBusqueda] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
 
-  useEffect(() => {
-    if (!open) return
-    cargarProveedores(); cargarProductos()
-    setProveedorId(''); setItems([]); setNotas(''); setBusqueda(''); setTouched(false)
-  }, [open, cargarProveedores, cargarProductos])
+  useEffect(() => { void cargarProveedores(); void cargarProductos() }, [cargarProveedores, cargarProductos])
 
-  const prodMap = useMemo(() => {
-    const m = new Map<number, string>()
-    productos.forEach(p => m.set(p.id, p.nombre))
-    return m
-  }, [productos])
-
-  const prodPorId = useMemo(() => {
-    const m = new Map<number, typeof productos[number]>()
-    productos.forEach(p => m.set(p.id, p))
-    return m
-  }, [productos])
-
+  const prodPorId = useMemo(() => new Map(productos.map(p => [p.id, p])), [productos])
   const disponibles = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
+    if (!q) return []
     const ya = new Set(items.map(i => i.productoId))
-    return productos.filter(p => p.tipo === 'simple' && !ya.has(p.id) && (q === '' || p.nombre.toLowerCase().includes(q))).slice(0, 6)
+    return productos.filter(p => p.tipo === 'simple' && p.activo && !ya.has(p.id)
+      && (p.nombre.toLowerCase().includes(q) || (p.codigoSku ?? '').toLowerCase().includes(q))).slice(0, 6)
   }, [productos, items, busqueda])
 
   const total = useMemo(() => items.reduce((s, i) => s + subtotalCentavos(i), 0), [items])
 
-  const agregar = (id: number, costo: number) => {
-    setItems([...items, { productoId: id, cantidad: 1, precioCosto: aPesos(costo) }])
+  const agregar = (p: Producto, cantidad = 1) => {
+    setItems(prev => prev.some(i => i.productoId === p.id)
+      ? prev.map(i => i.productoId === p.id ? { ...i, cantidad: i.cantidad + cantidad } : i)
+      : [...prev, { productoId: p.id, cantidad, precioCosto: aPesos(p.precioCosto) }])
     setBusqueda('')
   }
-  const setItem = (id: number, patch: Partial<ItemOrdenInput>) =>
-    setItems(items.map(i => i.productoId === id ? { ...i, ...patch } : i))
+  const setItem = (id: number, patch: Partial<ItemOrdenInput>) => setItems(items.map(i => i.productoId === id ? { ...i, ...patch } : i))
   const quitar = (id: number) => setItems(items.filter(i => i.productoId !== id))
 
-  const columnas = verCostos ? 'grid-cols-[1fr_80px_110px_90px_32px]' : 'grid-cols-[1fr_80px_32px]'
+  // Lector: cada escaneo suma el producto a la orden (un pack suma sus unidades).
+  useEscaneoEnModulo('proveedores', ({ codigo, resultado }) => {
+    if (!resultado) { toast.info(`El código ${codigo} no está en el inventario`); return }
+    const p = resultado.producto
+    if (p.tipo !== 'simple') { toast.info(`«${p.nombre}» es un conjunto: pedí sus componentes`); return }
+    agregar(p, permiteDecimales(p.unidadMedida) ? 1 : Math.max(1, resultado.unidades))
+  })
 
   const invalido = proveedorId === '' || items.length === 0
 
-  const handleGuardar = async () => {
+  const guardar = async () => {
     if (invalido) { setTouched(true); return }
     setGuardando(true)
     try {
       await crearOrden(Number(proveedorId), items.map(i => ({ ...i, precioCosto: aCentavos(i.precioCosto) })), notas)
+      toast.success('Orden de compra guardada como borrador')
       onClose()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo guardar la orden')
     } finally {
       setGuardando(false)
     }
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Nueva orden de compra"
-      maxWidth="max-w-2xl"
-      footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={guardando}>Cancelar</Button>
-        <Button onClick={handleGuardar} disabled={guardando} {...ed}>{guardando ? 'Guardando...' : 'Guardar orden'}</Button>
-      </>}
-    >
-      <div className="flex flex-col gap-4 pb-1">
-        <Select label="Proveedor *" value={proveedorId} onChange={e => setProveedorId(e.target.value === '' ? '' : Number(e.target.value))}>
-          <option value="" className="bg-[#141414] light:bg-white">Seleccionar proveedor...</option>
-          {proveedores.filter(p => p.activo).map(p => (
-            <option key={p.id} value={p.id} className="bg-[#141414] light:bg-white">{p.nombre}</option>
-          ))}
-        </Select>
-        {touched && proveedorId === '' && <span className="text-xs text-[#C0392B] -mt-2">Seleccioná un proveedor</span>}
+    <div className="flex flex-col gap-4 pb-1">
+      <label className={etiqueta}>Proveedor *
+        <select value={proveedorId} onChange={e => setProveedorId(e.target.value === '' ? '' : Number(e.target.value))}
+          className={cn(campo, touched && proveedorId === '' && 'border-error')}>
+          <option value="">Elegí un proveedor…</option>
+          {proveedores.filter(p => p.activo).map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </select>
+        {touched && proveedorId === '' ? <span className="text-[12px] text-error">Elegí el proveedor.</span> : <Ayuda>A quién le pedís. La orden queda como borrador hasta que la marques como enviada.</Ayuda>}
+      </label>
 
-        {/* Buscador de productos */}
-        <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">Agregar productos</span>
-          <div className="relative">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#606060]" />
-            <input
-              value={busqueda}
-              onChange={e => setBusqueda(e.target.value)}
-              placeholder="Buscar producto..."
-              className={cn('w-full pl-8 pr-3 py-1.5 text-[13px] rounded-input border bg-transparent outline-none',
-                'placeholder:text-[#606060] border-[#2A2A2A] text-white focus:border-white',
-                'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]')}
-            />
-            {busqueda && disponibles.length > 0 && (
-              <div className={cn('absolute z-10 mt-1 w-full rounded-card border shadow-lg overflow-hidden', 'border-[#2A2A2A] bg-[#1C1C1C] light:border-[#E4E4E4] light:bg-white')}>
-                {disponibles.map(p => (
-                  <button key={p.id} type="button" onClick={() => agregar(p.id, p.precioCosto)}
-                    className="w-full text-left px-3 py-2 text-[13px] text-[#A0A0A0] hover:text-white hover:bg-white/[0.06] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.04] transition-colors">
-                    {p.nombre} {verCostos && <span className="text-[11px] text-[#606060]">· costo {money(p.precioCosto)}</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[12px] font-medium text-texto-2">Productos *</span>
+          <span className="flex items-center gap-1.5 text-[12px] text-texto-3"><ScanBarcode size={13} aria-hidden="true" />También podés escanear con el lector.</span>
+        </div>
+        <div className="relative">
+          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-texto-3" aria-hidden="true" />
+          <input value={busqueda} onChange={e => setBusqueda(e.target.value)} aria-label="Buscar producto" placeholder="Buscar producto por nombre o código" className={cn(campo, 'pl-8')} />
+          {disponibles.length > 0 && (
+            <div role="listbox" className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-tarjeta border border-borde bg-superficie py-1 shadow-lg">
+              {disponibles.map(p => (
+                <button key={p.id} type="button" role="option" aria-selected={false} onClick={() => agregar(p)}
+                  className="flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left text-cuerpo hover:bg-superficie-suave">
+                  <span className="truncate">{p.nombre}</span>
+                  <span className="shrink-0 text-[12px] text-texto-3">stock {p.stock.toLocaleString('es-AR')}{verCostos ? <> · costo <span className="font-mono">{money(p.precioCosto)}</span></> : null}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Items */}
         {items.length === 0 ? (
-          <p className="text-[11px] text-[#606060]">{touched ? <span className="text-[#C0392B]">Agregá al menos un producto</span> : 'Todavía no agregaste productos.'}</p>
+          <p className={cn('rounded-control border border-dashed border-borde px-3 py-4 text-center text-[13px]', touched ? 'text-error' : 'text-texto-3')}>
+            {touched ? 'Agregá al menos un producto.' : 'Buscá o escaneá lo que vas a pedir.'}
+          </p>
         ) : (
-          <div className="flex flex-col gap-1.5">
-            <div className={cn('grid gap-2 text-[11px] uppercase tracking-wider text-[#606060] px-1', columnas)}>
-              <span>Producto</span><span className="text-center">Cant.</span>
-              {verCostos && <><span className="text-center">Costo u.</span><span className="text-right">Subtotal</span></>}
-              <span />
-            </div>
-            {items.map(it => {
-              const permite = permiteDecimales(prodPorId.get(it.productoId)?.unidadMedida ?? 'unidad')
-              return (
-                <div key={it.productoId} className={cn('grid gap-2 items-center', columnas)}>
-                  <span className="text-[13px] text-white light:text-black truncate">{prodMap.get(it.productoId)}</span>
-                  <input
-                    type="number" min={permite ? 0.01 : 1} step={permite ? '0.01' : '1'} value={it.cantidad}
-                    onChange={e => {
-                      const val = Number(e.target.value)
-                      setItem(it.productoId, { cantidad: permite ? Math.max(0.01, val) : Math.max(1, Math.round(val)) })
-                    }}
-                    className="px-2 py-1 text-[13px] text-center rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-[#0A0A0A]" />
-                  {verCostos && <>
-                    <input type="number" min={0} value={it.precioCosto} onChange={e => setItem(it.productoId, { precioCosto: Number(e.target.value) })}
-                      className="px-2 py-1 text-[13px] text-center rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-[#0A0A0A]" />
-                    <span className="text-[13px] text-right text-[#A0A0A0] light:text-[#404040]">{money(subtotalCentavos(it))}</span>
-                  </>}
-                  <button type="button" onClick={() => quitar(it.productoId)} className="w-6 h-6 rounded flex items-center justify-center text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10">
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              )
-            })}
-            {verCostos && (
-              <div className="flex justify-end gap-3 mt-2 pt-2 border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-                <span className="text-[11px] text-[#606060] uppercase tracking-wider">Total</span>
-                <span className="text-sm font-semibold text-white light:text-black">{money(total)}</span>
-              </div>
-            )}
+          <div className="overflow-x-auto rounded-tarjeta border border-borde">
+            <table className="w-full border-collapse text-[13px]">
+              <thead>
+                <tr className={cabeceraTabla}>
+                  <th className="px-3 py-2.5 font-normal">Producto</th>
+                  <th className="w-[100px] px-1.5 py-2.5 text-right font-normal">Cantidad</th>
+                  {verCostos && <><th className="w-[120px] px-1.5 py-2.5 text-right font-normal">Costo $</th><th className="w-[110px] px-3 py-2.5 text-right font-normal">Subtotal</th></>}
+                  <th className="w-10" />
+                </tr>
+              </thead>
+              <tbody>
+                {items.map(it => {
+                  const prod = prodPorId.get(it.productoId)
+                  const permite = permiteDecimales(prod?.unidadMedida ?? 'unidad')
+                  return (
+                    <tr key={it.productoId} className="border-b border-borde last:border-0">
+                      <td className="max-w-[260px] truncate px-3 py-1.5 font-medium">{prod?.nombre ?? `#${it.productoId}`}</td>
+                      <td className="px-1.5 py-1.5">
+                        <input type="number" min={permite ? 0.01 : 1} step={permite ? '0.01' : '1'} value={it.cantidad} aria-label="Cantidad"
+                          onChange={e => { const v = Number(e.target.value); setItem(it.productoId, { cantidad: permite ? Math.max(0.01, v) : Math.max(1, Math.round(v)) }) }}
+                          className={celda} />
+                      </td>
+                      {verCostos && <>
+                        <td className="px-1.5 py-1.5">
+                          <input type="number" min={0} step="0.01" value={it.precioCosto} aria-label="Costo" onChange={e => setItem(it.productoId, { precioCosto: Number(e.target.value) })} className={celda} />
+                        </td>
+                        <td className="px-3 py-1.5 text-right font-mono">{money(subtotalCentavos(it))}</td>
+                      </>}
+                      <td className="px-1 py-1.5"><BotonIcono onClick={() => quitar(it.productoId)} aria-label="Quitar"><Trash2 size={14} /></BotonIcono></td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
           </div>
         )}
-
-        <Textarea label="Notas" rows={2} value={notas} onChange={e => setNotas(e.target.value)} />
+        {verCostos && <Ayuda>El costo arranca con el actual del producto. Si al recibir te cobran otro, se corrige en la recepción.</Ayuda>}
       </div>
-    </Modal>
+
+      <label className={etiqueta}>Notas
+        <textarea value={notas} onChange={e => setNotas(e.target.value)} rows={2} className={cn(campo, 'h-auto resize-none py-2')} />
+        <Ayuda>Para el proveedor o para quien reciba (por ejemplo, "entregar por la mañana").</Ayuda>
+      </label>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pb-4 pt-4">
+        {verCostos ? <span className="flex items-baseline gap-3"><span className="text-seccion font-medium">Total</span><span className="font-mono text-[22px] font-semibold">{money(total)}</span></span> : <span />}
+        <div className="flex gap-2">
+          <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
+          <Boton principal onClick={() => void guardar()} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar orden'}</Boton>
+        </div>
+      </div>
+    </div>
   )
 }

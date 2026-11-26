@@ -33,10 +33,7 @@ export const HistorialRecepciones = () => {
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-hidden text-cuerpo text-texto">
-      <header>
-        <h2 className="text-lg font-semibold text-white light:text-black">Recepciones</h2>
-        <p className="text-[12px] text-[#606060]">Cada entrega confirmada. No se editan: para corregir stock usá "Ajustar stock" en Inventario.</p>
-      </header>
+      <p className="px-1 text-[13px] text-texto-2">Cada entrega confirmada. No se editan: para corregir stock usá "Ajustar stock" en Inventario.</p>
       <section className="min-h-0 flex-1 overflow-auto rounded-panel border border-borde bg-superficie">
         {cargando ? <div className="p-8 text-center text-texto-3">Cargando…</div> : lista.length === 0 ? (
           <div className="p-8 text-center text-texto-2">Todavía no hay recepciones confirmadas.</div>

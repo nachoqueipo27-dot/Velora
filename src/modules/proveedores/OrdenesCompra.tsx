@@ -1,15 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { FileText, PackageCheck, Search, Send, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
-import { Select } from '../../components/ui/Select'
 import { useProveedoresStore } from '../../store/proveedoresStore'
 import type { OrdenCompra, EstadoOrdenCompra } from '../../types/proveedores'
-import { ModalOrdenCompra } from './ModalOrdenCompra'
-import { Plus, Eye, Send, PackageCheck, Trash2, FileText } from 'lucide-react'
-import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
+import { BotonIcono, Segmentado, cabeceraTabla, panel } from '../../components/ui/kit'
+import { PastillaOrden } from './comun'
 
 interface OrdenesCompraProps {
   onVerDetalle: (o: OrdenCompra) => void
@@ -17,96 +14,97 @@ interface OrdenesCompraProps {
   onRecibir: (o: OrdenCompra) => void
 }
 
-// Montos en centavos → "$ 1.234,56"
-const money = formatearPesos
-const numFmt = (n: number) => `#${String(n).padStart(3, '0')}`
+type Filtro = 'todas' | EstadoOrdenCompra
+const FILTROS: { id: Filtro; label: string }[] = [
+  { id: 'todas', label: 'Todas' }, { id: 'borrador', label: 'Borradores' }, { id: 'enviada', label: 'Enviadas' },
+  { id: 'parcial', label: 'Parciales' }, { id: 'recibida', label: 'Recibidas' },
+]
 
-const estadoBadge = (e: EstadoOrdenCompra) => {
-  if (e === 'enviada') return <Badge label="Enviada" variant="info" />
-  if (e === 'recibida') return <Badge label="Recibida" variant="success" />
-  if (e === 'parcial') return <Badge label="Parcial" variant="warning" />
-  return <Badge label="Borrador" variant="default" />
-}
-
+/** Órdenes de compra: estado en pastilla, filtros y la acción que sigue (enviar o recibir). */
 export const OrdenesCompra = ({ onVerDetalle, onRecibir }: OrdenesCompraProps) => {
   const { ordenes, proveedores, loading, cargarOrdenes, cargarProveedores, actualizarEstadoOrden, eliminarOrden } = useProveedoresStore()
   const ed = useEdicion('proveedores')
   const verCostos = usePermiso('proveedores') === 'editar'
-  const [filtroEstado, setFiltroEstado] = useState('Todos')
-  const [filtroProv, setFiltroProv] = useState('Todos')
-  const [modalNueva, setModalNueva] = useState(false)
+  const [filtro, setFiltro] = useState<Filtro>('todas')
+  const [proveedorId, setProveedorId] = useState<number | ''>('')
+  const [busqueda, setBusqueda] = useState('')
   const [confirmEliminar, setConfirmEliminar] = useState<number | null>(null)
 
-  useEffect(() => { cargarOrdenes(); cargarProveedores() }, [cargarOrdenes, cargarProveedores])
+  useEffect(() => { void cargarOrdenes(); void cargarProveedores() }, [cargarOrdenes, cargarProveedores])
 
-  const filtradas = useMemo(() =>
-    ordenes.filter(o =>
-      (filtroEstado === 'Todos' || o.estado === filtroEstado) &&
-      (filtroProv === 'Todos' || o.proveedorNombre === filtroProv)
-    ), [ordenes, filtroEstado, filtroProv])
+  const filtradas = useMemo(() => {
+    const q = busqueda.trim().replace(/^#/, '').replace(/^0+/, '')
+    return ordenes.filter(o =>
+      (filtro === 'todas' || o.estado === filtro) &&
+      (proveedorId === '' || o.proveedorId === proveedorId) &&
+      (q === '' || String(o.numero) === q || o.proveedorNombre.toLowerCase().includes(busqueda.trim().toLowerCase())))
+  }, [ordenes, filtro, proveedorId, busqueda])
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-2 mb-4">
-        <div className="w-40"><Select value={filtroEstado} onChange={e => setFiltroEstado(e.target.value)}>
-          <option value="Todos" className="bg-[#141414] light:bg-white">Todos los estados</option>
-          <option value="borrador" className="bg-[#141414] light:bg-white">Borrador</option>
-          <option value="enviada" className="bg-[#141414] light:bg-white">Enviada</option>
-          <option value="parcial" className="bg-[#141414] light:bg-white">Parcial</option>
-          <option value="recibida" className="bg-[#141414] light:bg-white">Recibida</option>
-        </Select></div>
-        <div className="w-52"><Select value={filtroProv} onChange={e => setFiltroProv(e.target.value)}>
-          <option value="Todos" className="bg-[#141414] light:bg-white">Todos los proveedores</option>
-          {proveedores.map(p => <option key={p.id} value={p.nombre} className="bg-[#141414] light:bg-white">{p.nombre}</option>)}
-        </Select></div>
-        <div className="flex-1" />
-        <Button size="sm" onClick={() => setModalNueva(true)} {...ed}><Plus size={14} className="mr-1.5" /> Nueva orden</Button>
+    <section className={cn(panel, 'overflow-hidden')}>
+      <div className="flex flex-wrap items-center gap-2 border-b border-borde px-[18px] py-3.5">
+        <label className="flex h-[38px] min-w-[180px] flex-[1_1_200px] items-center gap-2 rounded-control border border-borde px-3 focus-within:border-texto">
+          <Search size={14} className="shrink-0 text-texto-3" aria-hidden="true" />
+          <span className="sr-only">Buscar orden</span>
+          <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Número o proveedor"
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-texto-3" />
+        </label>
+        <select value={proveedorId} onChange={e => setProveedorId(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Proveedor"
+          className="h-[38px] rounded-control border border-borde-fuerte bg-superficie px-2.5 text-[13px] text-texto outline-none focus:border-texto">
+          <option value="">Todos los proveedores</option>
+          {proveedores.map(p => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+        </select>
+        <Segmentado etiqueta="Estado" chico valor={filtro} onCambiar={setFiltro} opciones={FILTROS} />
       </div>
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="overflow-x-auto">
         {loading && ordenes.length === 0 ? (
-          <div className="flex flex-col gap-2">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 rounded-input animate-shimmer" />)}</div>
+          <div className="flex flex-col gap-2 p-[18px]">{Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-12 animate-pulse rounded-control bg-superficie-suave" />)}</div>
         ) : filtradas.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]"><FileText size={20} className="text-[#606060]" /></div>
-            <p className="text-sm text-[#A0A0A0] light:text-[#404040]">No hay órdenes que coincidan</p>
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-texto-3">
+            <FileText size={22} aria-hidden="true" />
+            <p className="text-[13px]">{ordenes.length === 0 ? 'Todavía no hay órdenes de compra.' : 'No hay órdenes que coincidan.'}</p>
           </div>
         ) : (
-          <table className="w-full text-sm border-collapse">
-            <thead><tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-              <th className="text-left font-medium px-3 py-2">N°</th>
-              <th className="text-left font-medium px-3 py-2">Proveedor</th>
-              <th className="text-left font-medium px-3 py-2">Estado</th>
-              {verCostos && <th className="text-right font-medium px-3 py-2">Total</th>}
-              <th className="text-left font-medium px-3 py-2">Creación</th>
-              <th className="text-right font-medium px-3 py-2">Acciones</th>
-            </tr></thead>
+          <table className="w-full min-w-[720px] border-collapse text-[13px] tabular-nums">
+            <thead>
+              <tr className={cabeceraTabla}>
+                <th className="px-[18px] py-3.5 font-normal">Número</th>
+                <th className="px-2 py-3.5 font-normal">Proveedor</th>
+                <th className="px-2 py-3.5 font-normal">Estado</th>
+                <th className="px-2 py-3.5 font-normal">Fecha</th>
+                {verCostos && <th className="px-2 py-3.5 text-right font-normal">Total</th>}
+                <th className="px-[18px] py-3.5 text-right font-normal">Acción</th>
+              </tr>
+            </thead>
             <tbody>
               {filtradas.map(o => (
-                <tr key={o.id} className={cn('border-t transition-colors', 'border-[#2A2A2A] hover:bg-white/[0.03]', 'light:border-[#E4E4E4] light:hover:bg-black/[0.02]')}>
-                  <td className="px-3 py-2.5 font-medium text-white light:text-black">{numFmt(o.numero)}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{o.proveedorNombre}</td>
-                  <td className="px-3 py-2.5">{estadoBadge(o.estado)}</td>
-                  {verCostos && <td className="px-3 py-2.5 text-right text-white light:text-black">{money(o.total)}</td>}
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(o.creadoEn), 'dd/MM/yyyy')}</td>
-                  <td className="px-3 py-2.5">
+                <tr key={o.id} onClick={() => onVerDetalle(o)} className="cursor-pointer border-b border-borde last:border-0 hover:bg-superficie-suave/60">
+                  <td className="px-[18px] py-3 font-mono">#{String(o.numero).padStart(4, '0')}</td>
+                  <td className="px-2 py-3 font-medium">{o.proveedorNombre}</td>
+                  <td className="px-2 py-3"><PastillaOrden estado={o.estado} /></td>
+                  <td className="px-2 py-3 font-mono text-texto-2">
+                    {new Date(o.fechaEnvio ?? o.creadoEn).toLocaleDateString('es-AR')}
+                    <span className="ml-1.5 font-sans text-[12px] text-texto-3">{o.fechaEnvio ? 'enviada' : 'creada'}</span>
+                  </td>
+                  {verCostos && <td className="px-2 py-3 text-right font-mono font-medium">{formatearPesos(o.total)}</td>}
+                  <td className="px-[18px] py-3" onClick={e => e.stopPropagation()}>
                     {confirmEliminar === o.id ? (
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="text-[11px] text-[#A0A0A0]">¿Eliminar?</span>
-                        <Button size="sm" variant="danger" onClick={() => { eliminarOrden(o.id); setConfirmEliminar(null) }}>Sí</Button>
-                        <Button size="sm" variant="ghost" onClick={() => setConfirmEliminar(null)}>No</Button>
+                      <div className="flex items-center justify-end gap-2 text-[12px]">
+                        <span className="text-texto-2">¿Eliminar?</span>
+                        <button type="button" onClick={() => { void eliminarOrden(o.id); setConfirmEliminar(null) }} className="font-medium text-error hover:underline">Sí</button>
+                        <button type="button" onClick={() => setConfirmEliminar(null)} className="text-texto-2 hover:underline">No</button>
                       </div>
                     ) : (
                       <div className="flex items-center justify-end gap-1">
-                        <IconBtn title="Ver detalle" onClick={() => onVerDetalle(o)}><Eye size={14} /></IconBtn>
-                        {o.estado === 'borrador' && (
-                          <>
-                            <IconBtn title="Marcar como enviada" onClick={() => actualizarEstadoOrden(o.id, 'enviada')} {...ed}><Send size={14} /></IconBtn>
-                            <IconBtn title="Eliminar" danger onClick={() => setConfirmEliminar(o.id)} {...ed}><Trash2 size={14} /></IconBtn>
-                          </>
-                        )}
+                        {o.estado === 'borrador' && <>
+                          <button type="button" onClick={() => void actualizarEstadoOrden(o.id, 'enviada')} {...ed}
+                            className="flex h-8 items-center gap-1.5 rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] hover:bg-superficie-suave disabled:opacity-40"><Send size={13} />Marcar enviada</button>
+                          <BotonIcono title="Eliminar" aria-label="Eliminar" onClick={() => setConfirmEliminar(o.id)} {...ed} className="hover:text-error"><Trash2 size={14} /></BotonIcono>
+                        </>}
                         {(o.estado === 'enviada' || o.estado === 'parcial') && (
-                          <IconBtn title="Recibir (escanear lo que llegó)" onClick={() => onRecibir(o)} {...ed}><PackageCheck size={14} /></IconBtn>
+                          <button type="button" onClick={() => onRecibir(o)} {...ed}
+                            className="flex h-8 items-center gap-1.5 rounded-pastilla bg-texto px-3 text-[12px] font-medium text-superficie hover:opacity-90 disabled:opacity-40"><PackageCheck size={13} />Recibir</button>
                         )}
                       </div>
                     )}
@@ -117,17 +115,6 @@ export const OrdenesCompra = ({ onVerDetalle, onRecibir }: OrdenesCompraProps) =
           </table>
         )}
       </div>
-
-      <ModalOrdenCompra open={modalNueva} onClose={() => setModalNueva(false)} />
-
-    </div>
+    </section>
   )
 }
-
-const IconBtn = ({ children, onClick, title, danger, disabled }: { children: React.ReactNode; onClick: () => void; title: string; danger?: boolean; disabled?: boolean }) => (
-  <button title={title} onClick={onClick} disabled={disabled}
-    className={cn('p-1.5 rounded-input transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed',
-      danger ? 'text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10' : 'text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5')}>
-    {children}
-  </button>
-)
