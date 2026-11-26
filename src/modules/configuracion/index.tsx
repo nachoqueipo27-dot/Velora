@@ -16,15 +16,17 @@ import { HistorialActividad } from './HistorialActividad'
 import { Backup } from './Backup'
 import { ConfigGeneral } from './ConfigGeneral'
 import { ConfigPuntoVenta } from './ConfigPuntoVenta'
+import { Licencia } from './Licencia'
+import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import {
   Building2, Users, ToggleLeft, Tags, Wallet, Tag, LayoutTemplate,
-  Ban, DollarSign, Bell, FileText, History, DatabaseBackup, SlidersHorizontal, ScanBarcode,
+  Ban, DollarSign, Bell, FileText, History, DatabaseBackup, SlidersHorizontal, ScanBarcode, KeyRound,
 } from 'lucide-react'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup'
+  | 'pdf' | 'historial' | 'backup' | 'licencia'
 
 const GRUPOS: { titulo: string; items: { id: Seccion; label: string; icon: React.ReactNode }[] }[] = [
   { titulo: 'Negocio', items: [
@@ -49,12 +51,15 @@ const GRUPOS: { titulo: string; items: { id: Seccion; label: string; icon: React
   { titulo: 'Sistema', items: [
     { id: 'historial', label: 'Historial de actividad', icon: <History size={15} /> },
     { id: 'backup',    label: 'Backup',                 icon: <DatabaseBackup size={15} /> },
+    { id: 'licencia',  label: 'Licencia y soporte',     icon: <KeyRound size={15} /> },
   ]},
 ]
 
 const Configuracion = () => {
   const cargarTodo = useConfigStore(s => s.cargarTodo)
   const [seccion, setSeccion] = useState<Seccion>('negocio')
+  // Licencia y soporte: solo el dueño la ve en el menú.
+  const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
 
   useEffect(() => { cargarTodo() }, [cargarTodo])
 
@@ -75,6 +80,7 @@ const Configuracion = () => {
       case 'pdf':        return <EditorPDF />
       case 'historial':  return <HistorialActividad />
       case 'backup':     return <Backup />
+      case 'licencia':   return <Licencia />
     }
   }
 
@@ -86,7 +92,7 @@ const Configuracion = () => {
           {GRUPOS.map(g => (
             <div key={g.titulo} className="flex flex-col">
               <span className="px-4 mb-1 text-[10px] uppercase tracking-wider text-[#505050]">{g.titulo}</span>
-              {g.items.map(item => {
+              {g.items.filter(item => item.id !== 'licencia' || soyDueno).map(item => {
                 const activo = seccion === item.id
                 return (
                   <button key={item.id} onClick={() => setSeccion(item.id)}

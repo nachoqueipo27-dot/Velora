@@ -1,6 +1,6 @@
 [package]
 name = "velora"
-version = "1.5.1"
+version = "1.6.0"
 description = "Velora — Sistema de gestión operativa para PyMEs"
 authors = ["you"]
 edition = "2021"
@@ -29,4 +29,7 @@ tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 bcrypt = "0.15"
+# Licencias: id fijo de la PC (hash del id de la máquina).
+machine-uid = "0.5"
+sha2 = "0.10"
 

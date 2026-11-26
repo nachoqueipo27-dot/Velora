@@ -4,7 +4,7 @@ import { appDataDir, join } from '@tauri-apps/api/path'
 import { relaunch } from '@tauri-apps/plugin-process'
 import { getDb } from '../db'
 import { getMasterDb } from '../db/master'
-import { exigirDueno } from '../db/acceso'
+import { exigirDueno, esClaveDelDueno } from '../db/acceso'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
 
 // Backup completo de Velora: las DOS bases.
@@ -70,6 +70,18 @@ export async function realizarBackup(tipo: TipoBackup): Promise<boolean> {
     console.error('Error en backup:', e)
     return false
   }
+}
+
+/**
+ * Backup manual sin sesión iniciada (pantallas de Activación y de licencia bloqueada): el
+ * dueño confirma con su DNI y contraseña. Devuelve la carpeta, o null si canceló.
+ * Lanza si los datos no son del dueño o si el backup falla.
+ */
+export async function realizarBackupConClave(dni: string, clave: string): Promise<string | null> {
+  if (!(await esClaveDelDueno(dni.trim(), clave))) {
+    throw new Error('El DNI o la contraseña no son los del dueño.')
+  }
+  return crearBackup('manual')
 }
 
 // ─── Restauración ────────────────────────────────────────────────────────────

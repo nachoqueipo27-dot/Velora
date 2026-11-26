@@ -9,6 +9,7 @@ import {
   INTERVALO_BUSQUEDA_MS,
 } from '../../lib/actualizador'
 import { cn } from '../../lib/utils'
+import { soporteVigente, useLicenciaStore } from '../../lib/licencia'
 
 // "Más tarde" esconde el aviso hasta el próximo inicio de Velora.
 // Vive fuera del componente para que no reaparezca al cerrar y abrir sesión.
@@ -26,6 +27,9 @@ export const AvisoActualizacion = () => {
   const rol = useAuthGlobalStore(s => s.usuario?.rol)
   const [update, setUpdate] = useState<Update | null>(null)
   const [estado, setEstado] = useState<Estado>({ tipo: 'aviso' })
+  // Suscripción para que el aviso cambie si la validación trae el soporte renovado.
+  const licencia = useLicenciaStore(s => s.estado)
+  const config = useLicenciaStore(s => s.config)
 
   // Busca al montar (ya pasado el login) y cada 6 horas.
   useEffect(() => {
@@ -62,6 +66,31 @@ export const AvisoActualizacion = () => {
   const masTarde = () => {
     postergadoHastaProximoInicio = true
     setUpdate(null)
+  }
+
+  // Soporte vencido (o licencia sin activar): Velora sigue andando, pero no se instala la versión nueva.
+  if (!soporteVigente()) {
+    const sinActivar = licencia?.tipo !== 'activa'
+    return (
+      <div role="status"
+        className="flex items-center gap-3 px-4 py-2 border-b border-aviso-texto/15 bg-aviso-fondo text-aviso-texto text-[13px]">
+        <span className="flex-1 font-medium">
+          {sinActivar
+            ? 'Hay una versión nueva. Activá tu licencia para instalarla.'
+            : 'Hay una versión nueva. Renová el soporte para instalarla.'}
+          {!sinActivar && config.alias_pago && (
+            <span className="font-normal">
+              {' '}Transferí al alias <span className="font-mono font-medium">{config.alias_pago}</span>
+              {config.titular_pago && <> ({config.titular_pago})</>}.
+            </span>
+          )}
+        </span>
+        <button onClick={masTarde}
+          className="px-3 py-1 rounded-input text-[12px] font-medium transition-colors duration-150 hover:bg-aviso-texto/10">
+          Más tarde
+        </button>
+      </div>
+    )
   }
 
   const mensaje = (() => {

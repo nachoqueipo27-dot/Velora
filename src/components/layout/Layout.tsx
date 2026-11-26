@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Navbar } from './Navbar'
 import { StatusBar } from './StatusBar'
 import { AvisoActualizacion } from './AvisoActualizacion'
+import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoEscaneo } from './AvisoEscaneo'
 import { AvisoReimprimir } from './AvisoReimprimir'
 import { useEtiquetasStore } from '../../store/etiquetasStore'
@@ -96,6 +97,7 @@ export const Layout = () => {
       'bg-[#0A0A0A] text-white',
       'light:bg-[#FAFAFA] light:text-[#0A0A0A]',
     )}>
+      <AvisoLicencia />
       <AvisoActualizacion />
       <Navbar />
       <main className="flex-1 overflow-hidden">

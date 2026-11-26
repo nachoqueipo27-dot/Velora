@@ -13,6 +13,9 @@ import LoginGlobal from './modules/login-global/LoginGlobal'
 import { CambiarClave } from './modules/login-global/CambiarClave'
 import { DevPanel } from './components/dev/DevPanel'
 import { VeloraLogo } from './components/ui/VeloraLogo'
+import { evaluarLicencia, iniciarValidacionPeriodica, useLicenciaStore } from './lib/licencia'
+import { Activacion } from './modules/licencia/Activacion'
+import { LicenciaBloqueada } from './modules/licencia/LicenciaBloqueada'
 
 // limpia: sin usuarios y sin datos → onboarding. sin-usuarios: hay datos pero se perdió
 // velora_master.db → login (nadie se hace dueño de un comercio que ya existe).
@@ -30,6 +33,9 @@ function App() {
   const { usuario: usuarioLocal, setUsuario, cerrarSesion } = useSessionStore()
   const [inicio, setInicio] = useState<Inicio | null>(null)
   const [errorInicio, setErrorInicio] = useState<ErrorInitDb | null>(null)
+  const licencia = useLicenciaStore(s => s.estado)
+  const { mostrarActivacion, setMostrarActivacion } = useLicenciaStore()
+  const [errorLicencia, setErrorLicencia] = useState<ErrorInitDb | null>(null)
   // La sesión queda guardada entre aperturas: antes de usarla se confirma que la persona
   // siga activa y con qué rol.
   const [sesionVerificada, setSesionVerificada] = useState(() => useAuthGlobalStore.getState().usuario === null)
@@ -53,6 +59,22 @@ function App() {
     })
   }, [completado, usuarioGlobal?.dni])
 
+  // Licencia: se evalúa una vez al abrir, antes del login. Necesita saber si la instalación
+  // es nueva (sin usuarios ni datos) o de un comercio que ya usaba Velora.
+  const inicioConocido = inicio !== null
+  useEffect(() => {
+    if (!inicioConocido || useLicenciaStore.getState().estado) return
+    evaluarLicencia(inicio !== 'limpia').catch(e => {
+      console.error('evaluarLicencia', e)
+      setErrorLicencia(describirError(e))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inicioConocido])
+
+  // Con la licencia activa: validación en segundo plano (como mucho una vez cada 7 días).
+  const licenciaActiva = licencia?.tipo === 'activa'
+  useEffect(() => (licenciaActiva ? iniciarValidacionPeriodica() : undefined), [licenciaActiva])
+
   // Sesión única: la sesión operativa refleja al usuario global (login único por DNI).
   // El dueño es Admin; el resto lleva el rol de su empleado. Si el global cierra, se limpia.
   useEffect(() => {
@@ -70,8 +92,9 @@ function App() {
   }, [sesionVerificada, usuarioGlobal, usuarioLocal, setUsuario, cerrarSesion])
 
   if (errorInicio) return <PantallaErrorBase error={errorInicio} />
+  if (errorLicencia) return <PantallaErrorBase error={errorLicencia} />
 
-  if (inicio === null || !sesionVerificada) {
+  if (inicio === null || !sesionVerificada || licencia === null) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-6 bg-[#0A0A0A] light:bg-[#FAFAFA]">
         <div className="animate-pulse">
@@ -87,7 +110,16 @@ function App() {
   //          con la contraseña por defecto, antes de entrar tiene que elegir otra
   // NIVEL 3: Onboarding de nuevo, solo si el dueño lo pidió desde Configuración
   // NIVEL 4: Sistema operativo (sesión = usuario global)
-  const pantalla = inicio === 'limpia'
+  // NIVEL 0: licencia. Sin activar (nueva, vencidos los 30 días, otra PC) → Activación;
+  //          revocada o suspendida → bloqueo. En los 30 días de gracia se entra normal.
+  const hayDatos = inicio !== 'limpia'
+  const pantalla = licencia.tipo === 'bloqueada'
+    ? <LicenciaBloqueada motivo={licencia.motivo} />
+    : licencia.tipo === 'activar'
+      ? <Activacion motivo={licencia.motivo} hayDatos={hayDatos} />
+    : licencia.tipo === 'gracia' && mostrarActivacion
+      ? <Activacion motivo="nueva" hayDatos={hayDatos} onVolver={() => setMostrarActivacion(false)} />
+    : inicio === 'limpia'
     ? <Onboarding />
     : pendienteClave
       ? <CambiarClave />
