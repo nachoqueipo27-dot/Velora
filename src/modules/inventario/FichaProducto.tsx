@@ -8,6 +8,7 @@ import { StockBadge } from './components/StockBadge'
 import { CodigosDibujados } from './components/CodigosDibujados'
 import { ModalProducto } from './ModalProducto'
 import { asignarCodigoInterno } from '../../lib/codigosInternos'
+import { DialogoAgregarCodigo } from './components/DialogoAgregarCodigo'
 import { detalleDeVenta, historialDePrecios, origenDelMotivo, ultimaCompra, type CambioPrecio, type DetalleVenta, type UltimaCompra } from '../../lib/fichaProducto'
 import { toast } from '../../store/toastStore'
 import { ArrowLeft, ChevronDown, ImageOff } from 'lucide-react'
@@ -42,6 +43,30 @@ const Tarjeta = ({ label, valor, nota, notaClase }: { label: string; valor: stri
   </div>
 )
 
+/**
+ * Stock con que quedó el producto después de cada movimiento (lista de la más nueva a la más
+ * vieja). Se reconstruye hacia atrás desde el stock actual; un ajuste fija el valor (y desde un
+ * ajuste viejo se sigue hacia adelante). Lo que no se puede saber queda en null.
+ */
+function stockDespues(movs: MovimientoStock[], stockActual: number): (number | null)[] {
+  const q: (number | null)[] = movs.map(() => null)
+  let despues: number | null = stockActual
+  movs.forEach((m, i) => {
+    if (m.tipo === 'ajuste') { q[i] = m.cantidad; despues = null; return }
+    q[i] = despues
+    if (despues !== null) despues = m.tipo === 'entrada' ? despues - m.cantidad : despues + m.cantidad
+  })
+  let antes: number | null = null
+  for (let i = movs.length - 1; i >= 0; i--) {
+    const m = movs[i]
+    if (q[i] !== null) { antes = q[i]; continue }
+    if (antes === null) continue
+    antes = m.tipo === 'entrada' ? antes + m.cantidad : Math.max(0, antes - m.cantidad)
+    q[i] = antes
+  }
+  return q.map(v => (v === null ? null : Math.round(v * 1000) / 1000))
+}
+
 export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: FichaProductoProps) => {
   const { productoSeleccionado, movimientos, cargarMovimientos, cargarComponentes, ajustarStock } = useInventarioStore()
   const { setModule, pedir } = useNavigationStore()
@@ -51,6 +76,7 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
   const [ajuste, setAjuste] = useState(false)
   const [editar, setEditar] = useState(false)
   const [versionCodigos, setVersionCodigos] = useState(0)
+  const [agregarCodigo, setAgregarCodigo] = useState(false)
   const [historial, setHistorial] = useState<CambioPrecio[]>([])
   const [compra, setCompra] = useState<UltimaCompra | null>(null)
   const [abierto, setAbierto] = useState<number | null>(null)
@@ -153,10 +179,16 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-4">
           {/* Movimientos de stock */}
           <section className="overflow-hidden rounded-panel border border-borde bg-superficie">
-            <h2 className="m-0 border-b border-borde px-[18px] py-4 text-[15px] font-semibold">Movimientos de stock</h2>
+            <div className="flex items-baseline gap-3.5 border-b border-borde px-[18px] py-4">
+              <h2 className="m-0 flex-1 text-[15px] font-semibold">Movimientos de stock</h2>
+              {movimientos.length > 0 && <>
+                <span className="w-20 shrink-0 text-right font-mono text-[11px] uppercase tracking-[0.06em] text-texto-3">Cantidad</span>
+                <span className="w-20 shrink-0 text-right font-mono text-[11px] uppercase tracking-[0.06em] text-texto-3">Quedó en</span>
+              </>}
+            </div>
             {movimientos.length === 0 ? (
               <p className="px-[18px] py-6 text-texto-3">Sin movimientos registrados.</p>
-            ) : movimientos.map(m => {
+            ) : (() => { const quedo = stockDespues(movimientos, p.stock); return movimientos.map((m, idx) => {
               const o = origenDelMotivo(m.motivo)
               const conEnlace = o.tipo !== 'ajuste'
               const signo = m.tipo === 'entrada' ? '+' : m.tipo === 'salida' ? '−' : '='
@@ -177,6 +209,9 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
                     <span className={cn('w-20 shrink-0 text-right font-mono font-semibold tabular-nums', m.tipo === 'entrada' && 'text-ok')}>
                       {signo}{cant(m.cantidad)}
                     </span>
+                    <span className="w-20 shrink-0 text-right font-mono text-texto-2 tabular-nums" title="Quedó en">
+                      {quedo[idx] === null ? '—' : cant(quedo[idx]!)}
+                    </span>
                   </div>
                   {estaAbierto && (
                     <div className="pb-3.5 pl-[124px] pr-[18px] text-[13px] leading-relaxed text-texto-2">
@@ -192,7 +227,7 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
                   )}
                 </div>
               )
-            })}
+            }) })()}
           </section>
 
           {/* Historial de precios */}
@@ -228,7 +263,13 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
                 Imprimir etiqueta
               </button>
             ) : null}
-            sinCodigos={verCostos ? <Boton principal className="self-start" onClick={() => void generarCodigo()}>Generar código</Boton> : null} />
+            sinCodigos={verCostos ? <Boton principal className="self-start" onClick={() => void generarCodigo()}>Generar código</Boton> : null}
+            encabezado={verCostos ? (
+              <button type="button" onClick={() => setAgregarCodigo(true)} {...ed}
+                className="h-[30px] rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] text-texto hover:bg-superficie-suave disabled:opacity-40">Agregar</button>
+            ) : null} />
+          <DialogoAgregarCodigo productoId={p.id} nombre={p.nombre} abierto={agregarCodigo} onCerrar={() => setAgregarCodigo(false)}
+            onGuardado={() => setVersionCodigos(v => v + 1)} />
 
           {p.tipo === 'simple' && (
             <LotesProducto productoId={p.id} version={p.actualizadoEn} unidad={unidad} />

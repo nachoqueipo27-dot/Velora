@@ -12,11 +12,13 @@ interface CodigosDibujadosProps {
   accion?: (codigo: CodigoProducto) => ReactNode
   /** Lo que se muestra si el producto no tiene códigos (ej. "Generar código"). */
   sinCodigos?: ReactNode
+  /** Botón al lado del título (ej. "Agregar"). */
+  encabezado?: ReactNode
   onCargados?: (codigos: CodigoProducto[]) => void
 }
 
 /** "Códigos de barras" de la ficha: cada código dibujado de verdad (escaneable desde la pantalla). */
-export const CodigosDibujados = ({ productoId, version, accion, sinCodigos, onCargados }: CodigosDibujadosProps) => {
+export const CodigosDibujados = ({ productoId, version, accion, sinCodigos, encabezado, onCargados }: CodigosDibujadosProps) => {
   const [codigos, setCodigos] = useState<CodigoProducto[] | null>(null)
 
   useEffect(() => {
@@ -29,7 +31,10 @@ export const CodigosDibujados = ({ productoId, version, accion, sinCodigos, onCa
 
   return (
     <section className="rounded-panel border border-borde bg-superficie p-4 text-cuerpo text-texto">
-      <div className="font-mono text-etiqueta uppercase text-texto-3">Códigos de barras</div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-mono text-etiqueta uppercase text-texto-3">Códigos de barras</span>
+        {encabezado}
+      </div>
       {codigos === null ? (
         <div className="py-4 text-texto-3">Cargando…</div>
       ) : codigos.length === 0 ? (

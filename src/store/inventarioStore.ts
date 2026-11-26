@@ -59,6 +59,8 @@ interface InventarioStore {
   /** Devuelve el id del producto creado. */
   crearProducto: (data: NuevoProducto, componentes: ComponenteInput[]) => Promise<number>
   actualizarProducto: (id: number, data: NuevoProducto, componentes: ComponenteInput[]) => Promise<void>
+  /** Solo los códigos de barras (Agregar desde la ficha, sin abrir Editar). Lanza ErrorValidacion. */
+  guardarCodigosProducto: (id: number, codigos: CodigoProducto[]) => Promise<void>
   eliminarProducto: (id: number) => Promise<void>
   seleccionarProducto: (p: Producto | null) => void
   cargarComponentes: (conjuntoId: number) => Promise<ComponenteConjunto[]>
@@ -213,6 +215,19 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     await registrarActividad({ modulo: 'Inventario', accion: 'Creó un producto', detalle: data.nombre, entidadTipo: 'producto', entidadId: id })
     await get().cargarProductos()
     return id
+  },
+
+  guardarCodigosProducto: async (id, codigos) => {
+    exigirEditar('inventario')
+    const db = await getDb()
+    const limpios = await validarCodigos(db, id, codigos)
+    await guardarCodigos(db, id, limpios)
+    await db.execute('UPDATE productos SET actualizado_en = ? WHERE id = ?', [new Date().toISOString(), id])
+    const nombre = get().productos.find(p => p.id === id)?.nombre
+    await registrarActividad({ modulo: 'Inventario', accion: 'Cambió los códigos de un producto', detalle: nombre, entidadTipo: 'producto', entidadId: id })
+    await get().cargarProductos()
+    const sel = get().productoSeleccionado
+    if (sel && sel.id === id) set({ productoSeleccionado: get().productos.find(p => p.id === id) ?? null })
   },
 
   actualizarProducto: async (id, data, componentes) => {
