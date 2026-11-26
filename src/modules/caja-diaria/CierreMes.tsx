@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
-import { Button } from '../../components/ui/Button'
-import { Modal } from '../../components/ui/Modal'
-import { Badge } from '../../components/ui/Badge'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFCierreMes } from '../../lib/pdf/documentos/PDFCierreMes'
@@ -11,6 +8,7 @@ import { MESES, type CierreMes as TCierreMes, type ResumenMes } from '../../type
 import { Calculator, Lock, FileDown, TrendingUp, TrendingDown, CheckCircle2, XCircle, Package, Award } from 'lucide-react'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { Boton, Dialogo, Pastilla, campo, etiqueta } from './ui'
 
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
@@ -62,85 +60,78 @@ export const CierreMes = () => {
     : resumen
 
   return (
-    <div className="h-full flex flex-col gap-5 overflow-y-auto pr-1 max-w-3xl">
-      <header>
-        <h2 className="text-lg font-semibold text-white light:text-black">Cierre de mes</h2>
-        <p className="text-[12px] text-[#606060]">Consolidado mensual de ingresos, gastos y operaciones</p>
-      </header>
+    <div className="flex max-w-3xl flex-col gap-4 p-[18px]">
+      <p className="text-seccion text-texto-2">Consolidado mensual de ingresos, gastos y operaciones.</p>
 
-      <div className="flex items-end gap-2">
-        <div className="flex flex-col gap-1">
-          <label className="text-[11px] text-[#606060]">Mes</label>
-          <select value={mes} onChange={e => setMes(Number(e.target.value))}
-            className="px-2.5 py-1.5 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className={etiqueta}>Mes
+          <select value={mes} onChange={e => setMes(Number(e.target.value))} className={cn(campo, 'w-40')}>
             {MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
-        </div>
-        <div className="flex flex-col gap-1">
-          <label className="text-[11px] text-[#606060]">Año</label>
-          <select value={anio} onChange={e => setAnio(Number(e.target.value))}
-            className="px-2.5 py-1.5 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black">
+        </label>
+        <label className={etiqueta}>Año
+          <select value={anio} onChange={e => setAnio(Number(e.target.value))} className={cn(campo, 'w-28')}>
             {ANIOS.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
-        </div>
+        </label>
         {!yaCerrado && (
-          <Button variant="secondary" size="sm" onClick={calcular} disabled={calculando}>
-            <Calculator size={14} className="mr-1.5" />{calculando ? 'Calculando...' : 'Calcular resumen'}
-          </Button>
+          <Boton onClick={calcular} disabled={calculando}>
+            <Calculator size={14} />{calculando ? 'Calculando…' : 'Calcular resumen'}
+          </Boton>
         )}
-        {yaCerrado && <Badge label={`Cerrado — ${cierreExistente ? new Date(cierreExistente.creadoEn).toLocaleDateString('es-AR') : ''}`} variant="success" className="mb-1.5" />}
+        {yaCerrado && <span className="mb-2"><Pastilla tono="ok">Cerrado — {cierreExistente ? new Date(cierreExistente.creadoEn).toLocaleDateString('es-AR') : ''}</Pastilla></span>}
       </div>
 
       {datos && (
         <>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Metric label="Ingresos" value={money(datos.totalIngresos)} tono="verde" icon={<TrendingUp size={15} />} />
             <Metric label="Gastos" value={money(datos.totalGastos)} tono="rojo" icon={<TrendingDown size={15} />} />
             <Metric label="Margen operativo" value={money(datos.margenOperativo)} tono={datos.margenOperativo >= 0 ? 'verde' : 'rojo'} icon={<Calculator size={15} />} />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Metric label="OTs completadas" value={String(datos.otsCompletadas)} tono="neutro" icon={<CheckCircle2 size={15} className="text-[#4CAF7D]" />} />
-            <Metric label="OTs canceladas" value={String(datos.otsCanceladas)} tono="neutro" icon={<XCircle size={15} className="text-[#C0392B]" />} />
+            <Metric label="OTs completadas" value={String(datos.otsCompletadas)} tono="neutro" icon={<CheckCircle2 size={15} className="text-ok" />} />
+            <Metric label="OTs canceladas" value={String(datos.otsCanceladas)} tono="neutro" icon={<XCircle size={15} className="text-error" />} />
             <Metric label="Producto más vendido" value={datos.productoMasVendido ?? '—'} tono="neutro" icon={<Package size={15} />} />
             <Metric label="Empleado destacado" value={datos.empleadoDestacado ?? '—'} tono="neutro" icon={<Award size={15} />} />
           </div>
 
           <div className="flex justify-end gap-2">
             {yaCerrado ? (
-              <Button variant="secondary" onClick={() => cierreExistente && descargarCierre(cierreExistente)}>
-                <FileDown size={14} className="mr-1.5" />Descargar PDF
-              </Button>
+              <Boton onClick={() => cierreExistente && descargarCierre(cierreExistente)}>
+                <FileDown size={14} />Descargar PDF
+              </Boton>
             ) : (
-              <Button onClick={() => setConfirmar(true)} {...ed}><Lock size={14} className="mr-1.5" />Cerrar mes</Button>
+              <Boton principal onClick={() => setConfirmar(true)} {...ed}><Lock size={14} />Cerrar mes</Boton>
             )}
           </div>
         </>
       )}
 
-      <Modal open={confirmar} onClose={() => setConfirmar(false)} title="Cerrar mes" maxWidth="max-w-md"
-        footer={<>
-          <Button variant="ghost" onClick={() => setConfirmar(false)} disabled={cerrando}>Cancelar</Button>
-          <Button onClick={confirmarCierre} disabled={cerrando} {...ed}>{cerrando ? 'Cerrando...' : 'Cerrar mes'}</Button>
+      <Dialogo abierto={confirmar} titulo="Cerrar mes" onCerrar={() => setConfirmar(false)}
+        acciones={<>
+          <Boton onClick={() => setConfirmar(false)} disabled={cerrando}>Cancelar</Boton>
+          <Boton principal onClick={confirmarCierre} disabled={cerrando} {...ed}>{cerrando ? 'Cerrando…' : 'Cerrar mes'}</Boton>
         </>}>
         <div className="flex flex-col gap-2 pb-1">
-          <p className="text-[13px] text-[#A0A0A0] light:text-[#404040]">
-            ¿Cerrar el mes <span className="text-white light:text-black">{MESES[mes - 1]} {anio}</span>?
+          <p className="text-[13px] text-texto-2">
+            ¿Cerrar el mes <span className="text-texto">{MESES[mes - 1]} {anio}</span>?
           </p>
-          <p className="text-[12px] text-[#D4921A]">Los registros del período quedarán bloqueados.</p>
+          <p className="text-[12px] text-alerta">Los registros del período quedarán bloqueados.</p>
         </div>
-      </Modal>
+      </Dialogo>
     </div>
   )
 }
 
 interface MetricProps { label: string; value: string; tono: 'verde' | 'rojo' | 'neutro'; icon: React.ReactNode }
 const Metric = ({ label, value, tono, icon }: MetricProps) => (
-  <div className="rounded-card border border-[#2A2A2A] bg-[#141414] light:border-[#E4E4E4] light:bg-white p-4 flex flex-col gap-1">
-    <div className="flex items-center justify-between">
-      <span className="text-[11px] uppercase tracking-wider text-[#606060]">{label}</span>
-      <span className="text-[#606060]">{icon}</span>
+  <div className="flex min-w-0 flex-col gap-1 rounded-tarjeta border border-borde bg-superficie p-4">
+    <div className="flex items-center justify-between gap-2">
+      <span className="truncate font-mono text-etiqueta uppercase text-texto-3">{label}</span>
+      <span className="shrink-0 text-texto-3">{icon}</span>
     </div>
-    <span className={cn('text-lg font-bold truncate',
-      tono === 'verde' ? 'text-[#4CAF7D]' : tono === 'rojo' ? 'text-[#C0392B]' : 'text-white light:text-black')}>{value}</span>
+    <span className={cn('mt-1 truncate text-[18px] font-semibold', value.startsWith('$') || value.startsWith('-$') ? 'font-mono tabular-nums' : '',
+      tono === 'verde' ? 'text-ok' : tono === 'rojo' ? 'text-error' : 'text-texto')}>{value}</span>
   </div>
 )

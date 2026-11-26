@@ -4,6 +4,7 @@ import { usePosStore } from '../store/posStore'
 import { useAtajosStore } from '../store/atajosStore'
 import { toast } from '../store/toastStore'
 import { puede } from '../lib/permisos'
+import { useCajaStore } from '../store/cajaStore'
 
 // Atajos de teclado de toda la app (se monta una vez en Layout):
 //  - Ctrl+K: buscador global (también con el foco en un campo: no escribe nada).
@@ -50,6 +51,7 @@ export function useAtajosGlobales(): void {
         if (escribiendo() || hayDialogo()) return
         if (!useNavigationStore.getState().modulosVisibles.includes('caja-diaria')) return
         if (!puede('caja-diaria', 'editar')) { toast.info('Tu rol no puede cargar gastos en la Caja'); return }
+        if (useCajaStore.getState().diaYaCerrado) { toast.info('La caja de hoy ya está cerrada'); return }
         useAtajosStore.getState().abrirGasto()
       }
     }

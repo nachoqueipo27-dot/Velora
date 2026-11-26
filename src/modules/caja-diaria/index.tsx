@@ -1,25 +1,38 @@
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
+import { useAtajosStore } from '../../store/atajosStore'
+import { useEdicion } from '../../lib/permisos'
 import { RegistroCobros } from './RegistroCobros'
 import { GastosOperativos } from './GastosOperativos'
 import { CierreCaja } from './CierreCaja'
 import { CierreMes } from './CierreMes'
 import { Historial } from './Historial'
-import { Receipt, TrendingDown, Lock, CalendarCheck, History } from 'lucide-react'
+import { ResumenDia } from './components/ResumenDia'
+import { Boton } from './ui'
+
+// Caja (Caja.dc.html): encabezado con el estado del día y las acciones, el resumen del día y un
+// panel con pestañas: cobros (las ventas del POS se despliegan), gastos, cierres e historial.
 
 type Seccion = 'cobros' | 'gastos' | 'cierre' | 'mes' | 'historial'
 
-const SUBMENU: { id: Seccion; label: string; icon: React.ReactNode }[] = [
-  { id: 'cobros',    label: 'Registro de cobros', icon: <Receipt size={15} /> },
-  { id: 'gastos',    label: 'Gastos operativos',  icon: <TrendingDown size={15} /> },
-  { id: 'cierre',    label: 'Cierre de caja',     icon: <Lock size={15} /> },
-  { id: 'mes',       label: 'Cierre de mes',      icon: <CalendarCheck size={15} /> },
-  { id: 'historial', label: 'Historial',          icon: <History size={15} /> },
+const PESTANAS: { id: Seccion; label: string }[] = [
+  { id: 'cobros',    label: 'Cobros' },
+  { id: 'gastos',    label: 'Gastos' },
+  { id: 'cierre',    label: 'Cierre de caja' },
+  { id: 'mes',       label: 'Cierre de mes' },
+  { id: 'historial', label: 'Historial' },
 ]
 
+const fechaLarga = () => {
+  const s = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
 const CajaDiaria = () => {
-  const { cargarCajaHoy } = useCajaStore()
+  const { cargarCajaHoy, resumenHoy, diaYaCerrado } = useCajaStore()
+  const abrirGasto = useAtajosStore(s => s.abrirGasto)
+  const ed = useEdicion('caja-diaria')
   const [seccion, setSeccion] = useState<Seccion>('cobros')
 
   useEffect(() => { cargarCajaHoy() }, [cargarCajaHoy])
@@ -35,27 +48,40 @@ const CajaDiaria = () => {
   }
 
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Caja diaria</span>
-        <nav className="flex flex-col">
-          {SUBMENU.map(item => {
-            const activo = seccion === item.id
-            return (
-              <button key={item.id} onClick={() => setSeccion(item.id)}
-                className={cn(
-                  'flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
-                  activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]',
-                )}>
-                {item.icon}<span>{item.label}</span>
+    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+        <p className="text-seccion text-texto-2">
+          {fechaLarga()} · <span className={diaYaCerrado ? 'text-texto-3' : 'text-ok'}>{diaYaCerrado ? 'caja cerrada' : 'caja abierta'}</span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Boton onClick={abrirGasto} disabled={diaYaCerrado} {...ed} title={diaYaCerrado ? 'La caja de hoy ya está cerrada' : ed.title}>
+            Registrar gasto <kbd className="rounded-[4px] bg-superficie-suave px-1.5 font-mono text-[11px] text-texto-2">F4</kbd>
+          </Boton>
+          <Boton principal onClick={() => setSeccion('cierre')} disabled={diaYaCerrado}>Cerrar caja</Boton>
+        </div>
+      </header>
+
+      {resumenHoy && <ResumenDia resumen={resumenHoy} />}
+
+      <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-[18px] py-3.5">
+          <div role="tablist" aria-label="Caja" className="flex flex-wrap gap-1 rounded-[12px] bg-superficie-suave p-1">
+            {PESTANAS.map(p => (
+              <button key={p.id} type="button" role="tab" aria-selected={seccion === p.id} onClick={() => setSeccion(p.id)}
+                className={cn('h-8 rounded-[9px] px-3.5 text-[13px] transition-colors',
+                  seccion === p.id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
+                {p.label}
               </button>
-            )
-          })}
-        </nav>
-      </aside>
-      <section className="flex-1 overflow-hidden p-6">{renderContenido()}</section>
+            ))}
+          </div>
+          {seccion === 'cobros' && resumenHoy && (
+            <span className="font-mono text-etiqueta uppercase text-texto-3">
+              {resumenHoy.cobros.length} cobro{resumenHoy.cobros.length === 1 ? '' : 's'} · tocá una venta para ver el detalle
+            </span>
+          )}
+        </div>
+        <div className="min-h-0 flex-1">{renderContenido()}</div>
+      </section>
     </div>
   )
 }

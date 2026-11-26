@@ -1,56 +1,68 @@
-import { Fragment, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
+import { getDb } from '../../db'
 import { useCajaStore, itemsDeVentas } from '../../store/cajaStore'
-import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
-import { Modal } from '../../components/ui/Modal'
+import { useNavigationStore } from '../../store/navigationStore'
 import { FORMAS_PAGO_CAJA, type CobroCaja, type FormaPago, type ItemVentaCaja } from '../../types/caja'
 import { UNIDAD_ABREVIADA } from '../../types/inventario'
-import { Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react'
+import { ChevronDown, Plus, Trash2 } from 'lucide-react'
 import { aCentavos, formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { Boton, BotonIcono, Dialogo, Pastilla, cabeceraTabla, campo, etiqueta } from './ui'
 
-// Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+const FORMA: Record<string, string> = Object.fromEntries(FORMAS_PAGO_CAJA.map(f => [f.value, f.label]))
 
-// Cantidad legible: "× 2" para unidades, "0,5 kg" para lo fraccionable.
+// Cantidad legible: "2" para unidades, "0,5 kg" para lo fraccionable.
 const cantidadDe = (i: ItemVentaCaja) => {
   const n = i.cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })
-  return i.unidadMedida === 'unidad' ? `× ${n}` : `${n} ${UNIDAD_ABREVIADA[i.unidadMedida]}`
+  return i.unidadMedida === 'unidad' ? n : `${n} ${UNIDAD_ABREVIADA[i.unidadMedida]}`
 }
 
-// Lo que se vendió, en una línea: "Pan 0,5 kg, Coca 500 × 2 y 3 más".
+// Lo que se vendió, en una línea: "Pan, Coca 500 +3".
 const resumenVenta = (items: ItemVentaCaja[] | undefined) => {
   if (!items) return '…'
   if (items.length === 0) return 'Venta sin detalle'
-  const partes = items.slice(0, 2).map(i => `${i.nombre} ${cantidadDe(i)}`).join(', ')
-  return items.length > 2 ? `${partes} y ${items.length - 2} más` : partes
+  const partes = items.slice(0, 3).map(i => i.nombre).join(', ')
+  return items.length > 3 ? `${partes} +${items.length - 3}` : partes
 }
 
-const origenDe = (c: CobroCaja): { label: string; variant: 'default' | 'success' | 'info' } => {
-  if (c.otId != null) return { label: 'OT', variant: 'info' }
-  if (c.ventaPosId != null) return { label: 'POS', variant: 'success' }
-  return { label: 'Manual', variant: 'default' }
+const origenDe = (c: CobroCaja): { label: string; tono: 'neutro' | 'ok' | 'info' } => {
+  if (c.otId != null) return { label: 'OT', tono: 'info' }
+  if (c.ventaPosId != null) return { label: 'POS', tono: 'ok' }
+  return { label: 'Manual', tono: 'neutro' }
 }
 
+interface DatosVenta { numero: number; empleado: string | null }
+
+/** Cobros del día. Las ventas del POS se despliegan con sus ítems, cantidades, precios y total. */
 export const RegistroCobros = () => {
-  const { cobrosHoy, resumenHoy, diaYaCerrado, agregarCobro, eliminarCobro } = useCajaStore()
+  const { cobrosHoy, diaYaCerrado, agregarCobro, eliminarCobro } = useCajaStore()
+  const setModule = useNavigationStore(s => s.setModule)
+  const verDevoluciones = useNavigationStore(s => s.modulosVisibles.includes('devoluciones'))
   const ed = useEdicion('caja-diaria')
   const [monto, setMonto] = useState('')
   const [formaPago, setFormaPago] = useState<FormaPago>('efectivo')
   const [concepto, setConcepto] = useState('')
   const [aEliminar, setAEliminar] = useState<CobroCaja | null>(null)
   const [itemsPorVenta, setItemsPorVenta] = useState<Record<number, ItemVentaCaja[]>>({})
+  const [ventas, setVentas] = useState<Record<number, DatosVenta>>({})
   const [abiertos, setAbiertos] = useState<Set<number>>(new Set())
 
-  // Qué se vendió en cada cobro del POS (se despliega tocando la fila).
+  // Qué se vendió en cada cobro del POS, y el número y el cajero de cada venta.
   useEffect(() => {
     let vigente = true
     const ids = cobrosHoy.map(c => c.ventaPosId).filter((id): id is number => id != null)
     itemsDeVentas(ids)
       .then(items => { if (vigente) setItemsPorVenta(items) })
       .catch(e => console.error('caja: no se pudieron leer los ítems de las ventas', e))
+    if (ids.length) {
+      getDb().then(db => db.select<{ id: number; numero: number; empleado_nombre: string | null }[]>(
+        `SELECT id, numero, empleado_nombre FROM ventas_pos WHERE id IN (${ids.map(() => '?').join(', ')})`, ids))
+        .then(f => { if (vigente) setVentas(Object.fromEntries(f.map(v => [v.id, { numero: v.numero, empleado: v.empleado_nombre }]))) })
+        .catch(e => console.error('caja: datos de las ventas', e))
+    }
     return () => { vigente = false }
   }, [cobrosHoy])
 
@@ -69,162 +81,150 @@ export const RegistroCobros = () => {
     setMonto(''); setConcepto(''); setFormaPago('efectivo')
   }
 
-  return (
-    <div className="h-full flex flex-col gap-5 overflow-y-auto pr-1">
-      <header className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-white light:text-black">Registro de cobros</h2>
-          <p className="text-[12px] text-[#606060]">Ingresos del día — OT, punto de venta y cobros manuales</p>
-        </div>
-        <div className="text-right">
-          <div className="text-[11px] uppercase tracking-wider text-[#606060]">Saldo acumulado</div>
-          <div className={cn('text-2xl font-bold tabular-nums', (resumenHoy?.saldoNeto ?? 0) >= 0 ? 'text-[#4CAF7D]' : 'text-[#C0392B]')}>
-            {money(resumenHoy?.saldoNeto ?? 0)}
-          </div>
-        </div>
-      </header>
+  // Más nuevos arriba, como en el diseño.
+  const lista = [...cobrosHoy].reverse()
 
-      {/* Formulario inline */}
+  return (
+    <div className="flex h-full flex-col">
+      {/* Cobro manual */}
       {diaYaCerrado ? (
-        <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] p-3 text-[12px] text-[#606060]">
+        <div className="border-b border-borde px-[18px] py-3 text-[13px] text-texto-2">
           La caja del día ya fue cerrada. No se pueden registrar nuevos cobros.
         </div>
       ) : (
-        <div className="flex items-end gap-2 rounded-card border border-[#2A2A2A] bg-[#141414] light:border-[#E4E4E4] light:bg-white p-3">
-          <div className="flex flex-col gap-1 w-32">
-            <label className="text-[11px] text-[#606060]">Monto</label>
+        <div className="flex flex-wrap items-end gap-2 border-b border-borde bg-fondo px-[18px] py-3">
+          <label className={cn(etiqueta, 'w-32')}>Monto
             <input type="number" min={0} value={monto} onChange={e => setMonto(e.target.value)} placeholder="0"
-              onKeyDown={e => e.key === 'Enter' && registrar()}
-              className="px-2.5 py-1.5 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black" />
-          </div>
-          <div className="flex flex-col gap-1 w-40">
-            <label className="text-[11px] text-[#606060]">Forma de pago</label>
-            <select value={formaPago} onChange={e => setFormaPago(e.target.value as FormaPago)}
-              className="px-2.5 py-1.5 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black">
+              onKeyDown={e => e.key === 'Enter' && registrar()} className={cn(campo, 'text-right font-mono')} />
+          </label>
+          <label className={cn(etiqueta, 'w-40')}>Forma de pago
+            <select value={formaPago} onChange={e => setFormaPago(e.target.value as FormaPago)} className={campo}>
               {FORMAS_PAGO_CAJA.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
             </select>
-          </div>
-          <div className="flex flex-col gap-1 flex-1">
-            <label className="text-[11px] text-[#606060]">Concepto</label>
+          </label>
+          <label className={cn(etiqueta, 'min-w-[200px] flex-1')}>Concepto
             <input value={concepto} onChange={e => setConcepto(e.target.value)} placeholder="Detalle del cobro"
-              onKeyDown={e => e.key === 'Enter' && registrar()}
-              className="px-2.5 py-1.5 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black" />
-          </div>
-          <Button size="sm" onClick={registrar} disabled={!valido} {...ed}><Plus size={14} className="mr-1" />Registrar</Button>
+              onKeyDown={e => e.key === 'Enter' && registrar()} className={campo} />
+          </label>
+          <Boton principal onClick={registrar} disabled={!valido} {...ed}><Plus size={14} />Registrar cobro</Boton>
         </div>
       )}
 
-      {/* Tabla */}
-      <div className="shrink-0 rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wider text-[#606060] border-b border-[#2A2A2A] light:border-[#E4E4E4]">
-              <th className="font-medium px-4 py-2.5">Hora</th>
-              <th className="font-medium px-4 py-2.5">Concepto</th>
-              <th className="font-medium px-4 py-2.5">Forma de pago</th>
-              <th className="font-medium px-4 py-2.5">Origen</th>
-              <th className="font-medium px-4 py-2.5 text-right">Monto</th>
-              <th className="font-medium px-4 py-2.5 w-12"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {cobrosHoy.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-[#606060]">Sin cobros registrados hoy</td></tr>
+      {lista.length === 0 ? (
+        <div className="p-10 text-center text-texto-3">Sin cobros registrados hoy</div>
+      ) : lista.map(c => {
+        const o = origenDe(c)
+        const manual = c.otId == null && c.ventaPosId == null
+        const esVenta = c.ventaPosId != null
+        const items = esVenta ? itemsPorVenta[c.ventaPosId!] : undefined
+        const datos = esVenta ? ventas[c.ventaPosId!] : undefined
+        const abierto = esVenta && abiertos.has(c.id)
+        const titulo = esVenta
+          ? `Venta ${datos ? `#${String(datos.numero).padStart(4, '0')}` : ''} · ${items ? `${items.length} producto${items.length === 1 ? '' : 's'}` : '…'}`
+          : c.concepto || (c.otId != null ? 'Cobro de OT' : 'Cobro')
+        const fila = (
+          <>
+            <span className="w-11 shrink-0 font-mono text-[12px] text-texto-2">{hora(c.fecha)}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-seccion font-medium">{titulo}</span>
+              <span className="mt-0.5 block truncate text-[12px] text-texto-2">{esVenta ? resumenVenta(items) : o.label === 'OT' ? c.concepto ?? 'Orden de trabajo' : 'Cobro manual'}</span>
+            </span>
+            {!esVenta && <Pastilla tono={o.tono}>{o.label}</Pastilla>}
+            <Pastilla>{FORMA[c.formaPago] ?? c.formaPago}</Pastilla>
+            <span className="w-24 shrink-0 text-right font-mono text-[15px] font-semibold tabular-nums">{money(c.monto)}</span>
+          </>
+        )
+        return (
+          <div key={c.id} className={cn('border-b border-borde last:border-0', abierto && 'bg-fondo')}>
+            {esVenta ? (
+              <button type="button" onClick={() => alternar(c.id)} aria-expanded={abierto}
+                className="flex w-full items-center gap-3.5 px-[18px] py-3.5 text-left hover:bg-fondo">
+                {fila}
+                <ChevronDown size={16} aria-hidden="true" className={cn('shrink-0 text-texto-3 transition-transform', abierto && 'rotate-180')} />
+              </button>
+            ) : (
+              <div className="flex items-center gap-3.5 px-[18px] py-3.5">
+                {fila}
+                <span className="flex w-7 shrink-0 justify-end">
+                  {manual && !diaYaCerrado && (
+                    <BotonIcono onClick={() => setAEliminar(c)} {...ed} aria-label="Eliminar cobro" className="hover:bg-error/10 hover:text-error"><Trash2 size={14} /></BotonIcono>
+                  )}
+                </span>
+              </div>
             )}
-            {cobrosHoy.map(c => {
-              const o = origenDe(c)
-              const manual = c.otId == null && c.ventaPosId == null
-              const venta = c.ventaPosId != null
-              const items = venta ? itemsPorVenta[c.ventaPosId!] : undefined
-              const abierto = venta && abiertos.has(c.id)
-              return (
-                <Fragment key={c.id}>
-                <tr onClick={venta ? () => alternar(c.id) : undefined}
-                  className={cn('border-b border-[#1C1C1C] light:border-[#F0F0F0] last:border-0 hover:bg-white/[0.02] light:hover:bg-black/[0.02]',
-                    venta && 'cursor-pointer')}>
-                  <td className="px-4 py-2.5 text-[#A0A0A0] light:text-[#404040] tabular-nums">{hora(c.fecha)}</td>
-                  <td className="px-4 py-2.5 text-white light:text-black">
-                    {venta ? (
-                      <button type="button" aria-expanded={abierto} title={abierto ? 'Ocultar lo vendido' : 'Ver lo vendido'}
-                        className="flex items-center gap-1.5 text-left">
-                        {abierto ? <ChevronDown size={14} className="shrink-0 text-[#606060]" /> : <ChevronRight size={14} className="shrink-0 text-[#606060]" />}
-                        <span className="line-clamp-1">{resumenVenta(items)}</span>
-                      </button>
-                    ) : (c.concepto || '—')}
-                  </td>
-                  <td className="px-4 py-2.5 text-[#A0A0A0] light:text-[#404040] capitalize">{c.formaPago}</td>
-                  <td className="px-4 py-2.5"><Badge label={o.label} variant={o.variant} /></td>
-                  <td className="px-4 py-2.5 text-right font-semibold text-[#4CAF7D] tabular-nums">{money(c.monto)}</td>
-                  <td className="px-4 py-2.5 text-right">
-                    {manual && !diaYaCerrado && (
-                      <button onClick={() => setAEliminar(c)} {...ed} className="disabled:opacity-40 disabled:cursor-not-allowed p-1 rounded text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10 transition-all">
-                        <Trash2 size={14} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-                {abierto && (
-                  <tr className="border-b border-[#1C1C1C] light:border-[#F0F0F0] bg-white/[0.02] light:bg-black/[0.02]">
-                    <td></td>
-                    <td colSpan={5} className="px-4 pb-3 pt-1">
-                      {!items ? (
-                        <span className="text-[12px] text-[#606060]">Cargando…</span>
-                      ) : items.length === 0 ? (
-                        <span className="text-[12px] text-[#606060]">Esta venta no tiene ítems guardados.</span>
-                      ) : (
-                        <table className="w-full text-[12px]">
-                          <thead>
-                            <tr className="text-left text-[10px] uppercase tracking-wider text-[#606060]">
-                              <th className="font-medium py-1.5">Producto</th>
-                              <th className="font-medium py-1.5 text-right">Cantidad</th>
-                              <th className="font-medium py-1.5 text-right">Precio unit.</th>
-                              <th className="font-medium py-1.5 text-right">Subtotal</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {items.map(i => (
-                              <tr key={i.id}>
-                                <td className="py-1 text-white light:text-black">
-                                  {i.nombre}
-                                  {i.libre && <span className="ml-2 text-[11px] text-[#606060]">Producto X{i.codigo ? ` · ${i.codigo}` : ''}</span>}
-                                </td>
-                                <td className="py-1 text-right tabular-nums text-[#A0A0A0] light:text-[#404040]">{cantidadDe(i)}</td>
-                                <td className="py-1 text-right tabular-nums text-[#A0A0A0] light:text-[#404040]">{money(i.precioUnitario)}</td>
-                                <td className="py-1 text-right tabular-nums text-white light:text-black">{money(i.subtotal)}</td>
-                              </tr>
-                            ))}
-                            {(() => {
-                              // Descuento general de la venta: lo que no llegó al cobro.
-                              const descuento = items.reduce((t, i) => t + i.subtotal, 0) - c.monto
-                              return descuento > 0 && (
-                                <tr>
-                                  <td colSpan={3} className="py-1 text-[#606060]">Descuento</td>
-                                  <td className="py-1 text-right tabular-nums text-[#A0A0A0] light:text-[#404040]">− {money(descuento)}</td>
-                                </tr>
-                              )
-                            })()}
-                          </tbody>
-                        </table>
-                      )}
-                    </td>
-                  </tr>
-                )}
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
 
-      <Modal open={aEliminar !== null} onClose={() => setAEliminar(null)} title="Eliminar cobro" maxWidth="max-w-sm"
-        footer={<>
-          <Button variant="ghost" onClick={() => setAEliminar(null)}>Cancelar</Button>
-          <Button variant="danger" onClick={async () => { if (aEliminar) await eliminarCobro(aEliminar.id); setAEliminar(null) }}>Eliminar</Button>
+            {abierto && (
+              <div className="pb-[18px] pl-[76px] pr-[18px] pt-1">
+                {!items ? (
+                  <span className="text-[12px] text-texto-3">Cargando…</span>
+                ) : items.length === 0 ? (
+                  <span className="text-[12px] text-texto-3">Esta venta no tiene ítems guardados.</span>
+                ) : (
+                  <>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-[13px] tabular-nums">
+                        <thead><tr className={cabeceraTabla}>
+                          <th className="py-2.5 font-normal">Producto</th>
+                          <th className="py-2.5 text-right font-normal">Cant.</th>
+                          <th className="py-2.5 text-right font-normal">Precio</th>
+                          <th className="py-2.5 text-right font-normal">Desc.</th>
+                          <th className="py-2.5 text-right font-normal">Subtotal</th>
+                        </tr></thead>
+                        <tbody>
+                          {items.map(i => {
+                            const desc = Math.round(i.precioUnitario * i.cantidad) - i.subtotal
+                            return (
+                              <tr key={i.id} className="border-t border-borde">
+                                <td className="py-2.5">
+                                  {i.nombre}
+                                  {i.libre && <span className="ml-2 text-[11px] text-texto-3">Producto X{i.codigo ? ` · ${i.codigo}` : ''}</span>}
+                                </td>
+                                <td className="py-2.5 text-right font-mono">{cantidadDe(i)}</td>
+                                <td className="py-2.5 text-right font-mono text-texto-2">{money(i.precioUnitario)}</td>
+                                <td className="py-2.5 text-right font-mono text-texto-2">{desc > 0 ? money(desc) : '—'}</td>
+                                <td className="py-2.5 text-right font-mono font-medium">{money(i.subtotal)}</td>
+                              </tr>
+                            )
+                          })}
+                          {(() => {
+                            // Descuento general de la venta: lo que no llegó al cobro.
+                            const descuento = items.reduce((t, i) => t + i.subtotal, 0) - c.monto
+                            return descuento > 0 && (
+                              <tr className="border-t border-borde">
+                                <td colSpan={4} className="py-2.5 text-texto-2">Descuento de la venta</td>
+                                <td className="py-2.5 text-right font-mono text-texto-2">− {money(descuento)}</td>
+                              </tr>
+                            )
+                          })()}
+                        </tbody>
+                      </table>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-3 border-t border-borde-fuerte pt-3">
+                      <div className="text-[13px] text-texto-2">
+                        {FORMA[c.formaPago] ?? c.formaPago}{datos?.empleado ? ` · Cajero: ${datos.empleado}` : ''}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="mr-2 font-mono text-seccion font-semibold tabular-nums">Total {money(c.monto)}</span>
+                        {verDevoluciones && <Boton className="h-[34px] px-3.5" onClick={() => setModule('devoluciones')}>Devolución o cambio</Boton>}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        )
+      })}
+
+      <Dialogo abierto={aEliminar !== null} titulo="Eliminar cobro" onCerrar={() => setAEliminar(null)} ancho="w-[400px]"
+        acciones={<>
+          <Boton onClick={() => setAEliminar(null)}>Cancelar</Boton>
+          <Boton peligro onClick={async () => { if (aEliminar) await eliminarCobro(aEliminar.id); setAEliminar(null) }}>Eliminar</Boton>
         </>}>
-        <p className="text-[13px] text-[#A0A0A0] light:text-[#404040] pb-2">
-          ¿Eliminar el cobro manual <span className="text-white light:text-black">{aEliminar?.concepto || ''}</span> por {money(aEliminar?.monto ?? 0)}?
+        <p className="pb-2 text-[13px] text-texto-2">
+          ¿Eliminar el cobro manual <span className="text-texto">{aEliminar?.concepto || ''}</span> por <span className="font-mono">{money(aEliminar?.monto ?? 0)}</span>?
         </p>
-      </Modal>
+      </Dialogo>
     </div>
   )
 }

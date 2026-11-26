@@ -1,20 +1,22 @@
 import { useState } from 'react'
 import { useCajaStore } from '../../store/cajaStore'
-import { Button } from '../../components/ui/Button'
-import { Modal } from '../../components/ui/Modal'
 import { ModalGasto } from './components/ModalGasto'
 import { CATEGORIAS_GASTO, type GastoOperativo } from '../../types/caja'
 import { Plus, Pencil, Trash2, Paperclip } from 'lucide-react'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { useCuentas } from '../../components/finanzas/Dialogos'
+import { cn } from '../../lib/utils'
+import { Boton, BotonIcono, Dialogo, cabeceraTabla, campo } from './ui'
 
-// Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
+/** Gastos del día, con su categoría, la cuenta con que se pagaron y el comprobante. */
 export const GastosOperativos = () => {
   const { gastosHoy, diaYaCerrado, eliminarGasto } = useCajaStore()
   const ed = useEdicion('caja-diaria')
+  const cuentas = useCuentas()
   const [modalOpen, setModalOpen] = useState(false)
   const [editando, setEditando] = useState<GastoOperativo | null>(null)
   const [aEliminar, setAEliminar] = useState<GastoOperativo | null>(null)
@@ -22,65 +24,59 @@ export const GastosOperativos = () => {
 
   const visibles = filtro ? gastosHoy.filter(g => g.categoria === filtro) : gastosHoy
   const total = visibles.reduce((s, g) => s + g.monto, 0)
+  const caja = cuentas.find(c => c.tipo === 'efectivo')
+  const pagadoCon = (g: GastoOperativo) => (g.cuentaId === null ? caja?.nombre ?? 'Caja' : cuentas.find(c => c.id === g.cuentaId)?.nombre ?? 'Otra cuenta')
 
   const abrirNuevo = () => { setEditando(null); setModalOpen(true) }
   const abrirEditar = (g: GastoOperativo) => { setEditando(g); setModalOpen(true) }
 
   return (
-    <div className="h-full flex flex-col gap-5 overflow-y-auto pr-1">
-      <header className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-white light:text-black">Gastos operativos</h2>
-          <p className="text-[12px] text-[#606060]">Egresos del día</p>
-        </div>
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde bg-fondo px-[18px] py-3">
+        <label className="flex items-center gap-2 text-[12px] text-texto-2">Categoría
+          <select value={filtro} onChange={e => setFiltro(e.target.value)} className={cn(campo, 'h-9 w-auto')}>
+            <option value="">Todas</option>
+            {CATEGORIAS_GASTO.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
         <div className="flex items-center gap-3">
-          <div className="text-right">
-            <div className="text-[11px] uppercase tracking-wider text-[#606060]">Total gastos</div>
-            <div className="text-xl font-bold text-[#C0392B] tabular-nums">{money(total)}</div>
-          </div>
-          {!diaYaCerrado && <Button size="sm" onClick={abrirNuevo} {...ed}><Plus size={14} className="mr-1" />Nuevo gasto</Button>}
+          <span className="text-[13px] text-texto-2">Total <strong className="font-mono font-semibold tabular-nums text-texto">{money(total)}</strong></span>
+          {!diaYaCerrado && <Boton principal onClick={abrirNuevo} {...ed}><Plus size={14} />Nuevo gasto</Boton>}
         </div>
-      </header>
-
-      <div className="flex items-center gap-2">
-        <span className="text-[11px] text-[#606060]">Categoría:</span>
-        <select value={filtro} onChange={e => setFiltro(e.target.value)}
-          className="px-2.5 py-1 text-[12px] rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black">
-          <option value="">Todas</option>
-          {CATEGORIAS_GASTO.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
       </div>
 
-      <div className="shrink-0 rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
-        <table className="w-full text-[13px]">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-[13px]">
           <thead>
-            <tr className="text-left text-[11px] uppercase tracking-wider text-[#606060] border-b border-[#2A2A2A] light:border-[#E4E4E4]">
-              <th className="font-medium px-4 py-2.5">Hora</th>
-              <th className="font-medium px-4 py-2.5">Categoría</th>
-              <th className="font-medium px-4 py-2.5">Descripción</th>
-              <th className="font-medium px-4 py-2.5">Comprobante</th>
-              <th className="font-medium px-4 py-2.5 text-right">Monto</th>
-              <th className="font-medium px-4 py-2.5 w-20"></th>
+            <tr className={cabeceraTabla}>
+              <th className="px-[18px] py-2.5 font-normal">Hora</th>
+              <th className="px-3 py-2.5 font-normal">Categoría</th>
+              <th className="px-3 py-2.5 font-normal">Descripción</th>
+              <th className="px-3 py-2.5 font-normal">Pagado con</th>
+              <th className="px-3 py-2.5 font-normal">Comprobante</th>
+              <th className="px-3 py-2.5 text-right font-normal">Monto</th>
+              <th className="w-20 px-[18px] py-2.5"></th>
             </tr>
           </thead>
           <tbody>
             {visibles.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-[#606060]">Sin gastos registrados</td></tr>
+              <tr><td colSpan={7} className="px-4 py-10 text-center text-texto-3">Sin gastos registrados</td></tr>
             )}
             {visibles.map(g => (
-              <tr key={g.id} className="border-b border-[#1C1C1C] light:border-[#F0F0F0] last:border-0 hover:bg-white/[0.02] light:hover:bg-black/[0.02]">
-                <td className="px-4 py-2.5 text-[#A0A0A0] light:text-[#404040] tabular-nums">{hora(g.fecha)}</td>
-                <td className="px-4 py-2.5 text-white light:text-black">{g.categoria}</td>
-                <td className="px-4 py-2.5 text-[#A0A0A0] light:text-[#404040]">{g.descripcion || '—'}</td>
-                <td className="px-4 py-2.5 text-[#606060]">
+              <tr key={g.id} className="border-b border-borde last:border-0 hover:bg-fondo">
+                <td className="px-[18px] py-3 font-mono text-[12px] text-texto-2">{hora(g.fecha)}</td>
+                <td className="px-3 py-3 font-medium">{g.categoria}</td>
+                <td className="px-3 py-3 text-texto-2">{g.descripcion || '—'}</td>
+                <td className="px-3 py-3 text-texto-2">{pagadoCon(g)}</td>
+                <td className="px-3 py-3 text-texto-3">
                   {g.comprobante ? <span className="inline-flex items-center gap-1"><Paperclip size={12} />{g.comprobante}</span> : '—'}
                 </td>
-                <td className="px-4 py-2.5 text-right font-semibold text-[#C0392B] tabular-nums">{money(g.monto)}</td>
-                <td className="px-4 py-2.5">
+                <td className="px-3 py-3 text-right font-mono font-semibold tabular-nums">{money(g.monto)}</td>
+                <td className="px-[18px] py-3">
                   {!diaYaCerrado && (
                     <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => abrirEditar(g)} {...ed} className="disabled:opacity-40 disabled:cursor-not-allowed p-1 rounded text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5 transition-all"><Pencil size={13} /></button>
-                      <button onClick={() => setAEliminar(g)} {...ed} className="disabled:opacity-40 disabled:cursor-not-allowed p-1 rounded text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10 transition-all"><Trash2 size={13} /></button>
+                      <BotonIcono onClick={() => abrirEditar(g)} {...ed} aria-label="Editar gasto"><Pencil size={13} /></BotonIcono>
+                      <BotonIcono onClick={() => setAEliminar(g)} {...ed} aria-label="Eliminar gasto" className="hover:bg-error/10 hover:text-error"><Trash2 size={13} /></BotonIcono>
                     </div>
                   )}
                 </td>
@@ -92,15 +88,15 @@ export const GastosOperativos = () => {
 
       <ModalGasto open={modalOpen} onClose={() => setModalOpen(false)} gasto={editando} />
 
-      <Modal open={aEliminar !== null} onClose={() => setAEliminar(null)} title="Eliminar gasto" maxWidth="max-w-sm"
-        footer={<>
-          <Button variant="ghost" onClick={() => setAEliminar(null)}>Cancelar</Button>
-          <Button variant="danger" onClick={async () => { if (aEliminar) await eliminarGasto(aEliminar.id); setAEliminar(null) }}>Eliminar</Button>
+      <Dialogo abierto={aEliminar !== null} titulo="Eliminar gasto" onCerrar={() => setAEliminar(null)} ancho="w-[400px]"
+        acciones={<>
+          <Boton onClick={() => setAEliminar(null)}>Cancelar</Boton>
+          <Boton peligro onClick={async () => { if (aEliminar) await eliminarGasto(aEliminar.id); setAEliminar(null) }}>Eliminar</Boton>
         </>}>
-        <p className="text-[13px] text-[#A0A0A0] light:text-[#404040] pb-2">
-          ¿Eliminar el gasto de {aEliminar?.categoria} por {money(aEliminar?.monto ?? 0)}?
+        <p className="pb-2 text-[13px] text-texto-2">
+          ¿Eliminar el gasto de {aEliminar?.categoria} por <span className="font-mono">{money(aEliminar?.monto ?? 0)}</span>?
         </p>
-      </Modal>
+      </Dialogo>
     </div>
   )
 }

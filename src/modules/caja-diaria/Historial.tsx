@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
-import { Button } from '../../components/ui/Button'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFCierreMes } from '../../lib/pdf/documentos/PDFCierreMes'
 import { MESES } from '../../types/caja'
 import { FileDown, FileSpreadsheet } from 'lucide-react'
 import { formatearPesos } from '../../lib/dinero'
+import { Boton, BotonIcono, cabeceraTabla } from './ui'
 
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
@@ -24,103 +24,91 @@ export const Historial = () => {
   useEffect(() => { cargarHistorialCierres(); cargarCierresMes() }, [cargarHistorialCierres, cargarCierresMes])
 
   return (
-    <div className="h-full flex flex-col gap-5 overflow-hidden">
-      <header className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-white light:text-black">Historial de cierres</h2>
-          <p className="text-[12px] text-[#606060]">Registro de cierres diarios y mensuales</p>
+    <div className="flex h-full flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde bg-fondo px-[18px] py-3">
+        <div role="tablist" aria-label="Cierres" className="flex gap-1 rounded-control bg-superficie-suave p-0.5">
+          {([['diarios', 'Cierres diarios'], ['mensuales', 'Cierres mensuales']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              className={cn('h-7 rounded-[8px] px-3 text-[12px] transition-colors',
+                tab === id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
+              {label}
+            </button>
+          ))}
         </div>
-        <Button variant="secondary" size="sm" onClick={() => console.log(`[Excel placeholder] Exportar cierres ${tab}`, tab === 'diarios' ? cierresCaja : cierresMes)}>
-          <FileSpreadsheet size={14} className="mr-1.5" />Exportar Excel
-        </Button>
-      </header>
-
-      {/* Tabs */}
-      <div className="flex gap-1 border-b border-[#2A2A2A] light:border-[#E4E4E4]">
-        {([['diarios', 'Cierres diarios'], ['mensuales', 'Cierres mensuales']] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)}
-            className={cn('px-4 py-2 text-[13px] -mb-px border-b-2 transition-all',
-              tab === id ? 'border-white text-white light:border-black light:text-black'
-                : 'border-transparent text-[#606060] hover:text-[#A0A0A0]')}>
-            {label}
-          </button>
-        ))}
+        <Boton className="h-9" onClick={() => console.log(`[Excel placeholder] Exportar cierres ${tab}`, tab === 'diarios' ? cierresCaja : cierresMes)}>
+          <FileSpreadsheet size={14} />Exportar Excel
+        </Boton>
       </div>
 
-      <div className="flex-1 overflow-y-auto pr-1">
+      <div className="min-h-0 flex-1 overflow-auto">
         {tab === 'diarios' ? (
-          <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-[#606060] border-b border-[#2A2A2A] light:border-[#E4E4E4]">
-                  <th className="font-medium px-3 py-2.5">Fecha</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Efectivo</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Transferencia</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Tarjeta</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Ingresos</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Gastos</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Neto</th>
-                  <th className="font-medium px-3 py-2.5">Cerrado por</th>
+          <table className="w-full min-w-[760px] border-collapse text-[13px] tabular-nums">
+            <thead>
+              <tr className={cabeceraTabla}>
+                <th className="px-[18px] py-2.5 font-normal">Fecha</th>
+                <th className="px-3 py-2.5 text-right font-normal">Efectivo</th>
+                <th className="px-3 py-2.5 text-right font-normal">Transferencia</th>
+                <th className="px-3 py-2.5 text-right font-normal">Tarjeta</th>
+                <th className="px-3 py-2.5 text-right font-normal">Ingresos</th>
+                <th className="px-3 py-2.5 text-right font-normal">Gastos</th>
+                <th className="px-3 py-2.5 text-right font-normal">Neto</th>
+                <th className="px-[18px] py-2.5 font-normal">Cerrado por</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cierresCaja.length === 0 && (
+                <tr><td colSpan={8} className="px-4 py-10 text-center text-texto-3">Sin cierres diarios registrados</td></tr>
+              )}
+              {cierresCaja.map(c => (
+                <tr key={c.id} className="border-b border-borde last:border-0 hover:bg-fondo">
+                  <td className="px-[18px] py-2.5 font-mono">{fechaCorta(c.fecha)}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-texto-2">{money(c.totalEfectivo)}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-texto-2">{money(c.totalTransferencia)}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-texto-2">{money(c.totalTarjeta)}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-ok">{money(c.totalIngresos)}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-error">{money(c.totalGastos)}</td>
+                  <td className={cn('px-3 py-2.5 text-right font-mono font-semibold', c.saldoNeto < 0 && 'text-error')}>{money(c.saldoNeto)}</td>
+                  <td className="px-[18px] py-2.5 text-texto-2">{c.cerradoPor}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {cierresCaja.length === 0 && (
-                  <tr><td colSpan={8} className="px-4 py-8 text-center text-[#606060]">Sin cierres diarios registrados</td></tr>
-                )}
-                {cierresCaja.map(c => (
-                  <tr key={c.id} className="border-b border-[#1C1C1C] light:border-[#F0F0F0] last:border-0 hover:bg-white/[0.02] light:hover:bg-black/[0.02]">
-                    <td className="px-3 py-2.5 text-white light:text-black tabular-nums">{fechaCorta(c.fecha)}</td>
-                    <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040] tabular-nums">{money(c.totalEfectivo)}</td>
-                    <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040] tabular-nums">{money(c.totalTransferencia)}</td>
-                    <td className="px-3 py-2.5 text-right text-[#A0A0A0] light:text-[#404040] tabular-nums">{money(c.totalTarjeta)}</td>
-                    <td className="px-3 py-2.5 text-right text-[#4CAF7D] tabular-nums">{money(c.totalIngresos)}</td>
-                    <td className="px-3 py-2.5 text-right text-[#C0392B] tabular-nums">{money(c.totalGastos)}</td>
-                    <td className={cn('px-3 py-2.5 text-right font-semibold tabular-nums', c.saldoNeto >= 0 ? 'text-white light:text-black' : 'text-[#C0392B]')}>{money(c.saldoNeto)}</td>
-                    <td className="px-3 py-2.5 text-[#606060]">{c.cerradoPor}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         ) : (
-          <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="text-left text-[11px] uppercase tracking-wider text-[#606060] border-b border-[#2A2A2A] light:border-[#E4E4E4]">
-                  <th className="font-medium px-3 py-2.5">Mes / Año</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Ingresos</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Gastos</th>
-                  <th className="font-medium px-3 py-2.5 text-right">Margen</th>
-                  <th className="font-medium px-3 py-2.5 text-center">OTs</th>
-                  <th className="font-medium px-3 py-2.5">Producto top</th>
-                  <th className="font-medium px-3 py-2.5">Empleado top</th>
-                  <th className="font-medium px-3 py-2.5 w-12"></th>
+          <table className="w-full min-w-[760px] border-collapse text-[13px] tabular-nums">
+            <thead>
+              <tr className={cabeceraTabla}>
+                <th className="px-[18px] py-2.5 font-normal">Mes / Año</th>
+                <th className="px-3 py-2.5 text-right font-normal">Ingresos</th>
+                <th className="px-3 py-2.5 text-right font-normal">Gastos</th>
+                <th className="px-3 py-2.5 text-right font-normal">Margen</th>
+                <th className="px-3 py-2.5 text-center font-normal">OTs</th>
+                <th className="px-3 py-2.5 font-normal">Producto top</th>
+                <th className="px-3 py-2.5 font-normal">Empleado top</th>
+                <th className="w-12 px-[18px] py-2.5"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {cierresMes.length === 0 && (
+                <tr><td colSpan={8} className="px-4 py-10 text-center text-texto-3">Sin cierres mensuales registrados</td></tr>
+              )}
+              {cierresMes.map(c => (
+                <tr key={c.id} className="border-b border-borde last:border-0 hover:bg-fondo">
+                  <td className="px-[18px] py-2.5">{MESES[c.mes - 1]} {c.anio}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-ok">{money(c.totalIngresos)}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-error">{money(c.totalGastos)}</td>
+                  <td className={cn('px-3 py-2.5 text-right font-mono font-semibold', c.margenOperativo < 0 && 'text-error')}>{money(c.margenOperativo)}</td>
+                  <td className="px-3 py-2.5 text-center font-mono text-texto-2">{c.otsCompletadas} / {c.otsCanceladas}</td>
+                  <td className="px-3 py-2.5 text-texto-2">{c.productoMasVendido ?? '—'}</td>
+                  <td className="px-3 py-2.5 text-texto-2">{c.empleadoDestacado ?? '—'}</td>
+                  <td className="px-[18px] py-2.5 text-right">
+                    <BotonIcono onClick={() => descargar(<PDFCierreMes cierre={c} negocio={negocio} />, `CierreMes-${c.anio}-${String(c.mes).padStart(2, '0')}.pdf`)} title="Descargar PDF" aria-label="Descargar PDF">
+                      <FileDown size={14} />
+                    </BotonIcono>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {cierresMes.length === 0 && (
-                  <tr><td colSpan={8} className="px-4 py-8 text-center text-[#606060]">Sin cierres mensuales registrados</td></tr>
-                )}
-                {cierresMes.map(c => (
-                  <tr key={c.id} className="border-b border-[#1C1C1C] light:border-[#F0F0F0] last:border-0 hover:bg-white/[0.02] light:hover:bg-black/[0.02]">
-                    <td className="px-3 py-2.5 text-white light:text-black">{MESES[c.mes - 1]} {c.anio}</td>
-                    <td className="px-3 py-2.5 text-right text-[#4CAF7D] tabular-nums">{money(c.totalIngresos)}</td>
-                    <td className="px-3 py-2.5 text-right text-[#C0392B] tabular-nums">{money(c.totalGastos)}</td>
-                    <td className={cn('px-3 py-2.5 text-right font-semibold tabular-nums', c.margenOperativo >= 0 ? 'text-white light:text-black' : 'text-[#C0392B]')}>{money(c.margenOperativo)}</td>
-                    <td className="px-3 py-2.5 text-center text-[#A0A0A0] light:text-[#404040] tabular-nums">{c.otsCompletadas} / {c.otsCanceladas}</td>
-                    <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{c.productoMasVendido ?? '—'}</td>
-                    <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{c.empleadoDestacado ?? '—'}</td>
-                    <td className="px-3 py-2.5 text-right">
-                      <button onClick={() => descargar(<PDFCierreMes cierre={c} negocio={negocio} />, `CierreMes-${c.anio}-${String(c.mes).padStart(2, '0')}.pdf`)}
-                        className="p-1 rounded text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5 transition-all" title="Descargar PDF">
-                        <FileDown size={14} />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         )}
       </div>
     </div>

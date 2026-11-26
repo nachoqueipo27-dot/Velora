@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Modal } from '../../../components/ui/Modal'
-import { Button } from '../../../components/ui/Button'
-import { Input } from '../../../components/ui/Input'
-import { Select } from '../../../components/ui/Select'
-import { Textarea } from '../../../components/ui/Textarea'
 import { useCajaStore } from '../../../store/cajaStore'
 import { CATEGORIAS_GASTO, type GastoOperativo } from '../../../types/caja'
 import { Paperclip } from 'lucide-react'
 import { aCentavos, aPesos } from '../../../lib/dinero'
 import { useEdicion } from '../../../lib/permisos'
 import { useCuentas } from '../../../components/finanzas/Dialogos'
+import { cn } from '../../../lib/utils'
+import { Boton, Dialogo, campo, etiqueta } from '../ui'
 
 interface ModalGastoProps {
   open: boolean
@@ -19,6 +16,7 @@ interface ModalGastoProps {
 
 const hoy = () => new Date().toISOString().split('T')[0]
 
+/** Nuevo gasto / editar gasto (también con F4 desde cualquier pantalla). */
 export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   const { agregarGasto, editarGasto } = useCajaStore()
   const ed = useEdicion('caja-diaria')
@@ -62,39 +60,50 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={gasto ? 'Editar gasto' : 'Nuevo gasto'} maxWidth="max-w-md"
-      footer={<>
-        <Button variant="ghost" onClick={onClose} disabled={guardando}>Cancelar</Button>
-        <Button onClick={guardar} disabled={!valido || guardando} {...ed}>{guardando ? 'Guardando...' : 'Guardar'}</Button>
+    <Dialogo abierto={open} titulo={gasto ? 'Editar gasto' : 'Nuevo gasto'} onCerrar={onClose}
+      acciones={<>
+        <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
+        <Boton principal onClick={guardar} disabled={!valido || guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
       </>}>
       <div className="flex flex-col gap-3 pb-1">
-        <Select label="Categoría" value={categoria} onChange={e => setCategoria(e.target.value)}>
-          {CATEGORIAS_GASTO.map(c => <option key={c} value={c}>{c}</option>)}
-        </Select>
-        <Textarea label="Descripción (opcional)" value={descripcion} onChange={e => setDescripcion(e.target.value)} rows={2} />
+        <label className={etiqueta}>Categoría
+          <select value={categoria} onChange={e => setCategoria(e.target.value)} className={campo}>
+            {CATEGORIAS_GASTO.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        <label className={etiqueta}>Descripción (opcional)
+          <textarea value={descripcion} onChange={e => setDescripcion(e.target.value)} rows={2}
+            className={cn(campo, 'h-auto resize-none py-2')} />
+        </label>
         <div className="flex gap-3">
-          <Input label="Monto" type="number" min={0} value={monto} onChange={e => setMonto(e.target.value)} placeholder="0" className="flex-1" />
-          <Input label="Fecha" type="date" value={fecha} onChange={e => setFecha(e.target.value)} className="flex-1" />
+          <label className={cn(etiqueta, 'flex-1')}>Monto
+            <input type="number" min={0} value={monto} onChange={e => setMonto(e.target.value)} placeholder="0" autoFocus
+              className={cn(campo, 'text-right font-mono')} />
+          </label>
+          <label className={cn(etiqueta, 'flex-1')}>Fecha
+            <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className={campo} />
+          </label>
         </div>
         {cuentas.length > 0 && (
           <div className="flex flex-col gap-1">
-            <Select label="Pagado con" value={cuentaElegida ?? ''} onChange={e => setCuentaId(Number(e.target.value))}>
-              {cuentas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-              {gasto?.cuentaId && !cuentas.some(c => c.id === gasto.cuentaId) && <option value={gasto.cuentaId}>Cuenta desactivada</option>}
-            </Select>
+            <label className={etiqueta}>Pagado con
+              <select value={cuentaElegida ?? ''} onChange={e => setCuentaId(Number(e.target.value))} className={campo}>
+                {cuentas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {gasto?.cuentaId && !cuentas.some(c => c.id === gasto.cuentaId) && <option value={gasto.cuentaId}>Cuenta desactivada</option>}
+              </select>
+            </label>
             <p className="text-[12px] text-texto-3">De qué cuenta salió la plata. Finanzas la descuenta de ese saldo.</p>
           </div>
         )}
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">Comprobante (opcional)</label>
-          <label className="flex items-center gap-2 px-3 py-2 text-sm rounded-input border border-dashed cursor-pointer transition-all
-            border-[#2A2A2A] text-[#A0A0A0] hover:border-white/40 light:border-[#E4E4E4] light:text-[#404040] light:hover:border-black/30">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[12px] text-texto-2">Comprobante (opcional)</span>
+          <label className="flex cursor-pointer items-center gap-2 rounded-control border border-dashed border-borde-fuerte px-3 py-2 text-[13px] text-texto-2 transition-colors hover:border-texto-3">
             <Paperclip size={14} />
             <span className="truncate">{comprobante || 'Adjuntar archivo'}</span>
             <input type="file" className="hidden" onChange={e => setComprobante(e.target.files?.[0]?.name ?? '')} />
           </label>
         </div>
       </div>
-    </Modal>
+    </Dialogo>
   )
 }
