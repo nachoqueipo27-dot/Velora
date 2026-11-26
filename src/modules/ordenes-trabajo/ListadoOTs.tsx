@@ -11,7 +11,7 @@ import { EstadoBadgeOT } from './components/EstadoBadgeOT'
 import { EtiquetaChip } from './components/EtiquetaChip'
 import { KanbanOTs } from './KanbanOTs'
 import { ModalCancelacion } from './ModalCancelacion'
-import { numeroOT } from './comun'
+import { COLOR_TONO, entregaDe, numeroOT } from './comun'
 
 interface ListadoOTsProps { vista: 'lista' | 'tablero'; onVer: (ot: OrdenTrabajo) => void }
 
@@ -112,13 +112,20 @@ export const ListadoOTs = ({ vista, onVer }: ListadoOTsProps) => {
                         {o.clienteNombre}{o.etiquetas.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}
                       </div>
                     </td>
-                    <td className="px-2 py-3"><EstadoBadgeOT estado={o.estado} /></td>
+                    <td className="px-2 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5"><EstadoBadgeOT estado={o.estado} />{o.cobradaEn && <span className="text-[12px] text-ok">Cobrada</span>}</div>
+                    </td>
                     <td className="px-2 py-3 text-texto-2">{o.empleadoNombre ?? 'Sin asignar'}</td>
                     <td className="px-2 py-3">
                       <div className="font-mono text-texto-2">{new Date(o.creadoEn).toLocaleDateString('es-AR')}</div>
-                      {abierta(o) && <div className={cn('text-[12px]', quieta ? 'text-error' : 'text-texto-3')}>
-                        {o.diasSinMovimiento === 0 ? 'Movida hoy' : `Sin movimiento hace ${o.diasSinMovimiento} día${o.diasSinMovimiento === 1 ? '' : 's'}`}
-                      </div>}
+                      {(() => {
+                        // Con entrega comprometida se muestra esa fecha; si no, los días sin movimiento.
+                        const ent = entregaDe(o)
+                        if (ent) return <div className={cn('text-[12px] font-medium', COLOR_TONO[ent.tono])}>{ent.texto}</div>
+                        return abierta(o) && <div className={cn('text-[12px]', quieta ? 'text-error' : 'text-texto-3')}>
+                          {o.diasSinMovimiento === 0 ? 'Movida hoy' : `Sin movimiento hace ${o.diasSinMovimiento} día${o.diasSinMovimiento === 1 ? '' : 's'}`}
+                        </div>
+                      })()}
                     </td>
                     <td className="px-2 py-3 text-right font-mono font-medium">{formatearPesos(o.totalFinal)}</td>
                     <td className="px-[18px] py-3" onClick={e => e.stopPropagation()}>

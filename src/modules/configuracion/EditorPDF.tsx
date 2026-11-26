@@ -34,7 +34,7 @@ const DEMO_OT: OrdenTrabajo = {
   productoId: 1, tipoItem: 'simple', productoNombre: 'Cable USB-C', descripcion: 'Reparación', estado: 'entregado',
   descuento: 0, tipoDescuento: 'porcentaje', precio: 250000, totalFinal: 250000, motivoCancelacion: null, notas: null,
   presupuestoId: null, esRecurrente: false, frecuencia: null, proximaFecha: null, garantiaDias: 30, garantiaVence: hoy(),
-  creadoPor: 'Admin', creadoEn: hoy(), actualizadoEn: hoy(), etiquetas: [], diasSinMovimiento: 0,
+  creadoPor: 'Admin', creadoEn: hoy(), actualizadoEn: hoy(), etiquetas: [], diasSinMovimiento: 0, fechaEntrega: null, cobradaEn: null,
 }
 const DEMO_COBRO: CobroCaja = { id: 1, fecha: hoy(), monto: 250000, formaPago: 'efectivo', concepto: 'OT #001', otId: 1, ventaPosId: null, empleadoId: null }
 

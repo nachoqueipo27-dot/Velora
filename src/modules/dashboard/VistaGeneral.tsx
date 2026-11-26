@@ -41,6 +41,7 @@ interface Extras {
   perdieronMargen: number | null
   borradores: number
   ordenesParciales: number
+  otsEntregaVencida: number
   ingresoAbierto: boolean
   recepcionAbierta: boolean
   comparaciones: ComparacionesDelDia | null
@@ -49,11 +50,11 @@ interface Extras {
 
 const SIN_EXTRAS: Extras = {
   citasHoy: null, proximaCita: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
-  borradores: 0, ordenesParciales: 0, ingresoAbierto: false, recepcionAbierta: false, comparaciones: null, porHora: null,
+  borradores: 0, ordenesParciales: 0, otsEntregaVencida: 0, ingresoAbierto: false, recepcionAbierta: false, comparaciones: null, porHora: null,
 }
 
 /** Lo que Inicio suma de otros módulos (solo si el rol los ve; los cálculos ya existen). */
-function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: boolean, verProveedores: boolean): Extras {
+function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: boolean, verProveedores: boolean, verOT: boolean): Extras {
   const [e, setE] = useState<Extras>(SIN_EXTRAS)
   useEffect(() => {
     let vivo = true
@@ -67,6 +68,7 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
           nuevo.borradores = pend.borradores
           nuevo.ingresoAbierto = !!(await useIngresoStore.getState().buscarAbierto().catch(() => null))
         }
+        if (verOT) nuevo.otsEntregaVencida = pend.otsEntregaVencida
         if (verProveedores) {
           nuevo.ordenesParciales = pend.ordenesParciales
           nuevo.recepcionAbierta = !!(await useRecepcionStore.getState().buscarAbierta().catch(() => null))
@@ -94,7 +96,7 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
       if (vivo) setE(nuevo)
     })()
     return () => { vivo = false }
-  }, [verAgenda, verFinanzas, verInventario, verProveedores])
+  }, [verAgenda, verFinanzas, verInventario, verProveedores, verOT])
   return e
 }
 
@@ -105,7 +107,7 @@ export const VistaGeneral = () => {
   const verAgenda = modulosVisibles.includes('agenda')
   const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
   const { resumenHoy, cargarCajaHoy } = useCajaStore()
-  const extras = useExtras(verAgenda, verFinanzas, modulosVisibles.includes('inventario'), modulosVisibles.includes('proveedores'))
+  const extras = useExtras(verAgenda, verFinanzas, modulosVisibles.includes('inventario'), modulosVisibles.includes('proveedores'), modulosVisibles.includes('ordenes-trabajo'))
 
   useEffect(() => { if (verCaja) cargarCajaHoy().catch(e => console.error('inicio: caja', e)) }, [verCaja, cargarCajaHoy])
 
@@ -125,6 +127,7 @@ export const VistaGeneral = () => {
   if (data.itemsStockCritico.length) tareas.push({ clave: 'stock', texto: `Reponer ${plural(data.itemsStockCritico.length, 'producto')} con stock bajo`, punto: 'alerta', ir: 'inventario' })
   if (data.presupuestosVencidos) tareas.push({ clave: 'presup', texto: `${plural(data.presupuestosVencidos, 'presupuesto vencido', 'presupuestos vencidos')} sin respuesta`, punto: 'neutro', ir: 'presupuestos' })
   if (data.garantiasProximasVencer) tareas.push({ clave: 'gar', texto: `${plural(data.garantiasProximasVencer, 'garantía', 'garantías')} vence${data.garantiasProximasVencer === 1 ? '' : 'n'} en 7 días o menos`, punto: 'alerta', ir: 'ordenes-trabajo' })
+  if (extras.otsEntregaVencida) tareas.push({ clave: 'ot-entrega', texto: `${plural(extras.otsEntregaVencida, 'orden', 'órdenes')} de trabajo con la entrega vencida`, punto: 'error', ir: 'ordenes-trabajo' })
   if (data.otsSinMovimiento.length) tareas.push({ clave: 'ots', texto: `${plural(data.otsSinMovimiento.length, 'orden', 'órdenes')} de trabajo sin movimiento`, punto: 'acento', ir: 'ordenes-trabajo' })
   if (extras.cobrarVencidas?.cantidad) tareas.push({ clave: 'cobrar', texto: `${plural(extras.cobrarVencidas.cantidad, 'cuenta por cobrar vencida', 'cuentas por cobrar vencidas')}`, punto: 'error', ir: 'finanzas' })
   if (extras.pagarVencidas) tareas.push({ clave: 'pagar', texto: `${plural(extras.pagarVencidas, 'cuenta por pagar vencida', 'cuentas por pagar vencidas')}`, punto: 'error', ir: 'finanzas' })

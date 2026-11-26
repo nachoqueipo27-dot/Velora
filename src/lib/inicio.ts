@@ -98,6 +98,8 @@ export async function comparacionesDelDia(): Promise<ComparacionesDelDia> {
 export interface PendientesDelDia {
   borradores: number
   ordenesParciales: number
+  /** OT con la entrega comprometida ya pasada y sin entregar. */
+  otsEntregaVencida: number
 }
 
 /** Productos por completar y órdenes de compra con lo pendiente sin recibir. */
@@ -105,5 +107,9 @@ export async function pendientesDelDia(): Promise<PendientesDelDia> {
   const db = await getDb()
   const [b] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM productos WHERE COALESCE(borrador, 0) = 1 AND COALESCE(activo, 1) = 1`)
   const [o] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM ordenes_compra WHERE estado = 'parcial'`)
-  return { borradores: b?.n ?? 0, ordenesParciales: o?.n ?? 0 }
+  const h = new Date()
+  const hoy = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`
+  const [e] = await db.select<{ n: number }[]>(
+    `SELECT COUNT(*) AS n FROM ordenes_trabajo WHERE fecha_entrega IS NOT NULL AND fecha_entrega < ? AND estado NOT IN ('entregado', 'cancelado')`, [hoy])
+  return { borradores: b?.n ?? 0, ordenesParciales: o?.n ?? 0, otsEntregaVencida: e?.n ?? 0 }
 }

@@ -35,6 +35,7 @@ export const CrearOT = ({ onCreada, onVolver }: CrearOTProps) => {
   const [descuento, setDescuento] = useState('0')
   const [tipoDescuento, setTipoDescuento] = useState<'porcentaje' | 'monto'>('porcentaje')
   const [garantiaDias, setGarantiaDias] = useState('0')
+  const [fechaEntrega, setFechaEntrega] = useState('')
   const [esRecurrente, setEsRecurrente] = useState(false)
   const [frecuencia, setFrecuencia] = useState('semanal')
   const [proximaFecha, setProximaFecha] = useState(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10))
@@ -89,6 +90,7 @@ export const CrearOT = ({ onCreada, onVolver }: CrearOTProps) => {
         descuento: descuentoGuardado, tipoDescuento, garantiaDias: Math.max(0, Math.round(Number(garantiaDias)) || 0),
         esRecurrente, frecuencia: esRecurrente ? frecuencia : null,
         proximaFecha: esRecurrente ? new Date(proximaFecha).toISOString() : null, etiquetaIds,
+        fechaEntrega: fechaEntrega || null,
       })
       toast.success('Orden de trabajo creada')
       onCreada(id)
@@ -175,6 +177,10 @@ export const CrearOT = ({ onCreada, onVolver }: CrearOTProps) => {
               </div>
               <Ayuda>Sobre el precio del producto, en porcentaje o en pesos.</Ayuda>
             </div>
+            <label className={etiqueta}>Entrega comprometida
+              <input type="date" value={fechaEntrega} onChange={e => setFechaEntrega(e.target.value)} className={cn(campo, 'w-44')} />
+              <Ayuda>¿Para cuándo se la prometiste al cliente? Opcional: avisa en la lista y en Inicio si se pasa.</Ayuda>
+            </label>
             <label className={etiqueta}>Días de garantía
               <input type="number" min={0} value={garantiaDias} onChange={e => setGarantiaDias(e.target.value)} className={cn(campo, 'w-28 font-mono')} />
               <Ayuda>Empiezan a contar cuando se entrega. 0 = sin garantía.</Ayuda>

@@ -48,6 +48,10 @@ export interface OrdenTrabajo {
   actualizadoEn: string
   etiquetas: EtiquetaOT[]
   diasSinMovimiento: number
+  /** Entrega comprometida con el cliente ('YYYY-MM-DD'), opcional. */
+  fechaEntrega: string | null
+  /** Cuándo se cobró con "Cobrar" (null = sin cobrar). */
+  cobradaEn: string | null
 }
 
 export interface PlantillaOT {

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '../../lib/utils'
 import { useAgendaStore } from '../../store/agendaStore'
-import { diasSemana, esHoy, nombreDiaCorto } from '../../lib/fecha'
+import { diasSemana, esHoy, minutosDelDia, mismoDia, nombreDiaCorto } from '../../lib/fecha'
+import { useNegocioStore, HORARIO_POR_DEFECTO } from '../../store/negocioStore'
 import { posicionarCitas } from './layout'
 import { CitaCard } from './components/CitaCard'
 import type { Cita } from '../../types/agenda'
@@ -12,16 +13,31 @@ interface VistaSemanalProps {
   conflictos: Set<number>
 }
 
-const MIN_INI = 8 * 60   // 08:00
-const MIN_FIN = 20 * 60  // 20:00
-const HORAS = Array.from({ length: (MIN_FIN - MIN_INI) / 60 }, (_, i) => 8 + i)
 const ALTO_HORA = 56
+const aMinutos = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return (h || 0) * 60 + (m || 0) }
 
 /** Semana (Agenda.dc.html): una columna por día; las citas que se pisan van lado a lado. */
 export const VistaSemanal = ({ onNuevaEn, onVerCita, conflictos }: VistaSemanalProps) => {
   const { citas, fechaActiva } = useAgendaStore()
-  const dias = diasSemana(fechaActiva)
+  const horario = useNegocioStore(s => s.datos.horario) ?? HORARIO_POR_DEFECTO
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Días y horas del local (Configuración → Datos del negocio). Un día cerrado aparece igual si
+  // tiene citas; una cita fuera del horario agrega horas, con una hora de margen.
+  const semana = diasSemana(fechaActiva)
+  const citasDe = (d: Date) => citas.filter(c => mismoDia(new Date(c.fechaInicio), d))
+  const abiertos = horario.dias.length ? horario.dias : [0, 1, 2, 3, 4, 5, 6]
+  const dias = semana.filter(d => abiertos.includes(d.getDay()) || citasDe(d).length > 0)
+  const enSemana = dias.flatMap(citasDe)
+  let minIni = Math.floor(aMinutos(horario.desde) / 60) * 60
+  let minFin = Math.ceil(aMinutos(horario.hasta) / 60) * 60
+  if (minFin <= minIni) { minIni = 9 * 60; minFin = 18 * 60 }
+  const primera = Math.min(...enSemana.map(c => minutosDelDia(c.fechaInicio)))
+  const ultima = Math.max(...enSemana.map(c => { const f = minutosDelDia(c.fechaFin); return f === 0 ? 1440 : f }))
+  if (primera < minIni) minIni = Math.max(0, Math.floor(primera / 60) * 60 - 60)
+  if (ultima > minFin) minFin = Math.min(1440, Math.ceil(ultima / 60) * 60 + 60)
+  const HORAS = Array.from({ length: (minFin - minIni) / 60 }, (_, i) => minIni / 60 + i)
+  const MIN_INI = minIni, MIN_FIN = minFin
   const altoTotal = HORAS.length * ALTO_HORA
 
   useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = 0 }, [])

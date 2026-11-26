@@ -4,7 +4,7 @@ import { useOTStore } from '../../store/otStore'
 import { ESTADOS_OT, UMBRAL_DIAS_SIN_MOVIMIENTO, type EstadoOT, type OrdenTrabajo } from '../../types/ordenesTrabajo'
 import { useEdicion } from '../../lib/permisos'
 import { EtiquetaChip } from './components/EtiquetaChip'
-import { iniciales, numeroOT } from './comun'
+import { COLOR_TONO, entregaDe, iniciales, numeroOT } from './comun'
 
 interface KanbanOTsProps { ots: OrdenTrabajo[]; onVer: (ot: OrdenTrabajo) => void }
 
@@ -60,10 +60,16 @@ export const KanbanOTs = ({ ots, onVer }: KanbanOTsProps) => {
                     ed.disabled ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing', dragId === o.id && 'opacity-50')}>
                   <div className="flex justify-between gap-2">
                     <span className="font-mono text-[11px] text-texto-3">OT {numeroOT(o.numero)}</span>
-                    <span className={cn('text-[11px] font-medium', quieta ? 'text-error' : 'text-texto-2')}>
-                      {!abierta ? new Date(o.actualizadoEn).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })
-                        : o.diasSinMovimiento === 0 ? 'Hoy' : `Hace ${o.diasSinMovimiento} día${o.diasSinMovimiento === 1 ? '' : 's'}`}
-                    </span>
+                    {(() => {
+                      const ent = entregaDe(o)
+                      if (ent && abierta) return <span className={cn('text-[11px] font-medium', COLOR_TONO[ent.tono])}>{ent.texto}</span>
+                      return (
+                        <span className={cn('text-[11px] font-medium', quieta ? 'text-error' : 'text-texto-2')}>
+                          {!abierta ? (o.cobradaEn ? 'Cobrada' : new Date(o.actualizadoEn).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }))
+                            : o.diasSinMovimiento === 0 ? 'Hoy' : `Hace ${o.diasSinMovimiento} día${o.diasSinMovimiento === 1 ? '' : 's'}`}
+                        </span>
+                      )
+                    })()}
                   </div>
                   <div className="text-seccion font-medium leading-snug">{o.productoNombre}</div>
                   <div className="text-[12px] text-texto-2">{o.clienteNombre}</div>

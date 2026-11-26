@@ -83,6 +83,7 @@ const mapOT = (r: any): OrdenTrabajo => ({
   garantiaDias: r.garantia_dias ?? 0, garantiaVence: r.garantia_vence ?? null,
   creadoPor: r.creado_por, creadoEn: r.creado_en, actualizadoEn: r.actualizado_en,
   etiquetas: [], diasSinMovimiento: diasDiff(r.actualizado_en),
+  fechaEntrega: r.fecha_entrega ?? null, cobradaEn: r.cobrada_en ?? null,
 })
 
 const mapProducto = (r: any): Producto => ({

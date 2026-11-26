@@ -33,3 +33,28 @@ export async function historialEstadosOT(otId: number, creada: { fecha: string; 
   }
   return pasos
 }
+
+const DIA_CORTO = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
+
+/** Días de hoy a la fecha 'YYYY-MM-DD' (negativo = ya pasó), en fechas locales. */
+export function diasHasta(fecha: string): number {
+  const [y, m, d] = fecha.split('-').map(Number)
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0)
+  return Math.round((new Date(y, m - 1, d).getTime() - hoy.getTime()) / 86400000)
+}
+
+/**
+ * "Entrega: jue 28/11" de una OT con entrega comprometida (null si no tiene). En ámbar si es
+ * hoy o mañana; en error si ya pasó y no se entregó.
+ */
+export function entregaDe(o: { fechaEntrega: string | null; estado: string }): { texto: string; tono: 'normal' | 'alerta' | 'error' } | null {
+  if (!o.fechaEntrega) return null
+  const [y, m, d] = o.fechaEntrega.split('-').map(Number)
+  const f = new Date(y, m - 1, d)
+  const texto = `Entrega: ${DIA_CORTO[f.getDay()]} ${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+  if (o.estado === 'entregado' || o.estado === 'cancelado') return { texto, tono: 'normal' }
+  const dias = diasHasta(o.fechaEntrega)
+  return { texto, tono: dias < 0 ? 'error' : dias <= 1 ? 'alerta' : 'normal' }
+}
+
+export const COLOR_TONO = { normal: 'text-texto-2', alerta: 'text-alerta', error: 'text-error' } as const

@@ -380,6 +380,9 @@ export const plantillasOT = sqliteTable('plantillas_ot', {
 })
 
 export const ordenesTrabajo = sqliteTable('ordenes_trabajo', {
+  // 2.5.0: entrega comprometida ('YYYY-MM-DD') y cuándo se cobró con "Cobrar".
+  fechaEntrega:      text('fecha_entrega'),
+  cobradaEn:         text('cobrada_en'),
   id:                integer('id').primaryKey({ autoIncrement: true }),
   numero:            integer('numero').notNull(),
   clienteId:         integer('cliente_id').notNull(),

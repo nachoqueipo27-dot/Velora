@@ -17,13 +17,26 @@ export interface DatosDelNegocio {
   logo: string | null
   /** null = nunca se configuraron (se muestran todas). */
   funcionesHabilitadas: string[] | null
+  /** Horario del local (desde 2.5.0): lo usa la Agenda para la vista semana. */
+  horario: HorarioLocal
 }
+
+export interface HorarioLocal {
+  /** Días que abre: 0 = domingo … 6 = sábado. */
+  dias: number[]
+  /** 'HH:MM' */
+  desde: string
+  hasta: string
+}
+
+export const HORARIO_POR_DEFECTO: HorarioLocal = { dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '18:00' }
 
 const CLAVE = 'datos_negocio'
 const CAMPOS = ['nombreNegocio', 'rubro', 'direccion', 'telefono', 'email', 'logo', 'funcionesHabilitadas'] as const
 
 export const DATOS_NEGOCIO_VACIOS: DatosDelNegocio = {
   nombreNegocio: '', rubro: '', direccion: '', telefono: '', email: '', logo: null, funcionesHabilitadas: null,
+  horario: HORARIO_POR_DEFECTO,
 }
 
 /** Toma los datos del negocio de lo que cargó el onboarding. */
@@ -36,6 +49,7 @@ export function datosDesdeOnboarding(data: Partial<OnboardingData>): DatosDelNeg
     email: data.email ?? '',
     logo: data.logo ?? null,
     funcionesHabilitadas: data.funcionesHabilitadas ?? null,
+    horario: HORARIO_POR_DEFECTO,
   }
 }
 

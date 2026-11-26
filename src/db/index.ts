@@ -500,6 +500,8 @@ async function initSchema(database: Db) {
       creado_por         TEXT NOT NULL,
       creado_en          TEXT NOT NULL,
       actualizado_en     TEXT NOT NULL,
+      fecha_entrega      TEXT,
+      cobrada_en         TEXT,
       FOREIGN KEY (cliente_id)  REFERENCES clientes(id),
       FOREIGN KEY (producto_id) REFERENCES productos(id)
     )
@@ -1017,6 +1019,9 @@ async function initSchema(database: Db) {
     `ALTER TABLE ventas_pos ADD COLUMN saldo_usado INTEGER DEFAULT 0`,
     // 2.4.0: DNI o CUIT del cliente (opcional; NULL en los clientes de antes).
     `ALTER TABLE clientes ADD COLUMN documento TEXT`,
+    // 2.5.0: OT con fecha de entrega comprometida ('YYYY-MM-DD') y cuándo se cobró (NULL = sin cobrar).
+    `ALTER TABLE ordenes_trabajo ADD COLUMN fecha_entrega TEXT`,
+    `ALTER TABLE ordenes_trabajo ADD COLUMN cobrada_en TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

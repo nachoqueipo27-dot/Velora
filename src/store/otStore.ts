@@ -5,6 +5,11 @@ import { useSessionStore } from './sessionStore'
 import { registrarActividad } from '../lib/registrarActividad'
 import { exigirEditar, puede } from '../lib/permisos'
 import { descontarDeLotes, devolverALote } from '../lib/lotes'
+import { cobrarOrden } from '../lib/cobroOT'
+import type { FormaPago } from '../types/pos'
+
+/** 'YYYY-MM-DD' o null (lo que no sea una fecha no se guarda). */
+const fechaValida = (f: string | null | undefined) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : null)
 import type {
   OrdenTrabajo, EtiquetaOT, PlantillaOT, EstadoOT, ComponenteCancelacion, NotaOT, GarantiaActiva,
 } from '../types/ordenesTrabajo'
@@ -25,6 +30,8 @@ export interface NuevaOT {
   proximaFecha: string | null
   etiquetaIds: number[]
   presupuestoId?: number | null
+  /** Entrega comprometida ('YYYY-MM-DD'). */
+  fechaEntrega?: string | null
 }
 
 export interface OTFiltros {
@@ -50,6 +57,10 @@ interface OTStore {
   duplicarOT: (otId: number) => Promise<void>
   crearOTDesdePlantilla: (plantillaId: number, clienteId: number) => Promise<void>
   cambiarEstado: (id: number, estado: EstadoOT) => Promise<void>
+  /** Cambia (o borra, con null) la entrega comprometida. */
+  fijarEntrega: (id: number, fecha: string | null) => Promise<void>
+  /** Cobra la OT en el momento (como el POS). Lanza Error con un mensaje para mostrar. */
+  cobrarOT: (id: number, pago: { formaPago: FormaPago; saldoUsado: number }) => Promise<void>
   cancelarOT: (id: number, motivo: string, componentes: ComponenteCancelacion[]) => Promise<void>
   asignarEmpleado: (otId: number, empleadoId: number | null) => Promise<void>
   asignarEtiquetas: (otId: number, etiquetaIds: number[]) => Promise<void>
@@ -139,6 +150,8 @@ const mapOT = (r: any, etiquetas: EtiquetaOT[]): OrdenTrabajo => ({
   actualizadoEn: r.actualizado_en,
   etiquetas,
   diasSinMovimiento: diasDiff(r.actualizado_en),
+  fechaEntrega: r.fecha_entrega ?? null,
+  cobradaEn: r.cobrada_en ?? null,
 })
 
 export const useOTStore = create<OTStore>((set, get) => ({
@@ -207,11 +220,12 @@ export const useOTStore = create<OTStore>((set, get) => ({
       `INSERT INTO ordenes_trabajo
        (numero, cliente_id, empleado_id, producto_id, tipo_item, producto_nombre, descripcion, estado,
         descuento, tipo_descuento, precio, total_final, presupuesto_id, es_recurrente, frecuencia, proxima_fecha,
-        garantia_dias, creado_por, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        garantia_dias, creado_por, creado_en, actualizado_en, fecha_entrega)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [numero, data.clienteId, data.empleadoId, data.productoId, data.tipoItem, data.productoNombre, data.descripcion,
        data.descuento, data.tipoDescuento, data.precio, totalFinal, data.presupuestoId ?? null,
-       data.esRecurrente ? 1 : 0, data.frecuencia, data.proximaFecha, data.garantiaDias, usuarioActual(), now, now]
+       data.esRecurrente ? 1 : 0, data.frecuencia, data.proximaFecha, data.garantiaDias, usuarioActual(), now, now,
+       fechaValida(data.fechaEntrega)]
     )
     const otId = Number(res.lastInsertId)
     await descontarStock(db, data.productoId, data.tipoItem, numero, now)
@@ -280,6 +294,22 @@ export const useOTStore = create<OTStore>((set, get) => ({
       productoNombre: prod?.nombre ?? pl.nombre, descripcion: pl.descripcion ?? '', precio: prod?.precio ?? 0,
       descuento: 0, tipoDescuento: 'porcentaje', garantiaDias: 0, esRecurrente: false, frecuencia: null, proximaFecha: null, etiquetaIds: [],
     })
+  },
+
+  fijarEntrega: async (id, fecha) => {
+    exigirEditar('ordenes-trabajo')
+    const db = await getDb()
+    await db.execute('UPDATE ordenes_trabajo SET fecha_entrega = ? WHERE id = ?', [fechaValida(fecha), id])
+    await get().cargarOTs()
+    const sel = get().otActiva
+    if (sel && sel.id === id) set({ otActiva: get().ots.find(x => x.id === id) ?? null })
+  },
+
+  cobrarOT: async (id, pago) => {
+    await cobrarOrden(id, pago)
+    await get().cargarOTs()
+    const sel = get().otActiva
+    if (sel && sel.id === id) set({ otActiva: get().ots.find(x => x.id === id) ?? null })
   },
 
   cambiarEstado: async (id, estado) => {

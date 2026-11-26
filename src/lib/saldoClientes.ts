@@ -4,7 +4,7 @@ import { entero, enteroONull, fechaSql, textoSql } from './finanzas/sql'
 // Saldo a favor de los clientes (tabla saldo_clientes). Cada fila suma (+) o usa (−) saldo, en
 // centavos; el saldo es la suma. No es dinero: no entra ni sale de la caja ni de Finanzas.
 
-export type OrigenSaldo = 'devolucion' | 'venta' | 'ajuste'
+export type OrigenSaldo = 'devolucion' | 'venta' | 'ajuste' | 'ot'
 
 export interface MovimientoSaldo {
   id: number
@@ -18,7 +18,7 @@ export interface MovimientoSaldo {
 }
 
 export const ETIQUETA_ORIGEN_SALDO: Record<OrigenSaldo, string> = {
-  devolucion: 'Devolución', venta: 'Usado en una venta', ajuste: 'Ajuste',
+  devolucion: 'Devolución', venta: 'Usado en una venta', ajuste: 'Ajuste', ot: 'Usado en una orden de trabajo',
 }
 
 /** INSERT de un movimiento de saldo, para ir dentro de un script (literales validados). */
@@ -48,7 +48,8 @@ export async function movimientosSaldo(clienteId: number): Promise<MovimientoSal
   const db = await getDb()
   const filas = await db.select<any[]>(
     `SELECT s.*, CASE s.origen WHEN 'devolucion' THEN (SELECT numero FROM devoluciones WHERE id = s.origen_id)
-                               WHEN 'venta' THEN (SELECT numero FROM ventas_pos WHERE id = s.origen_id) END AS numero
+                               WHEN 'venta' THEN (SELECT numero FROM ventas_pos WHERE id = s.origen_id)
+                               WHEN 'ot' THEN (SELECT numero FROM ordenes_trabajo WHERE id = s.origen_id) END AS numero
        FROM saldo_clientes s WHERE s.cliente_id = ? ORDER BY s.fecha DESC, s.id DESC`, [clienteId])
   return filas.map(r => ({
     id: r.id, fecha: r.fecha, monto: r.monto, origen: r.origen, origenId: r.origen_id ?? null,

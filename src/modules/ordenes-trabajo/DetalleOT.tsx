@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Check, Copy, Download, PackageCheck, Play, RotateCcw, ShieldCheck, X } from 'lucide-react'
+import { ArrowLeft, Banknote, Check, Copy, Download, PackageCheck, Play, RotateCcw, ShieldCheck, X } from 'lucide-react'
 import { useOTStore } from '../../store/otStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { toast } from '../../store/toastStore'
@@ -13,13 +13,15 @@ import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { cn } from '../../lib/utils'
 import { DejarACobrar } from '../../components/finanzas/DejarACobrar'
-import { Boton, cabeceraTabla, campo, panel } from '../../components/ui/kit'
+import { Boton, Pastilla, cabeceraTabla, campo, panel } from '../../components/ui/kit'
+import { estadoCobroOT, type EstadoCobroOT } from '../../lib/cobroOT'
+import { DialogoCobrarOT } from './DialogoCobrarOT'
 import { ModalDevolucion } from '../devoluciones/ModalDevolucion'
 import { HistorialDevoluciones } from '../devoluciones/HistorialDevoluciones'
 import { EstadoBadgeOT, TONO_ESTADO_OT } from './components/EstadoBadgeOT'
 import { EtiquetaChip } from './components/EtiquetaChip'
 import { ModalCancelacion } from './ModalCancelacion'
-import { historialEstadosOT, numeroOT, type PasoEstadoOT } from './comun'
+import { COLOR_TONO, entregaDe, historialEstadosOT, numeroOT, type PasoEstadoOT } from './comun'
 
 interface DetalleOTProps { onVolver: () => void }
 
@@ -31,7 +33,7 @@ const Titulo = ({ children }: { children: React.ReactNode }) => <span className=
 
 /** Detalle de la OT: trabajo, ítems y repuestos, historial de estados, notas, precio y garantía. */
 export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
-  const { otActiva: o, notas, cargarNotas, agregarNota, cambiarEstado, duplicarOT, componentesDeConjunto } = useOTStore()
+  const { otActiva: o, notas, cargarNotas, agregarNota, cambiarEstado, duplicarOT, componentesDeConjunto, fijarEntrega } = useOTStore()
   const ed = useEdicion('ordenes-trabajo')
   const edDev = useEdicion('devoluciones')
   const verDevoluciones = usePermiso('devoluciones') !== 'sin_acceso'
@@ -43,6 +45,8 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
   const [repuestos, setRepuestos] = useState<ComponenteCancelacion[]>([])
   const [pasos, setPasos] = useState<PasoEstadoOT[]>([])
   const [presNumero, setPresNumero] = useState<number | null>(null)
+  const [cobro, setCobro] = useState<EstadoCobroOT | null>(null)
+  const [cobrar, setCobrar] = useState(false)
 
   useEffect(() => {
     if (!o) return
@@ -53,6 +57,7 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
     if (o.presupuestoId) getDb().then(db => db.select<{ numero: number }[]>('SELECT numero FROM presupuestos WHERE id = ?', [o.presupuestoId]))
       .then(f => setPresNumero(f[0]?.numero ?? null)).catch(() => setPresNumero(null))
     else setPresNumero(null)
+    estadoCobroOT(o.id).then(setCobro).catch(() => setCobro(null))
   }, [o, cargarNotas, componentesDeConjunto])
 
   if (!o) return null
@@ -67,9 +72,16 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
       await descargar(<PDFOrdenTrabajo ot={o} negocio={negocio} fecha={new Date().toLocaleString('es-AR')} />, `OT-${String(o.numero).padStart(4, '0')}.pdf`)
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
+  // Se puede cobrar si no está cancelada, no se cobró y no quedó como deuda ("Dejar a cobrar").
+  const puedeCobrar = o.estado !== 'cancelado' && cobro !== null && !cobro.cobrada && !cobro.aCobrar
   const pasar = async (estado: Parameters<typeof cambiarEstado>[1]) => {
-    try { await cambiarEstado(o.id, estado) } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cambiar el estado') }
+    try {
+      await cambiarEstado(o.id, estado)
+      // Al entregarla, se ofrece cobrarla en el momento.
+      if (estado === 'entregado' && puedeCobrar && o.totalFinal > 0) setCobrar(true)
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cambiar el estado') }
   }
+  const entrega = entregaDe(o)
   const onDevolucion = (d: Devolucion) => toast.success(`Devolución #${String(d.numero).padStart(3, '0')} registrada`)
 
   return (
@@ -89,7 +101,9 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
         <div className="flex flex-wrap items-center gap-2">
           <Boton onClick={() => void descargarPDF()} disabled={generando}><Download size={14} />{generando ? 'Generando…' : 'PDF'}</Boton>
           <Boton onClick={() => void duplicarOT(o.id).then(() => toast.success('OT duplicada'))} {...ed}><Copy size={14} />Duplicar</Boton>
-          {o.estado === 'entregado' && (
+          {o.cobradaEn && <Pastilla tono="ok">Cobrada el {new Date(o.cobradaEn).toLocaleDateString('es-AR')}</Pastilla>}
+          {puedeCobrar && <Boton onClick={() => setCobrar(true)} {...ed}><Banknote size={14} />Cobrar</Boton>}
+          {o.estado === 'entregado' && !o.cobradaEn && (
             <DejarACobrar origen="ot" origenId={o.id} clienteId={o.clienteId} clienteNombre={o.clienteNombre}
               descripcion={`OT ${numeroOT(o.numero)}`} monto={o.totalFinal} puedeEditar={!('disabled' in ed)} />
           )}
@@ -196,6 +210,17 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
           </section>
 
           <section className={cn(panel, 'flex flex-col gap-1.5 p-[18px]')}>
+            <Titulo>Entrega comprometida</Titulo>
+            <input type="date" value={o.fechaEntrega ?? ''} aria-label="Entrega comprometida" {...ed}
+              onChange={e => void fijarEntrega(o.id, e.target.value || null).catch(err => toast.error(err instanceof Error ? err.message : 'No se pudo guardar'))}
+              className={cn(campo, 'w-44')} />
+            {entrega && <span className={cn('text-[12px] font-medium', COLOR_TONO[entrega.tono])}>
+              {entrega.tono === 'error' ? 'Ya pasó y no se entregó.' : entrega.tono === 'alerta' ? 'Es hoy o mañana.' : entrega.texto}
+            </span>}
+            <span className="text-[12px] text-texto-3">¿Para cuándo se la prometiste al cliente? Si se pasa, aparece en Inicio.</span>
+          </section>
+
+          <section className={cn(panel, 'flex flex-col gap-1.5 p-[18px]')}>
             <Titulo>Garantía</Titulo>
             {o.garantiaVence ? (
               <span className={cn('flex items-center gap-2 text-[13px]', garantiaDias !== null && garantiaDias < 0 ? 'text-error' : 'text-ok')}>
@@ -223,6 +248,7 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
       </div>
 
       <ModalCancelacion open={cancelar} ot={o} onClose={() => setCancelar(false)} />
+      <DialogoCobrarOT ot={cobrar ? o : null} onCerrar={() => setCobrar(false)} />
       <ModalDevolucion open={devolucion} onClose={() => setDevolucion(false)} otNumeroInicial={o.numero} onDevolucion={onDevolucion} />
     </div>
   )
