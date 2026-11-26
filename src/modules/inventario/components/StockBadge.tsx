@@ -1,12 +1,20 @@
-import { Badge } from '../../../components/ui/Badge'
+import { cn } from '../../../lib/utils'
 
 interface StockBadgeProps {
   stock: number
   stockMinimo: number
+  /** Texto a mostrar (ej. "12 kg"); sin esto, "Sin stock" / "Bajo" / "OK". */
+  texto?: string
 }
 
-export const StockBadge = ({ stock, stockMinimo }: StockBadgeProps) => {
-  if (stock === 0) return <Badge label="Sin stock" variant="error" />
-  if (stock <= stockMinimo) return <Badge label="Bajo" variant="warning" />
-  return <Badge label="OK" variant="success" />
+/** Stock en pastilla (Inventario.dc.html): gris si está bien, ámbar si está bajo, error sin stock. */
+export const StockBadge = ({ stock, stockMinimo, texto }: StockBadgeProps) => {
+  const sin = stock <= 0
+  const bajo = !sin && stock <= stockMinimo
+  return (
+    <span className={cn('inline-block whitespace-nowrap rounded-pastilla px-2.5 py-0.5 font-mono text-[12px] font-medium tabular-nums',
+      sin ? 'bg-error/10 text-error' : bajo ? 'bg-alerta-suave text-alerta' : 'bg-superficie-suave text-texto-2')}>
+      {texto !== undefined ? `${texto}${sin ? ' · sin stock' : bajo ? ' · bajo' : ''}` : sin ? 'Sin stock' : bajo ? 'Bajo' : 'OK'}
+    </span>
+  )
 }

@@ -29,8 +29,7 @@ export const HistorialIngresos = () => {
   return (
     <div className="flex h-full flex-col gap-4 overflow-hidden text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-white light:text-black">Ingresos de stock</h2>
-        <p className="text-[12px] text-[#606060]">Lo que se cargó con "Agregar stock". Un ingreso confirmado no se edita: para corregir, usá "Ajustar stock" en la ficha del producto.</p>
+        <p className="text-[13px] text-texto-2">Lo que se cargó con "Agregar stock". Un ingreso confirmado no se edita: para corregir, usá "Ajustar stock" en la ficha del producto.</p>
       </header>
 
       <section className="min-h-0 flex-1 overflow-auto rounded-panel border border-borde bg-superficie">

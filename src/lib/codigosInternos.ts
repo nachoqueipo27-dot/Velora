@@ -80,3 +80,13 @@ export async function productosConCodigo(): Promise<Set<number>> {
   const filas = await db.select<{ producto_id: number }[]>('SELECT DISTINCT producto_id FROM productos_codigos')
   return new Set(filas.map(f => f.producto_id))
 }
+
+/** El primer código cargado de cada producto (el principal), para mostrar en las listas. */
+export async function codigosPrincipales(): Promise<Map<number, string>> {
+  const db = await getDb()
+  const filas = await db.select<{ producto_id: number; codigo: string }[]>(
+    'SELECT producto_id, codigo FROM productos_codigos ORDER BY id')
+  const m = new Map<number, string>()
+  for (const f of filas) if (!m.has(f.producto_id)) m.set(f.producto_id, f.codigo)
+  return m
+}

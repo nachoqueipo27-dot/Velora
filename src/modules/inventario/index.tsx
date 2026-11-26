@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react'
-import { cn } from '../../lib/utils'
+import { useEffect, useMemo, useState } from 'react'
 import { useInventarioStore } from '../../store/inventarioStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import type { Producto } from '../../types/inventario'
-import { ListadoProductos } from './ListadoProductos'
+import { ListadoProductos, type FiltroLista } from './ListadoProductos'
+import { ModalProducto } from './ModalProducto'
+import { Boton, Segmentado } from '../../components/ui/kit'
+import { formatearPesos } from '../../lib/dinero'
+import { useEdicion } from '../../lib/permisos'
 import { FichaProducto } from './FichaProducto'
 import { ReporteRotacion } from './ReporteRotacion'
 import { InformeRentabilidad } from './InformeRentabilidad'
@@ -18,23 +22,36 @@ import { HistorialIngresos } from './ingreso/HistorialIngresos'
 import { ImprimirEtiquetas } from './etiquetas/ImprimirEtiquetas'
 import { HojaMostrador } from './etiquetas/HojaMostrador'
 import { useEtiquetasStore, type DestinoEtiquetas, type PedidoItem } from '../../store/etiquetasStore'
-import { Package, Boxes, TrendingUp, BarChart3, PackagePlus, Tags, ClipboardList } from 'lucide-react'
+import { Plus, PackagePlus, Tags, ClipboardList } from 'lucide-react'
+
+// Inventario (Inventario.dc.html): cabecera con el resumen y las acciones (Agregar stock,
+// Imprimir etiquetas, Hoja de mostrador, Nuevo producto) y las pestañas de la sección.
 
 type Seccion = 'productos' | 'conjuntos' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad'
 
-const SUBMENU: { id: Seccion; label: string; icon: React.ReactNode }[] = [
-  { id: 'productos',    label: 'Productos',              icon: <Package size={15} /> },
-  { id: 'conjuntos',    label: 'Conjuntos',              icon: <Boxes size={15} /> },
-  { id: 'ingresos',     label: 'Ingresos',               icon: <PackagePlus size={15} /> },
-  { id: 'etiquetas',    label: 'Imprimir etiquetas',     icon: <Tags size={15} /> },
-  { id: 'mostrador',    label: 'Hoja de mostrador',      icon: <ClipboardList size={15} /> },
-  { id: 'rotacion',     label: 'Reporte de rotación',    icon: <TrendingUp size={15} /> },
-  { id: 'rentabilidad', label: 'Informe de rentabilidad', icon: <BarChart3 size={15} /> },
+const PESTANAS: { id: Seccion; label: string }[] = [
+  { id: 'productos',    label: 'Productos' },
+  { id: 'conjuntos',    label: 'Conjuntos' },
+  { id: 'ingresos',     label: 'Ingresos' },
+  { id: 'etiquetas',    label: 'Etiquetas' },
+  { id: 'mostrador',    label: 'Hoja de mostrador' },
+  { id: 'rotacion',     label: 'Rotación' },
+  { id: 'rentabilidad', label: 'Rentabilidad' },
 ]
 
 const Inventario = () => {
-  const { cargarProductos, cargarCategorias, productoSeleccionado, seleccionarProducto } = useInventarioStore()
+  const { cargarProductos, cargarCategorias, productoSeleccionado, seleccionarProducto, productos } = useInventarioStore()
   const [seccion, setSeccion] = useState<Seccion>('productos')
+  const ed = useEdicion('inventario')
+  const [nuevo, setNuevo] = useState(false)
+  // Inicio pide abrir "Productos por completar".
+  const [filtroInicial, setFiltroInicial] = useState<FiltroLista | undefined>(undefined)
+  const [claveListado, setClaveListado] = useState(0)
+  const pedido = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('inventario')
+    if (p?.seccion === 'por-completar') { seleccionarProducto(null); setSeccion('productos'); setFiltroInicial('completar'); setClaveListado(k => k + 1) }
+  }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'
 
@@ -114,9 +131,9 @@ const Inventario = () => {
         onImprimirEtiqueta={(productoId, codigo) => irAImprimir([{ productoId, codigo }])} />
     }
     switch (seccion) {
-      case 'productos':    return <ListadoProductos tipo="simple" onVer={verFicha} onAgregarStock={puedeDarAlta ? () => void iniciarIngreso() : undefined}
+      case 'productos':    return <ListadoProductos key={claveListado} tipo="simple" onVer={verFicha} verCostos={verCostos} filtroInicial={filtroInicial}
         onImprimirEtiquetas={ids => irAImprimir(ids.map(productoId => ({ productoId })))} />
-      case 'conjuntos':    return <ListadoProductos tipo="conjunto" onVer={verFicha} />
+      case 'conjuntos':    return <ListadoProductos tipo="conjunto" onVer={verFicha} verCostos={verCostos} />
       case 'ingresos':     return <HistorialIngresos />
       case 'etiquetas':    return <ImprimirEtiquetas key={claveLista} inicial={listaInicial} />
       case 'mostrador':    return <HojaMostrador key={claveLista} inicial={listaInicial} />
@@ -128,28 +145,34 @@ const Inventario = () => {
   // La sesión de ingreso ocupa todo el módulo (Stock.dc.html).
   if (enIngreso) return <SesionIngreso onSalir={() => { setEnIngreso(false); revisarPendiente() }} />
 
+  const enFicha = (seccion === 'productos' || seccion === 'conjuntos') && productoSeleccionado
+  const resumen = useMemo(() => {
+    const visibles = productos.filter(p => !p.borrador)
+    const valor = visibles.reduce((s, p) => s + (p.tipo === 'simple' && p.stock > 0 ? Math.round(p.stock * p.precioCosto) : 0), 0)
+    return { cantidad: visibles.length, valor }
+  }, [productos])
+
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Inventario</span>
-        <nav className="flex flex-col">
-          {SUBMENU.filter(item => verCostos || item.id !== 'rentabilidad').map(item => {
-            const activo = seccion === item.id
-            return (
-              <button key={item.id} onClick={() => irA(item.id)}
-                className={cn(
-                  'flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
-                  activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]',
-                )}>
-                {item.icon}<span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-      </aside>
-      <section className="flex-1 overflow-hidden p-6 flex flex-col">
+    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+      {!enFicha && (
+        <>
+          <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+            <p className="text-seccion text-texto-2">
+              {resumen.cantidad} producto{resumen.cantidad === 1 ? '' : 's'}
+              {verCostos && <> · valor del stock a costo <span className="font-mono">{formatearPesos(resumen.valor)}</span></>}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {puedeDarAlta && <Boton onClick={() => void iniciarIngreso()}><PackagePlus size={14} />Agregar stock</Boton>}
+              <Boton onClick={() => irA('etiquetas')}><Tags size={14} />Imprimir etiquetas</Boton>
+              <Boton onClick={() => irA('mostrador')}><ClipboardList size={14} />Hoja de mostrador</Boton>
+              <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>
+            </div>
+          </header>
+          <Segmentado etiqueta="Secciones de Inventario" valor={seccion} onCambiar={irA}
+            opciones={PESTANAS.filter(t => verCostos || t.id !== 'rentabilidad')} />
+        </>
+      )}
+      <section className="flex min-h-0 flex-1 flex-col">
         {ingresoPendiente && (
           <div className="mb-4 flex flex-wrap items-center gap-3 rounded-tarjeta border border-acento/30 bg-superficie px-4 py-3 text-cuerpo text-texto">
             <span className="flex-[1_1_260px] text-seccion">
@@ -162,8 +185,10 @@ const Inventario = () => {
               className="h-[34px] rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 text-cuerpo hover:bg-superficie-suave">Descartar</button>
           </div>
         )}
-        <div className="flex-1 min-h-0">{renderContenido()}</div>
+        <div className="min-h-0 flex-1">{renderContenido()}</div>
       </section>
+
+      <ModalProducto open={nuevo} producto={null} tipoInicial={seccion === 'conjuntos' ? 'conjunto' : 'simple'} onClose={() => setNuevo(false)} />
 
       {altaCodigo && (
         <AltaRapida codigo={altaCodigo} contexto="inventario" onCerrar={() => setAltaCodigo(null)}
