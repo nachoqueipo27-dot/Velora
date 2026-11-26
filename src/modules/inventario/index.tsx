@@ -127,8 +127,8 @@ const Inventario = () => {
 
   const renderContenido = () => {
     if ((seccion === 'productos' || seccion === 'conjuntos') && productoSeleccionado) {
-      return <FichaProducto onVolver={() => seleccionarProducto(null)}
-        onImprimirEtiqueta={(productoId, codigo) => irAImprimir([{ productoId, codigo }])} />
+      return <FichaProducto onVolver={() => seleccionarProducto(null)} onIrIngresos={() => irA('ingresos')}
+        onImprimirEtiqueta={(productoId, codigo) => irAImprimir([codigo ? { productoId, codigo } : { productoId }])} />
     }
     switch (seccion) {
       case 'productos':    return <ListadoProductos key={claveListado} tipo="simple" onVer={verFicha} verCostos={verCostos} filtroInicial={filtroInicial}

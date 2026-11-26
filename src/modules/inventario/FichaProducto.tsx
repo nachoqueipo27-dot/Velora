@@ -1,39 +1,71 @@
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
-import { Badge } from '../../components/ui/Badge'
-import { Select } from '../../components/ui/Select'
-import { Input } from '../../components/ui/Input'
-import { Modal } from '../../components/ui/Modal'
 import { useInventarioStore } from '../../store/inventarioStore'
-import { UNIDADES_MEDIDA, UNIDAD_ABREVIADA, permiteDecimales, type ComponenteConjunto } from '../../types/inventario'
+import { useNavigationStore } from '../../store/navigationStore'
+import { UNIDADES_MEDIDA, UNIDAD_ABREVIADA, permiteDecimales, type ComponenteConjunto, type MovimientoStock } from '../../types/inventario'
 import { LotesProducto } from './components/LotesProducto'
 import { StockBadge } from './components/StockBadge'
 import { CodigosDibujados } from './components/CodigosDibujados'
+import { ModalProducto } from './ModalProducto'
 import { asignarCodigoInterno } from '../../lib/codigosInternos'
+import { detalleDeVenta, historialDePrecios, origenDelMotivo, ultimaCompra, type CambioPrecio, type DetalleVenta, type UltimaCompra } from '../../lib/fichaProducto'
 import { toast } from '../../store/toastStore'
-import { ArrowLeft, Package, Boxes, ImageOff } from 'lucide-react'
+import { ArrowLeft, ChevronDown, ImageOff } from 'lucide-react'
 import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
+import { Boton, Dialogo, Segmentado, campo, etiqueta } from '../../components/ui/kit'
+
+// Ficha del producto (Producto.dc.html): cabecera con nombre, categoría, estado y acciones;
+// tarjetas de stock, precio, costo y margen (costo y margen con permiso); movimientos de stock
+// (cada uno lleva a su origen), historial de precios, códigos dibujados, lotes y última compra.
 
 interface FichaProductoProps {
   onVolver: () => void
-  /** Abre Imprimir etiquetas con este código. */
-  onImprimirEtiqueta?: (productoId: number, codigo: string) => void
+  /** Abre Imprimir etiquetas con este producto (y este código, si se elige uno). */
+  onImprimirEtiqueta?: (productoId: number, codigo?: string) => void
+  /** Abre la pestaña Ingresos (un movimiento de "Agregar stock"). */
+  onIrIngresos?: () => void
 }
 
-const TIPO_MOV: Record<string, string> = { entrada: 'Entrada', salida: 'Salida', ajuste: 'Ajuste' }
-const LABEL_UNIDAD: Record<string, string> = Object.fromEntries(UNIDADES_MEDIDA.map(u => [u.value, u.label]))
+const LABEL_UNIDAD: Record<string, string> = Object.fromEntries(UNIDADES_MEDIDA.map(u => [u.value, u.label.toLowerCase()]))
+const pesos = formatearPesos
+const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString('es-AR', { maximumFractionDigits: 1 })}%`
+const fechaCorta = (iso: string) => format(new Date(iso), 'dd/MM')
+const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' }
 
-export const FichaProducto = ({ onVolver, onImprimirEtiqueta }: FichaProductoProps) => {
+const Tarjeta = ({ label, valor, nota, notaClase }: { label: string; valor: string; nota?: string; notaClase?: string }) => (
+  <div className="min-w-0 rounded-tarjeta border border-borde bg-superficie p-4">
+    <div className="font-mono text-etiqueta uppercase text-texto-3">{label}</div>
+    <div className="mt-2 truncate font-mono text-[24px] font-semibold tracking-[-0.02em] tabular-nums">{valor}</div>
+    {nota && <div className={cn('mt-1 truncate text-[12px] text-texto-2', notaClase)}>{nota}</div>}
+  </div>
+)
+
+export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: FichaProductoProps) => {
   const { productoSeleccionado, movimientos, cargarMovimientos, cargarComponentes, ajustarStock } = useInventarioStore()
+  const { setModule, pedir } = useNavigationStore()
   const ed = useEdicion('inventario')
   const verCostos = usePermiso('inventario') === 'editar'
   const [comps, setComps] = useState<ComponenteConjunto[]>([])
   const [ajuste, setAjuste] = useState(false)
+  const [editar, setEditar] = useState(false)
   const [versionCodigos, setVersionCodigos] = useState(0)
+  const [historial, setHistorial] = useState<CambioPrecio[]>([])
+  const [compra, setCompra] = useState<UltimaCompra | null>(null)
+  const [abierto, setAbierto] = useState<number | null>(null)
+  const [venta, setVenta] = useState<DetalleVenta | null | 'cargando'>(null)
+
+  const p = productoSeleccionado
+
+  useEffect(() => {
+    if (!p) return
+    cargarMovimientos(p.id)
+    if (p.tipo === 'conjunto') cargarComponentes(p.id).then(setComps)
+    historialDePrecios(p.id).then(setHistorial).catch(e => console.error('historial de precios', e))
+    ultimaCompra(p.id).then(setCompra).catch(e => console.error('última compra', e))
+  }, [p, cargarMovimientos, cargarComponentes])
+
   const generarCodigo = async () => {
     if (!p) return
     try {
@@ -45,166 +77,228 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta }: FichaProductoPro
     }
   }
 
-  const p = productoSeleccionado
-
-  useEffect(() => {
-    if (!p) return
-    cargarMovimientos(p.id)
-    if (p.tipo === 'conjunto') cargarComponentes(p.id).then(setComps)
-  }, [p, cargarMovimientos, cargarComponentes])
-
   if (!p) return null
-  const margen = p.precio - p.precioCosto
-  const margenPct = p.precio > 0 ? (margen / p.precio) * 100 : 0
+
+  const unidad = permiteDecimales(p.unidadMedida) ? UNIDAD_ABREVIADA[p.unidadMedida] : ''
+  const cant = (n: number) => `${n.toLocaleString('es-AR', { maximumFractionDigits: 3 })}${unidad ? ` ${unidad}` : ''}`
+  const margenPct = p.precio > 0 ? ((p.precio - p.precioCosto) / p.precio) * 100 : 0
+  const ultimoPrecio = historial.find(h => h.tipo === 'precio')
+  const ultimoCosto = historial.find(h => h.tipo === 'costo')
+  // Margen antes del último cambio de costo (con el precio que tenía en ese momento).
+  const margenAntes = (() => {
+    if (!ultimoCosto || ultimoCosto.anterior <= 0) return null
+    const despues = historial.filter(h => h.tipo === 'precio' && h.fecha > ultimoCosto.fecha)
+    const precioEntonces = despues.length ? despues[despues.length - 1].anterior : p.precio
+    return precioEntonces > 0 ? ((precioEntonces - ultimoCosto.anterior) / precioEntonces) * 100 : null
+  })()
+
+  // Movimiento → su origen.
+  const abrirMovimiento = async (m: MovimientoStock) => {
+    const o = origenDelMotivo(m.motivo)
+    if (o.tipo === 'venta') {
+      if (abierto === m.id) { setAbierto(null); return }
+      setAbierto(m.id); setVenta('cargando')
+      setVenta(await detalleDeVenta(o.numero).catch(() => null))
+    }
+    else if (o.tipo === 'ingreso') onIrIngresos?.()
+    else if (o.tipo === 'recepcion') pedir({ modulo: 'proveedores', seccion: 'recepciones' })
+    else if (o.tipo === 'modulo') setModule(o.modulo)
+  }
 
   return (
-    <div className="flex flex-col h-full overflow-y-auto pr-1">
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-3">
-          <button onClick={onVolver} className="p-1.5 rounded-input text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5 transition-all">
-            <ArrowLeft size={16} />
-          </button>
-          <div className="w-14 h-14 rounded-card overflow-hidden flex items-center justify-center bg-[#1C1C1C] light:bg-[#F4F4F4] shrink-0">
-            {p.imagen ? <img src={p.imagen} className="w-full h-full object-cover" alt="" /> : <ImageOff size={18} className="text-[#606060]" />}
-          </div>
-          <div className="flex flex-col gap-1">
-            <h2 className="text-xl font-semibold text-white light:text-black">{p.nombre}</h2>
-            <div className="flex items-center gap-1.5">
-              <Badge label={p.tipo === 'conjunto' ? 'Conjunto' : 'Simple'} variant="info" />
-              {p.categoriaNombre && <Badge label={p.categoriaNombre} variant="default" />}
-              {p.trazabilidad !== 'ninguna' && <Badge label={p.trazabilidad === 'serie' ? 'Serie' : 'Lote'} variant="warning" />}
-            </div>
+    <div className="flex flex-col gap-4 text-cuerpo text-texto">
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+        <div className="flex min-w-0 items-end gap-3">
+          {p.imagen
+            ? <img src={p.imagen} alt="" className="h-14 w-14 shrink-0 rounded-tarjeta object-cover" />
+            : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-tarjeta bg-superficie-suave"><ImageOff size={18} className="text-texto-3" /></span>}
+          <div className="min-w-0">
+            <button type="button" onClick={onVolver} className="flex items-center gap-1 text-[13px] text-texto-2 hover:text-texto">
+              <ArrowLeft size={13} /> Inventario
+            </button>
+            <h1 className="mt-1 truncate text-[26px] font-semibold tracking-[-0.02em]">{p.nombre || 'Sin nombre'}</h1>
+            <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-seccion text-texto-2">
+              {p.categoriaNombre || 'Sin categoría'} · {p.tipo === 'conjunto' ? 'conjunto' : `se vende por ${LABEL_UNIDAD[p.unidadMedida] ?? p.unidadMedida}`}
+              {p.borrador && <span className="rounded-pastilla bg-superficie-suave px-2 text-[12px]">Borrador</span>}
+              {!p.activo && <span className="rounded-pastilla bg-superficie-suave px-2 text-[12px]">Inactivo</span>}
+              {p.trazabilidad !== 'ninguna' && <span className="rounded-pastilla bg-alerta-suave px-2 text-[12px] text-alerta">{p.trazabilidad === 'serie' ? 'Por serie' : 'Por lote'}</span>}
+            </p>
           </div>
         </div>
-        <Button size="sm" variant="secondary" onClick={() => setAjuste(true)} {...ed}>Ajustar stock</Button>
+        <div className="flex flex-wrap gap-2">
+          {onImprimirEtiqueta && <Boton onClick={() => onImprimirEtiqueta(p.id)}>Imprimir etiqueta</Boton>}
+          {p.tipo === 'simple' && <Boton onClick={() => setAjuste(true)} {...ed}>Ajustar stock</Boton>}
+          <Boton principal onClick={() => setEditar(true)} {...ed}>Editar</Boton>
+        </div>
+      </header>
+
+      <div className={cn('grid grid-cols-2 gap-3', verCostos ? 'xl:grid-cols-4' : 'xl:grid-cols-2')}>
+        <Tarjeta label="Stock" valor={p.tipo === 'conjunto' ? '—' : cant(p.stock)}
+          nota={p.tipo === 'conjunto' ? 'Se arma con sus componentes' : `Mínimo ${cant(p.stockMinimo)}`}
+          notaClase={p.tipo === 'simple' && p.stock <= p.stockMinimo ? 'text-alerta' : undefined} />
+        <Tarjeta label="Precio" valor={pesos(p.precio)} nota={ultimoPrecio ? `Actualizado el ${fechaCorta(ultimoPrecio.fecha)}` : 'Sin cambios registrados'} />
+        {verCostos && (
+          <Tarjeta label="Costo" valor={p.precioCosto ? `${pesos(p.precioCosto)}${p.monedaCosto === 'USD' ? ' USD' : ''}` : '—'}
+            nota={ultimoCosto?.porcentaje != null ? `${ultimoCosto.porcentaje > 0 ? '↑' : '↓'} ${pct(Math.abs(ultimoCosto.porcentaje))} en el último cambio (${fechaCorta(ultimoCosto.fecha)})` : 'Sin cambios registrados'}
+            notaClase={ultimoCosto?.porcentaje != null && ultimoCosto.porcentaje > 0 ? 'text-error' : undefined} />
+        )}
+        {verCostos && (
+          <Tarjeta label="Margen" valor={p.precio > 0 && p.precioCosto > 0 ? pct(margenPct) : '—'}
+            nota={margenAntes !== null ? `Era ${pct(margenAntes)}` : `${pesos(p.precio - p.precioCosto)} por ${p.tipo === 'simple' && unidad ? unidad : 'unidad'}`}
+            notaClase={margenPct < 0 ? 'text-error' : undefined} />
+        )}
       </div>
 
-      {/* Datos */}
-      <div className="grid grid-cols-2 gap-3 mb-4">
-        <Card className="hover:border-[#2A2A2A]">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Precios</span>
-          <div className="grid grid-cols-2 gap-y-2 mt-3 text-sm">
-            <span className="text-[#606060]">Venta</span><span className="text-white light:text-black text-right">{formatearPesos(p.precio)}</span>
-            {verCostos && <>
-              <span className="text-[#606060]">Costo</span><span className="text-white light:text-black text-right">{formatearPesos(p.precioCosto)} {p.monedaCosto}</span>
-              <span className="text-[#606060]">Margen</span>
-              <span className={cn('text-right font-medium', margen >= 0 ? 'text-[#4CAF7D]' : 'text-[#C0392B]')}>
-                {formatearPesos(margen)} ({margenPct.toFixed(0)}%)
-              </span>
-            </>}
-          </div>
-        </Card>
-        <Card className="hover:border-[#2A2A2A]">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Identificación y stock</span>
-          <div className="grid grid-cols-2 gap-y-2 mt-3 text-sm">
-            <span className="text-[#606060]">SKU</span><span className="text-white light:text-black text-right">{p.codigoSku || '—'}</span>
-            <span className="text-[#606060]">Unidad de medida</span>
-            <span className="text-white light:text-black text-right">{LABEL_UNIDAD[p.unidadMedida] ?? p.unidadMedida}</span>
-            <span className="text-[#606060]">Stock</span>
-            <span className="text-right flex items-center justify-end gap-2">
-              <span className="text-white light:text-black">
-                {p.tipo === 'conjunto' ? '—' : `${p.stock} ${LABEL_UNIDAD[p.unidadMedida] ?? ''}`}
-              </span>
-              {p.tipo === 'simple' && <StockBadge stock={p.stock} stockMinimo={p.stockMinimo} />}
-            </span>
-          </div>
-        </Card>
-      </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-4">
+          {/* Movimientos de stock */}
+          <section className="overflow-hidden rounded-panel border border-borde bg-superficie">
+            <h2 className="m-0 border-b border-borde px-[18px] py-4 text-[15px] font-semibold">Movimientos de stock</h2>
+            {movimientos.length === 0 ? (
+              <p className="px-[18px] py-6 text-texto-3">Sin movimientos registrados.</p>
+            ) : movimientos.map(m => {
+              const o = origenDelMotivo(m.motivo)
+              const conEnlace = o.tipo !== 'ajuste'
+              const signo = m.tipo === 'entrada' ? '+' : m.tipo === 'salida' ? '−' : '='
+              const estaAbierto = abierto === m.id
+              return (
+                <div key={m.id} className={cn('border-b border-borde last:border-0', estaAbierto && 'bg-fondo')}>
+                  <div className="flex items-center gap-3.5 px-[18px] py-3 text-seccion">
+                    <span className="w-[92px] shrink-0 font-mono text-[12px] text-texto-2">{format(new Date(m.fecha), 'dd/MM HH:mm')}</span>
+                    <span className="min-w-0 flex-1">
+                      {conEnlace ? (
+                        <button type="button" onClick={() => void abrirMovimiento(m)} className="flex max-w-full items-center gap-1 text-left font-medium underline-offset-2 hover:underline">
+                          <span className="truncate">{m.motivo}</span>
+                          {o.tipo === 'venta' && <ChevronDown size={14} className={cn('shrink-0 text-texto-3 transition-transform', estaAbierto && 'rotate-180')} />}
+                        </button>
+                      ) : <span className="block truncate font-medium">{m.motivo || (m.tipo === 'ajuste' ? 'Ajuste manual' : 'Movimiento')}</span>}
+                      {m.lote && !m.motivo?.includes(m.lote) && <span className="block truncate text-[12px] text-texto-3">Lote {m.lote}</span>}
+                    </span>
+                    <span className={cn('w-20 shrink-0 text-right font-mono font-semibold tabular-nums', m.tipo === 'entrada' && 'text-ok')}>
+                      {signo}{cant(m.cantidad)}
+                    </span>
+                  </div>
+                  {estaAbierto && (
+                    <div className="pb-3.5 pl-[124px] pr-[18px] text-[13px] leading-relaxed text-texto-2">
+                      {venta === 'cargando' ? 'Cargando…' : !venta ? 'No se encontró la venta.' : (
+                        <>
+                          {venta.items.map((i, k) => (
+                            <span key={i.id}>{k > 0 && ' · '}<span className={cn(i.nombre === p.nombre && 'font-medium text-texto')}>{i.nombre} ×{i.cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })}</span></span>
+                          ))}
+                          <br />Total <span className="font-mono">{pesos(venta.total)}</span> · {FORMA[venta.formaPago] ?? venta.formaPago}{venta.empleado ? ` · ${venta.empleado}` : ''}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </section>
 
-      {/* Códigos de barras dibujados (escaneables desde la pantalla) */}
-      <div className="mb-4">
-        <CodigosDibujados productoId={p.id} version={`${p.actualizadoEn}-${versionCodigos}`}
-          accion={c => onImprimirEtiqueta ? (
-            <button type="button" onClick={() => onImprimirEtiqueta(p.id, c.codigo)}
-              className="h-8 rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] font-medium text-texto hover:bg-superficie-suave">
-              Imprimir etiqueta
-            </button>
-          ) : null}
-          sinCodigos={verCostos ? (
-            <button type="button" onClick={() => void generarCodigo()}
-              className="self-start h-9 rounded-pastilla bg-texto px-4 text-cuerpo font-medium text-superficie hover:opacity-90">
-              Generar código
-            </button>
-          ) : null} />
-      </div>
-
-      {/* Lotes con stock y vencimiento */}
-      {p.tipo === 'simple' && (
-        <LotesProducto productoId={p.id} version={p.actualizadoEn}
-          unidad={permiteDecimales(p.unidadMedida) ? UNIDAD_ABREVIADA[p.unidadMedida] : ''} />
-      )}
-
-      {/* Componentes (conjunto) */}
-      {p.tipo === 'conjunto' && (
-        <Card className="mb-4 hover:border-[#2A2A2A]">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] flex items-center gap-1.5"><Boxes size={13} /> Componentes</span>
-          <div className="flex flex-col gap-1.5 mt-3">
-            {comps.map(c => (
-              <div key={c.id} className="flex items-center justify-between text-sm">
-                <span className="text-white light:text-black">{c.cantidad}× {c.componenteNombre}</span>
-                <StockBadge stock={c.stockComponente} stockMinimo={0} />
+          {/* Historial de precios */}
+          <section className="overflow-hidden rounded-panel border border-borde bg-superficie">
+            <h2 className="m-0 border-b border-borde px-[18px] py-4 text-[15px] font-semibold">Historial de precios</h2>
+            {historial.filter(h => verCostos || h.tipo === 'precio').length === 0 ? (
+              <p className="px-[18px] py-6 text-texto-3">Sin cambios de precio registrados.</p>
+            ) : historial.filter(h => verCostos || h.tipo === 'precio').map(h => (
+              <div key={h.id} className="flex items-center gap-3.5 border-b border-borde px-[18px] py-3 text-seccion last:border-0">
+                <span className="w-[92px] shrink-0 font-mono text-[12px] text-texto-2">{format(new Date(h.fecha), 'dd/MM/yy')}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{h.tipo === 'costo' ? 'Costo' : 'Precio de venta'}</span>
+                  <span className="block truncate text-[12px] text-texto-3">{h.motivo || '—'} · {h.aplicadoPor}</span>
+                </span>
+                <span className="shrink-0 text-right font-mono tabular-nums">
+                  <span className="text-texto-3 line-through">{pesos(h.anterior)}</span> {pesos(h.nuevo)}
+                </span>
+                {h.porcentaje != null && (
+                  <span className={cn('w-14 shrink-0 text-right font-mono text-[12px]', h.porcentaje > 0 ? (h.tipo === 'costo' ? 'text-error' : 'text-ok') : 'text-texto-2')}>
+                    {h.porcentaje > 0 ? '+' : ''}{pct(h.porcentaje)}
+                  </span>
+                )}
               </div>
             ))}
-          </div>
-        </Card>
-      )}
+          </section>
+        </div>
 
-      {/* Movimientos */}
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] mb-2 flex items-center gap-1.5"><Package size={13} /> Historial de movimientos</span>
-      {movimientos.length === 0 ? (
-        <p className="text-sm text-[#606060] py-4">Sin movimientos registrados.</p>
-      ) : (
-        <table className="w-full text-sm border-collapse">
-          <thead>
-            <tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-              <th className="text-left font-medium px-3 py-2">Tipo</th>
-              <th className="text-left font-medium px-3 py-2">Cantidad</th>
-              <th className="text-left font-medium px-3 py-2">Motivo</th>
-              <th className="text-left font-medium px-3 py-2">Fecha</th>
-            </tr>
-          </thead>
-          <tbody>
-            {movimientos.map(m => (
-              <tr key={m.id} className="border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-                <td className="px-3 py-2.5 text-white light:text-black">{TIPO_MOV[m.tipo]}</td>
-                <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{m.cantidad} {LABEL_UNIDAD[p.unidadMedida] ?? ''}</td>
-                <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{m.motivo || '—'}{m.lote && !m.motivo?.includes(m.lote) ? ` · Lote ${m.lote}` : ''}</td>
-                <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(m.fecha), 'dd/MM/yyyy HH:mm')}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        <aside className="flex min-w-0 max-w-[420px] flex-[1_1_320px] flex-col gap-3">
+          <CodigosDibujados productoId={p.id} version={`${p.actualizadoEn}-${versionCodigos}`}
+            accion={c => onImprimirEtiqueta ? (
+              <button type="button" onClick={() => onImprimirEtiqueta(p.id, c.codigo)}
+                className="h-8 rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] font-medium text-texto hover:bg-superficie-suave">
+                Imprimir etiqueta
+              </button>
+            ) : null}
+            sinCodigos={verCostos ? <Boton principal className="self-start" onClick={() => void generarCodigo()}>Generar código</Boton> : null} />
 
-      <ModalAjuste open={ajuste} onClose={() => setAjuste(false)} onConfirm={(cant, tipo, motivo) => { ajustarStock(p.id, cant, tipo, motivo); setAjuste(false) }} stockActual={p.stock} />
+          {p.tipo === 'simple' && (
+            <LotesProducto productoId={p.id} version={p.actualizadoEn} unidad={unidad} />
+          )}
+
+          {p.tipo === 'conjunto' && (
+            <section className="rounded-panel border border-borde bg-superficie p-[18px]">
+              <div className="font-mono text-etiqueta uppercase text-texto-3">Componentes</div>
+              {comps.map(c => (
+                <div key={c.id} className="mt-1 flex items-center justify-between gap-2 border-t border-borde py-2.5 text-seccion first:border-0">
+                  <span className="min-w-0 truncate"><span className="font-mono">{c.cantidad}×</span> {c.componenteNombre}</span>
+                  <StockBadge stock={c.stockComponente} stockMinimo={0} texto={String(c.stockComponente)} />
+                </div>
+              ))}
+            </section>
+          )}
+
+          {compra && (
+            <section className="flex flex-col gap-2.5 rounded-panel border border-borde bg-superficie p-[18px] text-seccion">
+              <div className="font-mono text-etiqueta uppercase text-texto-3">Proveedor</div>
+              <button type="button" onClick={() => pedir({ modulo: 'proveedores', seccion: 'ficha', id: compra.proveedorId })}
+                className="self-start font-medium underline-offset-2 hover:underline">{compra.proveedor}</button>
+              <div className="text-texto-2">
+                Última compra {fechaCorta(compra.fecha)} · {cant(compra.cantidad)}{verCostos && compra.costo ? <> a <span className="font-mono">{pesos(compra.costo)}</span></> : ''}
+              </div>
+            </section>
+          )}
+        </aside>
+      </div>
+
+      <ModalAjuste open={ajuste} onClose={() => setAjuste(false)} stockActual={p.stock} unidad={unidad}
+        onConfirm={(c, tipo, motivo) => { ajustarStock(p.id, c, tipo, motivo); setAjuste(false) }} />
+      <ModalProducto open={editar} producto={p} tipoInicial={p.tipo} onClose={() => setEditar(false)} />
     </div>
   )
 }
 
-const ModalAjuste = ({ open, onClose, onConfirm, stockActual }: {
-  open: boolean; onClose: () => void; onConfirm: (cant: number, tipo: 'entrada' | 'salida' | 'ajuste', motivo: string) => void; stockActual: number
+type TipoAjuste = 'entrada' | 'salida' | 'ajuste'
+
+/** Ajustar stock: sumar, restar o fijar el valor, siempre con motivo. */
+const ModalAjuste = ({ open, onClose, onConfirm, stockActual, unidad }: {
+  open: boolean; onClose: () => void; onConfirm: (cant: number, tipo: TipoAjuste, motivo: string) => void; stockActual: number; unidad: string
 }) => {
-  const [tipo, setTipo] = useState<'entrada' | 'salida' | 'ajuste'>('entrada')
+  const [tipo, setTipo] = useState<TipoAjuste>('entrada')
   const [cantidad, setCantidad] = useState('')
   const [motivo, setMotivo] = useState('')
   useEffect(() => { if (open) { setTipo('entrada'); setCantidad(''); setMotivo('') } }, [open])
+  const valido = cantidad !== '' && motivo.trim() !== ''
+  const n = Number(cantidad) || 0
+  const queda = tipo === 'entrada' ? stockActual + n : tipo === 'salida' ? Math.max(0, stockActual - n) : n
 
   return (
-    <Modal open={open} onClose={onClose} title="Ajustar stock"
-      footer={<>
-        <Button variant="ghost" onClick={onClose}>Cancelar</Button>
-        <Button disabled={cantidad === ''} onClick={() => onConfirm(Number(cantidad), tipo, motivo.trim() || 'Ajuste manual')}>Confirmar</Button>
+    <Dialogo abierto={open} titulo="Ajustar stock" onCerrar={onClose}
+      acciones={<>
+        <Boton onClick={onClose}>Cancelar</Boton>
+        <Boton principal disabled={!valido} onClick={() => onConfirm(n, tipo, motivo.trim())}>Confirmar</Boton>
       </>}>
       <div className="flex flex-col gap-3 pb-1">
-        <p className="text-[11px] text-[#606060]">Stock actual: <span className="text-[#A0A0A0]">{stockActual}</span></p>
-        <Select label="Tipo de movimiento" value={tipo} onChange={e => setTipo(e.target.value as any)}>
-          <option value="entrada" className="bg-[#141414] light:bg-white">Entrada (sumar)</option>
-          <option value="salida" className="bg-[#141414] light:bg-white">Salida (restar)</option>
-          <option value="ajuste" className="bg-[#141414] light:bg-white">Ajuste (fijar valor)</option>
-        </Select>
-        <Input label={tipo === 'ajuste' ? 'Nuevo stock' : 'Cantidad'} type="number" value={cantidad} onChange={e => setCantidad(e.target.value)} />
-        <Input label="Motivo" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. Recepción de mercadería" />
+        <p className="text-[13px] text-texto-2">Stock actual: <span className="font-mono text-texto">{stockActual}{unidad ? ` ${unidad}` : ''}</span></p>
+        <Segmentado etiqueta="Tipo de movimiento" valor={tipo} onCambiar={setTipo}
+          opciones={[{ id: 'entrada', label: 'Sumar' }, { id: 'salida', label: 'Restar' }, { id: 'ajuste', label: 'Fijar valor' }]} />
+        <label className={etiqueta}>{tipo === 'ajuste' ? 'Nuevo stock' : 'Cantidad'}
+          <input type="number" value={cantidad} onChange={e => setCantidad(e.target.value)} autoFocus className={cn(campo, 'text-right font-mono')} />
+        </label>
+        <label className={etiqueta}>Motivo *
+          <input value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ej. conteo, rotura, regalo" className={campo} />
+          <span className="text-[12px] text-texto-3">Queda en los movimientos del producto.</span>
+        </label>
+        {cantidad !== '' && <p className="text-[13px] text-texto-2">Queda en <span className="font-mono font-medium text-texto">{queda}{unidad ? ` ${unidad}` : ''}</span></p>}
       </div>
-    </Modal>
+    </Dialogo>
   )
 }

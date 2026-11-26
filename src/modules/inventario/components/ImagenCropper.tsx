@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { cn } from '../../../lib/utils'
-import { Button } from '../../../components/ui/Button'
+import { Boton } from '../../../components/ui/kit'
 import { ImagePlus, ZoomIn, ZoomOut, Check, Trash2 } from 'lucide-react'
 
 interface ImagenCropperProps {
@@ -104,7 +104,7 @@ export const ImagenCropper = ({ value, onChange }: ImagenCropperProps) => {
   if (src) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="relative inline-block select-none overflow-hidden rounded-card border border-[#2A2A2A] light:border-[#E4E4E4]">
+        <div className="relative inline-block select-none overflow-hidden rounded-tarjeta border border-borde">
           <img ref={imgRef} src={src} onLoad={onImgLoad} className="block w-full h-auto max-h-[300px] object-contain pointer-events-none" alt="" />
           {crop && (
             <div
@@ -120,13 +120,13 @@ export const ImagenCropper = ({ value, onChange }: ImagenCropperProps) => {
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => zoom(0.85)}><ZoomIn size={14} /></Button>
-          <Button size="sm" variant="secondary" onClick={() => zoom(1 / 0.85)}><ZoomOut size={14} /></Button>
+          <Boton className="h-8 px-3" onClick={() => zoom(0.85)} aria-label="Acercar"><ZoomIn size={14} /></Boton>
+          <Boton className="h-8 px-3" onClick={() => zoom(1 / 0.85)} aria-label="Alejar"><ZoomOut size={14} /></Boton>
           <div className="flex-1" />
-          <Button size="sm" variant="ghost" onClick={() => { setSrc(null); setCrop(null) }}>Cancelar</Button>
-          <Button size="sm" onClick={confirmar}><Check size={14} className="mr-1.5" /> Recortar</Button>
+          <Boton className="h-8 px-3" onClick={() => { setSrc(null); setCrop(null) }}>Cancelar</Boton>
+          <Boton principal className="h-8 px-3" onClick={confirmar}><Check size={14} /> Recortar</Boton>
         </div>
-        <span className="text-[11px] text-[#606060]">Salida: 1080 × 720 px · arrastrá el recuadro y usá el zoom</span>
+        <span className="text-[11px] text-texto-3">Salida: 1080 × 720 px · arrastrá el recuadro y usá el zoom</span>
       </div>
     )
   }
@@ -135,12 +135,12 @@ export const ImagenCropper = ({ value, onChange }: ImagenCropperProps) => {
   if (value) {
     return (
       <div className="flex flex-col gap-2">
-        <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
+        <div className="rounded-tarjeta border border-borde overflow-hidden">
           <img src={value} className="w-full h-auto object-cover" alt="Producto" />
         </div>
         <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={() => fileRef.current?.click()}>Cambiar imagen</Button>
-          <Button size="sm" variant="ghost" onClick={limpiar}><Trash2 size={14} className="mr-1.5" /> Limpiar</Button>
+          <Boton className="h-8 px-3" onClick={() => fileRef.current?.click()}>Cambiar imagen</Boton>
+          <Boton className="h-8 px-3" onClick={limpiar}><Trash2 size={14} /> Quitar</Boton>
         </div>
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
           onChange={e => { const f = e.target.files?.[0]; if (f) cargarArchivo(f) }} />
@@ -156,16 +156,15 @@ export const ImagenCropper = ({ value, onChange }: ImagenCropperProps) => {
         onDrop={onDrop}
         onDragOver={e => e.preventDefault()}
         className={cn(
-          'flex flex-col items-center justify-center gap-2 rounded-card border border-dashed cursor-pointer py-10 px-4 text-center transition-colors',
-          'border-[#2A2A2A] text-[#606060] hover:border-[#3A3A3A] hover:text-[#A0A0A0]',
-          'light:border-[#E4E4E4] light:hover:border-[#D0D0D0]',
+          'flex flex-col items-center justify-center gap-2 rounded-tarjeta border border-dashed cursor-pointer py-10 px-4 text-center transition-colors',
+          'border-borde-fuerte text-texto-3 hover:border-texto-3 hover:text-texto-2',
         )}
       >
         <ImagePlus size={24} />
         <span className="text-[13px]">Arrastrá o hacé click para subir</span>
-        <span className="text-[11px] text-[#606060]">JPG, PNG o WEBP · máx 10MB · salida 1080×720</span>
+        <span className="text-[11px] text-texto-3">JPG, PNG o WEBP · máx 10MB · salida 1080×720</span>
       </div>
-      {error && <span className="text-[11px] text-[#C0392B]">{error}</span>}
+      {error && <span className="text-[11px] text-error">{error}</span>}
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
         onChange={e => { const f = e.target.files?.[0]; if (f) cargarArchivo(f) }} />
     </div>

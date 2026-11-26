@@ -1,10 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cn } from '../../lib/utils'
-import { Input } from '../../components/ui/Input'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
-import { Textarea } from '../../components/ui/Textarea'
-import { Modal } from '../../components/ui/Modal'
 import { useInventarioStore, type ComponenteInput, type NuevoProducto } from '../../store/inventarioStore'
 import {
   TRAZABILIDAD_OPCIONES, UNIDADES_MEDIDA, permiteDecimales,
@@ -18,6 +13,7 @@ import { toast } from '../../store/toastStore'
 import { Plus } from 'lucide-react'
 import { aCentavos, aPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { Boton, Dialogo, Segmentado, campo } from '../../components/ui/kit'
 
 interface ModalProductoProps {
   open: boolean
@@ -28,6 +24,30 @@ interface ModalProductoProps {
 
 const num = (v: string) => (v === '' ? 0 : Number(v))
 
+const AYUDA_TRAZABILIDAD: Record<Trazabilidad, string> = {
+  ninguna: 'El stock es un solo número.',
+  lote: 'Cada ingreso guarda su lote y su vencimiento; al vender se descuenta primero el que vence antes.',
+  serie: 'Queda marcado como producto con número de serie (por ahora Velora no lo pide al vender).',
+}
+
+/** Sección del formulario: título y sus campos. */
+const Seccion = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+  <section className="flex flex-col gap-3 border-t border-borde pt-4 first:border-0 first:pt-0">
+    <h3 className="font-mono text-etiqueta uppercase text-texto-3">{titulo}</h3>
+    {children}
+  </section>
+)
+
+/** Campo con su etiqueta y la línea de ayuda debajo. */
+const Campo = ({ label, ayuda, error, children, className }: { label: ReactNode; ayuda?: string; error?: string; children: ReactNode; className?: string }) => (
+  <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
+    <span className="text-[12px] text-texto-2">{label}</span>
+    {children}
+    {error ? <span className="text-[12px] text-error">{error}</span> : ayuda && <span className="text-[12px] leading-snug text-texto-3">{ayuda}</span>}
+  </div>
+)
+
+/** Crear o editar un producto (o un conjunto), por secciones y con ayuda en cada opción. */
 export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' }: ModalProductoProps) => {
   const { productos, categorias, crearProducto, actualizarProducto, crearCategoria, cargarCategorias, cargarComponentes } = useInventarioStore()
   const ed = useEdicion('inventario')
@@ -145,114 +165,123 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
     }
   }
 
+  // Margen que queda con lo cargado (solo con costo en pesos).
+  const pv = aCentavos(num(precio)), pc = aCentavos(num(precioCosto))
+  const margen = monedaCosto === 'ARS' && pv > 0 && pc > 0 ? ((pv - pc) / pv) * 100 : null
+
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={esEdicion ? 'Editar producto' : tipo === 'conjunto' ? 'Nuevo conjunto' : 'Nuevo producto'}
-      maxWidth="max-w-3xl"
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose} disabled={guardando}>Cancelar</Button>
-          <Button onClick={handleGuardar} disabled={guardando} {...ed}>{guardando ? 'Guardando...' : 'Guardar'}</Button>
-        </>
-      }
-    >
-      <div className="grid grid-cols-2 gap-5 pb-1">
-        {/* Columna izquierda — imagen */}
-        <div>
-          <span className="text-xs font-medium text-[#A0A0A0] light:text-[#404040] mb-2 block">Imagen</span>
+    <Dialogo abierto={open} onCerrar={onClose} ancho="w-[880px]"
+      titulo={esEdicion ? 'Editar producto' : tipo === 'conjunto' ? 'Nuevo conjunto' : 'Nuevo producto'}
+      acciones={<>
+        <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
+        <Boton principal onClick={handleGuardar} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+      </>}>
+      <div className="grid gap-6 pb-1 md:grid-cols-[260px_minmax(0,1fr)]">
+        {/* Imagen */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[12px] text-texto-2">Imagen</span>
           <ImagenCropper value={imagen} onChange={setImagen} />
+          <span className="text-[12px] text-texto-3">Opcional. Se ve en el punto de venta y en la ficha.</span>
         </div>
 
-        {/* Columna derecha — datos */}
-        <div className="flex flex-col gap-3">
-          {/* Toggle tipo */}
-          <div className="grid grid-cols-2 gap-2">
-            {(['simple', 'conjunto'] as const).map(t => (
-              <button key={t} type="button" onClick={() => setTipo(t)}
-                className={cn(
-                  'px-3 py-2 rounded-input border text-sm font-medium transition-all duration-150',
-                  tipo === t
-                    ? 'border-white bg-white/[0.08] text-white light:border-black light:bg-black/[0.06] light:text-black'
-                    : 'border-[#2A2A2A] text-[#A0A0A0] hover:text-white light:border-[#E4E4E4] light:text-[#404040] light:hover:text-black',
-                )}>
-                {t === 'simple' ? 'Simple' : 'Compuesto'}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-col gap-4">
+          <Seccion titulo="Datos">
+            <Campo label="Tipo" ayuda={tipo === 'conjunto'
+              ? 'Un combo armado con otros productos: al venderlo descuenta el stock de cada componente.'
+              : 'Un producto con su propio stock.'}>
+              <Segmentado etiqueta="Tipo de producto" valor={tipo} onCambiar={setTipo}
+                opciones={[{ id: 'simple', label: 'Simple' }, { id: 'conjunto', label: 'Conjunto' }]} />
+            </Campo>
+            <Campo label="Nombre *" error={touched && nombreInvalido ? 'Obligatorio' : undefined} ayuda="Como aparece en el punto de venta, el ticket y las etiquetas.">
+              <input value={nombre} onChange={e => setNombre(e.target.value)} autoFocus className={campo} />
+            </Campo>
+            <Campo label="Descripción" ayuda="Opcional. Para detalles que no entran en el nombre.">
+              <textarea rows={2} value={descripcion} onChange={e => setDescripcion(e.target.value)} className={cn(campo, 'h-auto resize-none py-2')} />
+            </Campo>
+            <Campo label={
+              <span className="flex items-center justify-between">
+                Categoría
+                <button type="button" onClick={() => setMostrarNuevaCat(v => !v)} className="flex items-center gap-0.5 text-[12px] text-texto-2 hover:text-texto">
+                  <Plus size={11} /> Nueva
+                </button>
+              </span>} ayuda="Para filtrar el inventario y los reportes.">
+              {mostrarNuevaCat ? (
+                <div className="flex gap-2">
+                  <input value={nuevaCat} onChange={e => setNuevaCat(e.target.value)} placeholder="Nombre de la categoría" className={campo} />
+                  <Boton principal onClick={agregarCategoria} {...ed}>Crear</Boton>
+                </div>
+              ) : (
+                <select value={categoriaId} onChange={e => setCategoriaId(e.target.value === '' ? '' : Number(e.target.value))} className={campo}>
+                  <option value="">Sin categoría</option>
+                  {categorias.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                </select>
+              )}
+            </Campo>
+          </Seccion>
 
-          <Input label="Nombre *" value={nombre} onChange={e => setNombre(e.target.value)}
-            error={touched && nombreInvalido ? 'Obligatorio' : undefined} autoFocus />
-          <Textarea label="Descripción" rows={2} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
+          <Seccion titulo="Precio y costo">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Campo label="Precio de venta" ayuda="En pesos. Es el que cobra el punto de venta.">
+                <input type="number" value={precio} onChange={e => setPrecio(e.target.value)} className={cn(campo, 'text-right font-mono')} />
+              </Campo>
+              <Campo label="Costo" ayuda={monedaCosto === 'USD'
+                ? 'En dólares: Multimoneda puede recalcular el precio con el tipo de cambio.'
+                : margen !== null ? `Lo que te cuesta reponerlo. Margen: ${margen.toLocaleString('es-AR', { maximumFractionDigits: 1 })}%.` : 'Lo que te cuesta reponerlo. Se usa para el margen.'}>
+                <div className="flex gap-2">
+                  <input type="number" value={precioCosto} onChange={e => setPrecioCosto(e.target.value)} className={cn(campo, 'flex-1 text-right font-mono')} />
+                  <select value={monedaCosto} onChange={e => setMonedaCosto(e.target.value as 'ARS' | 'USD')} aria-label="Moneda del costo" className={cn(campo, 'w-20')}>
+                    <option value="ARS">ARS</option>
+                    <option value="USD">USD</option>
+                  </select>
+                </div>
+              </Campo>
+            </div>
+          </Seccion>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Precio de venta" type="number" value={precio} onChange={e => setPrecio(e.target.value)} />
-            <div className="flex gap-2 items-end">
-              <Input label="Precio de costo" type="number" value={precioCosto} onChange={e => setPrecioCosto(e.target.value)} className="flex-1" />
-              <div className="w-20">
-                <Select value={monedaCosto} onChange={e => setMonedaCosto(e.target.value as 'ARS' | 'USD')}>
-                  <option value="ARS" className="bg-[#141414] light:bg-white">ARS</option>
-                  <option value="USD" className="bg-[#141414] light:bg-white">USD</option>
-                </Select>
+          <Seccion titulo={tipo === 'simple' ? 'Stock y unidad' : 'Unidad'}>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Campo label="Unidad de medida" ayuda={stockAceptaDecimales ? 'Se vende con decimales (ej. 0,25).' : 'Se vende por unidades enteras.'}>
+                  <select value={unidadMedida} onChange={e => handleUnidadMedida(e.target.value as UnidadMedida)} className={campo}>
+                    {UNIDADES_MEDIDA.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </Campo>
+                {tipo === 'simple' && <>
+                <Campo label="Stock actual" error={touched && stockConDecimalInvalido ? 'Esta unidad no admite decimales' : undefined}
+                  ayuda={esEdicion ? 'Para corregirlo con motivo, mejor "Ajustar stock" en la ficha.' : 'Lo que tenés hoy.'}>
+                  <input type="number" step={stockAceptaDecimales ? '0.01' : '1'} value={stock} onChange={e => setStock(e.target.value)}
+                    className={cn(campo, 'text-right font-mono')} />
+                </Campo>
+                <Campo label="Stock mínimo" ayuda="Por debajo de esto aparece como stock bajo.">
+                  <input type="number" value={stockMinimo} onChange={e => setStockMinimo(e.target.value)} className={cn(campo, 'text-right font-mono')} />
+                </Campo>
+                </>}
               </div>
-            </div>
-          </div>
-
-          <Input label="Código SKU" value={codigoSku} onChange={e => setCodigoSku(e.target.value)} />
-
-          <SeccionCodigos productoId={producto?.id ?? null} value={codigos} onChange={setCodigos} disabled={'disabled' in ed} />
-
-          {/* Categoría */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">Categoría</label>
-              <button type="button" onClick={() => setMostrarNuevaCat(v => !v)} className="text-[11px] text-[#606060] hover:text-white light:hover:text-black flex items-center gap-0.5">
-                <Plus size={11} /> Nueva
-              </button>
-            </div>
-            {mostrarNuevaCat ? (
-              <div className="flex gap-2">
-                <input value={nuevaCat} onChange={e => setNuevaCat(e.target.value)} placeholder="Nombre de categoría"
-                  className="flex-1 px-3 py-2 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-[#0A0A0A]" />
-                <Button size="sm" onClick={agregarCategoria} {...ed}>Crear</Button>
-              </div>
-            ) : (
-              <Select value={categoriaId} onChange={e => setCategoriaId(e.target.value === '' ? '' : Number(e.target.value))}>
-                <option value="" className="bg-[#141414] light:bg-white">Sin categoría</option>
-                {categorias.map(c => <option key={c.id} value={c.id} className="bg-[#141414] light:bg-white">{c.nombre}</option>)}
-              </Select>
-            )}
-          </div>
-
-          {tipo === 'simple' && (
-            <div className="grid grid-cols-2 gap-3">
-              <Input
-                label="Stock actual" type="number" step={stockAceptaDecimales ? '0.01' : '1'}
-                value={stock} onChange={e => setStock(e.target.value)}
-                error={touched && stockConDecimalInvalido ? 'Esta unidad no admite decimales' : undefined}
-              />
-              <Input label="Stock mínimo" type="number" value={stockMinimo} onChange={e => setStockMinimo(e.target.value)} />
-            </div>
-          )}
-
-          <div className="grid grid-cols-2 gap-3">
-            <Select label="Unidad de medida" value={unidadMedida} onChange={e => handleUnidadMedida(e.target.value as UnidadMedida)}>
-              {UNIDADES_MEDIDA.map(o => <option key={o.value} value={o.value} className="bg-[#141414] light:bg-white">{o.label}</option>)}
-            </Select>
-            <Select label="Trazabilidad" value={trazabilidad} onChange={e => setTrazabilidad(e.target.value as Trazabilidad)}>
-              {TRAZABILIDAD_OPCIONES.map(o => <option key={o.value} value={o.value} className="bg-[#141414] light:bg-white">{o.label}</option>)}
-            </Select>
-          </div>
+            </Seccion>
 
           {tipo === 'conjunto' && (
-            <>
+            <Seccion titulo="Componentes">
               <ComponentesList productosSimples={productosSimples} value={componentes} onChange={setComponentes} />
-              {touched && conjuntoSinComp && <span className="text-xs text-[#C0392B]">Agregá al menos un componente</span>}
-            </>
+              {touched && conjuntoSinComp && <span className="text-[12px] text-error">Agregá al menos un componente</span>}
+            </Seccion>
           )}
+
+          <Seccion titulo="Códigos">
+            <Campo label="Código SKU" ayuda="Tu código interno, opcional. Se puede buscar por él.">
+              <input value={codigoSku} onChange={e => setCodigoSku(e.target.value)} className={cn(campo, 'font-mono')} />
+            </Campo>
+            <SeccionCodigos productoId={producto?.id ?? null} value={codigos} onChange={setCodigos} disabled={'disabled' in ed} />
+            <span className="-mt-1 text-[12px] text-texto-3">Los códigos de barras que lee el lector. Un producto puede tener varios (otro proveedor, pack).</span>
+          </Seccion>
+
+          <Seccion titulo="Trazabilidad">
+            <Campo label="Seguimiento" ayuda={AYUDA_TRAZABILIDAD[trazabilidad]}>
+              <select value={trazabilidad} onChange={e => setTrazabilidad(e.target.value as Trazabilidad)} className={campo}>
+                {TRAZABILIDAD_OPCIONES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </Campo>
+          </Seccion>
         </div>
       </div>
-    </Modal>
+    </Dialogo>
   )
 }
