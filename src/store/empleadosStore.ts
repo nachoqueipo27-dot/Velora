@@ -2,8 +2,9 @@ import { create } from 'zustand'
 import { getDb } from '../db'
 import { getMasterDb, guardarUsuarioLocal, esDueno, revocarAcceso, cambiarDniDueno } from '../db/master'
 import {
-  ErrorValidacion, exigirDueno, exigirPuedeTocarEmpleado, exigirDniLibre, esFichaPropiaDelDueno,
+  ErrorValidacion, exigirDueno, exigirPuedeTocarEmpleado, exigirDniLibre, esFichaPropiaDelDueno, rolUsaContrasena,
 } from '../db/acceso'
+import { marcarDebeCrearPin, restablecerPin as restablecerPinDni } from '../db/pin'
 import { useAuthGlobalStore } from './authGlobalStore'
 import { hashPassword } from '../lib/crypto'
 import { registrarActividad } from '../lib/registrarActividad'
@@ -55,6 +56,8 @@ interface EmpleadosStore {
   eliminarEmpleado: (id: number) => Promise<void>
   /** Para reactivar hace falta una contraseña nueva. */
   toggleActivo: (id: number, claveNueva?: string) => Promise<void>
+  /** Borra el PIN del empleado: en su próximo ingreso crea uno nuevo. Solo dueño o encargado. */
+  restablecerPin: (id: number) => Promise<void>
   seleccionarEmpleado: (e: Empleado | null) => void
   /** Reemplaza los permisos del rol. Solo el dueño. */
   guardarPermisosRol: (rolId: number, niveles: Record<string, NivelPermiso>) => Promise<void>
@@ -125,6 +128,9 @@ async function leerEmpleado(db: Awaited<ReturnType<typeof getDb>>, id: number): 
 }
 
 const tieneClave = (data: NuevoEmpleado) => data.password.trim() !== ''
+
+/** Contraseña que nadie conoce, para las cuentas que entran solo con PIN. */
+const claveAlAzar = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), b => b.toString(16).padStart(2, '0')).join('')
 
 // Al editar sin contraseña, el DNI ya tiene que tener acceso en master.db: si no, habría
 // que inventarle una contraseña. Se llama ANTES de guardar nada.
@@ -222,7 +228,11 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
 
   crearEmpleado: async (data) => {
     exigirEditar('empleados')
-    if (!tieneClave(data)) throw new ErrorFaltaClave('Ingresá una contraseña para el empleado.')
+    // Desde 2.7.0 la contraseña es solo para encargados y admin; el resto entra con DNI + PIN
+    // (lo crea en su primer ingreso). La cuenta igual necesita una: se pone una al azar.
+    const sinClave = !tieneClave(data)
+    if (sinClave && await rolUsaContrasena(data.rolId)) throw new ErrorFaltaClave('Ingresá una contraseña: los encargados y administradores la usan además del PIN.')
+    if (sinClave) data = { ...data, password: claveAlAzar() }
     const dni = data.dni?.trim() || null
     await exigirPuedeTocarEmpleado(actorDni(), null, { dni, rolId: data.rolId, cambiaClave: true, activo: data.activo })
     if (dni) await exigirDniLibre(actorDni(), dni, data.rolId, null)
@@ -238,6 +248,7 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
     await guardarHorarios(db, empleadoId, data)
     // Registrar también en master.db para login global por DNI.
     await syncUsuarioMaster(data, get().roles)
+    if (dni) await marcarDebeCrearPin(dni)
     await registrarActividad({ modulo: 'Empleados', accion: 'Creó un empleado', detalle: data.nombre, entidadTipo: 'empleado', entidadId: empleadoId })
     await get().cargarEmpleados()
   },
@@ -339,6 +350,25 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
   },
 
   seleccionarEmpleado: (e) => set({ empleadoSeleccionado: e }),
+
+  restablecerPin: async (id) => {
+    exigirEditar('empleados')
+    const db = await getDb()
+    const fila = await leerEmpleado(db, id)
+    if (!fila.dni) throw new ErrorValidacion('Ese empleado no tiene DNI: no entra a Velora.')
+    // Solo el dueño o un encargado; la cuenta del dueño, solo él (reglas de 06 y 07).
+    const actor = actorDni()
+    const esActorDueno = actor !== null && await esDueno(actor)
+    if (!esActorDueno) {
+      const yo = useAuthGlobalStore.getState().usuario
+      const rolActor = yo?.empleadoId ? (await db.select<{ rol_id: number }[]>('SELECT rol_id FROM empleados WHERE id = ?', [yo.empleadoId]))[0]?.rol_id : undefined
+      if (rolActor === undefined || !(await rolUsaContrasena(rolActor))) throw new ErrorValidacion('Solo el dueño o un encargado puede restablecer un PIN.')
+    }
+    await exigirPuedeTocarEmpleado(actor, { dni: fila.dni, rolId: fila.rol_id }, { dni: fila.dni, rolId: fila.rol_id, cambiaClave: true, activo: true })
+    await restablecerPinDni(fila.dni)
+    const emp = get().empleados.find(e => e.id === id)
+    await registrarActividad({ modulo: 'Empleados', accion: 'Restableció un PIN', detalle: emp?.nombre ?? fila.dni, entidadTipo: 'empleado', entidadId: id })
+  },
 
   guardarPermisosRol: async (rolId, niveles) => {
     await exigirDueno(actorDni(), 'Solo el dueño puede editar los permisos de los roles.')

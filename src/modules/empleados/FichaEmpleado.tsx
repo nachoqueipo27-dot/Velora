@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Pencil } from 'lucide-react'
+import { ArrowLeft, KeyRound, Pencil } from 'lucide-react'
+import { toast } from '../../store/toastStore'
+import { usePermiso } from '../../lib/permisos'
 import { cn, iniciales } from '../../lib/utils'
 import { useEmpleadosStore, type HorarioVigente } from '../../store/empleadosStore'
 import { DIAS_SEMANA, type HorarioFijo } from '../../types/empleados'
@@ -23,7 +25,8 @@ const Tarjeta = ({ etiqueta, valor, nota }: { etiqueta: string; valor: string; n
 
 /** Ficha del empleado: datos, horario, y lo que hizo en el mes (ventas, órdenes, horas extra). */
 export const FichaEmpleado = ({ onVolver, resumen }: { onVolver: () => void; resumen: ResumenEmpleado | undefined }) => {
-  const { empleadoSeleccionado, roles, cargarHorarioFijo, obtenerHorarioVigente } = useEmpleadosStore()
+  const { empleadoSeleccionado, roles, cargarHorarioFijo, obtenerHorarioVigente, restablecerPin } = useEmpleadosStore()
+  const puedeEditar = usePermiso('empleados') === 'editar'
   const ed = useEdicion('empleados')
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
   const [horarioFijo, setHorarioFijo] = useState<HorarioFijo[]>([])
@@ -58,7 +61,13 @@ export const FichaEmpleado = ({ onVolver, resumen }: { onVolver: () => void; res
             <p className="mt-0.5 text-seccion text-texto-2">{e.rolNombre} · DNI <span className="font-mono">{e.dni || '—'}</span> · desde el {new Date(e.creadoEn).toLocaleDateString('es-AR')}</p>
           </div>
         </div>
-        <Boton onClick={() => setEditar(true)} {...(bloqueado ? { disabled: true, title: 'Solo el dueño puede editar administradores' } : {})} {...ed}><Pencil size={14} />Editar</Boton>
+        <div className="flex flex-wrap gap-2">
+          {e.dni && puedeEditar && (
+            <Boton onClick={() => void restablecerPin(e.id).then(() => toast.success(`${e.nombre} va a crear un PIN nuevo en su próximo ingreso`)).catch(err => toast.error(err instanceof Error ? err.message : 'No se pudo restablecer'))}
+              title="Borra su PIN: en su próximo ingreso crea uno nuevo"><KeyRound size={14} />Restablecer PIN</Boton>
+          )}
+          <Boton onClick={() => setEditar(true)} {...(bloqueado ? { disabled: true, title: 'Solo el dueño puede editar administradores' } : {})} {...ed}><Pencil size={14} />Editar</Boton>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

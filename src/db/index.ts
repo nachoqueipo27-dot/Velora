@@ -1195,6 +1195,8 @@ async function seedRolesBase(database: Db) {
 
   const now = new Date().toISOString()
   await database.execute(`INSERT INTO roles (nombre, es_admin, creado_en) VALUES ('Admin', 1, ?)`, [now])
-  await database.execute(`INSERT INTO roles (nombre, es_admin, creado_en) VALUES ('Supervisor', 0, ?)`, [now])
-  await database.execute(`INSERT INTO roles (nombre, es_admin, creado_en) VALUES ('Operario', 0, ?)`, [now])
+  // Desde 2.7.0: Encargado, Cajero y Técnico (antes Supervisor y Operario; ver 2026_12_roles_pin).
+  await database.execute(`INSERT INTO roles (nombre, es_admin, creado_en) VALUES ('Encargado', 0, ?)`, [now])
+  await database.execute(`INSERT INTO roles (nombre, es_admin, creado_en) VALUES ('Cajero', 0, ?)`, [now])
+  await database.execute(`INSERT INTO roles (nombre, es_admin, creado_en) VALUES ('Técnico', 0, ?)`, [now])
 }

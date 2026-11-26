@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { numerosDelIndice, ventasDoceMeses, type MesVentas, type NumerosIndice } from '../../lib/reportes/indice'
 import { Boton, panel } from '../../components/ui/kit'
+import { usePermiso } from '../../lib/permisos'
 import Ventas from './ventas'
 import CajaFinanzas from './caja-finanzas'
 import InventarioStock from './inventario-stock'
@@ -31,6 +32,8 @@ const COMPONENTE: Record<Reporte, () => React.ReactElement> = {
 // las ventas de los últimos 12 meses; cada reporte se abre con "Ver".
 const Reportes = () => {
   const periodo = usePeriodo()
+  // Caja y finanzas muestra la ganancia: solo con Finanzas (el Encargado no lo ve).
+  const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
   const [abierto, setAbierto] = useState<Reporte | null>(null)
   const [numeros, setNumeros] = useState<NumerosIndice | null>(null)
   const [doce, setDoce] = useState<{ meses: MesVentas[]; leyenda: string } | null>(null)
@@ -75,7 +78,7 @@ const Reportes = () => {
       </section>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {TARJETAS.map(t => (
+        {TARJETAS.filter(t => verFinanzas || t.id !== 'caja-finanzas').map(t => (
           <article key={t.id} className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
             <div className="font-mono text-etiqueta uppercase text-texto-3">{t.titulo}</div>
             <div className="text-[20px] font-semibold tracking-[-0.01em]">{numeros ? numeros[t.numero] : '…'}</div>

@@ -4,6 +4,7 @@ import { useAuthGlobalStore } from '../store/authGlobalStore'
 import { toast } from '../store/toastStore'
 import type { ModuleId } from '../store/navigationStore'
 import type { NivelPermiso } from '../types/empleados'
+import { rolDeFabrica } from './roles'
 
 // Permisos por rol. La tabla `permisos` usa los ids de MODULES (los que ya guardaba la
 // pantalla de roles). 'devoluciones' es un módulo del menú desde 2.1.0 (antes solo se
@@ -14,23 +15,33 @@ export type Niveles = Record<ModuloPermiso, NivelPermiso>
 export const AYUDA_SOLO_VER = 'Tu rol solo puede ver esta sección'
 
 // Valores para los roles que el comercio todavía no configuró (sin filas en `permisos`).
-const SUPERVISOR: Niveles = {
+// Desde 2.7.0 (tabla del prompt 25):
+//  - Encargado: todo menos Finanzas (y con eso los reportes de ganancia) y la licencia.
+//  - Cajero: punto de venta, caja del día, clientes y devoluciones; stock solo para ver (sin costos).
+//  - Técnico: órdenes de trabajo, agenda y clientes; stock solo para ver (sin costos).
+const ENCARGADO: Niveles = {
   'punto-venta': 'editar', 'caja-diaria': 'editar',
   clientes: 'editar', presupuestos: 'editar', 'ordenes-trabajo': 'editar', agenda: 'editar', devoluciones: 'editar',
   inventario: 'editar', proveedores: 'editar', 'lista-precios': 'editar',
-  dashboard: 'solo_ver', reportes: 'solo_ver',
-  empleados: 'sin_acceso', configuracion: 'sin_acceso',
+  dashboard: 'editar', reportes: 'solo_ver',
+  empleados: 'editar', configuracion: 'editar',
   finanzas: 'sin_acceso', // datos sensibles: solo el dueño y los admin (los da el rol)
   pdfs: 'editar', uso: 'solo_ver', // generar PDF no guarda datos; Uso es la ayuda
 }
-const OPERARIO: Niveles = {
-  ...SUPERVISOR,
-  'caja-diaria': 'solo_ver',
-  inventario: 'solo_ver', proveedores: 'solo_ver', 'lista-precios': 'solo_ver',
-  dashboard: 'sin_acceso', reportes: 'sin_acceso',
-}
-const MODULOS = Object.keys(SUPERVISOR) as ModuloPermiso[]
+const MODULOS = Object.keys(ENCARGADO) as ModuloPermiso[]
 const todos = (nivel: NivelPermiso) => Object.fromEntries(MODULOS.map(m => [m, nivel])) as Niveles
+const CAJERO: Niveles = {
+  ...todos('sin_acceso'),
+  'punto-venta': 'editar', 'caja-diaria': 'editar', clientes: 'editar', devoluciones: 'editar',
+  inventario: 'solo_ver', uso: 'solo_ver',
+}
+const TECNICO: Niveles = {
+  ...todos('sin_acceso'),
+  'ordenes-trabajo': 'editar', agenda: 'editar', clientes: 'editar',
+  inventario: 'solo_ver', uso: 'solo_ver',
+}
+
+const DE_FABRICA = { encargado: ENCARGADO, cajero: CAJERO, tecnico: TECNICO }
 
 const esNivel = (v: unknown): v is NivelPermiso => v === 'sin_acceso' || v === 'solo_ver' || v === 'editar'
 
@@ -40,7 +51,7 @@ export async function nivelesDeRol(rol: { id: number; nombre: string }): Promise
   const filas = await db.select<{ modulo: string; nivel: string }[]>(
     'SELECT modulo, nivel FROM permisos WHERE rol_id = ?', [rol.id]
   )
-  if (filas.length === 0) return rol.nombre === 'Supervisor' ? SUPERVISOR : OPERARIO
+  if (filas.length === 0) return DE_FABRICA[rolDeFabrica(rol.nombre)]
 
   const guardados = new Map(filas.map(f => [f.modulo, f.nivel]))
   const niveles = todos('sin_acceso')
@@ -87,12 +98,12 @@ async function recalcular(): Promise<void> {
       [usuario.empleadoId ?? usuario.rol]
     )
     const rol = roles[0]
-    if (!rol) aplicar(OPERARIO, true)
+    if (!rol) aplicar(CAJERO, true)
     else if (rol.es_admin === 1) aplicar(todos('editar'), true)
     else aplicar(await nivelesDeRol(rol), true)
   } catch (e) {
     console.error('permisos: no se pudieron leer', e)
-    aplicar(OPERARIO, true) // ante un error, el rol de menor permiso (ver acceso.ts)
+    aplicar(CAJERO, true) // ante un error, el rol de menor permiso (ver acceso.ts)
   }
 }
 

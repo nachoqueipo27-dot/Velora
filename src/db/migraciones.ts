@@ -48,7 +48,28 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_codigos', sql: sqlCodigos },
   { id: '2026_12_recepcion', sql: sqlRecepcion },
   { id: '2026_12_finanzas', sql: sqlFinanzas },
+  { id: '2026_12_roles_pin', sql: sqlRolesPin },
 ]
+
+// ─── 2026_12_roles_pin ───────────────────────────────────────────────────────
+// Roles de 2.7.0: Supervisor → Encargado y Operario → Cajero (mismo id, solo el nombre, así
+// los empleados y los permisos que ya configuró el comercio siguen igual) y el rol nuevo
+// Técnico. Si el comercio ya tenía un rol con ese nombre, no se toca.
+// El PIN de cada usuario vive en velora_master.db (db/pin.ts): no se puede sacar de las
+// contraseñas guardadas (están con hash), así que se toma al ingresar.
+function sqlRolesPin(ahora: string): string {
+  return [
+    'BEGIN;',
+    `UPDATE roles SET nombre = 'Encargado' WHERE nombre = 'Supervisor' AND NOT EXISTS (SELECT 1 FROM roles WHERE nombre = 'Encargado');`,
+    `UPDATE roles SET nombre = 'Cajero' WHERE nombre = 'Operario' AND NOT EXISTS (SELECT 1 FROM roles WHERE nombre = 'Cajero');`,
+    `INSERT INTO roles (nombre, es_admin, creado_en) SELECT 'Técnico', 0, '${ahora}'
+       WHERE NOT EXISTS (SELECT 1 FROM roles WHERE nombre IN ('Técnico', 'Tecnico', 'Técnica', 'Tecnica'));`,
+    `INSERT INTO historial_actividad (usuario, modulo, accion, detalle, fecha, creado_en)
+      VALUES ('Sistema', 'Sistema', 'Actualizó los roles', 'Migración 2026_12_roles_pin: Supervisor pasó a Encargado, Operario a Cajero y se agregó Técnico. Los permisos que el comercio ya había configurado quedaron igual.', '${ahora}', '${ahora}');`,
+    `INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_roles_pin', '${ahora}');`,
+    'COMMIT;',
+  ].join('\n')
+}
 
 /** true si la base todavía no tiene tablas de negocio (hay que llamarla ANTES de initSchema). */
 export async function esInstalacionNueva(db: Database): Promise<boolean> {

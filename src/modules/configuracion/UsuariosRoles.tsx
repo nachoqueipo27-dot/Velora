@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Pencil, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
+import { KeyRound, Pencil, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
 import { cn, iniciales } from '../../lib/utils'
 import { useEmpleadosStore, type NuevoEmpleado } from '../../store/empleadosStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
@@ -10,6 +10,7 @@ import { nivelesDeRol } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Dialogo, Pastilla, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
 import type { Empleado } from '../../types/empleados'
+import { rolDeFabrica } from '../../lib/roles'
 
 type Nivel = 'sin_acceso' | 'solo_ver' | 'editar'
 const NIVELES: { id: Nivel; label: string }[] = [
@@ -42,7 +43,7 @@ const MODULOS = MODULES.filter(m => m.id !== 'configuracion')
 
 /** Usuarios y permisos (Usuarios.dc.html): la lista de usuarios y la tabla de permisos de su rol. */
 export const UsuariosRoles = () => {
-  const { empleados, roles, cargarEmpleados, cargarRoles, crearEmpleado, actualizarEmpleado, eliminarEmpleado, guardarPermisosRol } = useEmpleadosStore()
+  const { empleados, roles, cargarEmpleados, cargarRoles, crearEmpleado, actualizarEmpleado, eliminarEmpleado, guardarPermisosRol, restablecerPin } = useEmpleadosStore()
   const { usuario } = useSessionStore()
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
 
@@ -69,7 +70,10 @@ export const UsuariosRoles = () => {
   const rolDe = (id: number | null) => roles.find(r => r.id === id)
   const dniValido = /^\d{7,}$/.test(dni.trim())
   const reactivando = !!editando && !editando.activo && activo
-  const faltaClave = (!editando || reactivando) && password.trim() === ''
+  // Desde 2.7.0 la contraseña es solo para encargados y admin; el resto entra con DNI + PIN.
+  const rolElegido = rolDe(rolId)
+  const usaClave = !!rolElegido && (rolElegido.esAdmin || rolDeFabrica(rolElegido.nombre) === 'encargado')
+  const faltaClave = (reactivando || (!editando && usaClave)) && password.trim() === ''
 
   // Arranca con el primer rol que no es Admin (o el primero).
   useEffect(() => {
@@ -150,6 +154,8 @@ export const UsuariosRoles = () => {
                     <span className="block truncate text-[12px] text-texto-2">{e.rolNombre} · DNI <span className="font-mono">{e.dni || '—'}</span>{!e.activo && ' · inactivo'}</span>
                   </span>
                 </button>
+                {e.dni && <BotonIcono onClick={() => void restablecerPin(e.id).then(() => toast.success(`${e.nombre} va a crear un PIN nuevo en su próximo ingreso`)).catch(err => toast.error(err instanceof Error ? err.message : 'No se pudo restablecer'))}
+                  disabled={bloqueado} title="Restablecer PIN: en su próximo ingreso crea uno nuevo" aria-label={`Restablecer el PIN de ${e.nombre}`}><KeyRound size={14} /></BotonIcono>}
                 <BotonIcono onClick={() => abrirEditar(e)} disabled={bloqueado} title={bloqueado ? 'Solo el dueño puede editar administradores' : 'Editar'} aria-label={`Editar ${e.nombre}`}><Pencil size={14} /></BotonIcono>
                 <BotonIcono onClick={() => setAEliminar(e)} disabled={esVos || bloqueado} className="hover:text-error"
                   title={esVos ? 'No podés eliminar tu propia sesión' : bloqueado ? 'Solo el dueño puede editar administradores' : 'Eliminar'} aria-label={`Eliminar ${e.nombre}`}><Trash2 size={14} /></BotonIcono>
@@ -221,7 +227,7 @@ export const UsuariosRoles = () => {
           </label>
           <label className={etiqueta}>Contraseña
             <input type="password" value={password} onChange={e => setPassword(e.target.value)} className={campo} />
-            <span className="text-[12px] text-texto-3">{reactivando ? 'Obligatoria para reactivarlo.' : editando ? 'Dejala vacía para mantener la actual.' : 'Obligatoria. Se guarda cifrada.'}</span>
+            <span className="text-[12px] text-texto-3">{reactivando ? 'Obligatoria para reactivarlo.' : editando ? 'Dejala vacía para mantener la actual.' : usaClave ? 'Obligatoria: se pide después del PIN, la primera vez del día.' : 'No hace falta: entra con DNI + PIN y el PIN lo crea en su primer ingreso.'}</span>
           </label>
           <label className={etiqueta}>Rol
             <select value={rolId ?? ''} onChange={e => setRolId(Number(e.target.value) || null)} className={campo}>

@@ -7,6 +7,7 @@ import { toast } from '../../store/toastStore'
 import { DIAS_SEMANA, type Empleado, type HorarioFijo } from '../../types/empleados'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, Segmentado, campo, etiqueta } from '../../components/ui/kit'
+import { rolDeFabrica } from '../../lib/roles'
 
 interface ModalEmpleadoProps {
   open: boolean
@@ -62,7 +63,10 @@ export const ModalEmpleado = ({ open, onClose, empleado }: ModalEmpleadoProps) =
   const nombreInvalido = nombre.trim() === ''
   const dniInvalido = !/^\d{7,}$/.test(dni.trim())
   const reactivando = !!empleado && !empleado.activo && activo
-  const passwordInvalido = (!esEdicion || reactivando) && password.trim() === ''
+  // Desde 2.7.0 solo el dueño, los admin y los encargados usan contraseña; el resto, DNI + PIN.
+  const rolSel = roles.find(r => r.id === rolId)
+  const usaClave = !!rolSel && (rolSel.esAdmin || rolDeFabrica(rolSel.nombre) === 'encargado')
+  const passwordInvalido = (reactivando || (!esEdicion && usaClave)) && password.trim() === ''
   const rolInvalido = rolId === ''
   const invalido = nombreInvalido || dniInvalido || passwordInvalido || rolInvalido
 
@@ -106,9 +110,9 @@ export const ModalEmpleado = ({ open, onClose, empleado }: ModalEmpleadoProps) =
               className={cn(campo, 'font-mono', touched && dniInvalido && 'border-error')} />
             {touched && dniInvalido ? <ErrorCampo>DNI inválido (mínimo 7 dígitos).</ErrorCampo> : <Ayuda>Con el DNI entra a Velora.</Ayuda>}
           </label>
-          <label className={etiqueta}>{reactivando ? 'Contraseña nueva *' : esEdicion ? 'Contraseña nueva' : 'Contraseña *'}
+          <label className={etiqueta}>{reactivando ? 'Contraseña nueva *' : esEdicion ? 'Contraseña nueva' : usaClave ? 'Contraseña *' : 'Contraseña (no hace falta)'}
             <input type="password" value={password} onChange={e => setPassword(e.target.value)} className={cn(campo, touched && passwordInvalido && 'border-error')} />
-            {touched && passwordInvalido ? <ErrorCampo>Poné una contraseña.</ErrorCampo> : <Ayuda>{esEdicion ? 'Dejala vacía para no cambiarla.' : 'Se guarda cifrada; nadie la puede ver.'}</Ayuda>}
+            {touched && passwordInvalido ? <ErrorCampo>Poné una contraseña.</ErrorCampo> : <Ayuda>{esEdicion ? 'Dejala vacía para no cambiarla.' : usaClave ? 'Se pide después del PIN, la primera vez del día. Se guarda cifrada.' : 'Entra con DNI + PIN: el PIN lo crea en su primer ingreso.'}</Ayuda>}
           </label>
         </div>
         <label className={etiqueta}>Rol *

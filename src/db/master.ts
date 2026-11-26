@@ -45,6 +45,17 @@ async function initMasterSchema() {
   try {
     await db.execute(`ALTER TABLE usuarios_master ADD COLUMN respuesta_seguridad_hash TEXT`)
   } catch { /* la columna ya existe */ }
+  // PIN secreto (2.7.0, ver db/pin.ts): hash bcrypt, "tiene que crearlo" e intentos fallidos.
+  for (const sql of [
+    `ALTER TABLE usuarios_master ADD COLUMN pin_hash TEXT`,
+    `ALTER TABLE usuarios_master ADD COLUMN pin_debe_crear INTEGER DEFAULT 0`,
+    `ALTER TABLE usuarios_master ADD COLUMN intentos_pin INTEGER DEFAULT 0`,
+    `ALTER TABLE usuarios_master ADD COLUMN bloqueado_hasta TEXT`,
+  ]) {
+    try { await db.execute(sql) } catch { /* la columna ya existe */ }
+  }
+  // Último día en que el dueño o un encargado confirmó su contraseña en esta PC.
+  await db.execute(`CREATE TABLE IF NOT EXISTS ingresos_clave (dni TEXT PRIMARY KEY, fecha TEXT NOT NULL)`)
   // Índice único por DNI (permite ON CONFLICT(dni)).
   await db.execute(`CREATE UNIQUE INDEX IF NOT EXISTS usuarios_master_dni_unique ON usuarios_master(dni)`)
 }

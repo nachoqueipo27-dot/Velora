@@ -1,6 +1,7 @@
 import { getDb } from './index'
-import { esDueno, contarDuenos, cambiarPassword, loginLocal } from './master'
+import { esDueno, contarDuenos, cambiarPassword, loginLocal, getMasterDb } from './master'
 import { hashPassword } from '../lib/crypto'
+import { rolDeFabrica } from '../lib/roles'
 
 // Quién puede entrar y con qué rol. La contraseña se verifica en master.db (loginLocal);
 // acá se cruza el DNI con los empleados de velora.db.
@@ -9,7 +10,7 @@ export const MENSAJE_BAJA = 'Este usuario está dado de baja. Pedile al administ
 
 // Rol de menor permiso (ver seedRolesBase). Es el que se usa si el rol no se puede leer:
 // ante un error nunca se entra como Admin.
-const ROL_MINIMO = 'Operario'
+const ROL_MINIMO = 'Cajero'
 
 export interface UsuarioGlobal {
   nombre: string
@@ -105,6 +106,45 @@ export async function estaDadoDeBaja(dni: string): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+// ── PIN y contraseña (2.7.0) ─────────────────────────────────────────────────
+
+/** ¿El rol usa contraseña además del PIN? Solo el dueño, los Admin y los Encargados. */
+export async function rolUsaContrasena(rolId: number): Promise<boolean> {
+  const db = await getDb()
+  const f = await db.select<{ nombre: string; es_admin: number | null }[]>('SELECT nombre, es_admin FROM roles WHERE id = ?', [rolId])
+  return !!f[0] && (f[0].es_admin === 1 || rolDeFabrica(f[0].nombre) === 'encargado')
+}
+
+/** ¿A esta persona se le pide la contraseña después del PIN? */
+export async function pideContrasena(dni: string): Promise<boolean> {
+  if (await esDueno(dni)) return true
+  const db = await getDb()
+  const f = await db.select<{ rol_id: number }[]>('SELECT rol_id FROM empleados WHERE dni = ? AND activo = 1 ORDER BY id LIMIT 1', [dni])
+  return f[0] ? rolUsaContrasena(f[0].rol_id) : false
+}
+
+export interface UsuarioIngreso { nombre: string; dni: string; rol: string; ausente: string | null }
+
+/** Quiénes pueden entrar en esta PC (las tarjetas de la pantalla de bloqueo). */
+export async function listarUsuariosIngreso(): Promise<UsuarioIngreso[]> {
+  const master = await getMasterDb()
+  const filas = await master.select<{ nombre: string; dni: string; rol: string }[]>(
+    'SELECT nombre, dni, rol FROM usuarios_master WHERE dni IS NOT NULL ORDER BY nombre')
+  const db = await getDb()
+  const hoy = new Date().toISOString().slice(0, 10)
+  const res: UsuarioIngreso[] = []
+  for (const f of filas) {
+    if (await esDueno(f.dni)) { res.push({ nombre: f.nombre, dni: f.dni, rol: 'Dueño', ausente: null }); continue }
+    const e = await db.select<{ id: number; rol: string }[]>(
+      'SELECT e.id, r.nombre AS rol FROM empleados e JOIN roles r ON r.id = e.rol_id WHERE e.dni = ? AND e.activo = 1 ORDER BY e.id LIMIT 1', [f.dni])
+    if (!e[0]) continue
+    const a = await db.select<{ tipo: string }[]>(
+      'SELECT tipo FROM ausencias WHERE empleado_id = ? AND date(fecha_inicio) <= ? AND date(fecha_fin) >= ? LIMIT 1', [e[0].id, hoy, hoy])
+    res.push({ nombre: f.nombre, dni: f.dni, rol: e[0].rol, ausente: a[0]?.tipo ?? null })
+  }
+  return res
 }
 
 // ── Reglas sobre quién puede tocar a quién ───────────────────────────────────

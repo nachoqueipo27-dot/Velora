@@ -54,6 +54,8 @@ const Inventario = () => {
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'
+  // La rentabilidad es un reporte de ganancia: además, Finanzas (el Encargado no la ve).
+  const verGanancia = verCostos && usePermiso('finanzas') !== 'sin_acceso'
 
   useEffect(() => {
     cargarProductos()
@@ -169,7 +171,7 @@ const Inventario = () => {
             </div>
           </header>
           <Segmentado etiqueta="Secciones de Inventario" valor={seccion} onCambiar={irA}
-            opciones={PESTANAS.filter(t => verCostos || t.id !== 'rentabilidad')} />
+            opciones={PESTANAS.filter(t => verGanancia || t.id !== 'rentabilidad')} />
         </>
       )}
       <section className="flex min-h-0 flex-1 flex-col">
