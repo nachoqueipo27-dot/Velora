@@ -11,6 +11,7 @@ import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { DeudasCliente } from '../../components/finanzas/DeudasCliente'
+import { SaldoFavorCliente } from '../../components/finanzas/SaldoFavorCliente'
 
 interface FichaClienteProps {
   onVolver: () => void
@@ -93,6 +94,7 @@ export const FichaCliente = ({ onVolver, onIrLog }: FichaClienteProps) => {
 
       {/* Lo que debe (cuentas por cobrar) */}
       <DeudasCliente clienteId={c.id} />
+      <div className="mb-4 empty:hidden"><SaldoFavorCliente clienteId={c.id} /></div>
 
       {/* Indicadores */}
       <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] mb-2">Indicadores</span>

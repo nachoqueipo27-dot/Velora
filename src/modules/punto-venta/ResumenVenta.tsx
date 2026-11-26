@@ -5,14 +5,16 @@ import { usePosStore } from '../../store/posStore'
 import { FORMAS_PAGO } from '../../types/pos'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { aCentavos, aPesos } from '../../lib/dinero'
+import { ElegirCliente } from '../../components/ui/ElegirCliente'
 
 interface ResumenVentaProps { onConfirmar: () => void }
 
 /** Pie de la venta (Main.dc.html): subtotal, descuento, total, forma de pago y Cobrar. */
 export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const {
-    carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago, credito,
-    setDescuentoGlobal, setFormaPago, setCredito, calcularSubtotal, calcularDescuentoGlobal, calcularTotal,
+    carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago, credito, cliente, saldoCliente, saldoUsado,
+    setDescuentoGlobal, setFormaPago, setCredito, setCliente, setSaldoUsado, calcularSubtotal, calcularDescuentoGlobal, calcularTotal,
     calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
@@ -26,6 +28,8 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const aCobrar = calcularACobrar()
   const excedente = calcularExcedente()
   const vacio = carrito.length === 0
+  // Lo que todavía se puede pagar con saldo (después del crédito del cambio).
+  const restoParaSaldo = Math.max(0, total - creditoAplicado)
 
   return (
     <div className="flex shrink-0 flex-col gap-2.5 border-t border-borde px-5 py-4">
@@ -52,6 +56,30 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
             ))}
           </div>
         </div>
+      </div>
+
+      {/* Cliente (opcional): si tiene saldo a favor, se puede usar como forma de pago */}
+      <div className="flex flex-col gap-1.5">
+        <ElegirCliente valor={cliente} onCambiar={c => void setCliente(c)} placeholder="Cliente (opcional)" />
+        {cliente && saldoCliente > 0 && (saldoUsado === 0 ? (
+          <div className="flex items-center justify-between gap-2 text-[13px]">
+            <span className="text-texto-2">Tiene <span className="font-mono font-medium text-ok">{formatearPesos(saldoCliente)}</span> a favor</span>
+            <button type="button" onClick={() => setSaldoUsado(Math.min(saldoCliente, restoParaSaldo))} disabled={vacio || restoParaSaldo === 0}
+              className="h-7 rounded-pastilla border border-borde-fuerte px-3 text-[12px] font-medium hover:bg-superficie-suave disabled:opacity-40">Usar</button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 rounded-control border border-ok/30 bg-ok-suave px-3 py-1.5 text-[13px]">
+            <span className="truncate">Saldo a favor <span className="text-[12px] text-texto-2">(de {formatearPesos(saldoCliente)})</span></span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <span className="font-mono text-texto-2">− $</span>
+              <input type="number" min={0} step="0.01" value={aPesos(saldo)} aria-label="Saldo a favor a usar"
+                onChange={e => setSaldoUsado(aCentavos(Number(e.target.value) || 0))}
+                className="h-7 w-24 rounded-control border border-borde-fuerte bg-superficie px-2 text-right font-mono text-[13px] outline-none focus:border-texto" />
+              <button type="button" onClick={() => setSaldoUsado(0)} aria-label="No usar el saldo a favor"
+                className="rounded-control p-0.5 text-texto-3 hover:text-texto"><X size={13} /></button>
+            </span>
+          </div>
+        ))}
       </div>
 
       {/* Crédito de un cambio (Devolución → Cambio por otro producto) */}

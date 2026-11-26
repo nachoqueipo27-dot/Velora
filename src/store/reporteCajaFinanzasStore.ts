@@ -83,6 +83,10 @@ interface ReporteCajaFinanzasStore {
   comisiones: number
   /** De Finanzas: pagos a proveedores y egresos manuales del período. */
   otrosEgresos: number
+  /** Reintegros de devoluciones (ya restados de totalCobrado). */
+  devoluciones: number
+  /** Saldo a favor de clientes usado en ventas (no es dinero: no está en totalCobrado). */
+  saldoFavorUsado: number
   cantidadCierres: number
   gastosPorCategoria: GastoPorCategoria[]
   cierres: CierreCajaResumen[]
@@ -117,6 +121,8 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
   totalGastos: 0,
   balanceNeto: 0,
   comisiones: 0,
+  devoluciones: 0,
+  saldoFavorUsado: 0,
   otrosEgresos: 0,
   cantidadCierres: 0,
   gastosPorCategoria: [],
@@ -137,6 +143,11 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
         [desde, hasta]
       )
       const totalCobrado = cobrosRows[0]?.total ?? 0
+      const apartes = await db.select<{ devoluciones: number | null; saldo: number | null }[]>(
+        `SELECT (SELECT -SUM(monto) FROM cobros_caja WHERE monto < 0 AND substr(fecha,1,10) BETWEEN ? AND ?) AS devoluciones,
+                (SELECT -SUM(monto) FROM saldo_clientes WHERE origen = 'venta' AND substr(fecha,1,10) BETWEEN ? AND ?) AS saldo`,
+        [desde, hasta, desde, hasta]
+      )
 
       const gastosTotalRows = await db.select<{ total: number | null; cantidad: number }[]>(
         `SELECT COALESCE(SUM(monto), 0) as total, COUNT(*) as cantidad
@@ -212,6 +223,8 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
         balanceNeto: fin.resultado,
         comisiones: fin.comisiones,
         otrosEgresos: fin.pagosProveedores + fin.otrosEgresos,
+        devoluciones: apartes[0]?.devoluciones ?? 0,
+        saldoFavorUsado: apartes[0]?.saldo ?? 0,
         cantidadCierres,
         gastosPorCategoria: gastosPorCategoriaRows.map(r => ({ categoria: r.categoria, monto: r.monto })),
         cierres: cierresRows.map(mapCierre),

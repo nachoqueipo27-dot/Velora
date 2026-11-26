@@ -6,7 +6,7 @@ import { calcularComision } from '../../lib/finanzas/sql'
 import { toast } from '../../store/toastStore'
 import { CampoMonto, campo } from '../../components/finanzas/Dialogos'
 
-const NOMBRE: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' }
+const NOMBRE: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor' }
 const EJEMPLO = 1000000 // $ 10.000, para mostrar cuánto se queda el medio
 
 /** Pestaña Medios de cobro: a qué cuenta va cada forma de pago y cuánto cobra de comisión. */
@@ -30,7 +30,9 @@ export const MediosCobro = ({ cuentas, puedeEditar }: { cuentas: Cuenta[]; puede
           Cada forma de pago de la caja y del punto de venta suma en su cuenta. Si el medio te cobra comisión, Velora la descuenta en
           cada cobro para que el saldo y el resultado del mes sean los reales. Los cambios valen para los cobros nuevos.
         </p>
-        {medios.map(m => <FilaMedio key={m.formaPago} m={m} cuentas={cuentas} puedeEditar={puedeEditar} onGuardar={g => void guardar(g)} />)}
+        {medios.map(m => m.formaPago === 'saldo_favor'
+          ? <FilaSaldoFavor key={m.formaPago} />
+          : <FilaMedio key={m.formaPago} m={m} cuentas={cuentas} puedeEditar={puedeEditar} onGuardar={g => void guardar(g)} />)}
       </section>
       <div className="flex items-start gap-2 rounded-tarjeta border border-borde bg-fondo px-3.5 py-3 text-[13px] leading-relaxed text-texto-2">
         <Info size={14} className="mt-0.5 shrink-0 text-texto-3" aria-hidden="true" />
@@ -43,6 +45,20 @@ export const MediosCobro = ({ cuentas, puedeEditar }: { cuentas: Cuenta[]; puede
     </div>
   )
 }
+
+/** Saldo a favor de clientes: medio sin cuenta ni comisión (no es dinero, no se configura). */
+const FilaSaldoFavor = () => (
+  <div className="mt-3 flex flex-col gap-1 border-t border-borde pt-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <div className="text-seccion font-semibold">Saldo a favor</div>
+      <div className="text-[12px] text-texto-3">Sin cuenta · Sin comisión</div>
+    </div>
+    <p className="text-[12px] text-texto-3">
+      Lo que el cliente paga con su saldo a favor (de una devolución o de la diferencia de un cambio). No mueve dinero: no suma a
+      ninguna cuenta ni a la caja, y los reportes lo muestran aparte.
+    </p>
+  </div>
+)
 
 const FilaMedio = ({ m, cuentas, puedeEditar, onGuardar }: { m: MedioPago; cuentas: Cuenta[]; puedeEditar: boolean; onGuardar: (m: MedioPago) => void }) => {
   const [borrador, setBorrador] = useState(m)

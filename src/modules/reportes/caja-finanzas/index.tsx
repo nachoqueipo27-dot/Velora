@@ -39,7 +39,7 @@ const CajaFinanzas = () => {
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
   const {
-    cargando, totalCobrado, totalGastos, balanceNeto, comisiones, otrosEgresos, cantidadCierres, gastosPorCategoria,
+    cargando, totalCobrado, totalGastos, balanceNeto, comisiones, otrosEgresos, devoluciones, saldoFavorUsado, cantidadCierres, gastosPorCategoria,
     cierres, totalCierres, gastos, totalGastosDetalle, cierreMes, avanceMes,
     cargarReporte, obtenerTodosLosCierres, obtenerTodosLosGastos,
   } = useReporteCajaFinanzasStore()
@@ -133,7 +133,10 @@ const CajaFinanzas = () => {
 
       {/* Métricas */}
       <div className="grid grid-cols-5 gap-3">
-        <CardMetrica titulo="Total cobrado" valor={totalCobrado} formato={money} icono={<DollarSign size={15} />} />
+        <CardMetrica titulo="Total cobrado" valor={totalCobrado} formato={money} icono={<DollarSign size={15} />}
+          subtitulo={devoluciones || saldoFavorUsado
+            ? [devoluciones ? `Neto de ${money(devoluciones)} devueltos` : '', saldoFavorUsado ? `Aparte: ${money(saldoFavorUsado)} con saldo a favor` : ''].filter(Boolean).join(' · ')
+            : undefined} />
         <CardMetrica titulo="Comisiones de cobro" valor={comisiones} formato={money} subtitulo="Mercado Pago y tarjetas" icono={<Percent size={15} />} />
         <CardMetrica titulo="Gastos" valor={totalGastos + otrosEgresos} formato={money}
           subtitulo={otrosEgresos ? `${money(totalGastos)} de caja + ${money(otrosEgresos)} proveedores y otros` : 'Gastos de caja'} icono={<Receipt size={15} />} />
