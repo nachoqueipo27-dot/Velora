@@ -1,6 +1,6 @@
 import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
-import type { Clima, Pronostico } from '../../lib/finanzas/pronostico'
+import { MIN_DIAS_CON_VENTAS, type Clima, type Pronostico } from '../../lib/finanzas/pronostico'
 
 // Pronóstico de caja · próximos 90 días (Finanzas.dc.html): seis tarjetas "tipo clima" con el
 // saldo proyectado al cierre de cada quincena, y arriba el central con la franja optimista /
@@ -57,8 +57,8 @@ export const PronosticoCaja = ({ p, elegida, onElegir }: { p: Pronostico | null;
     </div>
     {!p ? <p className="mt-3 text-texto-3">Calculando…</p> : !p.suficiente ? (
       <p className="mt-3 text-texto-2">
-        Todavía no hay suficientes datos para pronosticar. Hacen falta al menos 4 semanas de ventas
-        {p.semanasDeDatos > 0 ? ` (hay ${p.semanasDeDatos})` : ''}.
+        Todavía no hay suficientes datos para pronosticar. Hacen falta al menos {MIN_DIAS_CON_VENTAS} días con ventas en las
+        últimas 8 semanas{p.diasConVentas > 0 ? ` (hay ${p.diasConVentas})` : ''}.
       </p>
     ) : (
       <>

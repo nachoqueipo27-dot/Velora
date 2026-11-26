@@ -3,6 +3,7 @@ import { appDataDir, join } from '@tauri-apps/api/path'
 import { getVersion } from '@tauri-apps/api/app'
 import type Database from '@tauri-apps/plugin-sql'
 import { copiarCarpeta } from '../lib/copiarCarpeta'
+import { aplicarRetencion } from '../lib/retencionBackups'
 
 // Respaldo automático al actualizar Velora.
 // El instalador NSIS reemplaza sólo la carpeta del programa; las bases viven en
@@ -88,6 +89,8 @@ export async function confirmarVersionInstalada(database: Database, rutas: strin
         [ruta, now]
       )
     }
+    // Quedan los últimos 3 respaldos previos a actualizar (y los últimos 5 automáticos).
+    if (rutas.length) await aplicarRetencion(database)
     const dataDir = await appDataDir()
     await writeFile(await join(dataDir, MARCA), new TextEncoder().encode(await getVersion()))
   } catch (e) {

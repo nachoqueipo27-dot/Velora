@@ -14,6 +14,7 @@ import { listarPorCobrar, listarPorPagar } from './deudas'
 //  - Deudas: por pagar en su vencimiento (las vencidas, al principio); por cobrar al 70% en su
 //    vencimiento y las ya vencidas al 40%, al principio.
 //  - Rango: optimista (+15% de ingresos) y pesimista (−15%).
+//  - Hacen falta al menos 20 días distintos con ventas en las últimas 8 semanas.
 //  - Clima: despejado si el saldo cubre más de un mes de egresos promedio, nublado si cubre
 //    menos, tormenta si es negativo.
 // Montos en centavos (enteros).
@@ -43,8 +44,8 @@ export interface Quincena {
 
 export interface Pronostico {
   suficiente: boolean
-  /** Semanas de historia de ventas que hay (para el aviso). */
-  semanasDeDatos: number
+  /** Días distintos con ventas en las últimas 8 semanas (hacen falta 20 para pronosticar). */
+  diasConVentas: number
   quincenas: Quincena[]
   /** Egresos promedio de un mes (recurrentes + el resto), la vara del clima. */
   egresoMensual: number
@@ -81,7 +82,8 @@ export const PROB_COBRO = 0.7
 export const PROB_COBRO_VENCIDO = 0.4
 export const VARIACION = 0.15
 const SEMANAS = 8
-const MIN_SEMANAS = 4
+/** Días distintos con ventas (en las últimas 8 semanas) que hacen falta para pronosticar. */
+export const MIN_DIAS_CON_VENTAS = 20
 const TOLERANCIA_MONTO = 0.15
 const TOLERANCIA_DIA = 5
 
@@ -139,7 +141,8 @@ interface Flujo { dia: string; concepto: string; monto: number; tipo: 'recurrent
 
 export function calcularPronostico(e: EntradaPronostico): Pronostico {
   const { hoy } = e
-  const semanasDeDatos = e.primerCobro ? Math.max(0, Math.floor(diasEntre(e.primerCobro, hoy) / 7)) : 0
+  const desde8 = sumarDias(hoy, -SEMANAS * 7)
+  const diasConVentas = new Set(e.ingresosPorDia.filter(f => f.neto > 0 && f.dia >= desde8 && f.dia < hoy).map(f => f.dia)).size
   const quincenasFut = proximasQuincenas(hoy)
   const horizonte = quincenasFut[quincenasFut.length - 1].hasta
 
@@ -231,7 +234,7 @@ export function calcularPronostico(e: EntradaPronostico): Pronostico {
     desde = sumarDias(q.hasta, 1)
   }
 
-  return { suficiente: semanasDeDatos >= MIN_SEMANAS, semanasDeDatos, quincenas, egresoMensual }
+  return { suficiente: diasConVentas >= MIN_DIAS_CON_VENTAS, diasConVentas, quincenas, egresoMensual }
 }
 
 /** Junta los datos de la base y calcula el pronóstico. */

@@ -8,6 +8,7 @@ import { exigirDueno, esClaveDelDueno } from '../db/acceso'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
 import { CARPETA_ADJUNTOS } from './adjuntos'
 import { copiarCarpeta } from './copiarCarpeta'
+import { aplicarRetencion } from './retencionBackups'
 
 // Backup completo de Velora: las DOS bases.
 //   velora.db         → datos del comercio
@@ -58,6 +59,8 @@ async function crearBackup(tipo: TipoBackup): Promise<string | null> {
     `INSERT INTO backups (ruta, estado, tipo, creado_en) VALUES (?, 'ok', ?, ?)`,
     [destino, tipo, new Date().toISOString()]
   )
+  // Los automáticos no se acumulan: quedan los últimos 5 (ver retencionBackups.ts).
+  if (tipo === 'automatico') await aplicarRetencion(db)
   return destino
 }
 

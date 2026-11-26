@@ -11,6 +11,9 @@ import { toast } from '../../store/toastStore'
 import { exigirEditar } from '../../lib/permisos'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { DatabaseBackup, Upload, Download, Check, Package, FileClock } from 'lucide-react'
+import { CONSERVAR, espacioDeBackups } from '../../lib/retencionBackups'
+
+const megas = (bytes: number) => `${(bytes / (1024 * 1024)).toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB`
 import { format } from 'date-fns'
 
 const FRECUENCIAS: { value: BackupConfig['frecuencia']; label: string }[] = [
@@ -31,6 +34,9 @@ export const Backup = () => {
 
   useEffect(() => { setCfg(backupCfg) }, [backupCfg])
   useEffect(() => { cargarBackups() }, [cargarBackups])
+  // Lo que ocupan los backups de la carpeta de Velora (se recalcula cuando cambia el historial).
+  const [espacio, setEspacio] = useState<number | null>(null)
+  useEffect(() => { espacioDeBackups().then(setEspacio).catch(e => { console.error('espacio de backups', e); setEspacio(null) }) }, [backups])
 
   const guardarCfg = async () => { await guardarBackupCfg(cfg); setOk(true); setTimeout(() => setOk(false), 2000) }
 
@@ -84,6 +90,11 @@ export const Backup = () => {
         El backup guarda los datos del comercio y los usuarios en una carpeta con fecha.
         «Restaurar backup» usa esa carpeta; «Restaurar .db anterior» acepta los backups de versiones viejas (solo datos, sin usuarios).
         Antes de restaurar se guarda una copia de lo actual en backups/ y Velora se reinicia.
+      </p>
+      <p className="text-[12px] text-texto-3 -mt-4">
+        {espacio !== null && <>Los backups de la carpeta de Velora ocupan <strong className="font-medium text-texto-2">{megas(espacio)}</strong> en total. </>}
+        Se conservan los últimos {CONSERVAR.automatico} automáticos y los últimos {CONSERVAR.pre_actualizacion} previos a una actualización;
+        los manuales (los que guardás vos en una carpeta) nunca se borran solos.
       </p>
 
       {/* Configuración */}
