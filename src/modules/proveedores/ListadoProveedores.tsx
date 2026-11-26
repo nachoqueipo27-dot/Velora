@@ -8,7 +8,7 @@ import { ModalProveedor } from './ModalProveedor'
 import { useEdicion } from '../../lib/permisos'
 import { Search, Plus, Pencil, Power, Trash2, Truck } from 'lucide-react'
 
-export const ListadoProveedores = () => {
+export const ListadoProveedores = ({ onAbrir }: { onAbrir: (p: Proveedor) => void }) => {
   const { proveedores, loading, cargarProveedores, toggleActivoProveedor, eliminarProveedor } = useProveedoresStore()
   const ed = useEdicion('proveedores')
   const [busqueda, setBusqueda] = useState('')
@@ -64,7 +64,10 @@ export const ListadoProveedores = () => {
             <tbody>
               {filtrados.map(p => (
                 <tr key={p.id} className={cn('border-t transition-colors', 'border-[#2A2A2A] hover:bg-white/[0.03]', 'light:border-[#E4E4E4] light:hover:bg-black/[0.02]', !p.activo && 'opacity-50')}>
-                  <td className="px-3 py-2.5 font-medium text-white light:text-black">{p.nombre}</td>
+                  <td className="px-3 py-2.5 font-medium text-white light:text-black">
+                    <button type="button" onClick={() => onAbrir(p)} title="Ver la ficha del proveedor"
+                      className="text-left underline-offset-2 hover:underline">{p.nombre}</button>
+                  </td>
                   <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{p.rubro || '—'}</td>
                   <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{p.contacto || '—'}</td>
                   <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{p.telefono || '—'}</td>

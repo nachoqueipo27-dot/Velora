@@ -4,8 +4,9 @@ import { useProveedoresStore } from '../../store/proveedoresStore'
 import { useRecepcionStore, numeroOrden, numeroRecepcion, type ResultadoRecepcion, type ResumenAbierta } from '../../store/recepcionStore'
 import { usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
-import type { OrdenCompra } from '../../types/proveedores'
+import type { OrdenCompra, Proveedor } from '../../types/proveedores'
 import { ListadoProveedores } from './ListadoProveedores'
+import { FichaProveedor } from './FichaProveedor'
 import { OrdenesCompra } from './OrdenesCompra'
 import { RecepcionMercaderia } from './RecepcionMercaderia'
 import { SesionRecepcion } from './recepcion/SesionRecepcion'
@@ -56,13 +57,18 @@ const Proveedores = () => {
     setEnSesion(false); setResultado(null); revisarPendiente(); void cargarOrdenes()
   }
 
+  // Ficha del proveedor (se abre desde el registro).
+  const [ficha, setFicha] = useState<Proveedor | null>(null)
+
   const verDetalle = (o: OrdenCompra) => {
+    setFicha(null)
     seleccionarOrden(o)
     setSeccion('recepcion')
   }
 
   const irA = (id: Seccion) => {
     if (id !== 'recepcion') seleccionarOrden(null)
+    setFicha(null)
     setSeccion(id)
   }
 
@@ -72,7 +78,10 @@ const Proveedores = () => {
 
   const renderContenido = () => {
     switch (seccion) {
-      case 'registro': return <ListadoProveedores />
+      case 'registro':
+        return ficha
+          ? <FichaProveedor proveedor={ficha} onVolver={() => setFicha(null)} onVerOrden={verDetalle} />
+          : <ListadoProveedores onAbrir={setFicha} />
       case 'ordenes':  return <OrdenesCompra onVerDetalle={verDetalle} onRecibir={o => void empezar({ ordenId: o.id })} />
       case 'recepcion':
         return ordenSeleccionada

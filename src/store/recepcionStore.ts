@@ -248,7 +248,8 @@ interface RecepcionStore {
   /** Después de confirmar: precio de venta nuevo para los productos marcados (mismo margen). */
   actualizarPreciosVenta: (cambios: { productoId: number; precioNuevo: number }[], numero: number) => Promise<void>
 
-  listarHistorial: () => Promise<RecepcionHistorial[]>
+  /** Recepciones confirmadas (de un proveedor, si se pasa; `limite` para las últimas N). */
+  listarHistorial: (proveedorId?: number, limite?: number) => Promise<RecepcionHistorial[]>
   detalleHistorial: (recepcionId: number) => Promise<ItemRecepcionHistorial[]>
 }
 
@@ -476,13 +477,14 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
       await useInventarioStore.getState().cargarProductos()
     },
 
-    listarHistorial: async () => {
+    listarHistorial: async (proveedorId, limite) => {
       const db = await getDb()
       const filas = await db.select<any[]>(
         `SELECT r.*, pr.nombre AS proveedor_nombre, o.numero AS orden_numero,
                 (SELECT COUNT(DISTINCT producto_id) FROM items_recepcion ir WHERE ir.recepcion_id = r.id AND ir.cantidad > 0) AS productos
          FROM recepciones r JOIN proveedores pr ON pr.id = r.proveedor_id LEFT JOIN ordenes_compra o ON o.id = r.orden_id
-         WHERE r.estado = 'confirmada' ORDER BY r.numero DESC`)
+         WHERE r.estado = 'confirmada' AND (? IS NULL OR r.proveedor_id = ?) ORDER BY r.numero DESC
+         LIMIT ?`, [proveedorId ?? null, proveedorId ?? null, limite ?? -1])
       return filas.map(f => ({
         id: f.id, numero: f.numero, ordenNumero: f.orden_numero ?? null, proveedorNombre: f.proveedor_nombre,
         empleadoNombre: f.empleado_nombre ?? '—', notas: f.notas ?? '', confirmadoEn: f.confirmado_en ?? f.creado_en,
