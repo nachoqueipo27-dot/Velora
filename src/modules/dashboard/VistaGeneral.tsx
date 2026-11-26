@@ -7,6 +7,7 @@ import type { OrdenTrabajo } from '../../types/ordenesTrabajo'
 import { CardMetrica } from './components/CardMetrica'
 import { KanbanResumen } from './components/KanbanResumen'
 import { BarraProgreso } from './components/BarraProgreso'
+import { Vencimientos } from './Vencimientos'
 import { Badge } from '../../components/ui/Badge'
 import {
   ClipboardList, DollarSign, PackageX, FileWarning, Clock, Users,
@@ -69,6 +70,9 @@ export const VistaGeneral = () => {
           ))}
         </div>
       )}
+
+      {/* Lotes por vencer y vencidos (solo si hay) */}
+      <Vencimientos />
 
       {/* Sección 1 — Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

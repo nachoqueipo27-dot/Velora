@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { format } from 'date-fns'
 import { cn } from '../../../lib/utils'
 import {
-  useRecepcionStore, estadoFila, costoReferencia, numeroOrden, numeroRecepcion,
+  useRecepcionStore, estadoFila, costoReferencia, cantidadOk, numeroOrden, numeroRecepcion,
   type FilaRecepcion, type ResultadoRecepcion,
 } from '../../../store/recepcionStore'
+import { EditorLotes } from '../../../components/lotes/EditorLotes'
+import type { LoteCarga } from '../../../lib/lotesCarga'
 import { useInventarioStore } from '../../../store/inventarioStore'
 import { useEscaneoStore } from '../../../store/escaneoStore'
 import { useEscaneoEnModulo } from '../../../lib/escaneo'
@@ -26,7 +28,7 @@ interface Pedido { producto: Producto; codigo: string | null; unidadesPack: numb
 /** Recepción de mercadería por escaneo (Recepcion.dc.html). Ocupa todo el módulo Proveedores. */
 export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void; onConfirmada: (r: ResultadoRecepcion) => void }) => {
   const {
-    recepcion, filas, guardadoEn, confirmando, sumar, fijarCantidad, fijarCosto, marcarProblema, quitar,
+    recepcion, filas, guardadoEn, confirmando, sumar, fijarCantidad, fijarCosto, marcarProblema, fijarLotes, quitar,
     guardarNotas, descartar, confirmar, cerrarVista,
   } = useRecepcionStore()
   const productos = useInventarioStore(s => s.productos)
@@ -214,6 +216,7 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
                       onCantidad={n => void fijarCantidad(f.productoId, n).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'))}
                       onCosto={c => void fijarCosto(f.productoId, c)}
                       onProblema={() => setProblema(f)}
+                      onLotes={l => void fijarLotes(f.productoId, l).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'))}
                       onQuitar={() => void quitar(f.productoId)} />
                   ))}
                 </tbody>
@@ -299,9 +302,10 @@ const BADGE: Record<string, string> = {
 }
 
 /** Fila: recibido ahora (− / campo / +), estado, costo cobrado con la diferencia y el menú de problemas. */
-const FilaTabla = ({ f, conOrden, resaltada, onCantidad, onCosto, onProblema, onQuitar }: {
+const FilaTabla = ({ f, conOrden, resaltada, onCantidad, onCosto, onProblema, onLotes, onQuitar }: {
   f: FilaRecepcion; conOrden: boolean; resaltada: boolean
-  onCantidad: (n: number) => void; onCosto: (c: number) => void; onProblema: () => void; onQuitar: () => void
+  onCantidad: (n: number) => void; onCosto: (c: number) => void; onProblema: () => void
+  onLotes: (lotes: LoteCarga[]) => void; onQuitar: () => void
 }) => {
   const [texto, setTexto] = useState(String(f.recibidoAhora))
   const [costo, setCosto] = useState(String(aPesos(f.costoCobrado)))
@@ -332,6 +336,9 @@ const FilaTabla = ({ f, conOrden, resaltada, onCantidad, onCosto, onProblema, on
           <div className="mt-1 inline-flex rounded-pastilla bg-error/10 px-2 py-0.5 text-[11px] font-medium text-error">
             {[f.danado > 0 && `${cant(f.danado, f)} dañado${f.danado === 1 ? '' : 's'}`, f.vencido > 0 && `${cant(f.vencido, f)} vencido${f.vencido === 1 ? '' : 's'}`].filter(Boolean).join(' · ')} · para devolver
           </div>
+        )}
+        {f.trazabilidad === 'lote' && cantidadOk(f) > 0 && (
+          <EditorLotes lotes={f.lotes} total={cantidadOk(f)} unidad={decimales ? UNIDAD_ABREVIADA[f.unidadMedida] : ''} onCambiar={onLotes} />
         )}
       </td>
       {conOrden && <td className="px-2 py-3 text-right text-texto-2">{f.enOrden ? cant(f.pedido, f) : '—'}</td>}

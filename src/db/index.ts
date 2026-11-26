@@ -248,6 +248,7 @@ async function initSchema(database: Db) {
       producto_id INTEGER NOT NULL,
       cantidad    REAL NOT NULL,
       stock_antes REAL,
+      lotes       TEXT,
       FOREIGN KEY (ingreso_id)  REFERENCES ingresos_stock(id),
       FOREIGN KEY (producto_id) REFERENCES productos(id)
     )
@@ -344,11 +345,30 @@ async function initSchema(database: Db) {
       costo_cobrado INTEGER,
       estado        TEXT NOT NULL DEFAULT 'ok',
       nota          TEXT,
+      lotes         TEXT,
       FOREIGN KEY (recepcion_id) REFERENCES recepciones(id),
       FOREIGN KEY (producto_id)  REFERENCES productos(id)
     )
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_items_recepcion_recepcion ON items_recepcion(recepcion_id)`)
+
+  // Lotes y vencimientos (productos con trazabilidad 'lote'). Nacen al confirmar una recepción
+  // o un ingreso; al vender se descuenta del que vence primero. vencimiento: 'YYYY-MM-DD'.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS lotes (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      producto_id      INTEGER NOT NULL,
+      codigo           TEXT,
+      vencimiento      TEXT,
+      cantidad_inicial REAL NOT NULL DEFAULT 0,
+      cantidad_actual  REAL NOT NULL DEFAULT 0,
+      recepcion_id     INTEGER,
+      creado_en        TEXT NOT NULL,
+      FOREIGN KEY (producto_id)  REFERENCES productos(id),
+      FOREIGN KEY (recepcion_id) REFERENCES recepciones(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_lotes_producto ON lotes(producto_id)`)
 
   await database.execute(`
     CREATE TABLE IF NOT EXISTS historial_precios (
@@ -747,6 +767,15 @@ async function initSchema(database: Db) {
   // Migración: código escaneado en los ítems vendidos ("Producto X" no tiene producto).
   try {
     await database.execute(`ALTER TABLE items_venta_pos ADD COLUMN codigo TEXT`)
+  } catch { /* la columna ya existe */ }
+
+  // Migración: lotes cargados en una recepción o un ingreso sin confirmar (JSON
+  // [{ codigo, vencimiento, cantidad }]). Columna nueva y vacía: no toca datos existentes.
+  try {
+    await database.execute(`ALTER TABLE items_recepcion ADD COLUMN lotes TEXT`)
+  } catch { /* la columna ya existe */ }
+  try {
+    await database.execute(`ALTER TABLE items_ingreso_stock ADD COLUMN lotes TEXT`)
   } catch { /* la columna ya existe */ }
 
   // NOTA sobre productos.stock / movimientos_stock.cantidad / items_venta_pos.cantidad /

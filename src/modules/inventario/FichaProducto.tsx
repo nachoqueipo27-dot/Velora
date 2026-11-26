@@ -7,7 +7,8 @@ import { Select } from '../../components/ui/Select'
 import { Input } from '../../components/ui/Input'
 import { Modal } from '../../components/ui/Modal'
 import { useInventarioStore } from '../../store/inventarioStore'
-import { UNIDADES_MEDIDA, type ComponenteConjunto } from '../../types/inventario'
+import { UNIDADES_MEDIDA, UNIDAD_ABREVIADA, permiteDecimales, type ComponenteConjunto } from '../../types/inventario'
+import { LotesProducto } from './components/LotesProducto'
 import { StockBadge } from './components/StockBadge'
 import { CodigosDibujados } from './components/CodigosDibujados'
 import { asignarCodigoInterno } from '../../lib/codigosInternos'
@@ -127,6 +128,12 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta }: FichaProductoPro
           ) : null} />
       </div>
 
+      {/* Lotes con stock y vencimiento */}
+      {p.tipo === 'simple' && (
+        <LotesProducto productoId={p.id} version={p.actualizadoEn}
+          unidad={permiteDecimales(p.unidadMedida) ? UNIDAD_ABREVIADA[p.unidadMedida] : ''} />
+      )}
+
       {/* Componentes (conjunto) */}
       {p.tipo === 'conjunto' && (
         <Card className="mb-4 hover:border-[#2A2A2A]">
@@ -161,7 +168,7 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta }: FichaProductoPro
               <tr key={m.id} className="border-t border-[#2A2A2A] light:border-[#E4E4E4]">
                 <td className="px-3 py-2.5 text-white light:text-black">{TIPO_MOV[m.tipo]}</td>
                 <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{m.cantidad} {LABEL_UNIDAD[p.unidadMedida] ?? ''}</td>
-                <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{m.motivo || '—'}</td>
+                <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{m.motivo || '—'}{m.lote && !m.motivo?.includes(m.lote) ? ` · Lote ${m.lote}` : ''}</td>
                 <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(m.fecha), 'dd/MM/yyyy HH:mm')}</td>
               </tr>
             ))}

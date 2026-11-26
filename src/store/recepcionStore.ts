@@ -6,8 +6,9 @@ import { formatearPesos } from '../lib/dinero'
 import { useAuthGlobalStore } from './authGlobalStore'
 import { useInventarioStore } from './inventarioStore'
 import { useEtiquetasStore } from './etiquetasStore'
-import type { Producto, UnidadMedida } from '../types/inventario'
+import type { Producto, Trazabilidad, UnidadMedida } from '../types/inventario'
 import { armarConfirmacion, cantidadOk, numeroRecepcion } from '../lib/recepcion/confirmacion'
+import { guardarLotesJson, leerLotes, sumaFija, type LoteCarga } from '../lib/lotes'
 
 // Recepción de mercadería por escaneo (contra una orden de compra o directa).
 // Mismo patrón que "Agregar stock": una recepción abierta por usuario, guardada en la base en
@@ -51,6 +52,9 @@ export interface FilaRecepcion {
   notaProblema: string
   /** Se dio de alta en esta recepción (para ofrecer etiquetas). */
   nuevo: boolean
+  trazabilidad: Trazabilidad
+  /** Productos por lote: cómo se reparte lo que entra (vacío = un lote sin código ni vencimiento). */
+  lotes: LoteCarga[]
 }
 
 export interface RecepcionAbierta {
@@ -107,6 +111,7 @@ export interface ItemRecepcionHistorial {
   nota: string
   costoPactado: number | null
   costoCobrado: number | null
+  lotes: LoteCarga[]
 }
 
 export { numeroRecepcion }
@@ -141,7 +146,7 @@ const FILTRO_USUARIO = `(r.empleado_id = ? OR (? IS NULL AND r.empleado_id IS NU
 const paramsUsuario = () => { const u = usuarioActual(); return [u.empleadoId, u.empleadoId, u.nombre] }
 type Db = Awaited<ReturnType<typeof getDb>>
 
-const COLUMNAS_PRODUCTO = `p.nombre, p.unidad_medida, p.moneda_costo, p.stock, p.precio_costo, p.precio, p.creado_en AS p_creado,
+const COLUMNAS_PRODUCTO = `p.nombre, p.unidad_medida, p.moneda_costo, p.stock, p.precio_costo, p.precio, p.creado_en AS p_creado, p.trazabilidad,
   (SELECT codigo FROM productos_codigos pc WHERE pc.producto_id = p.id ORDER BY pc.id LIMIT 1) AS codigo`
 
 function filaBase(r: any, creadoRecepcion: string): FilaRecepcion {
@@ -152,6 +157,7 @@ function filaBase(r: any, creadoRecepcion: string): FilaRecepcion {
     enOrden: false, pedido: 0, yaRecibido: 0, costoPactado: null, lineas: [],
     recibidoAhora: 0, costoCobrado: r.precio_costo ?? 0, danado: 0, vencido: 0, notaProblema: '',
     nuevo: (r.p_creado ?? '') >= creadoRecepcion,
+    trazabilidad: (r.trazabilidad ?? 'ninguna') as Trazabilidad, lotes: [],
   }
 }
 
@@ -186,7 +192,7 @@ async function cargarRecepcion(db: Db, id: number): Promise<{ recepcion: Recepci
   }
   // Lo cargado en esta recepción.
   const items = await db.select<any[]>(
-    `SELECT ir.producto_id, ir.cantidad, ir.estado, ir.nota, ir.costo_cobrado, ${COLUMNAS_PRODUCTO}
+    `SELECT ir.producto_id, ir.cantidad, ir.estado, ir.nota, ir.costo_cobrado, ir.lotes, ${COLUMNAS_PRODUCTO}
      FROM items_recepcion ir JOIN productos p ON p.id = ir.producto_id WHERE ir.recepcion_id = ? ORDER BY ir.id`, [id])
   for (const it of items) {
     const f = filas.get(it.producto_id) ?? filaBase(it, recepcion.creadoEn)
@@ -194,6 +200,7 @@ async function cargarRecepcion(db: Db, id: number): Promise<{ recepcion: Recepci
     if (it.estado === 'danado') { f.danado += it.cantidad; f.notaProblema = it.nota ?? f.notaProblema }
     if (it.estado === 'vencido') { f.vencido += it.cantidad; f.notaProblema = it.nota ?? f.notaProblema }
     if (it.costo_cobrado !== null && it.costo_cobrado !== undefined) f.costoCobrado = it.costo_cobrado
+    if (it.estado === 'ok') f.lotes = leerLotes(it.lotes)
     filas.set(it.producto_id, f)
   }
   return { recepcion, filas: [...filas.values()] }
@@ -207,8 +214,9 @@ async function guardarFila(db: Db, recepcionId: number, f: FilaRecepcion) {
     // La fila 'ok' se guarda aunque sea 0 para no perder el costo cobrado editado.
     if (cantidad <= 0 && estado !== 'ok') continue
     await db.execute(
-      `INSERT INTO items_recepcion (recepcion_id, producto_id, cantidad, costo_pactado, costo_cobrado, estado, nota) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [recepcionId, f.productoId, Math.max(0, cantidad), f.costoPactado, f.costoCobrado, estado, estado === 'ok' ? null : (f.notaProblema.trim() || null)]
+      `INSERT INTO items_recepcion (recepcion_id, producto_id, cantidad, costo_pactado, costo_cobrado, estado, nota, lotes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [recepcionId, f.productoId, Math.max(0, cantidad), f.costoPactado, f.costoCobrado, estado, estado === 'ok' ? null : (f.notaProblema.trim() || null),
+       estado === 'ok' && f.trazabilidad === 'lote' ? guardarLotesJson(f.lotes) : null]
     )
   }
 }
@@ -230,6 +238,8 @@ interface RecepcionStore {
   fijarCantidad: (productoId: number, cantidad: number) => Promise<void>
   fijarCosto: (productoId: number, costo: number) => Promise<void>
   marcarProblema: (productoId: number, datos: { danado: number; vencido: number; nota: string }) => Promise<void>
+  /** Productos por lote: lote(s) y vencimiento de lo que entra. */
+  fijarLotes: (productoId: number, lotes: LoteCarga[]) => Promise<void>
   quitar: (productoId: number) => Promise<void>
   guardarNotas: (notas: string) => Promise<void>
   descartar: (recepcionId?: number) => Promise<void>
@@ -325,7 +335,7 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
         monedaCosto: producto.monedaCosto, stockActual: producto.stock, costoActual: producto.precioCosto, precioVenta: producto.precio,
         enOrden: false, pedido: 0, yaRecibido: 0, costoPactado: null, lineas: [],
         recibidoAhora: cantidad, costoCobrado: producto.precioCosto, danado: 0, vencido: 0, notaProblema: '',
-        nuevo: producto.creadoEn >= r.creadoEn,
+        nuevo: producto.creadoEn >= r.creadoEn, trazabilidad: producto.trazabilidad, lotes: [],
       }
       const db = await getDb()
       const cod = await db.select<{ codigo: string }[]>('SELECT codigo FROM productos_codigos WHERE producto_id = ? ORDER BY id LIMIT 1', [producto.id])
@@ -364,6 +374,13 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
       await persistir({ ...f, danado, vencido, notaProblema: nota })
     },
 
+    fijarLotes: async (productoId, lotes) => {
+      exigirEditar('proveedores')
+      const f = fila(productoId)
+      if (!f) return
+      await persistir({ ...f, lotes })
+    },
+
     quitar: async (productoId) => {
       exigirEditar('proveedores')
       const r = get().recepcion
@@ -373,7 +390,7 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
       await db.execute('DELETE FROM items_recepcion WHERE recepcion_id = ? AND producto_id = ?', [r.id, productoId])
       // Lo pedido en la orden queda (en 0); un "no pedido" desaparece.
       set({ filas: f.enOrden
-        ? get().filas.map(x => (x.productoId === productoId ? { ...x, recibidoAhora: 0, danado: 0, vencido: 0, costoCobrado: x.costoPactado ?? x.costoActual } : x))
+        ? get().filas.map(x => (x.productoId === productoId ? { ...x, recibidoAhora: 0, danado: 0, vencido: 0, costoCobrado: x.costoPactado ?? x.costoActual, lotes: [] } : x))
         : get().filas.filter(x => x.productoId !== productoId) })
       guardado()
     },
@@ -400,6 +417,8 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
       if (!r || confirmando) throw new Error('No hay una recepción abierta.')
       const recibidas = filas.filter(f => f.recibidoAhora > 0)
       if (recibidas.length === 0) throw new Error('No se cargó nada en esta recepción.')
+      const lotesDeMas = recibidas.find(f => f.trazabilidad === 'lote' && sumaFija(f.lotes) > cantidadOk(f) + 1e-9)
+      if (lotesDeMas) throw new Error(`Los lotes de «${lotesDeMas.nombre}» suman más de lo que entra al stock. Corregí las cantidades.`)
       set({ confirmando: true })
       const db = await getDb()
       try {
@@ -479,6 +498,7 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
       return filas.map(f => ({
         productoId: f.producto_id, nombre: f.nombre, unidadMedida: (f.unidad_medida ?? 'unidad') as UnidadMedida,
         cantidad: f.cantidad, estado: f.estado, nota: f.nota ?? '', costoPactado: f.costo_pactado ?? null, costoCobrado: f.costo_cobrado ?? null,
+        lotes: leerLotes(f.lotes),
       }))
     },
   }

@@ -4,6 +4,7 @@ import { getDb } from '../db'
 import { useSessionStore } from './sessionStore'
 import { registrarActividad } from '../lib/registrarActividad'
 import { exigirEditar, puede } from '../lib/permisos'
+import { descontarDeLotes, devolverALote } from '../lib/lotes'
 import type {
   OrdenTrabajo, EtiquetaOT, PlantillaOT, EstadoOT, ComponenteCancelacion, NotaOT, GarantiaActiva,
 } from '../types/ordenesTrabajo'
@@ -92,16 +93,19 @@ async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId:
     const comps = await db.select<any[]>('SELECT componente_id, cantidad FROM conjunto_componentes WHERE conjunto_id = ?', [productoId])
     for (const c of comps) {
       await db.execute('UPDATE productos SET stock = MAX(0, stock - ?), actualizado_en = ? WHERE id = ?', [c.cantidad, now, c.componente_id])
+      // Productos por lote: sale del que vence primero, igual que en el punto de venta.
+      const lote = await descontarDeLotes(db, c.componente_id, c.cantidad)
       await db.execute(
-        `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?)`,
-        [c.componente_id, c.cantidad, motivo, productoId, now, now]
+        `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?, ?)`,
+        [c.componente_id, c.cantidad, motivo, productoId, lote, now, now]
       )
     }
   } else {
     await db.execute('UPDATE productos SET stock = MAX(0, stock - 1), actualizado_en = ? WHERE id = ?', [now, productoId])
+    const lote = await descontarDeLotes(db, productoId, 1)
     await db.execute(
-      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, fecha, creado_en) VALUES (?, 'salida', 1, ?, ?, ?)`,
-      [productoId, motivo, now, now]
+      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, lote, fecha, creado_en) VALUES (?, 'salida', 1, ?, ?, ?, ?)`,
+      [productoId, motivo, lote, now, now]
     )
   }
 }
@@ -307,9 +311,10 @@ export const useOTStore = create<OTStore>((set, get) => ({
     for (const c of componentes) {
       if (c.recuperar) {
         await db.execute('UPDATE productos SET stock = stock + ?, actualizado_en = ? WHERE id = ?', [c.cantidad, now, c.productoId])
+        const lote = await devolverALote(db, c.productoId, c.cantidad)
         await db.execute(
-          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en) VALUES (?, 'entrada', ?, ?, ?, ?, ?)`,
-          [c.productoId, c.cantidad, `Recuperación cancelación OT #${String(o?.numero ?? id).padStart(3, '0')}`, id, now, now]
+          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en) VALUES (?, 'entrada', ?, ?, ?, ?, ?, ?)`,
+          [c.productoId, c.cantidad, `Recuperación cancelación OT #${String(o?.numero ?? id).padStart(3, '0')}`, id, lote, now, now]
         )
       } else {
         await db.execute(

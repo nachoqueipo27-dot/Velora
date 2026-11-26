@@ -12,6 +12,8 @@ import { UNIDAD_ABREVIADA, permiteDecimales, type Producto } from '../../../type
 import { AltaRapida } from '../../../components/escaneo/AltaRapida'
 import { BarraCodigoDesconocido, type OpcionDesconocido } from '../../punto-venta/escaneo/BarraCodigoDesconocido'
 import { DialogoCantidadIngreso } from './DialogoCantidadIngreso'
+import { EditorLotes } from '../../../components/lotes/EditorLotes'
+import type { LoteCarga } from '../../../lib/lotesCarga'
 
 const cant = (n: number, it: { unidadMedida: ItemIngreso['unidadMedida'] }) =>
   `${n.toLocaleString('es-AR', { maximumFractionDigits: 3 })}${permiteDecimales(it.unidadMedida) ? ` ${UNIDAD_ABREVIADA[it.unidadMedida]}` : ''}`
@@ -20,7 +22,7 @@ interface Pedido { producto: Producto; codigo: string | null; unidadesPack: numb
 
 /** "Agregar stock": sesión de ingreso por escaneo (Stock.dc.html). Ocupa todo el módulo Inventario. */
 export const SesionIngreso = ({ onSalir }: { onSalir: () => void }) => {
-  const { ingreso, items, guardadoEn, confirmando, abrir, sumar, fijarCantidad, quitar, guardarNotas, descartar, confirmar, cerrarVista } = useIngresoStore()
+  const { ingreso, items, guardadoEn, confirmando, abrir, sumar, fijarCantidad, fijarLotes, quitar, guardarNotas, descartar, confirmar, cerrarVista } = useIngresoStore()
   const productos = useInventarioStore(s => s.productos)
   const accionEnter = useEscaneoStore(s => s.config.accionDesconocido)
 
@@ -243,6 +245,7 @@ export const SesionIngreso = ({ onSalir }: { onSalir: () => void }) => {
                 {items.map(it => (
                   <FilaIngreso key={it.productoId} item={it} resaltada={resaltado === it.productoId}
                     onCantidad={n => void fijarCantidad(it.productoId, n).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'))}
+                    onLotes={l => void fijarLotes(it.productoId, l).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'))}
                     onQuitar={() => void quitar(it.productoId)} />
                 ))}
               </tbody>
@@ -305,8 +308,9 @@ export const SesionIngreso = ({ onSalir }: { onSalir: () => void }) => {
 }
 
 /** Fila del ingreso: − / cantidad editable / +, y "queda en". */
-const FilaIngreso = ({ item, resaltada, onCantidad, onQuitar }: {
-  item: ItemIngreso; resaltada: boolean; onCantidad: (n: number) => void; onQuitar: () => void
+const FilaIngreso = ({ item, resaltada, onCantidad, onLotes, onQuitar }: {
+  item: ItemIngreso; resaltada: boolean; onCantidad: (n: number) => void
+  onLotes: (lotes: LoteCarga[]) => void; onQuitar: () => void
 }) => {
   const [texto, setTexto] = useState(String(item.cantidad))
   useEffect(() => { setTexto(String(item.cantidad)) }, [item.cantidad])
@@ -323,6 +327,9 @@ const FilaIngreso = ({ item, resaltada, onCantidad, onQuitar }: {
       <td className="px-[18px] py-3">
         <div className="font-medium">{item.nombre}</div>
         {item.codigo && <div className="mt-0.5 font-mono text-[11px] text-texto-3">{item.codigo}</div>}
+        {item.trazabilidad === 'lote' && (
+          <EditorLotes lotes={item.lotes} total={item.cantidad} unidad={decimales ? UNIDAD_ABREVIADA[item.unidadMedida] : ''} onCambiar={onLotes} />
+        )}
       </td>
       <td className="px-2 py-3 text-right text-texto-2">{cant(item.stockActual, item)}</td>
       <td className="px-2 py-3">

@@ -5,6 +5,7 @@ import { useRecepcionStore, numeroOrden, numeroRecepcion, type ItemRecepcionHist
 import { formatearPesos } from '../../../lib/dinero'
 import { toast } from '../../../store/toastStore'
 import { UNIDAD_ABREVIADA, permiteDecimales, type UnidadMedida } from '../../../types/inventario'
+import { repartirLotes } from '../../../lib/lotesCarga'
 
 const cant = (n: number, u: UnidadMedida) => `${n.toLocaleString('es-AR', { maximumFractionDigits: 3 })}${permiteDecimales(u) ? ` ${UNIDAD_ABREVIADA[u]}` : ''}`
 const ESTADO: Record<ItemRecepcionHistorial['estado'], { t: string; c: string }> = {
@@ -88,7 +89,13 @@ export const HistorialRecepciones = () => {
                 <tbody>
                   {abierta.items.map((it, i) => (
                     <tr key={i} className="border-b border-borde last:border-0 align-top">
-                      <td className="px-3 py-2 font-medium">{it.nombre}{it.nota && <div className="text-[12px] font-normal text-texto-3">{it.nota}</div>}</td>
+                      <td className="px-3 py-2 font-medium">{it.nombre}{it.nota && <div className="text-[12px] font-normal text-texto-3">{it.nota}</div>}
+                        {it.estado === 'ok' && it.lotes.length > 0 && repartirLotes(it.lotes, it.cantidad).map((l, j) => (
+                          <div key={j} className="font-mono text-[11px] font-normal text-texto-3">
+                            Lote {l.codigo || 's/código'}{l.vencimiento ? ` · vence ${l.vencimiento.split('-').reverse().join('/')}` : ''} · {cant(l.cantidad, it.unidadMedida)}
+                          </div>
+                        ))}
+                      </td>
                       <td className="px-2 py-2 text-right">{cant(it.cantidad, it.unidadMedida)}</td>
                       <td className="px-2 py-2"><span className={cn('rounded-pastilla px-2 py-0.5 text-[11px] font-medium', ESTADO[it.estado].c)}>{ESTADO[it.estado].t}</span></td>
                       <td className="px-3 py-2 text-right">

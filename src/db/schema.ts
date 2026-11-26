@@ -192,6 +192,19 @@ export const itemsIngresoStock = sqliteTable('items_ingreso_stock', {
   productoId: integer('producto_id').notNull(),
   cantidad:   real('cantidad').notNull(),  // admite kg / metros
   stockAntes: real('stock_antes'),         // se guarda al confirmar
+  lotes:      text('lotes'),               // JSON [{ codigo, vencimiento, cantidad }] (productos por lote)
+})
+
+// Lotes con vencimiento (desde 1.7.0). Al vender se descuenta del que vence primero.
+export const lotes = sqliteTable('lotes', {
+  id:              integer('id').primaryKey({ autoIncrement: true }),
+  productoId:      integer('producto_id').notNull(),
+  codigo:          text('codigo'),
+  vencimiento:     text('vencimiento'),      // 'YYYY-MM-DD' o null
+  cantidadInicial: real('cantidad_inicial').notNull().default(0),
+  cantidadActual:  real('cantidad_actual').notNull().default(0),
+  recepcionId:     integer('recepcion_id'),  // null = ingreso de stock
+  creadoEn:        text('creado_en').notNull(),
 })
 
 export const movimientosStock = sqliteTable('movimientos_stock', {
@@ -272,6 +285,7 @@ export const itemsRecepcion = sqliteTable('items_recepcion', {
   costoCobrado: integer('costo_cobrado'), // centavos, por unidad
   estado:       text('estado').notNull().default('ok'),
   nota:         text('nota'),
+  lotes:        text('lotes'), // fila 'ok' de productos por lote: JSON [{ codigo, vencimiento, cantidad }]
 })
 
 export const historialPrecios = sqliteTable('historial_precios', {

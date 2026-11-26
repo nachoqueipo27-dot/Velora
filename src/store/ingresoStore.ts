@@ -4,7 +4,8 @@ import { exigirEditar } from '../lib/permisos'
 import { registrarActividad } from '../lib/registrarActividad'
 import { useAuthGlobalStore } from './authGlobalStore'
 import { useInventarioStore } from './inventarioStore'
-import { UNIDAD_ABREVIADA, permiteDecimales, type Producto, type UnidadMedida } from '../types/inventario'
+import { UNIDAD_ABREVIADA, permiteDecimales, type Producto, type Trazabilidad, type UnidadMedida } from '../types/inventario'
+import { guardarLotesJson, leerLotes, repartirLotes, sqlEntradaConLotes, sumaFija, type LoteCarga } from '../lib/lotesCarga'
 
 // "Agregar stock" por escaneo. Un ingreso abierto por usuario, guardado en la base en
 // cada cambio (si la app se cierra, se retoma). El stock de los productos cambia recién al
@@ -20,6 +21,9 @@ export interface ItemIngreso {
   stockActual: number
   /** Lo que ingresa. */
   cantidad: number
+  trazabilidad: Trazabilidad
+  /** Productos por lote: lote(s) y vencimiento de lo que ingresa. */
+  lotes: LoteCarga[]
 }
 
 export interface IngresoAbierto {
@@ -80,7 +84,7 @@ type Db = Awaited<ReturnType<typeof getDb>>
 
 async function leerItems(db: Db, ingresoId: number): Promise<ItemIngreso[]> {
   const filas = await db.select<any[]>(
-    `SELECT i.producto_id, i.cantidad, p.nombre, p.stock, p.unidad_medida,
+    `SELECT i.producto_id, i.cantidad, i.lotes, p.nombre, p.stock, p.unidad_medida, p.trazabilidad,
             (SELECT codigo FROM productos_codigos pc WHERE pc.producto_id = i.producto_id ORDER BY pc.id LIMIT 1) AS codigo
      FROM items_ingreso_stock i JOIN productos p ON p.id = i.producto_id
      WHERE i.ingreso_id = ? ORDER BY i.id DESC`,
@@ -89,6 +93,7 @@ async function leerItems(db: Db, ingresoId: number): Promise<ItemIngreso[]> {
   return filas.map(f => ({
     productoId: f.producto_id, nombre: f.nombre, codigo: f.codigo ?? null,
     unidadMedida: (f.unidad_medida ?? 'unidad') as UnidadMedida, stockActual: f.stock ?? 0, cantidad: f.cantidad,
+    trazabilidad: (f.trazabilidad ?? 'ninguna') as Trazabilidad, lotes: leerLotes(f.lotes),
   }))
 }
 
@@ -106,6 +111,7 @@ interface IngresoStore {
   /** Suma cantidad a un producto (misma fila si ya estaba). */
   sumar: (producto: Producto, cantidad: number) => Promise<void>
   fijarCantidad: (productoId: number, cantidad: number) => Promise<void>
+  fijarLotes: (productoId: number, lotes: LoteCarga[]) => Promise<void>
   quitar: (productoId: number) => Promise<void>
   guardarNotas: (notas: string) => Promise<void>
   /** Descarta el ingreso abierto del usuario (no toca el stock). */
@@ -188,6 +194,7 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
         const nuevo: ItemIngreso = {
           productoId: producto.id, nombre: producto.nombre, codigo: codigo[0]?.codigo ?? null,
           unidadMedida: producto.unidadMedida, stockActual: producto.stock, cantidad,
+          trazabilidad: producto.trazabilidad, lotes: [],
         }
         set({ items: [nuevo, ...get().items] })
       }
@@ -205,6 +212,19 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
         [cantidad, ingreso.id, productoId]
       )
       set({ items: get().items.map(i => i.productoId === productoId ? { ...i, cantidad } : i) })
+      marcarGuardado()
+    },
+
+    fijarLotes: async (productoId, lotes) => {
+      exigirEditar('inventario')
+      const ingreso = get().ingreso
+      if (!ingreso) return
+      const db = await getDb()
+      await db.execute(
+        'UPDATE items_ingreso_stock SET lotes = ? WHERE ingreso_id = ? AND producto_id = ?',
+        [guardarLotesJson(lotes), ingreso.id, productoId]
+      )
+      set({ items: get().items.map(i => i.productoId === productoId ? { ...i, lotes } : i) })
       marcarGuardado()
     },
 
@@ -241,6 +261,8 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
       const { ingreso, items, confirmando } = get()
       if (!ingreso || confirmando) throw new Error('No hay un ingreso abierto.')
       if (items.length === 0) throw new Error('El ingreso no tiene productos.')
+      const lotesDeMas = items.find(i => i.trazabilidad === 'lote' && sumaFija(i.lotes) > i.cantidad + 1e-9)
+      if (lotesDeMas) throw new Error(`Los lotes de «${lotesDeMas.nombre}» suman más de lo que ingresa. Corregí las cantidades.`)
       set({ confirmando: true })
       const db = await getDb()
       try {
@@ -252,8 +274,9 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
         const motivo = numeroIngreso(ingreso.numero)
         // Todo va como literal en un único script (una sola conexión del pool = una transacción
         // real). Solo números validados, el ISO de la fecha y el motivo armado acá.
-        const filas = await db.select<{ id: number; producto_id: number; cantidad: number }[]>(
-          'SELECT id, producto_id, cantidad FROM items_ingreso_stock WHERE ingreso_id = ?', [ingreso.id])
+        const filas = await db.select<{ id: number; producto_id: number; cantidad: number; lotes: string | null; trazabilidad: string | null }[]>(
+          `SELECT i.id, i.producto_id, i.cantidad, i.lotes, p.trazabilidad
+           FROM items_ingreso_stock i JOIN productos p ON p.id = i.producto_id WHERE i.ingreso_id = ?`, [ingreso.id])
         const sql: string[] = ['BEGIN;']
         for (const f of filas) {
           if (!Number.isInteger(f.id) || !Number.isInteger(f.producto_id) || !Number.isFinite(f.cantidad) || f.cantidad <= 0) {
@@ -262,9 +285,19 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
           sql.push(
             `UPDATE items_ingreso_stock SET stock_antes = (SELECT stock FROM productos WHERE id = ${f.producto_id}) WHERE id = ${f.id};`,
             `UPDATE productos SET stock = COALESCE(stock, 0) + ${f.cantidad}, actualizado_en = '${ahora}' WHERE id = ${f.producto_id};`,
-            `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en)
-               VALUES (${f.producto_id}, 'entrada', ${f.cantidad}, '${motivo}', ${ingreso.id}, '${ahora}', '${ahora}');`,
           )
+          if (f.trazabilidad === 'lote') {
+            // Un lote (y un movimiento con su código) por cada lote cargado.
+            sql.push(...sqlEntradaConLotes({
+              productoId: f.producto_id, lotes: repartirLotes(leerLotes(f.lotes), f.cantidad), motivo,
+              referenciaId: ingreso.id, recepcionId: null, ahora,
+            }))
+          } else {
+            sql.push(
+              `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en)
+                 VALUES (${f.producto_id}, 'entrada', ${f.cantidad}, '${motivo}', ${ingreso.id}, '${ahora}', '${ahora}');`,
+            )
+          }
         }
         sql.push(`UPDATE ingresos_stock SET estado = 'confirmado', confirmado_en = '${ahora}' WHERE id = ${ingreso.id} AND estado = 'abierto';`)
         sql.push('COMMIT;')

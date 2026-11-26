@@ -3,6 +3,7 @@ import { getDb } from '../db'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { exigirEditar } from '../lib/permisos'
+import { devolverALote } from '../lib/lotes'
 import type {
   Devolucion, ItemDevolucion, OrigenDevolucion, NuevaDevolucion,
 } from '../types/devoluciones'
@@ -138,10 +139,12 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
             'UPDATE productos SET stock = stock + ?, actualizado_en = ? WHERE id = ?',
             [it.cantidadDevuelta, now, it.productoId]
           )
+          // Productos por lote: vuelve al lote más reciente.
+          const lote = await devolverALote(db, it.productoId, it.cantidadDevuelta)
           await db.execute(
-            `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en)
-             VALUES (?, 'entrada', ?, ?, ?, ?, ?)`,
-            [it.productoId, it.cantidadDevuelta, motivoMov, devolucionId, now, now]
+            `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
+             VALUES (?, 'entrada', ?, ?, ?, ?, ?, ?)`,
+            [it.productoId, it.cantidadDevuelta, motivoMov, devolucionId, lote, now, now]
           )
         }
         itemsCreados.push({

@@ -8,6 +8,7 @@ import type { FormaPago, ItemCarrito, VentaPOS } from '../types/pos'
 import type { Producto } from '../types/inventario'
 import { aCentavos, aplicarPorcentaje, porCantidad } from '../lib/dinero'
 import { exigirEditar } from '../lib/permisos'
+import { descontarDeLotes } from '../lib/lotes'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -69,16 +70,19 @@ async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId:
     for (const c of comps) {
       const total = c.cantidad * cantidad
       await db.execute('UPDATE productos SET stock = MAX(0, stock - ?), actualizado_en = ? WHERE id = ?', [total, now, c.componente_id])
+      // Productos por lote: sale del que vence primero (sin preguntar al cajero).
+      const lote = await descontarDeLotes(db, c.componente_id, total)
       await db.execute(
-        `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?)`,
-        [c.componente_id, total, motivo, now, now]
+        `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, lote, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?)`,
+        [c.componente_id, total, motivo, lote, now, now]
       )
     }
   } else {
     await db.execute('UPDATE productos SET stock = MAX(0, stock - ?), actualizado_en = ? WHERE id = ?', [cantidad, now, productoId])
+    const lote = await descontarDeLotes(db, productoId, cantidad)
     await db.execute(
-      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?)`,
-      [productoId, cantidad, motivo, now, now]
+      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, lote, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?)`,
+      [productoId, cantidad, motivo, lote, now, now]
     )
   }
 }
