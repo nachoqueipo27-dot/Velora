@@ -18,6 +18,8 @@ interface Props {
   totalGastos: number
   balanceNeto: number
   cantidadCierres: number
+  comisiones: number
+  otrosEgresos: number
   gastosPorCategoria: GastoPorCategoria[]
   cierres: CierreCajaResumen[]
   gastos: GastoOperativoResumen[]
@@ -27,7 +29,7 @@ interface Props {
 }
 
 export const PDFReporteCajaFinanzas = ({
-  negocio, desde, hasta, totalCobrado, totalGastos, balanceNeto, cantidadCierres,
+  negocio, desde, hasta, totalCobrado, totalGastos, balanceNeto, cantidadCierres, comisiones, otrosEgresos,
   gastosPorCategoria, cierres, gastos, cierreMes, avanceMes, fecha,
 }: Props) => (
   <Document>
@@ -48,11 +50,21 @@ export const PDFReporteCajaFinanzas = ({
           <Text style={s.totalValor}>- {money(totalGastos)}</Text>
         </View>
         <View style={s.filaTotal}>
+          <Text style={s.totalLabel}>Comisiones de cobro</Text>
+          <Text style={s.totalValor}>- {money(comisiones)}</Text>
+        </View>
+        {otrosEgresos !== 0 && (
+          <View style={s.filaTotal}>
+            <Text style={s.totalLabel}>Pagos a proveedores y otros egresos</Text>
+            <Text style={s.totalValor}>- {money(otrosEgresos)}</Text>
+          </View>
+        )}
+        <View style={s.filaTotal}>
           <Text style={s.totalLabel}>Cierres de caja</Text>
           <Text style={s.totalValor}>{cantidadCierres}</Text>
         </View>
         <View style={[s.filaTotal, { marginTop: 4 }]}>
-          <Text style={s.totalFinalLabel}>Balance neto</Text>
+          <Text style={s.totalFinalLabel}>Resultado</Text>
           <Text style={s.totalFinalValor}>{money(balanceNeto)}</Text>
         </View>
       </View>

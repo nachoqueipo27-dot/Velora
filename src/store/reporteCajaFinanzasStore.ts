@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { getDb } from '../db'
+import { resumenFinanzas } from '../lib/finanzas/resumen'
 
 export interface CierreCajaResumen {
   id: number
@@ -76,7 +77,12 @@ interface ReporteCajaFinanzasStore {
   cargando: boolean
   totalCobrado: number
   totalGastos: number
+  /** Resultado de Finanzas: ingresos − comisiones − gastos (operativos, proveedores y manuales). */
   balanceNeto: number
+  /** De Finanzas: comisiones de cobro del período. */
+  comisiones: number
+  /** De Finanzas: pagos a proveedores y egresos manuales del período. */
+  otrosEgresos: number
   cantidadCierres: number
   gastosPorCategoria: GastoPorCategoria[]
   cierres: CierreCajaResumen[]
@@ -110,6 +116,8 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
   totalCobrado: 0,
   totalGastos: 0,
   balanceNeto: 0,
+  comisiones: 0,
+  otrosEgresos: 0,
   cantidadCierres: 0,
   gastosPorCategoria: [],
   cierres: [],
@@ -195,10 +203,15 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
         }
       }
 
+      // Los mismos números que la pantalla Finanzas (comisiones, proveedores, manuales).
+      const fin = await resumenFinanzas(desde, hasta)
+
       set({
         totalCobrado,
         totalGastos,
-        balanceNeto: totalCobrado - totalGastos,
+        balanceNeto: fin.resultado,
+        comisiones: fin.comisiones,
+        otrosEgresos: fin.pagosProveedores + fin.otrosEgresos,
         cantidadCierres,
         gastosPorCategoria: gastosPorCategoriaRows.map(r => ({ categoria: r.categoria, monto: r.monto })),
         cierres: cierresRows.map(mapCierre),

@@ -8,7 +8,7 @@ import { usePDF } from '../../../hooks/usePDF'
 import { CardMetrica } from '../../dashboard/components/CardMetrica'
 import { Button } from '../../../components/ui/Button'
 import { PDFReporteCajaFinanzas } from '../../../lib/pdf/documentos/PDFReporteCajaFinanzas'
-import { DollarSign, Receipt, Scale, ClipboardCheck, Download, Check, Lock, Clock } from 'lucide-react'
+import { DollarSign, Receipt, Scale, ClipboardCheck, Download, Check, Lock, Clock, Percent } from 'lucide-react'
 import { formatearPesos } from '../../../lib/dinero'
 
 // Montos en centavos → "$ 1.234,56"
@@ -39,7 +39,7 @@ const CajaFinanzas = () => {
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
   const {
-    cargando, totalCobrado, totalGastos, balanceNeto, cantidadCierres, gastosPorCategoria,
+    cargando, totalCobrado, totalGastos, balanceNeto, comisiones, otrosEgresos, cantidadCierres, gastosPorCategoria,
     cierres, totalCierres, gastos, totalGastosDetalle, cierreMes, avanceMes,
     cargarReporte, obtenerTodosLosCierres, obtenerTodosLosGastos,
   } = useReporteCajaFinanzasStore()
@@ -75,6 +75,7 @@ const CajaFinanzas = () => {
         negocio={negocio}
         desde={desde} hasta={hasta}
         totalCobrado={totalCobrado} totalGastos={totalGastos} balanceNeto={balanceNeto} cantidadCierres={cantidadCierres}
+        comisiones={comisiones} otrosEgresos={otrosEgresos}
         gastosPorCategoria={gastosPorCategoria}
         cierres={cierresCompletos}
         gastos={gastosCompletos}
@@ -131,10 +132,12 @@ const CajaFinanzas = () => {
       </div>
 
       {/* Métricas */}
-      <div className="grid grid-cols-4 gap-3">
+      <div className="grid grid-cols-5 gap-3">
         <CardMetrica titulo="Total cobrado" valor={totalCobrado} formato={money} icono={<DollarSign size={15} />} />
-        <CardMetrica titulo="Gastos operativos" valor={totalGastos} formato={money} icono={<Receipt size={15} />} />
-        <CardMetrica titulo="Balance neto" valor={balanceNeto} formato={money} color={balanceNeto >= 0 ? 'success' : 'error'} icono={<Scale size={15} />} />
+        <CardMetrica titulo="Comisiones de cobro" valor={comisiones} formato={money} subtitulo="Mercado Pago y tarjetas" icono={<Percent size={15} />} />
+        <CardMetrica titulo="Gastos" valor={totalGastos + otrosEgresos} formato={money}
+          subtitulo={otrosEgresos ? `${money(totalGastos)} de caja + ${money(otrosEgresos)} proveedores y otros` : 'Gastos de caja'} icono={<Receipt size={15} />} />
+        <CardMetrica titulo="Resultado" valor={balanceNeto} formato={money} subtitulo="Cobrado − comisiones − gastos" color={balanceNeto >= 0 ? 'success' : 'error'} icono={<Scale size={15} />} />
         <CardMetrica titulo="Cierres de caja" valor={cantidadCierres} icono={<ClipboardCheck size={15} />} />
       </div>
 

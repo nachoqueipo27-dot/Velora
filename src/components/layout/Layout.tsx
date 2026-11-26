@@ -32,6 +32,7 @@ import OrdenesTrabajo from '../../modules/ordenes-trabajo'
 import Agenda from '../../modules/agenda'
 import PuntoVenta from '../../modules/punto-venta'
 import CajaDiaria from '../../modules/caja-diaria'
+import Finanzas from '../../modules/finanzas'
 import PDFs from '../../modules/pdfs'
 import Configuracion from '../../modules/configuracion'
 import Uso from '../../modules/uso'
@@ -49,6 +50,7 @@ const MODULE_COMPONENTS = {
   'agenda':          Agenda,
   'punto-venta':     PuntoVenta,
   'caja-diaria':     CajaDiaria,
+  'finanzas':        Finanzas,
   'pdfs':            PDFs,
   'configuracion':   Configuracion,
   'uso':             Uso,

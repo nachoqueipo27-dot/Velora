@@ -14,6 +14,7 @@ export type ModuleId =
   | 'agenda'
   | 'punto-venta'
   | 'caja-diaria'
+  | 'finanzas'
   | 'pdfs'
   | 'configuracion'
   | 'uso'
@@ -31,6 +32,7 @@ export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'agenda',          label: 'Agenda' },
   { id: 'punto-venta',     label: 'Punto de Venta' },
   { id: 'caja-diaria',     label: 'Caja Diaria' },
+  { id: 'finanzas',        label: 'Finanzas' },
   { id: 'pdfs',            label: 'PDFs' },
   { id: 'configuracion',   label: 'Configuración' },
   { id: 'uso',             label: 'Uso' },
@@ -42,11 +44,12 @@ export const GRUPOS_MENU: { id: string; label: string; modulos: ModuleId[]; abie
   { id: 'general',       label: 'General',                modulos: ['punto-venta', 'inventario', 'caja-diaria'], abiertoPorDefecto: true },
   { id: 'proveedores',   label: 'Proveedores y clientes', modulos: ['proveedores', 'clientes', 'agenda', 'presupuestos', 'ordenes-trabajo', 'lista-precios'] },
   { id: 'configurables', label: 'Configurables',          modulos: ['pdfs', 'uso', 'empleados', 'configuracion'] },
-  { id: 'administracion', label: 'Administración',        modulos: ['dashboard', 'reportes'] },
+  { id: 'administracion', label: 'Gestión',               modulos: ['finanzas', 'dashboard', 'reportes'] },
 ]
 
 // Módulos siempre visibles, independientes de funcionesHabilitadas (no de los permisos del rol).
-const SIEMPRE_VISIBLES: ModuleId[] = ['dashboard', 'reportes', 'configuracion', 'uso']
+// Finanzas no se activa en el onboarding: la ve quien tiene el permiso (por defecto, dueño y admin).
+const SIEMPRE_VISIBLES: ModuleId[] = ['dashboard', 'reportes', 'finanzas', 'configuracion', 'uso']
 
 const MAX_HISTORIAL = 50
 

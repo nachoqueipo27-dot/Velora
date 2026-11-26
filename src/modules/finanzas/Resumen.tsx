@@ -1,0 +1,140 @@
+import { useState } from 'react'
+import { cn } from '../../lib/utils'
+import { formatearPesos } from '../../lib/dinero'
+import { vencida, type PorCobrar, type PorPagar } from '../../lib/finanzas/deudas'
+import type { Cuenta } from '../../lib/finanzas/cuentas'
+import type { Linea } from '../../lib/finanzas/resumen'
+import { AYUDA_SOLO_VER, usePermiso } from '../../lib/permisos'
+import { DialogoCobrar, DialogoPagar } from '../../components/finanzas/Dialogos'
+import { DialogoAjustar, DialogoNuevaDeuda, DialogoTransferir } from './DialogosFinanzas'
+import type { DatosFinanzas } from './index'
+
+type Tarjeta = 'ventas' | 'comisiones' | 'gastos' | 'resultado'
+const fecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : 'Sin vencimiento')
+const etiquetaChica = 'font-mono text-etiqueta uppercase text-texto-3'
+const panel = 'rounded-panel border border-borde bg-superficie p-[18px]'
+
+/** Pestaña Resumen: las 4 tarjetas, "Por qué este número", cuentas y por cobrar / por pagar. */
+export const Resumen = ({ datos, puedeEditar, onCambio }: { datos: DatosFinanzas; puedeEditar: boolean; onCambio: () => void }) => {
+  const { resumen: r, cuentas, deudas } = datos
+  const [tarjeta, setTarjeta] = useState<Tarjeta>('resultado')
+  const [transferir, setTransferir] = useState<number | null>(null)
+  const [ajustar, setAjustar] = useState<Cuenta | null>(null)
+  const [cobrar, setCobrar] = useState<PorCobrar | null>(null)
+  const [pagar, setPagar] = useState<PorPagar | null>(null)
+  const [nuevaDeuda, setNuevaDeuda] = useState<'cobrar' | 'pagar' | null>(null)
+  const puedeCobrar = usePermiso('caja-diaria') === 'editar'
+  const listo = (cerrar: () => void) => () => { cerrar(); onCambio() }
+
+  if (!r) return <div className="p-8 text-center text-texto-3">Cargando…</div>
+
+  const tarjetas: { id: Tarjeta; label: string; valor: number; nota: string; clase?: string }[] = [
+    { id: 'ventas', label: 'VENDISTE', valor: r.ventas, nota: `Te quedan ${formatearPesos(r.ventas - r.comisiones)} después de comisiones` },
+    { id: 'comisiones', label: 'COMISIONES DE COBRO', valor: r.comisiones, nota: 'Mercado Pago y tarjetas' },
+    { id: 'gastos', label: 'GASTOS DEL MES', valor: r.gastos, nota: 'Alquiler, sueldos, proveedores' },
+    { id: 'resultado', label: 'RESULTADO', valor: r.resultado, nota: 'Lo que te quedó en el mes', clase: r.resultado >= 0 ? 'text-ok' : 'text-error' },
+  ]
+  const porque: Linea[] = r.porque[tarjeta]
+  const totalDisponible = cuentas.reduce((s, c) => s + c.saldo, 0)
+  const btnChico = 'h-7 rounded-pastilla border border-borde-fuerte px-2.5 text-[12px] hover:bg-superficie-suave disabled:opacity-40'
+  const titulo = (puede: boolean) => (puede ? undefined : AYUDA_SOLO_VER)
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {tarjetas.map(t => (
+          <button key={t.id} type="button" onClick={() => setTarjeta(t.id)} aria-pressed={tarjeta === t.id}
+            className={cn('rounded-tarjeta border bg-superficie p-4 text-left transition-colors', tarjeta === t.id ? 'border-texto' : 'border-borde hover:border-borde-fuerte')}>
+            <div className="font-mono text-etiqueta text-texto-3">{t.label}</div>
+            <div className={cn('mt-2 text-[28px] font-semibold tracking-[-0.02em] tabular-nums', t.clase)}>{formatearPesos(t.valor)}</div>
+            <div className="mt-1 text-[12px] text-texto-2">{t.nota}</div>
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-4">
+          {/* Prompt 17: pronóstico de caja a 90 días y alerta de reposición van acá. */}
+
+          {/* Por cobrar / Por pagar */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            {deudas && ([
+              ['cobrar', 'POR COBRAR', deudas.cobrar, 'Nadie te debe nada.'] as const,
+              ['pagar', 'POR PAGAR', deudas.pagar, 'No debés nada.'] as const,
+            ]).map(([tipo, label, d, vacio]) => (
+              <section key={tipo} className={cn(panel, 'flex flex-col gap-2')}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={etiquetaChica}>{label}</span>
+                  <button type="button" onClick={() => setNuevaDeuda(tipo)} disabled={!puedeEditar} title={titulo(puedeEditar)}
+                    className="text-[12px] text-texto-2 underline-offset-2 hover:text-texto hover:underline disabled:opacity-40">+ Cargar a mano</button>
+                </div>
+                <div className="flex items-baseline gap-3">
+                  <span className="text-[22px] font-semibold tabular-nums">{formatearPesos(d.total)}</span>
+                  {d.vencidas > 0 && <span className="rounded-pastilla bg-alerta-suave px-2.5 py-0.5 text-[12px] font-medium text-alerta">{d.vencidas} vencida{d.vencidas === 1 ? '' : 's'}</span>}
+                  {d.cantidad > d.proximas.length && <span className="text-[12px] text-texto-3">{d.cantidad} en total</span>}
+                </div>
+                {d.proximas.length === 0 ? <p className="text-texto-2">{vacio}</p> : d.proximas.map(x => {
+                  const nombre = 'clienteNombre' in x ? x.clienteNombre : x.proveedorNombre
+                  return (
+                    <div key={x.id} className="flex items-center justify-between gap-3 border-t border-borde pt-2">
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{nombre}</span>
+                        <span className={cn('text-[12px]', vencida(x.vencimiento) ? 'text-error' : 'text-texto-2')}>
+                          {x.descripcion ? `${x.descripcion} · ` : ''}{vencida(x.vencimiento) ? 'venció el ' : 'vence '}{fecha(x.vencimiento)}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="font-semibold tabular-nums">{formatearPesos(x.saldo)}</span>
+                        {tipo === 'cobrar'
+                          ? <button type="button" className={btnChico} disabled={!puedeCobrar} title={titulo(puedeCobrar)} onClick={() => setCobrar(x as PorCobrar)}>Cobrar</button>
+                          : <button type="button" className={btnChico} disabled={!puedeEditar} title={titulo(puedeEditar)} onClick={() => setPagar(x as PorPagar)}>Pagar</button>}
+                      </span>
+                    </div>
+                  )
+                })}
+              </section>
+            ))}
+          </div>
+        </div>
+
+        <aside className="flex min-w-0 max-w-[400px] flex-[1_1_320px] flex-col gap-3">
+          <div className={panel}>
+            <div className={etiquetaChica}>Por qué este número · {tarjetas.find(t => t.id === tarjeta)?.label.toLowerCase()}</div>
+            <div className="mt-2.5 flex flex-col">
+              {porque.length === 0 ? <p className="border-t border-borde py-2.5 text-[13px] text-texto-2">Sin movimientos en el mes.</p> : porque.map((y, i) => (
+                <div key={`${y.concepto}-${i}`} className="flex justify-between gap-3 border-t border-borde py-2.5 text-[13px]">
+                  <span className="text-texto-2">{y.concepto}</span>
+                  <span className="text-right font-medium tabular-nums">{y.monto === 0 && y.concepto.startsWith('Sin') ? '' : formatearPesos(y.monto)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className={panel}>
+            <div className="flex items-baseline justify-between">
+              <span className={etiquetaChica}>Cuentas</span>
+              <span className="text-[13px] text-texto-2">Total disponible <strong className="text-texto tabular-nums">{formatearPesos(totalDisponible)}</strong></span>
+            </div>
+            {cuentas.map(c => (
+              <div key={c.id} className="mt-1 flex items-center justify-between gap-2 border-t border-borde py-2.5">
+                <span className="min-w-0 truncate">{c.nombre}</span>
+                <span className="flex items-center gap-1.5">
+                  <span className={cn('font-medium tabular-nums', c.saldo < 0 && 'text-error')}>{formatearPesos(c.saldo)}</span>
+                  <button type="button" className={btnChico} disabled={!puedeEditar || cuentas.length < 2} title={titulo(puedeEditar)} onClick={() => setTransferir(c.id)}>Transferir</button>
+                  <button type="button" className={btnChico} disabled={!puedeEditar} title={titulo(puedeEditar)} onClick={() => setAjustar(c)}>Ajustar</button>
+                </span>
+              </div>
+            ))}
+          </div>
+          {/* Prompt 17: "Posibles fugas" va acá. */}
+        </aside>
+      </div>
+
+      {transferir !== null && <DialogoTransferir cuentas={cuentas} desde={transferir} onCerrar={() => setTransferir(null)} onListo={listo(() => setTransferir(null))} />}
+      {ajustar && <DialogoAjustar cuenta={ajustar} onCerrar={() => setAjustar(null)} onListo={listo(() => setAjustar(null))} />}
+      {cobrar && <DialogoCobrar deuda={cobrar} onCerrar={() => setCobrar(null)} onListo={listo(() => setCobrar(null))} />}
+      {pagar && <DialogoPagar deuda={pagar} onCerrar={() => setPagar(null)} onListo={listo(() => setPagar(null))} />}
+      {nuevaDeuda && <DialogoNuevaDeuda tipo={nuevaDeuda} onCerrar={() => setNuevaDeuda(null)} onListo={listo(() => setNuevaDeuda(null))} />}
+    </>
+  )
+}
