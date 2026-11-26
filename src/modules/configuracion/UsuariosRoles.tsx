@@ -1,36 +1,52 @@
 import { useEffect, useState } from 'react'
-import { cn } from '../../lib/utils'
+import { Pencil, ShieldCheck, Trash2, UserPlus } from 'lucide-react'
+import { cn, iniciales } from '../../lib/utils'
 import { useEmpleadosStore, type NuevoEmpleado } from '../../store/empleadosStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { ErrorValidacion } from '../../db/acceso'
 import { useSessionStore } from '../../store/sessionStore'
-import { MODULES } from '../../store/navigationStore'
+import { MODULES, type ModuleId } from '../../store/navigationStore'
 import { nivelesDeRol } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
-import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Input'
-import { Select } from '../../components/ui/Select'
-import { Modal } from '../../components/ui/Modal'
-import { Badge } from '../../components/ui/Badge'
-import { UserPlus, ShieldCheck, Pencil, Trash2 } from 'lucide-react'
+import { Boton, BotonIcono, Dialogo, Pastilla, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
 import type { Empleado } from '../../types/empleados'
 
 type Nivel = 'sin_acceso' | 'solo_ver' | 'editar'
-const NIVELES: { value: Nivel; label: string }[] = [
-  { value: 'sin_acceso', label: 'Sin acceso' },
-  { value: 'solo_ver',   label: 'Solo ver' },
-  { value: 'editar',     label: 'Editar' },
+const NIVELES: { id: Nivel; label: string }[] = [
+  { id: 'sin_acceso', label: 'Sin acceso' },
+  { id: 'solo_ver', label: 'Solo ver' },
+  { id: 'editar', label: 'Editar' },
 ]
 
-// Los del menú (Devoluciones es uno más desde 2.1.0).
-const MODULOS: { id: string; label: string }[] = MODULES
+/** Qué habilita cada módulo (la línea de ayuda de la tabla de permisos). */
+const AYUDA: Partial<Record<ModuleId, string>> = {
+  'dashboard': 'La pantalla de inicio con el resumen del día. Con "Solo ver" ve los números pero no toca nada.',
+  'punto-venta': 'Escanear, armar ventas y cobrar. "Editar" es lo mínimo para atender el mostrador.',
+  'caja-diaria': 'Cobros y gastos del día y el cierre de caja. Con "Solo ver" consulta pero no carga ni cierra.',
+  'devoluciones': 'Devolver plata o productos mueve la caja y el stock. Conviene darlo solo a quien autoriza.',
+  'clientes': 'Datos, deudas y saldo a favor de los clientes.',
+  'presupuestos': 'Armar, enviar y aprobar presupuestos.',
+  'ordenes-trabajo': 'Crear órdenes, cambiar su estado, cobrarlas y entregarlas.',
+  'agenda': 'Citas y turnos con clientes.',
+  'inventario': 'Productos, stock e ingresos. "Editar" incluye ver costos y márgenes.',
+  'proveedores': 'Proveedores, órdenes de compra y recepción de mercadería (con sus costos).',
+  'lista-precios': 'Cambiar precios, incluida la actualización masiva por porcentaje. Cada cambio queda con su nombre en el historial.',
+  'finanzas': 'Ganancias, márgenes, cuentas y deudas. Suele quedar solo para el dueño o el encargado.',
+  'reportes': 'Reportes de ventas, caja, stock y personal. Son datos sensibles.',
+  'empleados': 'Fichas, horarios, horas extra y ausencias del equipo.',
+  'pdfs': 'Generar los PDFs de presupuestos, OT, remitos y recibos.',
+  'uso': 'Cómo se usa Velora en el comercio.',
+}
 
+const MODULOS = MODULES.filter(m => m.id !== 'configuracion')
+
+/** Usuarios y permisos (Usuarios.dc.html): la lista de usuarios y la tabla de permisos de su rol. */
 export const UsuariosRoles = () => {
   const { empleados, roles, cargarEmpleados, cargarRoles, crearEmpleado, actualizarEmpleado, eliminarEmpleado, guardarPermisosRol } = useEmpleadosStore()
   const { usuario } = useSessionStore()
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
 
-  // Modal crear/editar usuario
+  // Alta / edición de usuario
   const [modalOpen, setModalOpen] = useState(false)
   const [editando, setEditando] = useState<Empleado | null>(null)
   const [nombre, setNombre] = useState('')
@@ -41,235 +57,192 @@ export const UsuariosRoles = () => {
   const [guardando, setGuardando] = useState(false)
   const [aEliminar, setAEliminar] = useState<Empleado | null>(null)
 
-  // Permisos por rol
-  const [rolEditando, setRolEditando] = useState<number | null>(null)
+  // Permisos del rol elegido
+  const [rolSel, setRolSel] = useState<number | null>(null)
+  const [usuarioSel, setUsuarioSel] = useState<Empleado | null>(null)
   const [permisos, setPermisos] = useState<Record<string, Nivel>>({})
+  const [cambiado, setCambiado] = useState(false)
+  const [guardandoPermisos, setGuardandoPermisos] = useState(false)
 
-  useEffect(() => { cargarEmpleados(); cargarRoles() }, [cargarEmpleados, cargarRoles])
+  useEffect(() => { void cargarEmpleados(); void cargarRoles() }, [cargarEmpleados, cargarRoles])
 
-  const rolDe = (id: number) => roles.find(r => r.id === id)
-  const adminRol = roles.find(r => r.esAdmin)
+  const rolDe = (id: number | null) => roles.find(r => r.id === id)
   const dniValido = /^\d{7,}$/.test(dni.trim())
   const reactivando = !!editando && !editando.activo && activo
   const faltaClave = (!editando || reactivando) && password.trim() === ''
 
-  const abrirNuevo = () => {
-    setEditando(null)
-    setNombre(''); setDni(''); setPassword(''); setRolId(null); setActivo(true)
-    setModalOpen(true)
+  // Arranca con el primer rol que no es Admin (o el primero).
+  useEffect(() => {
+    if (rolSel === null && roles.length) void elegirRol((roles.find(r => !r.esAdmin) ?? roles[0]).id, null)
+  }, [roles]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const elegirRol = async (rid: number, u: Empleado | null) => {
+    const rol = rolDe(rid)
+    if (!rol) return
+    // Si el rol no está configurado se parte de los de fábrica: guardar no le saca accesos.
+    setPermisos(await nivelesDeRol(rol))
+    setRolSel(rid); setUsuarioSel(u); setCambiado(false)
   }
 
-  const abrirEditar = (e: Empleado) => {
-    setEditando(e)
-    setNombre(e.nombre); setDni(e.dni ?? ''); setPassword(''); setRolId(e.rolId); setActivo(e.activo)
-    setModalOpen(true)
-  }
+  const abrirNuevo = () => { setEditando(null); setNombre(''); setDni(''); setPassword(''); setRolId(null); setActivo(true); setModalOpen(true) }
+  const abrirEditar = (e: Empleado) => { setEditando(e); setNombre(e.nombre); setDni(e.dni ?? ''); setPassword(''); setRolId(e.rolId); setActivo(e.activo); setModalOpen(true) }
 
   const guardar = async () => {
     if (!nombre.trim() || !rolId || !dniValido || faltaClave) return
     setGuardando(true)
     try {
-      const payload: NuevoEmpleado = {
-        nombre: nombre.trim(),
-        dni: dni.trim(),
-        rolId,
-        password,
-        tipoHorario: editando?.tipoHorario ?? 'fijo',
-        activo,
-      }
-      if (editando) {
-        await actualizarEmpleado(editando.id, payload)
-        toast.success('Usuario actualizado')
-      } else {
-        await crearEmpleado(payload)
-        toast.success('Usuario creado')
-      }
+      const payload: NuevoEmpleado = { nombre: nombre.trim(), dni: dni.trim(), rolId, password, tipoHorario: editando?.tipoHorario ?? 'fijo', activo }
+      if (editando) { await actualizarEmpleado(editando.id, payload); toast.success('Usuario actualizado') }
+      else { await crearEmpleado(payload); toast.success('Usuario creado') }
       setModalOpen(false)
     } catch (e) {
-      toast.error(e instanceof ErrorValidacion ? e.message : 'No se pudo guardar el usuario')
-      console.error(e)
-    } finally {
-      setGuardando(false)
-    }
+      toast.error(e instanceof ErrorValidacion ? e.message : 'No se pudo guardar el usuario'); console.error(e)
+    } finally { setGuardando(false) }
   }
 
   const confirmarEliminar = async () => {
     if (!aEliminar) return
-    try {
-      await eliminarEmpleado(aEliminar.id)
-      toast.success('Usuario eliminado')
-    } catch (e) {
-      toast.error(e instanceof ErrorValidacion ? e.message : 'No se pudo eliminar')
-      console.error(e)
-    } finally {
-      setAEliminar(null)
-    }
-  }
-
-  const abrirPermisos = async (rid: number) => {
-    const rol = rolDe(rid)
-    if (!rol) return
-    // Si el rol no está configurado se parte de los de fábrica: guardar no le saca accesos.
-    setPermisos(await nivelesDeRol(rol))
-    setRolEditando(rid)
+    try { await eliminarEmpleado(aEliminar.id); toast.success('Usuario eliminado') }
+    catch (e) { toast.error(e instanceof ErrorValidacion ? e.message : 'No se pudo eliminar'); console.error(e) }
+    finally { setAEliminar(null) }
   }
 
   const guardarPermisos = async () => {
-    if (rolEditando == null) return
+    if (rolSel == null) return
+    setGuardandoPermisos(true)
     try {
-      await guardarPermisosRol(rolEditando, Object.fromEntries(MODULOS.map(m => [m.id, permisos[m.id] ?? 'sin_acceso'])))
-      setRolEditando(null)
+      await guardarPermisosRol(rolSel, Object.fromEntries(MODULOS.map(m => [m.id, permisos[m.id] ?? 'sin_acceso'])))
+      toast.success(`Permisos del rol ${rolDe(rolSel)?.nombre ?? ''} guardados`)
+      setCambiado(false)
     } catch (e) {
-      toast.error(e instanceof ErrorValidacion ? e.message : 'No se pudieron guardar los permisos')
-      console.error(e)
-    }
+      toast.error(e instanceof ErrorValidacion ? e.message : 'No se pudieron guardar los permisos'); console.error(e)
+    } finally { setGuardandoPermisos(false) }
   }
 
+  const rol = rolDe(rolSel)
+  const editable = !!rol && !rol.esAdmin && soyDueno
+  const conRol = empleados.filter(e => e.rolId === rolSel).length
+
   return (
-    <div className="max-w-3xl flex flex-col gap-6">
-      <header className="flex items-center justify-between">
+    <div className="flex flex-col gap-5 text-cuerpo text-texto">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white light:text-black">Usuarios y roles</h2>
-          <p className="text-[12px] text-[#606060]">Gestioná accesos y permisos por rol.</p>
+          <h2 className="text-titulo font-semibold">Usuarios y permisos</h2>
+          <p className="text-[12px] text-texto-3">Quién entra a Velora y qué puede ver o cambiar. Los permisos van por rol.</p>
         </div>
-        <Button size="sm" onClick={abrirNuevo}><UserPlus size={14} className="mr-1.5" />Nuevo usuario</Button>
+        <Boton principal onClick={abrirNuevo}><UserPlus size={14} />Nuevo usuario</Boton>
       </header>
 
-      {/* Usuarios */}
-      <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
-        <table className="w-full text-[13px]">
-          <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[#606060] border-b border-[#2A2A2A] light:border-[#E4E4E4]">
-            <th className="font-medium px-4 py-2.5">Usuario</th>
-            <th className="font-medium px-4 py-2.5">DNI</th>
-            <th className="font-medium px-4 py-2.5">Rol</th>
-            <th className="font-medium px-4 py-2.5">Estado</th>
-            <th className="font-medium px-4 py-2.5 text-right">Acciones</th>
-          </tr></thead>
-          <tbody>
-            {empleados.map(e => {
-              const esVos = usuario?.nombre === e.nombre
-              // Solo el dueño edita administradores (también lo valida empleadosStore).
-              const bloqueado = !soyDueno && (rolDe(e.rolId)?.esAdmin ?? false)
-              return (
-                <tr key={e.id} className="border-b border-[#1C1C1C] light:border-[#F0F0F0] last:border-0">
-                  <td className="px-4 py-2.5 text-white light:text-black">{e.nombre}{esVos && <span className="text-[10px] text-[#606060] ml-1.5">(vos)</span>}</td>
-                  <td className="px-4 py-2.5 text-[#A0A0A0] light:text-[#404040] tabular-nums">{e.dni || '—'}</td>
-                  <td className="px-4 py-2.5"><Badge label={e.rolNombre} variant={rolDe(e.rolId)?.esAdmin ? 'info' : 'default'} /></td>
-                  <td className="px-4 py-2.5">{e.activo ? <Badge label="Activo" variant="success" /> : <Badge label="Inactivo" variant="error" />}</td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center justify-end gap-1">
-                      <button onClick={() => abrirEditar(e)} disabled={bloqueado} title={bloqueado ? 'Solo el dueño puede editar administradores' : 'Editar'}
-                        className="p-1.5 rounded-input text-[#808080] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-                        <Pencil size={14} />
-                      </button>
-                      <button onClick={() => setAEliminar(e)} disabled={esVos || bloqueado} title={esVos ? 'No podés eliminar tu propia sesión' : bloqueado ? 'Solo el dueño puede editar administradores' : 'Eliminar'}
-                        className={cn('p-1.5 rounded-input transition-all',
-                          esVos || bloqueado
-                            ? 'text-[#3A3A3A] light:text-[#D0D0D0] cursor-not-allowed'
-                            : 'text-[#808080] hover:text-[#C0392B] hover:bg-[#C0392B]/10')}>
-                        <Trash2 size={14} />
-                      </button>
+      <div className="flex flex-wrap items-start gap-4">
+        {/* Usuarios */}
+        <section className={cn(panel, 'min-w-0 max-w-[400px] flex-[1_1_320px] overflow-hidden')}>
+          {empleados.map(e => {
+            const esVos = usuario?.nombre === e.nombre
+            // Solo el dueño edita administradores (también lo valida empleadosStore).
+            const bloqueado = !soyDueno && (rolDe(e.rolId)?.esAdmin ?? false)
+            const sel = usuarioSel?.id === e.id
+            return (
+              <div key={e.id} className={cn('flex items-center gap-3 border-b border-borde px-[18px] py-3 last:border-0', sel && 'bg-fondo', !e.activo && 'opacity-60')}>
+                <button type="button" onClick={() => void elegirRol(e.rolId, e)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-superficie-suave text-[13px] font-semibold text-texto-2">{iniciales(e.nombre)}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-seccion font-medium">{e.nombre}{esVos && <span className="ml-1.5 text-[11px] font-normal text-texto-3">(vos)</span>}</span>
+                    <span className="block truncate text-[12px] text-texto-2">{e.rolNombre} · DNI <span className="font-mono">{e.dni || '—'}</span>{!e.activo && ' · inactivo'}</span>
+                  </span>
+                </button>
+                <BotonIcono onClick={() => abrirEditar(e)} disabled={bloqueado} title={bloqueado ? 'Solo el dueño puede editar administradores' : 'Editar'} aria-label={`Editar ${e.nombre}`}><Pencil size={14} /></BotonIcono>
+                <BotonIcono onClick={() => setAEliminar(e)} disabled={esVos || bloqueado} className="hover:text-error"
+                  title={esVos ? 'No podés eliminar tu propia sesión' : bloqueado ? 'Solo el dueño puede editar administradores' : 'Eliminar'} aria-label={`Eliminar ${e.nombre}`}><Trash2 size={14} /></BotonIcono>
+              </div>
+            )
+          })}
+          {empleados.length === 0 && <p className="px-[18px] py-8 text-center text-[13px] text-texto-3">Todavía no hay usuarios.</p>}
+        </section>
+
+        {/* Permisos del rol */}
+        <section className={cn(panel, 'min-w-0 flex-[999_1_460px] px-5 pb-3 pt-1.5')}>
+          <div className="flex flex-wrap items-center gap-1.5 py-3">
+            {roles.map(r => (
+              <button key={r.id} type="button" onClick={() => void elegirRol(r.id, null)}
+                className={cn('flex h-8 items-center gap-1.5 rounded-pastilla border px-3 text-[12px] transition-colors',
+                  rolSel === r.id ? 'border-texto bg-texto font-medium text-superficie' : 'border-borde-fuerte bg-superficie text-texto-2 hover:bg-superficie-suave')}>
+                <ShieldCheck size={12} />{r.nombre}
+              </button>
+            ))}
+          </div>
+          {rol && (
+            <>
+              <div className="flex flex-wrap items-baseline justify-between gap-3 border-t border-borde pb-1.5 pt-3.5">
+                <h3 className="text-[15px] font-semibold">{usuarioSel ? `Permisos de ${usuarioSel.nombre} · ${rol.nombre}` : `Permisos del rol ${rol.nombre}`}</h3>
+                <span className="text-[12px] text-texto-2">{conRol} usuario{conRol === 1 ? '' : 's'} con este rol · entran con DNI y contraseña</span>
+              </div>
+              {rol.esAdmin ? (
+                <div className="flex items-center gap-2 py-4 text-[13px] text-texto-2"><Pastilla tono="ok">Acceso total</Pastilla>El rol Admin ve y edita todo, y no se puede cambiar.</div>
+              ) : (
+                <>
+                  {!soyDueno && <p className="py-2 text-[12px] text-alerta">Solo el dueño puede cambiar los permisos.</p>}
+                  {MODULOS.map(m => (
+                    <div key={m.id} className="flex flex-col gap-2 border-t border-borde py-3.5 first:border-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-seccion font-medium">{m.label}</span>
+                        <div className={cn(!editable && 'pointer-events-none opacity-60')} aria-disabled={!editable}>
+                          <Segmentado etiqueta={`Permiso en ${m.label}`} chico valor={permisos[m.id] ?? 'sin_acceso'}
+                            onCambiar={n => { setPermisos(p => ({ ...p, [m.id]: n })); setCambiado(true) }} opciones={NIVELES} />
+                        </div>
+                      </div>
+                      {AYUDA[m.id] && <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">{AYUDA[m.id]}</p>}
                     </div>
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+                  ))}
+                  {editable && (
+                    <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-borde bg-superficie py-3">
+                      {cambiado && <span className="text-[12px] text-texto-3">Cambia para todos los usuarios con el rol {rol.nombre}.</span>}
+                      <Boton principal onClick={() => void guardarPermisos()} disabled={!cambiado || guardandoPermisos}>{guardandoPermisos ? 'Guardando…' : 'Guardar permisos'}</Boton>
+                    </div>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </section>
       </div>
 
-      {/* Permisos por rol */}
-      <div className="flex flex-col gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Permisos por rol</span>
-        <div className="flex flex-wrap gap-2">
-          {roles.map(r => (
-            <button key={r.id} onClick={() => !r.esAdmin && abrirPermisos(r.id)} disabled={r.esAdmin || !soyDueno} title={!soyDueno ? 'Solo el dueño puede editar los permisos' : undefined}
-              className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-input border text-[13px] transition-all',
-                r.esAdmin || !soyDueno
-                  ? 'border-[#2A2A2A] text-[#606060] light:border-[#E4E4E4] cursor-not-allowed'
-                  : 'border-[#2A2A2A] text-white hover:border-white light:border-[#E4E4E4] light:text-black light:hover:border-black')}>
-              <ShieldCheck size={13} />{r.nombre}{r.esAdmin && ' (acceso total)'}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Modal crear / editar usuario */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editando ? 'Editar usuario' : 'Nuevo usuario'} maxWidth="max-w-sm"
-        footer={<>
-          <Button variant="ghost" onClick={() => setModalOpen(false)}>Cancelar</Button>
-          <Button onClick={guardar} disabled={!nombre.trim() || !rolId || !dniValido || faltaClave || guardando}>
-            {guardando ? 'Guardando…' : editando ? 'Guardar' : 'Crear'}
-          </Button>
+      <Dialogo abierto={modalOpen} titulo={editando ? 'Editar usuario' : 'Nuevo usuario'} onCerrar={() => setModalOpen(false)} ancho="w-[440px]"
+        acciones={<>
+          <Boton onClick={() => setModalOpen(false)}>Cancelar</Boton>
+          <Boton principal onClick={() => void guardar()} disabled={!nombre.trim() || !rolId || !dniValido || faltaClave || guardando}>{guardando ? 'Guardando…' : editando ? 'Guardar' : 'Crear'}</Boton>
         </>}>
-        <div className="flex flex-col gap-3 pb-1">
-          <Input label="Nombre" value={nombre} onChange={e => setNombre(e.target.value)} autoFocus />
-          <Input
-            label="DNI"
-            placeholder="Solo números (mín. 7 dígitos)"
-            inputMode="numeric"
-            value={dni}
-            onChange={e => setDni(e.target.value.replace(/\D/g, ''))}
-            error={dni !== '' && !dniValido ? 'DNI inválido (mínimo 7 dígitos)' : undefined}
-            hint="Identificador único para iniciar sesión."
-          />
-          <Input
-            label="Contraseña"
-            type="password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            hint={reactivando ? 'Obligatoria para reactivarlo.' : editando ? 'Dejá vacío para mantener la actual.' : 'Obligatoria. La usa para iniciar sesión.'}
-          />
-          <Select label="Rol" value={rolId ?? ''} onChange={e => setRolId(Number(e.target.value) || null)}>
-            <option value="">Seleccionar rol…</option>
-            {roles.filter(r => soyDueno || !r.esAdmin).map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
-          </Select>
-          <label className="flex items-center gap-2 text-[13px] text-[#A0A0A0] light:text-[#404040] cursor-pointer">
-            <input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} className="accent-current" />
-            Usuario activo
+        <div className="flex flex-col gap-3.5 pb-1">
+          <label className={etiqueta}>Nombre
+            <input value={nombre} onChange={e => setNombre(e.target.value)} autoFocus className={campo} />
+          </label>
+          <label className={etiqueta}>DNI
+            <input value={dni} inputMode="numeric" onChange={e => setDni(e.target.value.replace(/\D/g, ''))} placeholder="Solo números" className={cn(campo, 'font-mono', dni !== '' && !dniValido && 'border-error')} />
+            {dni !== '' && !dniValido ? <span className="text-[12px] text-error">DNI inválido (mínimo 7 dígitos).</span> : <span className="text-[12px] text-texto-3">Con el DNI inicia sesión.</span>}
+          </label>
+          <label className={etiqueta}>Contraseña
+            <input type="password" value={password} onChange={e => setPassword(e.target.value)} className={campo} />
+            <span className="text-[12px] text-texto-3">{reactivando ? 'Obligatoria para reactivarlo.' : editando ? 'Dejala vacía para mantener la actual.' : 'Obligatoria. Se guarda cifrada.'}</span>
+          </label>
+          <label className={etiqueta}>Rol
+            <select value={rolId ?? ''} onChange={e => setRolId(Number(e.target.value) || null)} className={campo}>
+              <option value="">Elegí un rol…</option>
+              {roles.filter(r => soyDueno || !r.esAdmin).map(r => <option key={r.id} value={r.id}>{r.nombre}</option>)}
+            </select>
+            <span className="text-[12px] text-texto-3">Los permisos salen del rol (la tabla de al lado).</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-[13px]">
+            <input type="checkbox" checked={activo} onChange={e => setActivo(e.target.checked)} className="accent-acento" />
+            Usuario activo <span className="text-[12px] text-texto-3">· inactivo no puede entrar</span>
           </label>
         </div>
-      </Modal>
+      </Dialogo>
 
-      {/* Confirmación de eliminación */}
-      <Modal open={aEliminar != null} onClose={() => setAEliminar(null)} title="Eliminar usuario" maxWidth="max-w-sm"
-        footer={<>
-          <Button variant="ghost" onClick={() => setAEliminar(null)}>Cancelar</Button>
-          <Button variant="danger" onClick={confirmarEliminar}>Eliminar</Button>
-        </>}>
-        <p className="text-[13px] text-[#A0A0A0] light:text-[#404040] pb-1">
-          ¿Eliminar a <span className="font-medium text-white light:text-black">{aEliminar?.nombre}</span>? Se quitará de este local y de su acceso por DNI. Esta acción no se puede deshacer.
+      <Dialogo abierto={aEliminar != null} titulo="Eliminar usuario" onCerrar={() => setAEliminar(null)} ancho="w-[420px]"
+        acciones={<><Boton onClick={() => setAEliminar(null)}>Cancelar</Boton><Boton peligro onClick={() => void confirmarEliminar()}>Eliminar</Boton></>}>
+        <p className="pb-1 text-[13px] text-texto-2">
+          ¿Eliminar a <span className="font-medium text-texto">{aEliminar?.nombre}</span>? Se quita de este local y de su acceso por DNI. No se puede deshacer.
         </p>
-      </Modal>
-
-      {/* Modal permisos */}
-      <Modal open={rolEditando != null} onClose={() => setRolEditando(null)} title={`Permisos · ${rolEditando != null ? rolDe(rolEditando)?.nombre : ''}`} maxWidth="max-w-lg"
-        footer={<>
-          <Button variant="ghost" onClick={() => setRolEditando(null)}>Cancelar</Button>
-          <Button onClick={guardarPermisos}>Guardar permisos</Button>
-        </>}>
-        <div className="flex flex-col gap-1 pb-1 max-h-[50vh] overflow-y-auto">
-          {MODULOS.filter(m => m.id !== 'configuracion').map(m => (
-            <div key={m.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-[#1C1C1C] light:border-[#F0F0F0] last:border-0">
-              <span className="text-[13px] text-white light:text-black">{m.label}</span>
-              <div className="flex gap-1">
-                {NIVELES.map(n => {
-                  const activoNivel = (permisos[m.id] ?? 'sin_acceso') === n.value
-                  return (
-                    <button key={n.value} onClick={() => setPermisos(p => ({ ...p, [m.id]: n.value }))}
-                      className={cn('px-2 py-1 text-[11px] rounded-input border transition-all',
-                        activoNivel ? 'border-white bg-white text-black light:border-black light:bg-black light:text-white'
-                          : 'border-[#2A2A2A] text-[#606060] hover:text-white light:border-[#E4E4E4] light:hover:text-black')}>
-                      {n.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-          {adminRol && <p className="text-[11px] text-[#606060] mt-2">El rol Admin siempre tiene acceso total y no es editable.</p>}
-        </div>
-      </Modal>
+      </Dialogo>
     </div>
   )
 }

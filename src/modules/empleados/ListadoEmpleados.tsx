@@ -1,196 +1,133 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Pencil, Power, Search, Users } from 'lucide-react'
 import { cn, iniciales } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
-import { Select } from '../../components/ui/Select'
-import { Input } from '../../components/ui/Input'
-import { Modal } from '../../components/ui/Modal'
 import { useEmpleadosStore } from '../../store/empleadosStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { ErrorValidacion } from '../../db/acceso'
 import { toast } from '../../store/toastStore'
-import { useOTStore } from '../../store/otStore'
+import { formatMinutos } from '../../lib/time'
 import type { Empleado } from '../../types/empleados'
-import { ModalEmpleado } from './ModalEmpleado'
 import { useEdicion } from '../../lib/permisos'
-import { Search, Plus, Eye, Pencil, Power, Users } from 'lucide-react'
+import { RESUMEN_VACIO, type ResumenEmpleado } from '../../lib/empleados/resumen'
+import { Boton, BotonIcono, Dialogo, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
+import { ModalEmpleado } from './ModalEmpleado'
 
 interface ListadoEmpleadosProps {
   onVer: (e: Empleado) => void
+  resumen: Map<number, ResumenEmpleado>
 }
 
-// Carga de OTs (placeholder Paso 9): 0-2 Libre, 3-5 Moderado, 6+ Saturado
-const cargaBadge = (ots: number) => {
-  if (ots <= 2) return <Badge label="Libre" variant="success" />
-  if (ots <= 5) return <Badge label="Moderado" variant="warning" />
-  return <Badge label="Saturado" variant="error" />
-}
+const fechaCorta = (iso: string) => iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/')
 
-export const ListadoEmpleados = ({ onVer }: ListadoEmpleadosProps) => {
+/** Empleados.dc.html: una tarjeta por persona con su estado de hoy, horas y lo que hizo. */
+export const ListadoEmpleados = ({ onVer, resumen }: ListadoEmpleadosProps) => {
   const { empleados, roles, loading, cargarEmpleados, cargarRoles, toggleActivo } = useEmpleadosStore()
   const ed = useEdicion('empleados')
-  const { cargaPorEmpleado } = useOTStore()
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
   // Solo el dueño edita administradores (también lo valida empleadosStore).
   const bloqueo = (e: Empleado) =>
-    !soyDueno && roles.find(r => r.id === e.rolId)?.esAdmin
-      ? { disabled: true, title: 'Solo el dueño puede editar administradores' }
-      : {}
+    !soyDueno && roles.find(r => r.id === e.rolId)?.esAdmin ? { disabled: true, title: 'Solo el dueño puede editar administradores' } : {}
   const [busqueda, setBusqueda] = useState('')
-  const [filtroRol, setFiltroRol] = useState('Todos')
-  const [modal, setModal] = useState<{ open: boolean; empleado: Empleado | null }>({ open: false, empleado: null })
+  const [filtroRol, setFiltroRol] = useState('')
+  const [estado, setEstado] = useState<'activos' | 'todos'>('activos')
+  const [editar, setEditar] = useState<Empleado | null>(null)
   // Reactivar pide contraseña nueva: al dar de baja se quitó el acceso anterior.
   const [aReactivar, setAReactivar] = useState<Empleado | null>(null)
   const [claveNueva, setClaveNueva] = useState('')
   const [guardando, setGuardando] = useState(false)
-  const [carga, setCarga] = useState<Map<number, number>>(new Map())
 
-  useEffect(() => {
-    cargarEmpleados()
-    cargarRoles()
-    cargaPorEmpleado().then(setCarga)
-  }, [cargarEmpleados, cargarRoles, cargaPorEmpleado])
+  useEffect(() => { void cargarEmpleados(); void cargarRoles() }, [cargarEmpleados, cargarRoles])
 
   const cambiarEstado = async (e: Empleado, clave?: string) => {
     setGuardando(true)
-    try {
-      await toggleActivo(e.id, clave)
-      setAReactivar(null)
-    } catch (err) {
-      toast.error(err instanceof ErrorValidacion ? err.message : 'No se pudo cambiar el estado del empleado')
-      console.error(err)
-    } finally {
-      setGuardando(false)
-    }
+    try { await toggleActivo(e.id, clave); setAReactivar(null) }
+    catch (err) { toast.error(err instanceof ErrorValidacion ? err.message : 'No se pudo cambiar el estado del empleado'); console.error(err) }
+    finally { setGuardando(false) }
   }
-
   const alternarActivo = (e: Empleado) => {
-    if (e.activo) { cambiarEstado(e); return }
-    setClaveNueva('')
-    setAReactivar(e)
+    if (e.activo) { void cambiarEstado(e); return }
+    setClaveNueva(''); setAReactivar(e)
   }
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
-    return empleados.filter(e => {
-      const matchRol = filtroRol === 'Todos' || e.rolNombre === filtroRol
-      const matchQ = q === '' || e.nombre.toLowerCase().includes(q)
-      return matchRol && matchQ
-    })
-  }, [empleados, busqueda, filtroRol])
+    return empleados.filter(e => (estado === 'todos' || e.activo) && (!filtroRol || e.rolNombre === filtroRol) && (q === '' || e.nombre.toLowerCase().includes(q)))
+  }, [empleados, busqueda, filtroRol, estado])
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="relative flex-1 max-w-xs">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#606060]" />
-          <input
-            className={cn(
-              'w-full pl-9 pr-3 py-2 text-sm rounded-input border bg-transparent outline-none transition-all duration-150',
-              'placeholder:text-[#606060] border-[#2A2A2A] text-white focus:border-white',
-              'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]',
-            )}
-            placeholder="Buscar por nombre..."
-            value={busqueda}
-            onChange={e => setBusqueda(e.target.value)}
-          />
-        </div>
-        <div className="w-44">
-          <Select value={filtroRol} onChange={e => setFiltroRol(e.target.value)}>
-            <option value="Todos" className="bg-[#141414] light:bg-white">Todos los roles</option>
-            {roles.map(r => (
-              <option key={r.id} value={r.nombre} className="bg-[#141414] light:bg-white">{r.nombre}</option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex-1" />
-        <Button size="sm" onClick={() => setModal({ open: true, empleado: null })} {...ed}>
-          <Plus size={14} className="mr-1.5" /> Nuevo empleado
-        </Button>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex h-[38px] min-w-[200px] flex-[1_1_220px] items-center gap-2 rounded-control border border-borde bg-superficie px-3 focus-within:border-texto">
+          <Search size={14} className="shrink-0 text-texto-3" aria-hidden="true" />
+          <span className="sr-only">Buscar empleado</span>
+          <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por nombre"
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-texto-3" />
+        </label>
+        <select value={filtroRol} onChange={e => setFiltroRol(e.target.value)} aria-label="Rol"
+          className="h-[38px] rounded-control border border-borde-fuerte bg-superficie px-2.5 text-[13px] text-texto outline-none focus:border-texto">
+          <option value="">Todos los roles</option>
+          {roles.map(r => <option key={r.id} value={r.nombre}>{r.nombre}</option>)}
+        </select>
+        <Segmentado etiqueta="Estado" chico valor={estado} onCambiar={setEstado} opciones={[{ id: 'activos', label: 'Activos' }, { id: 'todos', label: 'Todos' }]} />
       </div>
 
-      <div className="flex-1 overflow-y-auto">
-        {loading && empleados.length === 0 ? (
-          <div className="flex flex-col gap-2">
-            {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-12 rounded-input animate-shimmer" />)}
-          </div>
-        ) : filtrados.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]">
-              <Users size={20} className="text-[#606060]" />
-            </div>
-            <p className="text-sm text-[#A0A0A0] light:text-[#404040]">No hay empleados que coincidan</p>
-          </div>
-        ) : (
-          <table className="w-full text-sm border-collapse">
-            <thead>
-              <tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-                <th className="text-left font-medium px-3 py-2">Empleado</th>
-                <th className="text-left font-medium px-3 py-2">Rol</th>
-                <th className="text-left font-medium px-3 py-2">Horario</th>
-                <th className="text-left font-medium px-3 py-2">Carga OTs</th>
-                <th className="text-left font-medium px-3 py-2">Estado</th>
-                <th className="text-right font-medium px-3 py-2">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtrados.map(e => (
-                <tr key={e.id} className={cn('border-t transition-colors', 'border-[#2A2A2A] hover:bg-white/[0.03]', 'light:border-[#E4E4E4] light:hover:bg-black/[0.02]', !e.activo && 'opacity-50')}>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-semibold bg-[#2A2A2A] text-[#A0A0A0] light:bg-[#E4E4E4] light:text-[#404040]">
-                        {iniciales(e.nombre)}
-                      </div>
-                      <span className="font-medium text-white light:text-black">{e.nombre}</span>
-                    </div>
-                  </td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{e.rolNombre}</td>
-                  <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040] capitalize">{e.tipoHorario === 'fijo' ? 'Fijo' : 'Por turno'}</td>
-                  <td className="px-3 py-2.5">{cargaBadge(carga.get(e.id) ?? 0)}</td>
-                  <td className="px-3 py-2.5">
-                    <Badge label={e.activo ? 'Activo' : 'Inactivo'} variant={e.activo ? 'success' : 'default'} />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <div className="flex items-center justify-end gap-1">
-                      <IconBtn title="Ver ficha" onClick={() => onVer(e)}><Eye size={14} /></IconBtn>
-                      <IconBtn title="Editar" onClick={() => setModal({ open: true, empleado: e })} {...bloqueo(e)} {...ed}><Pencil size={14} /></IconBtn>
-                      <IconBtn title={e.activo ? 'Desactivar' : 'Activar'} onClick={() => alternarActivo(e)} {...bloqueo(e)} {...ed}><Power size={14} /></IconBtn>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      {loading && empleados.length === 0 ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-52 animate-pulse rounded-panel bg-superficie-suave" />)}</div>
+      ) : filtrados.length === 0 ? (
+        <div className={cn(panel, 'flex flex-col items-center justify-center gap-2 py-16 text-texto-3')}>
+          <Users size={22} aria-hidden="true" /><p className="text-[13px]">No hay empleados que coincidan.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+          {filtrados.map(e => {
+            const r = resumen.get(e.id) ?? RESUMEN_VACIO
+            const tecnico = r.otsTerminadasMes > 0 || r.otsAbiertas > 0
+            const est = !e.activo ? { t: 'Inactivo', c: 'text-texto-3', p: 'bg-texto-3' }
+              : r.ausenteHoy ? { t: `${r.ausenteHoy.tipo} hasta el ${fechaCorta(r.ausenteHoy.hasta)}`, c: 'text-alerta', p: 'bg-alerta' }
+              : { t: 'Disponible hoy', c: 'text-ok', p: 'bg-ok' }
+            return (
+              <article key={e.id} className={cn(panel, 'flex flex-col gap-3 p-[18px] transition-colors hover:border-borde-fuerte', !e.activo && 'opacity-60')}>
+                <button type="button" onClick={() => onVer(e)} className="flex items-center gap-2.5 text-left">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-superficie-suave text-seccion font-semibold text-texto-2">{iniciales(e.nombre)}</span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[15px] font-semibold">{e.nombre}</span>
+                    <span className="block truncate text-[12px] text-texto-2">{e.rolNombre} · horario {e.tipoHorario === 'fijo' ? 'fijo' : 'por turno'}</span>
+                  </span>
+                </button>
+                <div className={cn('flex items-center gap-1.5 text-[13px] font-medium', est.c)}><span className={cn('h-2 w-2 rounded-full', est.p)} />{est.t}</div>
+                <div className="flex flex-col text-[13px]">
+                  {r.horasSemana !== null && <Fila label="Horas esta semana" valor={`${r.horasSemana.toLocaleString('es-AR')} h`} />}
+                  <Fila label="Horas extra del mes" valor={r.extraMes ? formatMinutos(r.extraMes) : '0 h'} />
+                  {tecnico
+                    ? <Fila label="Órdenes terminadas en el mes" valor={`${r.otsTerminadasMes}${r.otsAbiertas ? ` · ${r.otsAbiertas} abiertas` : ''}`} />
+                    : <Fila label="Ventas cobradas hoy" valor={String(r.ventasHoy)} />}
+                </div>
+                <div className="mt-auto flex justify-end gap-0.5 border-t border-borde pt-2">
+                  <BotonIcono title="Editar" aria-label={`Editar ${e.nombre}`} onClick={() => setEditar(e)} {...bloqueo(e)} {...ed}><Pencil size={14} /></BotonIcono>
+                  <BotonIcono title={e.activo ? 'Dar de baja' : 'Reactivar'} aria-label={e.activo ? 'Dar de baja' : 'Reactivar'} onClick={() => alternarActivo(e)} {...bloqueo(e)} {...ed}><Power size={14} /></BotonIcono>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
 
-      <Modal open={aReactivar != null} onClose={() => setAReactivar(null)} title="Reactivar empleado" maxWidth="max-w-sm"
-        footer={<>
-          <Button variant="ghost" onClick={() => setAReactivar(null)} disabled={guardando}>Cancelar</Button>
-          <Button onClick={() => aReactivar && cambiarEstado(aReactivar, claveNueva)} disabled={guardando || claveNueva.trim() === ''}>
-            {guardando ? 'Guardando…' : 'Reactivar'}
-          </Button>
+      <Dialogo abierto={aReactivar != null} titulo="Reactivar empleado" onCerrar={() => setAReactivar(null)} ancho="w-[400px]"
+        acciones={<>
+          <Boton onClick={() => setAReactivar(null)} disabled={guardando}>Cancelar</Boton>
+          <Boton principal onClick={() => aReactivar && void cambiarEstado(aReactivar, claveNueva)} disabled={guardando || claveNueva.trim() === ''}>{guardando ? 'Guardando…' : 'Reactivar'}</Boton>
         </>}>
-        <div className="pb-1">
-          <Input
-            label="Contraseña nueva *"
-            type="password"
-            value={claveNueva}
-            onChange={ev => setClaveNueva(ev.target.value)}
-            hint={`${aReactivar?.nombre ?? ''} la va a usar para volver a entrar.`}
-            autoFocus
-          />
-        </div>
-      </Modal>
+        <label className={cn(etiqueta, 'pb-1')}>Contraseña nueva *
+          <input type="password" value={claveNueva} onChange={ev => setClaveNueva(ev.target.value)} autoFocus className={campo} />
+          <span className="text-[12px] text-texto-3">{aReactivar?.nombre ?? ''} la va a usar para volver a entrar.</span>
+        </label>
+      </Dialogo>
 
-      <ModalEmpleado open={modal.open} empleado={modal.empleado} onClose={() => setModal({ open: false, empleado: null })} />
+      <ModalEmpleado open={editar !== null} empleado={editar} onClose={() => setEditar(null)} />
     </div>
   )
 }
 
-const IconBtn = ({ children, onClick, title, disabled }: { children: React.ReactNode; onClick: () => void; title: string; disabled?: boolean }) => (
-  <button title={title} onClick={onClick} disabled={disabled}
-    className="p-1.5 rounded-input disabled:opacity-40 disabled:cursor-not-allowed text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5 transition-all duration-150">
-    {children}
-  </button>
+const Fila = ({ label, valor }: { label: string; valor: string }) => (
+  <div className="flex justify-between gap-2 border-t border-borde py-2"><span className="text-texto-2">{label}</span><span className="font-medium tabular-nums">{valor}</span></div>
 )

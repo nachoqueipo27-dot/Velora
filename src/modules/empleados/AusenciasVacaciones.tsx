@@ -1,192 +1,139 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CalendarOff } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { Button } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
-import { Card } from '../../components/ui/Card'
 import { useEmpleadosStore } from '../../store/empleadosStore'
-import { ModalAusencia } from './ModalAusencia'
 import { TIPOS_AUSENCIA, type TipoAusencia } from '../../types/empleados'
-import { useEdicion } from '../../lib/permisos'
-import { Plus, CalendarOff, FileSpreadsheet } from 'lucide-react'
-import { format } from 'date-fns'
+import { Pastilla, Segmentado, cabeceraTabla, panel } from '../../components/ui/kit'
+import { SelectorMes } from './comun'
 
-const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const tipoLabel = (t: TipoAusencia) => TIPOS_AUSENCIA.find(x => x.value === t)?.label ?? t
+const TONO: Partial<Record<TipoAusencia, 'error' | 'info' | 'ok' | 'alerta'>> = { injustificada: 'error', justificada: 'info', vacaciones: 'ok' }
+const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-AR')
 
-type Tab = 'registro' | 'dashboard'
-
-export const AusenciasVacaciones = () => {
+/** Faltas, vacaciones y licencias del mes: el registro y el resumen por persona. */
+export const AusenciasVacaciones = ({ recargar }: { recargar: number }) => {
   const { empleados, ausencias, cargarEmpleados, cargarAusencias } = useEmpleadosStore()
-  const ed = useEdicion('empleados')
-  const [tab, setTab] = useState<Tab>('registro')
+  const [tab, setTab] = useState<'registro' | 'resumen'>('registro')
   const now = new Date()
   const [year, setYear] = useState(now.getFullYear())
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [filtroEmp, setFiltroEmp] = useState<number | ''>('')
-  const [filtroTipo, setFiltroTipo] = useState<string>('')
-  const [modal, setModal] = useState(false)
+  const [filtroTipo, setFiltroTipo] = useState('')
 
-  useEffect(() => { cargarEmpleados() }, [cargarEmpleados])
+  useEffect(() => { void cargarEmpleados() }, [cargarEmpleados])
   useEffect(() => {
-    cargarAusencias({ year, month, empleadoId: filtroEmp === '' ? null : Number(filtroEmp), tipo: filtroTipo || null })
-  }, [year, month, filtroEmp, filtroTipo, cargarAusencias, modal])
+    void cargarAusencias({ year, month, empleadoId: filtroEmp === '' ? null : Number(filtroEmp), tipo: filtroTipo || null })
+  }, [year, month, filtroEmp, filtroTipo, cargarAusencias, recargar])
 
   const nombreEmp = (id: number) => empleados.find(e => e.id === id)?.nombre ?? `#${id}`
-
+  const grupo = (t: TipoAusencia) => (t === 'injustificada' || t === 'justificada' || t === 'vacaciones' ? t : 'licencias')
   const contadores = useMemo(() => {
     const c = { injustificada: 0, justificada: 0, vacaciones: 0, licencias: 0 }
-    ausencias.forEach(a => {
-      if (a.tipo === 'injustificada') c.injustificada++
-      else if (a.tipo === 'justificada') c.justificada++
-      else if (a.tipo === 'vacaciones') c.vacaciones++
-      else c.licencias++
-    })
+    ausencias.forEach(a => { c[grupo(a.tipo)]++ })
     return c
   }, [ausencias])
-
   const porEmpleado = useMemo(() => {
-    const map = new Map<number, { injustificada: number; justificada: number; vacaciones: number; licencias: number; total: number }>()
+    const map = new Map<number, typeof contadores & { total: number }>()
     ausencias.forEach(a => {
       const cur = map.get(a.empleadoId) ?? { injustificada: 0, justificada: 0, vacaciones: 0, licencias: 0, total: 0 }
-      if (a.tipo === 'injustificada') cur.injustificada++
-      else if (a.tipo === 'justificada') cur.justificada++
-      else if (a.tipo === 'vacaciones') cur.vacaciones++
-      else cur.licencias++
-      cur.total++
+      cur[grupo(a.tipo)]++; cur.total++
       map.set(a.empleadoId, cur)
     })
     return Array.from(map.entries())
   }, [ausencias])
 
+  const select = 'h-[38px] rounded-control border border-borde-fuerte bg-superficie px-2.5 text-[13px] text-texto outline-none focus:border-texto'
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex gap-1 p-0.5 rounded-input border border-[#2A2A2A] light:border-[#E4E4E4]">
-          {(['registro', 'dashboard'] as Tab[]).map(t => (
-            <button key={t} onClick={() => setTab(t)}
-              className={cn('px-3 py-1.5 text-[13px] rounded-[6px] transition-all duration-150 capitalize',
-                tab === t ? 'bg-white text-black light:bg-black light:text-white' : 'text-[#A0A0A0] hover:text-white light:text-[#404040] light:hover:text-black')}>
-              {t}
-            </button>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmentado etiqueta="Ausencias" valor={tab} onCambiar={setTab} opciones={[{ id: 'registro', label: 'Registro' }, { id: 'resumen', label: 'Resumen del mes' }]} />
+        <div className="flex flex-wrap items-center gap-2">
+          {tab === 'registro' && <>
+            <select value={filtroEmp} onChange={e => setFiltroEmp(e.target.value === '' ? '' : Number(e.target.value))} aria-label="Empleado" className={select}>
+              <option value="">Todos los empleados</option>
+              {empleados.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+            </select>
+            <select value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)} aria-label="Tipo" className={select}>
+              <option value="">Todos los tipos</option>
+              {TIPOS_AUSENCIA.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
+            </select>
+          </>}
+          <SelectorMes year={year} month={month} onCambiar={(y, m) => { setYear(y); setMonth(m) }} />
+        </div>
+      </div>
+
+      {tab === 'resumen' && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {([['Injustificadas', contadores.injustificada, 'text-error'], ['Justificadas', contadores.justificada, 'text-info'],
+            ['Vacaciones', contadores.vacaciones, 'text-ok'], ['Licencias', contadores.licencias, 'text-alerta']] as const).map(([l, v, c]) => (
+            <div key={l} className="rounded-tarjeta border border-borde bg-superficie p-4">
+              <div className="font-mono text-etiqueta uppercase text-texto-3">{l}</div>
+              <div className={cn('mt-2 font-mono text-[24px] font-semibold', c)}>{v}</div>
+            </div>
           ))}
         </div>
-        <div className="flex items-center gap-2">
-          <div className="w-32"><Select value={month} onChange={e => setMonth(Number(e.target.value))}>
-            {MESES.map((m, i) => <option key={i} value={i + 1} className="bg-[#141414] light:bg-white">{m}</option>)}
-          </Select></div>
-          <div className="w-20"><Select value={year} onChange={e => setYear(Number(e.target.value))}>
-            {[now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1].map(y => <option key={y} value={y} className="bg-[#141414] light:bg-white">{y}</option>)}
-          </Select></div>
-          {tab === 'registro' ? (
-            <Button size="sm" onClick={() => setModal(true)} {...ed}><Plus size={14} className="mr-1.5" /> Nueva falta/vacación</Button>
-          ) : (
-            <Button size="sm" variant="secondary" onClick={() => console.log('Exportar ausencias:', porEmpleado)}>
-              <FileSpreadsheet size={14} className="mr-1.5" /> Excel
-            </Button>
-          )}
-        </div>
-      </div>
+      )}
 
-      <div className="flex-1 overflow-y-auto">
-        {tab === 'registro' ? (
-          <>
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-48"><Select value={filtroEmp} onChange={e => setFiltroEmp(e.target.value === '' ? '' : Number(e.target.value))}>
-                <option value="" className="bg-[#141414] light:bg-white">Todos los empleados</option>
-                {empleados.map(e => <option key={e.id} value={e.id} className="bg-[#141414] light:bg-white">{e.nombre}</option>)}
-              </Select></div>
-              <div className="w-48"><Select value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)}>
-                <option value="" className="bg-[#141414] light:bg-white">Todos los tipos</option>
-                {TIPOS_AUSENCIA.map(t => <option key={t.value} value={t.value} className="bg-[#141414] light:bg-white">{t.label}</option>)}
-              </Select></div>
-            </div>
-            {ausencias.length === 0 ? (
-              <EmptyState texto="No hay ausencias registradas con estos filtros" />
-            ) : (
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-                    <th className="text-left font-medium px-3 py-2">Empleado</th>
-                    <th className="text-left font-medium px-3 py-2">Tipo</th>
-                    <th className="text-left font-medium px-3 py-2">Desde</th>
-                    <th className="text-left font-medium px-3 py-2">Hasta</th>
-                    <th className="text-left font-medium px-3 py-2">Horario</th>
-                    <th className="text-left font-medium px-3 py-2">Observación</th>
+      <section className={cn(panel, 'overflow-hidden')}>
+        {tab === 'registro' ? (ausencias.length === 0 ? <Vacio texto="No hay ausencias con estos filtros." /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] border-collapse text-[13px] tabular-nums">
+              <thead>
+                <tr className={cabeceraTabla}>
+                  <th className="px-[18px] py-3 font-normal">Empleado</th>
+                  <th className="px-2 py-3 font-normal">Tipo</th>
+                  <th className="px-2 py-3 font-normal">Desde</th>
+                  <th className="px-2 py-3 font-normal">Hasta</th>
+                  <th className="px-2 py-3 font-normal">Horario</th>
+                  <th className="px-[18px] py-3 font-normal">Observación</th>
+                </tr>
+              </thead>
+              <tbody>
+                {ausencias.map(a => (
+                  <tr key={a.id} className="border-b border-borde last:border-0">
+                    <td className="px-[18px] py-2.5 font-medium">{nombreEmp(a.empleadoId)}</td>
+                    <td className="px-2 py-2.5"><Pastilla tono={TONO[a.tipo] ?? 'alerta'}>{tipoLabel(a.tipo)}</Pastilla></td>
+                    <td className="px-2 py-2.5 font-mono text-texto-2">{fecha(a.fechaInicio)}</td>
+                    <td className="px-2 py-2.5 font-mono text-texto-2">{fecha(a.fechaFin)}</td>
+                    <td className="px-2 py-2.5 text-texto-2">{a.horarioAfectado}</td>
+                    <td className="max-w-[240px] truncate px-[18px] py-2.5 text-texto-2">{a.observacion}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {ausencias.map(a => (
-                    <tr key={a.id} className="border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-                      <td className="px-3 py-2.5 text-white light:text-black font-medium">{nombreEmp(a.empleadoId)}</td>
-                      <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{tipoLabel(a.tipo)}</td>
-                      <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(a.fechaInicio), 'dd/MM/yyyy')}</td>
-                      <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{format(new Date(a.fechaFin), 'dd/MM/yyyy')}</td>
-                      <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{a.horarioAfectado}</td>
-                      <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040] max-w-[200px] truncate">{a.observacion}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </>
-        ) : (
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-4 gap-3">
-              <Contador label="Injustificadas" value={contadores.injustificada} color="text-[#C0392B]" />
-              <Contador label="Justificadas" value={contadores.justificada} color="text-[#4A7FA5]" />
-              <Contador label="Vacaciones" value={contadores.vacaciones} color="text-[#4CAF7D]" />
-              <Contador label="Licencias" value={contadores.licencias} color="text-[#D4921A]" />
-            </div>
-
-            {porEmpleado.length === 0 ? (
-              <EmptyState texto="Sin datos para este mes" />
-            ) : (
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr className="text-[11px] uppercase tracking-wider text-[#606060]">
-                    <th className="text-left font-medium px-3 py-2">Empleado</th>
-                    <th className="text-center font-medium px-3 py-2">Injust.</th>
-                    <th className="text-center font-medium px-3 py-2">Justif.</th>
-                    <th className="text-center font-medium px-3 py-2">Vacac.</th>
-                    <th className="text-center font-medium px-3 py-2">Licenc.</th>
-                    <th className="text-center font-medium px-3 py-2">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {porEmpleado.map(([id, c]) => (
-                    <tr key={id} className="border-t border-[#2A2A2A] light:border-[#E4E4E4]">
-                      <td className="px-3 py-2.5 text-white light:text-black font-medium">{nombreEmp(id)}</td>
-                      <td className="px-3 py-2.5 text-center text-[#A0A0A0] light:text-[#404040]">{c.injustificada}</td>
-                      <td className="px-3 py-2.5 text-center text-[#A0A0A0] light:text-[#404040]">{c.justificada}</td>
-                      <td className="px-3 py-2.5 text-center text-[#A0A0A0] light:text-[#404040]">{c.vacaciones}</td>
-                      <td className="px-3 py-2.5 text-center text-[#A0A0A0] light:text-[#404040]">{c.licencias}</td>
-                      <td className="px-3 py-2.5 text-center font-semibold text-white light:text-black">{c.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+                ))}
+              </tbody>
+            </table>
           </div>
+        )) : porEmpleado.length === 0 ? <Vacio texto="Sin ausencias este mes." /> : (
+          <table className="w-full border-collapse text-[13px] tabular-nums">
+            <thead>
+              <tr className={cabeceraTabla}>
+                <th className="px-[18px] py-3 font-normal">Empleado</th>
+                <th className="px-2 py-3 text-right font-normal">Injustificadas</th>
+                <th className="px-2 py-3 text-right font-normal">Justificadas</th>
+                <th className="px-2 py-3 text-right font-normal">Vacaciones</th>
+                <th className="px-2 py-3 text-right font-normal">Licencias</th>
+                <th className="px-[18px] py-3 text-right font-normal">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {porEmpleado.map(([id, c]) => (
+                <tr key={id} className="border-b border-borde last:border-0">
+                  <td className="px-[18px] py-2.5 font-medium">{nombreEmp(id)}</td>
+                  <td className="px-2 py-2.5 text-right font-mono">{c.injustificada}</td>
+                  <td className="px-2 py-2.5 text-right font-mono">{c.justificada}</td>
+                  <td className="px-2 py-2.5 text-right font-mono">{c.vacaciones}</td>
+                  <td className="px-2 py-2.5 text-right font-mono">{c.licencias}</td>
+                  <td className="px-[18px] py-2.5 text-right font-mono font-semibold">{c.total}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
-      </div>
-
-      <ModalAusencia open={modal} onClose={() => setModal(false)} />
+      </section>
     </div>
   )
 }
 
-const Contador = ({ label, value, color }: { label: string; value: number; color: string }) => (
-  <Card className="flex flex-col gap-1 hover:border-[#2A2A2A]">
-    <span className="text-[11px] uppercase tracking-wider text-[#606060]">{label}</span>
-    <span className={cn('text-2xl font-bold', color)}>{value}</span>
-  </Card>
-)
-
-const EmptyState = ({ texto }: { texto: string }) => (
-  <div className="flex flex-col items-center justify-center h-full gap-2 py-16">
-    <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]">
-      <CalendarOff size={20} className="text-[#606060]" />
-    </div>
-    <p className="text-sm text-[#A0A0A0] light:text-[#404040]">{texto}</p>
-  </div>
+const Vacio = ({ texto }: { texto: string }) => (
+  <div className="flex flex-col items-center justify-center gap-2 py-16 text-texto-3"><CalendarOff size={22} aria-hidden="true" /><p className="text-[13px]">{texto}</p></div>
 )
