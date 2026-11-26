@@ -122,3 +122,20 @@ export interface PasoProps {
   onNext: () => void
   onBack?: () => void
 }
+
+/** Qué hace cada módulo (la línea de ayuda de Funciones y del paso de funciones del onboarding). */
+export const DESCRIPCION_FUNCION: Record<string, string> = {
+  'clientes': 'Fichas de clientes con deudas, saldo a favor e historial de compras.',
+  'empleados': 'El equipo, sus horarios, horas extra y ausencias.',
+  'inventario': 'Productos, stock, códigos, etiquetas y lotes.',
+  'proveedores': 'Proveedores, órdenes de compra y recepción de mercadería.',
+  'lista-precios': 'Cambiar precios uno por uno o por porcentaje, con historial.',
+  'presupuestos': 'Armar, enviar y aprobar presupuestos.',
+  'ordenes-trabajo': 'Reparaciones, instalaciones o servicios con su seguimiento.',
+  'agenda': 'Citas y turnos con clientes, por día, semana o mes.',
+  'punto-venta': 'Vender en el mostrador escaneando o buscando productos.',
+  'caja-diaria': 'Cobros, gastos y cierre de la caja de cada día.',
+  'devoluciones': 'Devoluciones y cambios de productos, con su plata y su stock.',
+  'pdfs': 'Generar presupuestos, remitos y recibos en PDF.',
+  'codigos-barras': 'Usar lector de códigos para vender, recibir y cargar stock.',
+}

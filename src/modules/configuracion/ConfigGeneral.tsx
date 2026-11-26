@@ -14,8 +14,8 @@ export const ConfigGeneral = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-white light:text-black">General</h2>
-        <p className="text-[12px] text-[#606060]">Opciones que valen para todas las pantallas.</p>
+        <h2 className="text-lg font-semibold text-texto">General</h2>
+        <p className="text-[12px] text-texto-3">Opciones que valen para todas las pantallas.</p>
       </header>
 
       <section className="rounded-panel border border-borde bg-superficie px-5 py-1.5">

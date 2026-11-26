@@ -39,8 +39,8 @@ export const ConfigFinanzas = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-white light:text-black">Finanzas</h2>
-        <p className="text-[12px] text-[#606060]">Cómo se muestran los números de Finanzas.</p>
+        <h2 className="text-lg font-semibold text-texto">Finanzas</h2>
+        <p className="text-[12px] text-texto-3">Cómo se muestran los números de Finanzas.</p>
       </header>
 
       <fieldset className="m-0 flex flex-col gap-2 rounded-panel border border-borde bg-superficie px-5 py-4" disabled={bloqueado} title={ed.title}>

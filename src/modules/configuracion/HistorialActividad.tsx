@@ -57,8 +57,8 @@ export const HistorialActividad = () => {
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-white light:text-black">Historial de actividad</h2>
-          <p className="text-[12px] text-[#606060]">{total} registro{total !== 1 ? 's' : ''}</p>
+          <h2 className="text-lg font-semibold text-texto">Historial de actividad</h2>
+          <p className="text-[12px] text-texto-3">{total} registro{total !== 1 ? 's' : ''}</p>
         </div>
         <Button size="sm" variant="secondary" onClick={() => console.log('[Excel placeholder] Historial de actividad', registros)}>
           <FileSpreadsheet size={14} className="mr-1.5" />Exportar Excel
@@ -67,34 +67,34 @@ export const HistorialActividad = () => {
 
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] text-[#606060]">Usuario</label>
+          <label className="text-[11px] text-texto-3">Usuario</label>
           <select value={fUsuario} onChange={e => { setPagina(0); setFUsuario(e.target.value) }}
-            className="px-2.5 py-1.5 text-[12px] rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black">
+            className="px-2.5 py-1.5 text-[12px] rounded-control border bg-transparent outline-none border-borde text-texto focus:border-texto">
             <option value="">Todos</option>{usuarios.map(u => <option key={u} value={u}>{u}</option>)}
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] text-[#606060]">Módulo</label>
+          <label className="text-[11px] text-texto-3">Módulo</label>
           <select value={fModulo} onChange={e => { setPagina(0); setFModulo(e.target.value) }}
-            className="px-2.5 py-1.5 text-[12px] rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black">
+            className="px-2.5 py-1.5 text-[12px] rounded-control border bg-transparent outline-none border-borde text-texto focus:border-texto">
             <option value="">Todos</option>{modulos.map(m => <option key={m} value={m}>{m}</option>)}
           </select>
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] text-[#606060]">Desde</label>
+          <label className="text-[11px] text-texto-3">Desde</label>
           <input type="date" value={desde} onChange={e => { setPagina(0); setDesde(e.target.value) }}
-            className="px-2.5 py-1.5 text-[12px] rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black" />
+            className="px-2.5 py-1.5 text-[12px] rounded-control border bg-transparent outline-none border-borde text-texto focus:border-texto" />
         </div>
         <div className="flex flex-col gap-1">
-          <label className="text-[11px] text-[#606060]">Hasta</label>
+          <label className="text-[11px] text-texto-3">Hasta</label>
           <input type="date" value={hasta} onChange={e => { setPagina(0); setHasta(e.target.value) }}
-            className="px-2.5 py-1.5 text-[12px] rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black" />
+            className="px-2.5 py-1.5 text-[12px] rounded-control border bg-transparent outline-none border-borde text-texto focus:border-texto" />
         </div>
       </div>
 
-      <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
+      <div className="rounded-tarjeta border border-borde overflow-hidden">
         <table className="w-full text-[13px]">
-          <thead><tr className="text-left text-[11px] uppercase tracking-wider text-[#606060] border-b border-[#2A2A2A] light:border-[#E4E4E4]">
+          <thead><tr className="text-left text-[11px] uppercase tracking-wider text-texto-3 border-b border-borde">
             <th className="font-medium px-3 py-2.5 w-8"></th>
             <th className="font-medium px-3 py-2.5">Fecha</th>
             <th className="font-medium px-3 py-2.5">Usuario</th>
@@ -103,26 +103,26 @@ export const HistorialActividad = () => {
             <th className="font-medium px-3 py-2.5">Detalle</th>
           </tr></thead>
           <tbody>
-            {registros.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-[#606060]">Sin registros</td></tr>}
+            {registros.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-texto-3">Sin registros</td></tr>}
             {registros.map(r => {
               const tieneDetalle = r.campoAnterior || r.campoNuevo
               return (
                 <Fragment key={r.id}>
-                  <tr className={cn('border-b border-[#1C1C1C] light:border-[#F0F0F0]', tieneDetalle && 'cursor-pointer hover:bg-white/[0.02] light:hover:bg-black/[0.02]')}
+                  <tr className={cn('border-b border-borde', tieneDetalle && 'cursor-pointer hover:bg-superficie-suave/60')}
                     onClick={() => tieneDetalle && setExpandida(expandida === r.id ? null : r.id)}>
-                    <td className="px-3 py-2.5 text-[#606060]">{tieneDetalle ? (expandida === r.id ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : ''}</td>
-                    <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040] tabular-nums">{format(new Date(r.fecha), 'dd/MM/yy HH:mm')}</td>
-                    <td className="px-3 py-2.5 text-white light:text-black">{r.usuario}</td>
-                    <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{r.modulo}</td>
-                    <td className="px-3 py-2.5 text-[#A0A0A0] light:text-[#404040]">{r.accion}</td>
-                    <td className="px-3 py-2.5 text-[#606060] truncate max-w-[200px]">{r.detalle ?? '—'}</td>
+                    <td className="px-3 py-2.5 text-texto-3">{tieneDetalle ? (expandida === r.id ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : ''}</td>
+                    <td className="px-3 py-2.5 text-texto-2 tabular-nums">{format(new Date(r.fecha), 'dd/MM/yy HH:mm')}</td>
+                    <td className="px-3 py-2.5 text-texto">{r.usuario}</td>
+                    <td className="px-3 py-2.5 text-texto-2">{r.modulo}</td>
+                    <td className="px-3 py-2.5 text-texto-2">{r.accion}</td>
+                    <td className="px-3 py-2.5 text-texto-3 truncate max-w-[200px]">{r.detalle ?? '—'}</td>
                   </tr>
                   {expandida === r.id && tieneDetalle && (
-                    <tr className="bg-[#0F0F0F] light:bg-[#FAFAFA] border-b border-[#1C1C1C] light:border-[#F0F0F0]">
+                    <tr className="bg-fondo border-b border-borde">
                       <td colSpan={6} className="px-4 py-3">
                         <div className="grid grid-cols-2 gap-4">
-                          <div><span className="text-[11px] text-[#606060]">Anterior</span><pre className="text-[11px] text-[#A0A0A0] light:text-[#404040] mt-1 whitespace-pre-wrap">{fmtJson(r.campoAnterior)}</pre></div>
-                          <div><span className="text-[11px] text-[#606060]">Nuevo</span><pre className="text-[11px] text-[#A0A0A0] light:text-[#404040] mt-1 whitespace-pre-wrap">{fmtJson(r.campoNuevo)}</pre></div>
+                          <div><span className="text-[11px] text-texto-3">Anterior</span><pre className="text-[11px] text-texto-2 mt-1 whitespace-pre-wrap">{fmtJson(r.campoAnterior)}</pre></div>
+                          <div><span className="text-[11px] text-texto-3">Nuevo</span><pre className="text-[11px] text-texto-2 mt-1 whitespace-pre-wrap">{fmtJson(r.campoNuevo)}</pre></div>
                         </div>
                       </td>
                     </tr>
@@ -137,7 +137,7 @@ export const HistorialActividad = () => {
       {totalPaginas > 1 && (
         <div className="flex items-center justify-center gap-3">
           <Button size="sm" variant="secondary" onClick={() => setPagina(p => Math.max(0, p - 1))} disabled={pagina === 0}>Anterior</Button>
-          <span className="text-[12px] text-[#606060]">Página {pagina + 1} de {totalPaginas}</span>
+          <span className="text-[12px] text-texto-3">Página {pagina + 1} de {totalPaginas}</span>
           <Button size="sm" variant="secondary" onClick={() => setPagina(p => Math.min(totalPaginas - 1, p + 1))} disabled={pagina >= totalPaginas - 1}>Siguiente</Button>
         </div>
       )}

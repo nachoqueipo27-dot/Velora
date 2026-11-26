@@ -39,20 +39,20 @@ export const EtiquetasOT = () => {
     <div className="max-w-xl flex flex-col gap-5">
       <header className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-white light:text-black">Etiquetas de OT</h2>
-          <p className="text-[12px] text-[#606060]">Clasificá visualmente las órdenes de trabajo.</p>
+          <h2 className="text-lg font-semibold text-texto">Etiquetas de OT</h2>
+          <p className="text-[12px] text-texto-3">Clasificá visualmente las órdenes de trabajo.</p>
         </div>
         <Button size="sm" onClick={() => setEditor({ nombre: '', color: COLORES[0] })}><Plus size={14} className="mr-1" />Nueva</Button>
       </header>
 
-      <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] overflow-hidden">
-        {etiquetas.length === 0 ? <p className="text-[13px] text-[#606060] px-4 py-6 text-center">Sin etiquetas</p> :
+      <div className="rounded-tarjeta border border-borde overflow-hidden">
+        {etiquetas.length === 0 ? <p className="text-[13px] text-texto-3 px-4 py-6 text-center">Sin etiquetas</p> :
           etiquetas.map(e => (
-            <div key={e.id} className="flex items-center justify-between px-4 py-2.5 border-b border-[#1C1C1C] light:border-[#F0F0F0] last:border-0">
+            <div key={e.id} className="flex items-center justify-between px-4 py-2.5 border-b border-borde last:border-0">
               <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[12px] font-medium" style={{ backgroundColor: `${e.color}26`, color: e.color }}>{e.nombre}</span>
               <div className="flex gap-1">
-                <button onClick={() => setEditor({ id: e.id, nombre: e.nombre, color: e.color })} className="p-1 rounded text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5"><Pencil size={13} /></button>
-                <button onClick={() => setAEliminar({ id: e.id, nombre: e.nombre })} className="p-1 rounded text-[#606060] hover:text-[#C0392B] hover:bg-[#C0392B]/10"><Trash2 size={13} /></button>
+                <button onClick={() => setEditor({ id: e.id, nombre: e.nombre, color: e.color })} className="p-1 rounded text-texto-3 hover:text-texto hover:bg-superficie-suave"><Pencil size={13} /></button>
+                <button onClick={() => setAEliminar({ id: e.id, nombre: e.nombre })} className="p-1 rounded text-texto-3 hover:text-error hover:bg-error/10"><Trash2 size={13} /></button>
               </div>
             </div>
           ))}
@@ -62,22 +62,24 @@ export const EtiquetasOT = () => {
         footer={<><Button variant="ghost" onClick={() => setEditor(null)}>Cancelar</Button><Button onClick={guardar} disabled={!editor?.nombre.trim()}>Guardar</Button></>}>
         <div className="flex flex-col gap-3 pb-1">
           <input value={editor?.nombre ?? ''} onChange={e => setEditor(ed => ed && { ...ed, nombre: e.target.value })} placeholder="Nombre" autoFocus
-            className="px-3 py-2 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black" />
+            className="px-3 py-2 text-sm rounded-control border bg-transparent outline-none border-borde text-texto focus:border-texto" />
+          <span className="-mt-1.5 text-[12px] text-texto-3">Corto: se ve en las tarjetas del tablero de OT (por ejemplo, "Urgente").</span>
           <div className="flex flex-wrap gap-2 items-center">
             {COLORES.map(c => (
               <button key={c} onClick={() => setEditor(ed => ed && { ...ed, color: c })}
-                className={cn('w-7 h-7 rounded-full border-2 transition-all', editor?.color === c ? 'border-white light:border-black scale-110' : 'border-transparent')}
+                className={cn('w-7 h-7 rounded-full border-2 transition-all', editor?.color === c ? 'border-texto scale-110' : 'border-transparent')}
                 style={{ backgroundColor: c }} />
             ))}
             <input type="color" value={editor?.color ?? '#888888'} onChange={e => setEditor(ed => ed && { ...ed, color: e.target.value })}
-              className="w-7 h-7 rounded-full bg-transparent border border-[#2A2A2A] cursor-pointer" title="Color personalizado" />
+              className="w-7 h-7 rounded-full bg-transparent border border-borde cursor-pointer" title="Color personalizado" />
           </div>
+          <span className="text-[12px] text-texto-3">El color se guarda con la etiqueta y sirve para reconocerla de un vistazo.</span>
         </div>
       </Modal>
 
       <Modal open={aEliminar != null} onClose={() => setAEliminar(null)} title="Eliminar etiqueta" maxWidth="max-w-sm"
         footer={<><Button variant="ghost" onClick={() => setAEliminar(null)}>Cancelar</Button><Button variant="danger" onClick={eliminar}>Eliminar</Button></>}>
-        <p className="text-[13px] text-[#A0A0A0] light:text-[#404040] pb-1">¿Eliminar la etiqueta «{aEliminar?.nombre}»? Se quitará de todas las OTs.</p>
+        <p className="text-[13px] text-texto-2 pb-1">¿Eliminar la etiqueta «{aEliminar?.nombre}»? Se quitará de todas las OTs.</p>
       </Modal>
     </div>
   )

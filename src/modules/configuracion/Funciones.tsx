@@ -3,14 +3,14 @@ import { cn } from '../../lib/utils'
 import { useNegocioStore } from '../../store/negocioStore'
 import { Button } from '../../components/ui/Button'
 import { Check, Minus, ChevronDown, ChevronRight } from 'lucide-react'
-import { FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, type FuncionDisponible } from '../onboarding/types'
+import { DESCRIPCION_FUNCION, FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, type FuncionDisponible } from '../onboarding/types'
 
 const CheckBox = ({ state, onClick }: { state: 'on' | 'off' | 'partial'; onClick: () => void }) => (
   <button type="button" onClick={onClick}
     className={cn('w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition-all duration-120',
       state !== 'off'
-        ? 'bg-white border-white text-black light:bg-black light:border-black light:text-white'
-        : 'border-[#2A2A2A] text-transparent hover:border-[#3A3A3A] light:border-[#E4E4E4] light:hover:border-[#D0D0D0]')}>
+        ? 'bg-texto border-texto text-superficie'
+        : 'border-borde text-transparent hover:border-borde-fuerte')}>
     {state === 'on' && <Check size={11} strokeWidth={3} />}
     {state === 'partial' && <Minus size={11} strokeWidth={3} />}
   </button>
@@ -42,26 +42,29 @@ export const Funciones = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-4">
       <header>
-        <h2 className="text-lg font-semibold text-white light:text-black">Funciones</h2>
-        <p className="text-[12px] text-[#606060]">Los módulos deshabilitados desaparecen de la navegación. Dashboard, Configuración y Uso siempre quedan visibles.</p>
+        <h2 className="text-lg font-semibold text-texto">Funciones</h2>
+        <p className="text-[12px] text-texto-3">Los módulos apagados desaparecen del menú (sus datos no se borran). Inicio, Reportes, Finanzas, Configuración y Uso siempre quedan.</p>
       </header>
 
       <div className="flex justify-end">
         <Button size="sm" variant="secondary" onClick={() => setEnabled([...TODOS_LOS_IDS])}>Activar todas</Button>
       </div>
 
-      <div className="flex flex-col rounded-card border overflow-hidden border-[#2A2A2A] light:border-[#E4E4E4]">
+      <div className="flex flex-col rounded-tarjeta border overflow-hidden border-borde">
         {FUNCIONES_DISPONIBLES.map((f, idx) => {
           const hasSubs = f.subfunciones.length > 0
           const isExpanded = expanded.includes(f.id)
           return (
-            <div key={f.id} className={cn(idx !== 0 && 'border-t border-[#2A2A2A] light:border-[#E4E4E4]')}>
+            <div key={f.id} className={cn(idx !== 0 && 'border-t border-borde')}>
               <div className="flex items-center gap-3 px-4 py-2.5">
                 <CheckBox state={moduleState(f)} onClick={() => toggleModule(f)} />
                 <button type="button" onClick={() => hasSubs && toggleExpand(f.id)}
-                  className={cn('flex-1 flex items-center justify-between text-left text-sm text-white light:text-black', hasSubs ? 'cursor-pointer' : 'cursor-default')}>
-                  <span>{f.label}</span>
-                  {hasSubs && <span className="text-[#606060]">{isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>}
+                  className={cn('flex-1 flex items-center justify-between text-left text-sm text-texto', hasSubs ? 'cursor-pointer' : 'cursor-default')}>
+                  <span>
+                    <span className="block text-seccion font-medium">{f.label}</span>
+                    {DESCRIPCION_FUNCION[f.id] && <span className="mt-0.5 block text-[12px] text-texto-2">{DESCRIPCION_FUNCION[f.id]}</span>}
+                  </span>
+                  {hasSubs && <span className="text-texto-3">{isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}</span>}
                 </button>
               </div>
               {hasSubs && isExpanded && (
@@ -69,7 +72,7 @@ export const Funciones = () => {
                   {f.subfunciones.map(s => (
                     <div key={s.id} className="flex items-center gap-3 pl-11 pr-4 py-1.5">
                       <CheckBox state={enabled.includes(s.id) ? 'on' : 'off'} onClick={() => toggleSub(f, s.id)} />
-                      <span className="text-[13px] text-[#A0A0A0] light:text-[#404040]">{s.label}</span>
+                      <span className="text-[13px] text-texto-2">{s.label}</span>
                     </div>
                   ))}
                 </div>

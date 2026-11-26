@@ -30,8 +30,8 @@ export const ConfigInventario = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-white light:text-black">Inventario</h2>
-        <p className="text-[12px] text-[#606060]">Lotes y vencimientos de los productos.</p>
+        <h2 className="text-lg font-semibold text-texto">Inventario</h2>
+        <p className="text-[12px] text-texto-3">Lotes y vencimientos de los productos.</p>
       </header>
 
       <fieldset className="m-0 flex flex-col gap-1 rounded-panel border border-borde bg-superficie px-5 py-4" disabled={bloqueado} title={ed.title}>

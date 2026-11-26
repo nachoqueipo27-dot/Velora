@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { useConfigStore } from '../../store/configStore'
+import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { DatosNegocio } from './DatosNegocio'
 import { UsuariosRoles } from './UsuariosRoles'
 import { Funciones } from './Funciones'
@@ -19,102 +21,123 @@ import { ConfigPuntoVenta } from './ConfigPuntoVenta'
 import { ConfigInventario } from './ConfigInventario'
 import { ConfigFinanzas } from './ConfigFinanzas'
 import { Licencia } from './Licencia'
-import { useAuthGlobalStore } from '../../store/authGlobalStore'
-import {
-  Building2, Users, ToggleLeft, Tags, Wallet, Tag, LayoutTemplate,
-  Ban, DollarSign, Bell, FileText, History, DatabaseBackup, SlidersHorizontal, ScanBarcode, KeyRound, CalendarClock, Landmark,
-} from 'lucide-react'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
   | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas'
 
-const GRUPOS: { titulo: string; items: { id: Seccion; label: string; icon: React.ReactNode }[] }[] = [
+interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
+
+// Configuracion.dc.html: grupos de tarjetas; cada una dice qué se configura ahí.
+const GRUPOS: { titulo: string; items: Opcion[] }[] = [
   { titulo: 'Negocio', items: [
-    { id: 'negocio',   label: 'Datos del negocio', icon: <Building2 size={15} /> },
-    { id: 'usuarios',  label: 'Usuarios y roles',  icon: <Users size={15} /> },
-    { id: 'funciones', label: 'Funciones',         icon: <ToggleLeft size={15} /> },
+    { id: 'negocio', titulo: 'Datos del negocio', ayuda: 'Nombre, dirección, logo y horario del local. Salen en tickets y PDFs.' },
+    { id: 'funciones', titulo: 'Funciones', ayuda: 'Qué módulos aparecen en el menú.' },
+    { id: 'general', titulo: 'General', ayuda: 'Opciones que valen para todas las pantallas, como el sonido del lector.' },
   ]},
-  { titulo: 'Catálogos', items: [
-    { id: 'categorias', label: 'Categorías',          icon: <Tags size={15} /> },
-    { id: 'cat-gastos', label: 'Categorías de gastos', icon: <Wallet size={15} /> },
-    { id: 'etiquetas',  label: 'Etiquetas de OT',     icon: <Tag size={15} /> },
-    { id: 'plantillas', label: 'Plantillas de OT',    icon: <LayoutTemplate size={15} /> },
-    { id: 'motivos',    label: 'Motivos de cancelación', icon: <Ban size={15} /> },
+  { titulo: 'Punto de venta', items: [
+    { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
+    { id: 'motivos', titulo: 'Motivos de cancelación', ayuda: 'Las razones que se eligen al cancelar una venta u orden.' },
+    { id: null, titulo: 'Pantalla externa', ayuda: 'Un monitor para mostrarle la venta al cliente o pasar videos.', proximamente: true },
+    { id: null, titulo: 'Conectores', ayuda: 'Mercado Pago, Tiendanube, Mercado Libre e importar o exportar Excel.', proximamente: true },
   ]},
-  { titulo: 'Operación', items: [
-    { id: 'general',     label: 'General',         icon: <SlidersHorizontal size={15} /> },
-    { id: 'punto-venta', label: 'Punto de venta',  icon: <ScanBarcode size={15} /> },
-    { id: 'inventario',  label: 'Inventario',      icon: <CalendarClock size={15} /> },
-    { id: 'finanzas',    label: 'Finanzas',        icon: <Landmark size={15} /> },
-    { id: 'multimoneda', label: 'Multimoneda',     icon: <DollarSign size={15} /> },
-    { id: 'alertas',     label: 'Alertas globales', icon: <Bell size={15} /> },
-    { id: 'pdf',         label: 'Editor de PDFs',   icon: <FileText size={15} /> },
+  { titulo: 'Inventario', items: [
+    { id: 'inventario', titulo: 'Inventario', ayuda: 'Con cuántos días de anticipación avisar los lotes por vencer.' },
+    { id: 'categorias', titulo: 'Categorías de productos', ayuda: 'Para ordenar el inventario, filtrar y aumentar precios por categoría.' },
+    { id: 'alertas', titulo: 'Alertas', ayuda: 'Stock mínimo por defecto y los umbrales que disparan avisos.' },
   ]},
-  { titulo: 'Sistema', items: [
-    { id: 'historial', label: 'Historial de actividad', icon: <History size={15} /> },
-    { id: 'backup',    label: 'Backup',                 icon: <DatabaseBackup size={15} /> },
-    { id: 'licencia',  label: 'Licencia y soporte',     icon: <KeyRound size={15} /> },
+  { titulo: 'Finanzas', items: [
+    { id: 'finanzas', titulo: 'Finanzas', ayuda: 'Dólar preferido y cómo se redondea el precio sugerido.' },
+    { id: 'multimoneda', titulo: 'Monedas y cotización', ayuda: 'El dólar para los costos en USD y el recálculo de precios.' },
+    { id: 'cat-gastos', titulo: 'Categorías de gastos', ayuda: 'Las que se eligen al cargar un gasto en la Caja.' },
+  ]},
+  { titulo: 'Usuarios y permisos', items: [
+    { id: 'usuarios', titulo: 'Usuarios y permisos', ayuda: 'Quién entra a Velora y qué puede ver o cambiar cada rol.' },
+    { id: 'historial', titulo: 'Historial de actividad', ayuda: 'Quién hizo qué y cuándo: cambios de precio, cierres, devoluciones.' },
+  ]},
+  { titulo: 'Ticket y PDFs', items: [
+    { id: 'pdf', titulo: 'Editor de PDFs', ayuda: 'Qué partes salen en presupuestos, órdenes, recibos y remitos, y en qué orden.' },
+    { id: 'etiquetas', titulo: 'Etiquetas de OT', ayuda: 'Etiquetas de color para agrupar las órdenes de trabajo.' },
+    { id: 'plantillas', titulo: 'Plantillas de OT', ayuda: 'Trabajos que se repiten, para crear la orden más rápido.' },
+  ]},
+  { titulo: 'Backup y licencia', items: [
+    { id: 'backup', titulo: 'Copias de seguridad', ayuda: 'Backup automático de tus datos, el espacio que ocupa y cómo recuperarlo.' },
+    { id: 'licencia', titulo: 'Licencia y soporte', ayuda: 'Tu licencia, la PC vinculada y el contacto de soporte.' },
   ]},
 ]
 
+const TITULO = Object.fromEntries(GRUPOS.flatMap(g => g.items).filter(i => i.id).map(i => [i.id, i.titulo])) as Record<Seccion, string>
+
 const Configuracion = () => {
   const cargarTodo = useConfigStore(s => s.cargarTodo)
-  const [seccion, setSeccion] = useState<Seccion>('negocio')
-  // Licencia y soporte: solo el dueño la ve en el menú.
+  const [seccion, setSeccion] = useState<Seccion | null>(null)
+  // Licencia y soporte: solo el dueño.
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
 
-  useEffect(() => { cargarTodo() }, [cargarTodo])
+  useEffect(() => { void cargarTodo() }, [cargarTodo])
 
-  const render = () => {
-    switch (seccion) {
-      case 'negocio':    return <DatosNegocio />
-      case 'usuarios':   return <UsuariosRoles />
-      case 'funciones':  return <Funciones />
+  const render = (s: Seccion) => {
+    switch (s) {
+      case 'negocio': return <DatosNegocio />
+      case 'usuarios': return <UsuariosRoles />
+      case 'funciones': return <Funciones />
       case 'categorias': return <Categorias />
       case 'cat-gastos': return <CategoriasGastos />
-      case 'etiquetas':  return <EtiquetasOT />
+      case 'etiquetas': return <EtiquetasOT />
       case 'plantillas': return <PlantillasOT />
-      case 'motivos':    return <MotivosCancelacion />
-      case 'general':    return <ConfigGeneral />
-      case 'punto-venta':return <ConfigPuntoVenta />
+      case 'motivos': return <MotivosCancelacion />
+      case 'general': return <ConfigGeneral />
+      case 'punto-venta': return <ConfigPuntoVenta />
       case 'inventario': return <ConfigInventario />
-      case 'finanzas':   return <ConfigFinanzas />
-      case 'multimoneda':return <Multimoneda />
-      case 'alertas':    return <AlertasGlobales />
-      case 'pdf':        return <EditorPDF />
-      case 'historial':  return <HistorialActividad />
-      case 'backup':     return <Backup />
-      case 'licencia':   return <Licencia />
+      case 'finanzas': return <ConfigFinanzas />
+      case 'multimoneda': return <Multimoneda />
+      case 'alertas': return <AlertasGlobales />
+      case 'pdf': return <EditorPDF />
+      case 'historial': return <HistorialActividad />
+      case 'backup': return <Backup />
+      case 'licencia': return <Licencia />
     }
   }
 
+  if (seccion) {
+    return (
+      <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+        <button type="button" onClick={() => setSeccion(null)} className="flex w-fit items-center gap-1.5 text-[13px] text-texto-2 hover:text-texto">
+          <ArrowLeft size={14} />Configuración<span className="text-texto-3">· {TITULO[seccion]}</span>
+        </button>
+        <div className="rounded-panel border border-borde bg-superficie p-6">{render(seccion)}</div>
+      </div>
+    )
+  }
+
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-56 shrink-0 border-r flex flex-col py-4 overflow-y-auto', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Configuración</span>
-        <nav className="flex flex-col gap-3">
-          {GRUPOS.map(g => (
-            <div key={g.titulo} className="flex flex-col">
-              <span className="px-4 mb-1 text-[10px] uppercase tracking-wider text-[#505050]">{g.titulo}</span>
-              {g.items.filter(item => item.id !== 'licencia' || soyDueno).map(item => {
-                const activo = seccion === item.id
-                return (
-                  <button key={item.id} onClick={() => setSeccion(item.id)}
-                    className={cn('flex items-center gap-2.5 px-4 py-1.5 text-[13px] text-left transition-all duration-150',
-                      activo
-                        ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                        : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]')}>
-                    {item.icon}<span>{item.label}</span>
-                  </button>
-                )
-              })}
+    <div className="flex h-full flex-col gap-5 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+      <p className="px-1 text-seccion text-texto-2">Cada opción explica debajo qué hace antes de activarla.</p>
+      {GRUPOS.map(g => {
+        const items = g.items.filter(i => i.id !== 'licencia' || soyDueno)
+        if (items.length === 0) return null
+        return (
+          <section key={g.titulo} className="flex flex-col gap-2.5">
+            <div className="px-1 font-mono text-etiqueta uppercase text-texto-3">{g.titulo}</div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {items.map(i => (
+                <button key={i.titulo} type="button" disabled={i.proximamente || !i.id} onClick={() => i.id && setSeccion(i.id)}
+                  className={cn('flex min-h-[92px] flex-col gap-1.5 rounded-tarjeta border border-borde bg-superficie p-4 text-left transition-colors',
+                    i.proximamente ? 'cursor-not-allowed opacity-60' : 'hover:border-borde-fuerte')}>
+                  <span className="flex items-center justify-between gap-2 text-[15px] font-semibold">
+                    {i.titulo}
+                    {i.proximamente
+                      ? <span className="rounded-pastilla border border-borde px-2 py-0.5 text-[11px] font-normal text-texto-3">Próximamente</span>
+                      : <ArrowRight size={15} className="text-texto-3" aria-hidden="true" />}
+                  </span>
+                  <span className="text-[13px] leading-snug text-texto-2">{i.ayuda}</span>
+                </button>
+              ))}
             </div>
-          ))}
-        </nav>
-      </aside>
-      <section className="flex-1 overflow-y-auto p-6">{render()}</section>
+          </section>
+        )
+      })}
     </div>
   )
 }

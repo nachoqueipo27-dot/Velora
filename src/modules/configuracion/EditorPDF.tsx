@@ -60,8 +60,8 @@ export const EditorPDF = () => {
     <div className="flex flex-col gap-5">
       <header className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-white light:text-black">Editor de PDFs</h2>
-          <p className="text-[12px] text-[#606060]">Configurá los bloques de cada documento.</p>
+          <h2 className="text-lg font-semibold text-texto">Editor de PDFs</h2>
+          <p className="text-[12px] text-texto-3">Qué partes salen en cada documento y en qué orden. Prendé o apagá cada una con el ojo y arrastrala para moverla; "PDF de prueba" descarga un ejemplo.</p>
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="secondary" onClick={descargarPrueba} disabled={generando}><Download size={14} className="mr-1.5" />{generando ? '...' : 'PDF de prueba'}</Button>
@@ -69,11 +69,11 @@ export const EditorPDF = () => {
         </div>
       </header>
 
-      <div className="flex gap-1 border-b border-[#2A2A2A] light:border-[#E4E4E4]">
+      <div className="flex gap-1 border-b border-borde">
         {TABS.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)}
             className={cn('px-4 py-2 text-[13px] -mb-px border-b-2 transition-all',
-              tab === t.id ? 'border-white text-white light:border-black light:text-black' : 'border-transparent text-[#606060] hover:text-[#A0A0A0]')}>
+              tab === t.id ? 'border-texto text-texto' : 'border-transparent text-texto-3 hover:text-texto-2')}>
             {t.label}
           </button>
         ))}
@@ -82,24 +82,24 @@ export const EditorPDF = () => {
       <div className="grid grid-cols-2 gap-5">
         <ListaBloques bloques={bloques} onChange={setBloques} tiposDisponibles={TIPOS_PDF} />
         <div className="flex flex-col">
-          <span className="text-[11px] uppercase tracking-wider text-[#606060] mb-2">Vista previa</span>
-          <div className="bg-white text-black rounded-card shadow-lg p-6 flex flex-col gap-2 min-h-[300px]">
+          <span className="text-[11px] uppercase tracking-wider text-texto-3 mb-2">Vista previa</span>
+          <div className="flex min-h-[300px] flex-col gap-2 rounded-tarjeta border border-borde-fuerte bg-superficie p-6 text-texto shadow-lg">
             {bloques.filter(b => b.activo).map(b => (
               <div key={b.id} className="text-[11px]">
-                {b.tipo === 'encabezado' && <div className="flex justify-between items-center border-b border-[#E4E4E4] pb-2"><span className={cn('text-[15px]', b.negrita && 'font-bold')}>{negocio.nombre || 'Mi Negocio'}</span><span className="text-[#888] uppercase tracking-wider">{tab}</span></div>}
-                {b.tipo === 'datos_negocio' && <div className="text-[#888]">{negocio.direccion || 'Dirección'} · {negocio.telefono || 'Tel'}</div>}
-                {b.tipo === 'cliente' && <div><span className="text-[#888]">Cliente:</span> Juan Pérez</div>}
-                {b.tipo === 'fecha' && <div className="text-[#888]">Fecha: {new Date().toLocaleDateString('es-AR')}</div>}
-                {b.tipo === 'items' && <div className="border-y border-[#E4E4E4] py-1.5 flex justify-between"><span>2× Combo Hamburguesa</span><span>$5.000</span></div>}
+                {b.tipo === 'encabezado' && <div className="flex justify-between items-center border-b border-borde pb-2"><span className={cn('text-[15px]', b.negrita && 'font-bold')}>{negocio.nombre || 'Mi Negocio'}</span><span className="text-texto-2 uppercase tracking-wider">{tab}</span></div>}
+                {b.tipo === 'datos_negocio' && <div className="text-texto-2">{negocio.direccion || 'Dirección'} · {negocio.telefono || 'Tel'}</div>}
+                {b.tipo === 'cliente' && <div><span className="text-texto-2">Cliente:</span> Juan Pérez</div>}
+                {b.tipo === 'fecha' && <div className="text-texto-2">Fecha: {new Date().toLocaleDateString('es-AR')}</div>}
+                {b.tipo === 'items' && <div className="border-y border-borde py-1.5 flex justify-between"><span>2× Combo Hamburguesa</span><span>$5.000</span></div>}
                 {b.tipo === 'totales' && <div className={cn('flex justify-between', b.negrita && 'font-bold')}><span>Total</span><span>$ 4.500,00</span></div>}
-                {b.tipo === 'separador' && <div className="border-b border-dashed border-[#CCC]" />}
+                {b.tipo === 'separador' && <div className="border-b border-dashed border-borde-fuerte" />}
                 {b.tipo === 'texto_libre' && <div>{b.texto || '(texto libre)'}</div>}
-                {b.tipo === 'pie_pagina' && <div className={cn('text-center text-[#888] mt-2', b.negrita && 'font-bold')}>{b.texto || 'Gracias por confiar en nosotros.'}</div>}
+                {b.tipo === 'pie_pagina' && <div className={cn('text-center text-texto-2 mt-2', b.negrita && 'font-bold')}>{b.texto || 'Gracias por confiar en nosotros.'}</div>}
                 {b.tipo === 'espacio_en_blanco' && <div className="h-3" />}
                 {!Object.keys(TIPO_LABEL).includes(b.tipo) && <div>{b.tipo}</div>}
               </div>
             ))}
-            {bloques.filter(b => b.activo).length === 0 && <span className="text-[#888] text-[12px]">(sin bloques activos)</span>}
+            {bloques.filter(b => b.activo).length === 0 && <span className="text-texto-2 text-[12px]">(sin bloques activos)</span>}
           </div>
         </div>
       </div>
