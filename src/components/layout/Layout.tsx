@@ -19,6 +19,7 @@ import { useInitDb } from '../../hooks/useInitDb'
 import { usePermisosStore } from '../../lib/permisos'
 import { ToastContainer } from '../ui/ToastContainer'
 import { DialogoAutorizacion } from '../autorizacion/DialogoAutorizacion'
+import { DobleLlave } from '../autorizacion/DobleLlave'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { VeloraLogo } from '../ui/VeloraLogo'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
@@ -113,7 +114,11 @@ export const Layout = () => {
       <div className="flex min-w-0 flex-1 flex-col border-l border-borde">
         <BarraSuperior />
         <main className="min-h-0 flex-1 overflow-hidden">
-          {niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido /> : <ActiveComponent />}
+          {niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido />
+            // Doble llave: Finanzas y Reportes vuelven a pedir la contraseña (Configuración → General).
+            : activeModule === 'finanzas' || activeModule === 'reportes'
+              ? <DobleLlave key={activeModule} modulo={activeModule} titulo={activeModule === 'finanzas' ? 'Finanzas' : 'Reportes'}><ActiveComponent /></DobleLlave>
+              : <ActiveComponent />}
         </main>
         <StatusBar />
       </div>

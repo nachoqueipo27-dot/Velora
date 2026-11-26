@@ -40,7 +40,7 @@ const CampoMinutos = ({ antes, despues, valor, onGuardar, ayuda, etiqueta, bloqu
 export const ConfigGeneral = () => {
   const { config, guardar } = useEscaneoStore()
   const ed = useEdicion('configuracion')
-  const { bloqueoMinutos, guardarBloqueo } = useSeguridadStore()
+  const { bloqueoMinutos, guardarBloqueo, dobleLlaveMinutos, guardarDobleLlave } = useSeguridadStore()
 
   const cambiarSonido = (sonido: boolean) =>
     guardar({ sonido }).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'))
@@ -66,6 +66,9 @@ export const ConfigGeneral = () => {
         <CampoMinutos antes="Bloquear Velora después de" despues="minutos sin uso" etiqueta="Minutos sin uso para bloquear"
           valor={bloqueoMinutos} onGuardar={guardarBloqueo} bloqueado={'disabled' in ed} title={ed.title}
           ayuda={`Sin tocar el teclado ni el mouse ese tiempo, aparece la pantalla de bloqueo y hay que volver a poner el PIN. La venta en curso no se pierde. 0 = nunca (hasta ${BLOQUEO_MAXIMO}).`} />
+        <CampoMinutos antes="Pedir la contraseña en Finanzas y Reportes después de" despues="minutos sin usarlos" etiqueta="Minutos para volver a pedir la contraseña"
+          valor={dobleLlaveMinutos} onGuardar={guardarDobleLlave} bloqueado={'disabled' in ed} title={ed.title}
+          ayuda="Doble llave: aunque la persona ya entró con su PIN, para ver Finanzas y Reportes vuelve a poner su contraseña si pasó ese tiempo sin usarlos. 0 = cada vez que se entra." />
       </section>
     </div>
   )
