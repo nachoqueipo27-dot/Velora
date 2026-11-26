@@ -1,60 +1,92 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { numerosDelIndice, ventasDoceMeses, type MesVentas, type NumerosIndice } from '../../lib/reportes/indice'
+import { Boton, panel } from '../../components/ui/kit'
 import Ventas from './ventas'
 import CajaFinanzas from './caja-finanzas'
 import InventarioStock from './inventario-stock'
 import OTPresupuestos from './ot-presupuestos'
 import ClientesReporte from './clientes'
 import RecursosHumanos from './recursos-humanos'
-import { TrendingUp, Wallet, Boxes, ClipboardList, Contact, Users } from 'lucide-react'
+import { GraficoBarras, RANGOS, usePeriodo, type RangoId } from './comun'
 
-type Seccion = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'recursos-humanos'
+type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'recursos-humanos'
 
-const SUBMENU: { id: Seccion; label: string; icon: React.ReactNode }[] = [
-  { id: 'ventas', label: 'Ventas', icon: <TrendingUp size={15} /> },
-  { id: 'caja-finanzas', label: 'Caja y Finanzas', icon: <Wallet size={15} /> },
-  { id: 'inventario-stock', label: 'Inventario y Stock', icon: <Boxes size={15} /> },
-  { id: 'ot-presupuestos', label: 'OT y Presupuestos', icon: <ClipboardList size={15} /> },
-  { id: 'clientes', label: 'Clientes', icon: <Contact size={15} /> },
-  { id: 'recursos-humanos', label: 'Recursos Humanos', icon: <Users size={15} /> },
+const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; descripcion: string }[] = [
+  { id: 'ventas', titulo: 'Ventas', numero: 'ventas', descripcion: 'Total facturado, ticket promedio, los más vendidos y cada venta con su detalle.' },
+  { id: 'caja-finanzas', titulo: 'Caja y finanzas', numero: 'caja', descripcion: 'Cobros, comisiones, gastos por categoría, cierres de caja y el cierre del mes.' },
+  { id: 'inventario-stock', titulo: 'Inventario y stock', numero: 'inventario', descripcion: 'Stock crítico y estancado, valor del stock y los movimientos del período.' },
+  { id: 'ot-presupuestos', titulo: 'Órdenes y presupuestos', numero: 'ot', descripcion: 'Órdenes por estado y lo facturado; presupuestos enviados contra aprobados.' },
+  { id: 'clientes', titulo: 'Clientes', numero: 'clientes', descripcion: 'Altas, quiénes más compran y los clientes que dejaron de venir.' },
+  { id: 'recursos-humanos', titulo: 'Recursos humanos', numero: 'rrhh', descripcion: 'Horas trabajadas, horas extra por tipo y ausencias del equipo.' },
 ]
 
-const Reportes = () => {
-  const [seccion, setSeccion] = useState<Seccion>('ventas')
+const COMPONENTE: Record<Reporte, () => React.ReactElement> = {
+  'ventas': Ventas, 'caja-finanzas': CajaFinanzas, 'inventario-stock': InventarioStock,
+  'ot-presupuestos': OTPresupuestos, 'clientes': ClientesReporte, 'recursos-humanos': RecursosHumanos,
+}
 
-  const renderContenido = () => {
-    switch (seccion) {
-      case 'ventas': return <Ventas />
-      case 'caja-finanzas': return <CajaFinanzas />
-      case 'inventario-stock': return <InventarioStock />
-      case 'ot-presupuestos': return <OTPresupuestos />
-      case 'clientes': return <ClientesReporte />
-      case 'recursos-humanos': return <RecursosHumanos />
-    }
+// Reportes (Reportes.dc.html): índice con el número principal de cada reporte en el período y
+// las ventas de los últimos 12 meses; cada reporte se abre con "Ver".
+const Reportes = () => {
+  const periodo = usePeriodo()
+  const [abierto, setAbierto] = useState<Reporte | null>(null)
+  const [numeros, setNumeros] = useState<NumerosIndice | null>(null)
+  const [doce, setDoce] = useState<{ meses: MesVentas[]; leyenda: string } | null>(null)
+
+  useEffect(() => { numerosDelIndice(periodo.desde, periodo.hasta).then(setNumeros).catch(e => console.error('índice de reportes', e)) }, [periodo.desde, periodo.hasta])
+  useEffect(() => { ventasDoceMeses().then(setDoce).catch(e => console.error('ventas 12 meses', e)) }, [])
+
+  if (abierto) {
+    const R = COMPONENTE[abierto]
+    return (
+      <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+        <button type="button" onClick={() => setAbierto(null)} className="flex w-fit items-center gap-1.5 text-[13px] text-texto-2 hover:text-texto"><ArrowLeft size={14} />Reportes</button>
+        <R />
+      </div>
+    )
   }
 
+  const mejor = doce ? doce.meses.reduce((a, b) => (b.valor > a.valor ? b : a), doce.meses[0]) : null
+
   return (
-    <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Reportes</span>
-        <nav className="flex flex-col">
-          {SUBMENU.map(item => {
-            const activo = seccion === item.id
-            return (
-              <button key={item.id} onClick={() => setSeccion(item.id)}
-                className={cn(
-                  'flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
-                  activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]',
-                )}>
-                {item.icon}<span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-      </aside>
-      <section className="flex-1 overflow-y-auto p-6">{renderContenido()}</section>
+    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
+        <p className="text-seccion text-texto-2">Elegí un reporte para verlo o exportarlo en PDF.</p>
+        <label className="flex items-center gap-2 text-[13px] text-texto-2">Período
+          <select value={periodo.rango ?? ''} onChange={e => periodo.aplicar(e.target.value as RangoId)}
+            className="h-10 rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 text-[13px] text-texto outline-none focus:border-texto">
+            {periodo.rango === null && <option value="">Elegido a mano</option>}
+            {RANGOS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </label>
+      </header>
+
+      <section className={cn(panel, 'px-5 py-[18px]')}>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-[15px] font-semibold">Ventas por mes{doce?.leyenda.startsWith('En pesos de cada') ? '' : ', en pesos de hoy'}</h2>
+          <span className="text-[12px] text-texto-2">{doce?.leyenda ?? ''}</span>
+        </div>
+        <div className="mt-4">
+          {doce && <GraficoBarras etiquetaAria={`Ventas de los últimos 12 meses${mejor && mejor.valor > 0 ? `; el mejor mes fue ${mejor.etiqueta.toLowerCase()}` : ''}`}
+            barras={doce.meses.map((m, i) => ({ etiqueta: m.etiqueta, valor: m.valor, destacada: i === doce.meses.length - 1, detalle: m.valor !== m.nominal ? 'ajustado por inflación' : undefined }))} />}
+        </div>
+      </section>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {TARJETAS.map(t => (
+          <article key={t.id} className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
+            <div className="font-mono text-etiqueta uppercase text-texto-3">{t.titulo}</div>
+            <div className="text-[20px] font-semibold tracking-[-0.01em]">{numeros ? numeros[t.numero] : '…'}</div>
+            <div className="flex-grow text-[13px] leading-snug text-texto-2">{t.descripcion}</div>
+            <div className="mt-1.5 flex gap-2">
+              <Boton className="h-[34px] px-3.5" onClick={() => setAbierto(t.id)}>Ver</Boton>
+              <Boton className="h-[34px] px-3.5" onClick={() => setAbierto(t.id)} title="Se abre el reporte con su botón Exportar PDF">Exportar PDF</Boton>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   )
 }
