@@ -28,6 +28,7 @@
     "date-fns": "^4.3.0",
     "drizzle-orm": "^0.45.2",
     "lucide-react": "^1.17.0",
+    "qrcode-generator": "^1.5.2",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwind-merge": "^3.6.0",

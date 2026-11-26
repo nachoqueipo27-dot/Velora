@@ -2,6 +2,8 @@
 use bcrypt::{hash, verify, DEFAULT_COST};
 use sha2::{Digest, Sha256};
 
+mod impresion;
+
 #[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
@@ -47,7 +49,10 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // Para reiniciar la app después de instalar una actualización.
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![greet, hash_password, verify_password, id_equipo, nombre_equipo])
+        .invoke_handler(tauri::generate_handler![
+            greet, hash_password, verify_password, id_equipo, nombre_equipo,
+            impresion::listar_impresoras, impresion::imprimir_raw
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
