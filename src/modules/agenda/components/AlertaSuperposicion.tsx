@@ -1,7 +1,7 @@
-import { Button } from '../../../components/ui/Button'
+import { AlertTriangle } from 'lucide-react'
 import { horaDe } from '../../../lib/fecha'
 import type { Cita } from '../../../types/agenda'
-import { AlertTriangle } from 'lucide-react'
+import { Boton } from '../../../components/ui/kit'
 
 interface AlertaSuperposicionProps {
   conflictos: Cita[]
@@ -9,24 +9,24 @@ interface AlertaSuperposicionProps {
   onGuardarIgual: () => void
 }
 
+/** Al guardar: el empleado ya tiene otra cita en ese horario. Se puede cambiar o guardar igual. */
 export const AlertaSuperposicion = ({ conflictos, onCambiar, onGuardarIgual }: AlertaSuperposicionProps) => (
-  <div className="rounded-input bg-[#D4921A]/10 border border-[#D4921A]/30 px-3 py-2.5 flex flex-col gap-2">
+  <div className="flex flex-col gap-2 rounded-control border border-alerta/30 bg-alerta-suave px-3 py-2.5">
     <div className="flex items-start gap-2">
-      <AlertTriangle size={15} className="text-[#D4921A] shrink-0 mt-0.5" />
+      <AlertTriangle size={15} className="mt-0.5 shrink-0 text-alerta" aria-hidden="true" />
       <div className="flex flex-col gap-1">
-        <span className="text-[13px] text-[#D4921A] font-medium">Este empleado ya tiene una cita en este horario:</span>
+        <span className="text-[13px] font-medium text-alerta">Este empleado ya tiene una cita en este horario:</span>
         <ul className="flex flex-col gap-0.5">
           {conflictos.map(c => (
-            <li key={c.id} className="text-[12px] text-[#A0A0A0] light:text-[#404040]">
-              {horaDe(c.fechaInicio)}–{horaDe(c.fechaFin)} · {c.titulo}
-            </li>
+            <li key={c.id} className="text-[12px] text-texto-2"><span className="font-mono">{horaDe(c.fechaInicio)}–{horaDe(c.fechaFin)}</span> · {c.titulo}</li>
           ))}
         </ul>
+        <span className="text-[12px] text-texto-3">Si la guardás igual, las dos se ven una al lado de la otra y quedan marcadas en rojo.</span>
       </div>
     </div>
     <div className="flex justify-end gap-2">
-      <Button size="sm" variant="ghost" onClick={onCambiar}>Cambiar horario</Button>
-      <Button size="sm" onClick={onGuardarIgual}>Guardar igual</Button>
+      <Boton className="h-8 px-3" onClick={onCambiar}>Cambiar horario</Boton>
+      <Boton principal className="h-8 px-3" onClick={onGuardarIgual}>Guardar igual</Boton>
     </div>
   </div>
 )

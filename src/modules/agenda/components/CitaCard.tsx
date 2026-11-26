@@ -1,36 +1,43 @@
 import { cn } from '../../../lib/utils'
 import { horaDe } from '../../../lib/fecha'
 import type { Cita } from '../../../types/agenda'
-import { User } from 'lucide-react'
 
 interface CitaCardProps {
   cita: Cita
   onClick?: (e: React.MouseEvent) => void
   compacta?: boolean
+  /** Se pisa con otra cita del mismo empleado: se marca en rojo (como en Agenda.dc.html). */
+  enConflicto?: boolean
   style?: React.CSSProperties
   className?: string
 }
 
-export const CitaCard = ({ cita, onClick, compacta, style, className }: CitaCardProps) => {
+/**
+ * Cita en la grilla. El color es el que se eligió para la cita (un dato guardado, no un color
+ * de pantalla): va en el borde izquierdo y, muy suave, de fondo.
+ */
+export const CitaCard = ({ cita, onClick, compacta, enConflicto, style, className }: CitaCardProps) => {
+  const resumen = `${horaDe(cita.fechaInicio)}–${horaDe(cita.fechaFin)} · ${cita.titulo}${cita.empleadoNombre ? ` · ${cita.empleadoNombre}` : ''}${cita.clienteNombre ? ` · ${cita.clienteNombre}` : ''}${enConflicto ? ' · se pisa con otra cita' : ''}`
   if (compacta) {
     return (
-      <button onClick={onClick} style={{ ...style }}
-        className={cn('w-full flex items-center gap-1 px-1 py-0.5 rounded text-[10px] truncate transition-all hover:brightness-125', className)}
-        title={`${horaDe(cita.fechaInicio)} ${cita.titulo}`}>
-        <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: cita.color }} />
-        <span className="truncate text-[#A0A0A0] light:text-[#404040]">{horaDe(cita.fechaInicio)} {cita.titulo}</span>
+      <button type="button" onClick={onClick} style={style} title={resumen}
+        className={cn('flex w-full items-center gap-1 truncate rounded-[6px] px-1 py-0.5 text-left text-[11px] hover:bg-superficie-suave', className)}>
+        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', enConflicto && 'ring-2 ring-error')} style={{ backgroundColor: cita.color }} />
+        <span className="truncate text-texto-2"><span className="font-mono">{horaDe(cita.fechaInicio)}</span> {cita.titulo}</span>
       </button>
     )
   }
 
   return (
-    <button onClick={onClick}
-      style={{ backgroundColor: `${cita.color}20`, borderLeftColor: cita.color, ...style }}
-      className={cn('text-left rounded-input border-l-[3px] px-2 py-1 overflow-hidden transition-all hover:shadow-md hover:brightness-110', className)}>
-      <div className="text-[11px] font-medium text-white light:text-black truncate">{cita.titulo}</div>
-      <div className="text-[10px] text-[#A0A0A0] light:text-[#404040]">{horaDe(cita.fechaInicio)}–{horaDe(cita.fechaFin)}</div>
-      {cita.clienteNombre && <div className="text-[10px] text-[#606060] truncate">{cita.clienteNombre}</div>}
-      {cita.empleadoNombre && <div className="flex items-center gap-0.5 text-[10px] text-[#606060] truncate"><User size={9} /> {cita.empleadoNombre}</div>}
+    <button type="button" onClick={onClick} title={resumen}
+      style={enConflicto ? style : { borderLeftColor: cita.color, backgroundColor: `${cita.color}1F`, ...style }}
+      className={cn('overflow-hidden border-l-[3px] px-2 py-1 text-left text-[12px] leading-snug transition-shadow hover:shadow-md',
+        enConflicto && 'border-error bg-error/10', className)}>
+      <div className="truncate font-medium text-texto">{cita.titulo}</div>
+      <div className="truncate text-texto-2">
+        <span className="font-mono">{horaDe(cita.fechaInicio)}</span>{cita.empleadoNombre ? ` · ${cita.empleadoNombre}` : ''}
+      </div>
+      {cita.clienteNombre && <div className="truncate text-texto-3">{cita.clienteNombre}</div>}
     </button>
   )
 }
