@@ -60,9 +60,9 @@ const Uso = () => {
 
   return (
     <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-56 shrink-0 border-r flex flex-col py-4 overflow-y-auto', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-1 text-[11px] font-semibold uppercase tracking-wider text-[#808080]">Guía de uso</span>
-        <span className="px-4 mb-3 text-[11px] text-[#707070] leading-snug">Cómo usar cada módulo de Velora</span>
+      <aside className={cn('w-56 shrink-0 border-r flex flex-col py-4 overflow-y-auto', 'border-borde')}>
+        <span className="px-4 mb-1 text-[11px] font-semibold uppercase tracking-wider text-texto-2">Guía de uso</span>
+        <span className="px-4 mb-3 text-[11px] text-texto-2 leading-snug">Cómo usar cada módulo de Velora</span>
         <nav className="flex flex-col">
           {MENU.map(item => {
             const sel = seccion === item.id
@@ -70,8 +70,8 @@ const Uso = () => {
               <button key={item.id} onClick={() => setSeccion(item.id)}
                 className={cn('flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
                   sel
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]')}>
+                    ? 'border-l-2 border-texto text-texto pl-[14px] bg-superficie-suave'
+                    : 'border-l-2 border-transparent text-texto-2 hover:text-texto hover:bg-superficie-suave')}>
                 {item.icon}<span>{item.label}</span>
               </button>
             )
@@ -81,8 +81,8 @@ const Uso = () => {
 
       <section className="flex-1 overflow-y-auto p-8">
         <div className="flex items-center gap-2.5 mb-6">
-          <span className="text-[#6FA8D0]">{activo.icon}</span>
-          <h2 className="text-[22px] font-bold text-white light:text-black">{activo.label}</h2>
+          <span className="text-info">{activo.icon}</span>
+          <h2 className="text-[22px] font-bold text-texto">{activo.label}</h2>
         </div>
         {/* key fuerza el remonte → fade-in al cambiar de módulo */}
         <div key={seccion} className="animate-fade-slide-down">

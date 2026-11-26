@@ -56,7 +56,7 @@ const Etiqueta = ({ e, anchoMm, altoMm, conPrecio }: { e: EtiquetaPDF; anchoMm: 
 export const PDFEtiquetasRollo = ({ etiquetas, plantilla, conPrecio }: { etiquetas: EtiquetaPDF[]; plantilla: PlantillaEtiqueta; conPrecio: boolean }) => (
   <Document title="Etiquetas">
     {etiquetas.flatMap(e => Array.from({ length: e.copias }, (_, i) => (
-      <Page key={`${e.productoId}-${i}`} size={[mm(plantilla.anchoMm), mm(plantilla.altoMm)]} style={{ backgroundColor: '#FFFFFF' }}>
+      <Page key={`${e.productoId}-${i}`} size={[mm(plantilla.anchoMm), mm(plantilla.altoMm)]} style={{ backgroundColor: C.papel }}>
         <Etiqueta e={e} anchoMm={plantilla.anchoMm} altoMm={plantilla.altoMm} conPrecio={conPrecio} />
       </Page>
     )))}
@@ -71,7 +71,7 @@ export const PDFEtiquetasA4 = ({ etiquetas, plantilla, conPrecio, inicio, filaNu
   return (
     <Document title="Etiquetas A4">
       {hojas.map((celdas, h) => (
-        <Page key={h} size={[mm(A4.anchoMm), mm(A4.altoMm)]} style={{ backgroundColor: '#FFFFFF', position: 'relative' }}>
+        <Page key={h} size={[mm(A4.anchoMm), mm(A4.altoMm)]} style={{ backgroundColor: C.papel, position: 'relative' }}>
           {celdas.map((c, i) => {
             if (!c) return null
             const { xMm, yMm } = posicionCelda(plantilla, i)

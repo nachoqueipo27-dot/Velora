@@ -51,8 +51,8 @@ export const GenerarRemito = () => {
       {sel ? (
         <div className="flex flex-col gap-4">
           <div>
-            <h3 className="text-lg font-semibold text-white light:text-black mb-1">Remito · OT #{String(sel.numero).padStart(3, '0')}</h3>
-            <p className="text-[12px] text-[#606060]">{sel.clienteNombre}</p>
+            <h3 className="text-lg font-semibold text-texto mb-1">Remito · OT #{String(sel.numero).padStart(3, '0')}</h3>
+            <p className="text-[12px] text-texto-3">{sel.clienteNombre}</p>
           </div>
           <ResumenRow label="Producto entregado" value={sel.productoNombre} />
           <ResumenRow label="Valor" value={money(sel.totalFinal)} fuerte />

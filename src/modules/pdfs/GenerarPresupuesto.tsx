@@ -53,10 +53,10 @@ export const GenerarPresupuesto = () => {
         <div className="flex flex-col gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-lg font-semibold text-white light:text-black">Presupuesto #{String(sel.numero).padStart(3, '0')}</h3>
+              <h3 className="text-lg font-semibold text-texto">Presupuesto #{String(sel.numero).padStart(3, '0')}</h3>
               <EstadoBadge estado={sel.estado} />
             </div>
-            <p className="text-[12px] text-[#606060]">{sel.clienteNombre} · creado {format(new Date(sel.creadoEn), 'dd/MM/yyyy')}</p>
+            <p className="text-[12px] text-texto-3">{sel.clienteNombre} · creado {format(new Date(sel.creadoEn), 'dd/MM/yyyy')}</p>
           </div>
           <ResumenRow label="Items" value={String(items.length)} />
           <ResumenRow label="Subtotal" value={money(sel.subtotal)} />

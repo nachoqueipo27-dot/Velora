@@ -55,19 +55,19 @@ export const GenerarRecibo = () => {
         id: c.id, activo: sel?.id === c.id, onClick: () => setSel(c),
         principal: c.concepto || `Cobro #${String(c.id).padStart(3, '0')}`,
         secundario: format(new Date(c.fecha), 'dd/MM/yyyy HH:mm'),
-        extra: <span className="text-[13px] font-semibold text-[#4CAF7D] tabular-nums">{money(c.monto)}</span>,
+        extra: <span className="text-[13px] font-semibold text-ok tabular-nums">{money(c.monto)}</span>,
       }))}
       vacio={cobros.length === 0 ? 'No hay cobros registrados' : 'Sin resultados'}
     >
       {sel ? (
         <div className="flex flex-col gap-4">
           <div>
-            <h3 className="text-lg font-semibold text-white light:text-black mb-1">Recibo #{String(sel.id).padStart(3, '0')}</h3>
-            <p className="text-[12px] text-[#606060]">{format(new Date(sel.fecha), 'dd/MM/yyyy HH:mm')}</p>
+            <h3 className="text-lg font-semibold text-texto mb-1">Recibo #{String(sel.id).padStart(3, '0')}</h3>
+            <p className="text-[12px] text-texto-3">{format(new Date(sel.fecha), 'dd/MM/yyyy HH:mm')}</p>
           </div>
           <ResumenRow label="Concepto" value={sel.concepto || 'Pago'} />
-          <div className="flex items-center justify-between border-b border-[#1C1C1C] light:border-[#F0F0F0] pb-2">
-            <span className="text-[12px] text-[#606060]">Forma de pago</span>
+          <div className="flex items-center justify-between border-b border-borde pb-2">
+            <span className="text-[12px] text-texto-3">Forma de pago</span>
             <Badge label={FORMA_LABEL[sel.formaPago] ?? sel.formaPago} variant="info" />
           </div>
           <ResumenRow label="Total recibido" value={money(sel.monto)} fuerte />

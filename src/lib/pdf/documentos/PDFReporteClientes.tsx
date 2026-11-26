@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { ClienteDetalle, ClienteInactivo, ClienteRanking } from '../../../store/reporteClientesStore'
@@ -61,8 +61,8 @@ export const PDFReporteClientes = ({
             <Text style={s.colPrecio}>{money(r.facturacion)}</Text>
           </View>
         ))}
-        {ranking.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin facturación en el período</Text>}
-        <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>
+        {ranking.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin facturación en el período</Text>}
+        <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>
           Incluye órdenes de trabajo finalizadas o entregadas y presupuestos convertidos sin OT asociada. Las ventas de mostrador no se incluyen porque no registran cliente.
         </Text>
       </View>
@@ -81,7 +81,7 @@ export const PDFReporteClientes = ({
             <Text style={s.colNombre}>{c.ultimaOperacion ? format(new Date(c.ultimaOperacion), 'dd/MM/yyyy') : 'Nunca'}</Text>
           </View>
         ))}
-        {inactivos.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>No hay clientes inactivos</Text>}
+        {inactivos.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>No hay clientes inactivos</Text>}
       </View>
 
       <View style={[s.seccion, { marginTop: 12 }]}>
@@ -100,7 +100,7 @@ export const PDFReporteClientes = ({
             <Text style={s.colPrecio}>{money(c.facturacion)}</Text>
           </View>
         ))}
-        {clientes.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin clientes en el período</Text>}
+        {clientes.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin clientes en el período</Text>}
       </View>
 
       <PiePagina negocio={negocio} fecha={fecha} />

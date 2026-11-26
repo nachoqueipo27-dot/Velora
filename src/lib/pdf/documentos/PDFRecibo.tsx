@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { CobroCaja } from '../../../types/caja'
@@ -34,21 +34,21 @@ export const PDFRecibo = ({ cobro, negocio, otNumero, clienteNombre }: Props) =>
 
         <View style={s.cajaResumen}>
           <View style={s.fila}>
-            <Text style={[s.dato, { color: '#606060' }]}>Concepto</Text>
+            <Text style={[s.dato, { color: C.suave }]}>Concepto</Text>
             <Text style={s.dato}>{cobro.concepto || 'Pago'}</Text>
           </View>
           <View style={s.fila}>
-            <Text style={[s.dato, { color: '#606060' }]}>Forma de pago</Text>
+            <Text style={[s.dato, { color: C.suave }]}>Forma de pago</Text>
             <Text style={s.dato}>{FORMA_LABEL[cobro.formaPago] ?? cobro.formaPago}</Text>
           </View>
           {otNumero != null ? (
             <View style={s.fila}>
-              <Text style={[s.dato, { color: '#606060' }]}>OT asociada</Text>
+              <Text style={[s.dato, { color: C.suave }]}>OT asociada</Text>
               <Text style={s.dato}>#{String(otNumero).padStart(3, '0')}</Text>
             </View>
           ) : null}
           <View style={s.fila}>
-            <Text style={[s.dato, { color: '#606060' }]}>Fecha</Text>
+            <Text style={[s.dato, { color: C.suave }]}>Fecha</Text>
             <Text style={s.dato}>{fecha}</Text>
           </View>
         </View>
@@ -58,7 +58,7 @@ export const PDFRecibo = ({ cobro, negocio, otNumero, clienteNombre }: Props) =>
           <Text style={s.montoGrande}>{money(cobro.monto)}</Text>
         </View>
 
-        <Text style={[s.dato, { textAlign: 'center', color: '#606060', marginTop: 16 }]}>
+        <Text style={[s.dato, { textAlign: 'center', color: C.suave, marginTop: 16 }]}>
           Se recibió conforme el pago detallado.
         </Text>
 

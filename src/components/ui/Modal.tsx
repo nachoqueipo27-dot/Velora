@@ -11,6 +11,7 @@ interface ModalProps {
   maxWidth?: string
 }
 
+/** Diálogo con la API de antes y el estilo de `Dialogo` (kit.tsx). Esc y clic afuera cierran. */
 export const Modal = ({ open, onClose, title, children, footer, maxWidth = 'max-w-md' }: ModalProps) => {
   useEffect(() => {
     if (!open) return
@@ -21,34 +22,15 @@ export const Modal = ({ open, onClose, title, children, footer, maxWidth = 'max-
 
   if (!open) return null
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-[3px] animate-overlay-in"
-      onMouseDown={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onMouseDown={e => e.stopPropagation()}
-        className={cn(
-          'w-full rounded-modal border shadow-2xl animate-modal-in flex flex-col max-h-[90vh]',
-          'border-[#2A2A2A] bg-[#141414]',
-          'light:border-[#E4E4E4] light:bg-white',
-          maxWidth,
-        )}
-      >
-        <div className="flex items-center justify-between p-5 pb-3 shrink-0">
-          <h3 className="text-base font-semibold text-white light:text-black">{title}</h3>
-          <button
-            onClick={onClose}
-            aria-label="Cerrar"
-            className="p-1 rounded-input text-[#808080] hover:text-white hover:bg-white/10 light:text-[#707070] light:hover:text-black light:hover:bg-black/5 transition-all"
-          >
-            <X size={16} />
-          </button>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-texto/30 p-6 animate-overlay-in" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onMouseDown={e => e.stopPropagation()}
+        className={cn('flex max-h-[90vh] w-full flex-col rounded-panel border border-borde bg-superficie text-cuerpo text-texto shadow-lg animate-modal-in', maxWidth)}>
+        <div className="flex shrink-0 items-center justify-between px-6 pb-3 pt-5">
+          <h3 className="text-titulo font-semibold">{title}</h3>
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-control p-1.5 text-texto-3 transition-colors hover:bg-superficie-suave hover:text-texto"><X size={16} /></button>
         </div>
-        <div className="px-5 overflow-y-auto flex-1">{children}</div>
-        {footer && <div className="flex justify-end gap-2 p-5 pt-4 shrink-0">{footer}</div>}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6">{children}</div>
+        {footer && <div className="flex shrink-0 justify-end gap-2 px-6 pb-5 pt-4">{footer}</div>}
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import { MESES, type CierreMes } from '../../../types/caja'
@@ -21,7 +21,7 @@ export const PDFCierreMes = ({ cierre: c, negocio }: Props) => {
 
   const fila = (label: string, valor: string, fuerte = false) => (
     <View style={s.fila}>
-      <Text style={[s.dato, { color: '#606060' }]}>{label}</Text>
+      <Text style={[s.dato, { color: C.suave }]}>{label}</Text>
       <Text style={fuerte ? s.datoFuerte : s.dato}>{valor}</Text>
     </View>
   )
@@ -57,7 +57,7 @@ export const PDFCierreMes = ({ cierre: c, negocio }: Props) => {
           </View>
         </View>
 
-        <Text style={[s.dato, { color: '#606060', marginTop: 8 }]}>Cerrado por: {c.cerradoPor}</Text>
+        <Text style={[s.dato, { color: C.suave, marginTop: 8 }]}>Cerrado por: {c.cerradoPor}</Text>
 
         <PiePagina negocio={negocio} fecha={fecha} />
       </Page>

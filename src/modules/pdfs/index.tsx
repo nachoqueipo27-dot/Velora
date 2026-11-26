@@ -29,8 +29,8 @@ const Pdfs = () => {
 
   return (
     <div className="flex h-full overflow-hidden">
-      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-[#2A2A2A] light:border-[#E4E4E4]')}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">Documentos PDF</span>
+      <aside className={cn('w-48 shrink-0 border-r flex flex-col py-4', 'border-borde')}>
+        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-texto-3">Documentos PDF</span>
         <nav className="flex flex-col">
           {SUBMENU.map(item => {
             const activo = seccion === item.id
@@ -39,8 +39,8 @@ const Pdfs = () => {
                 className={cn(
                   'flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
                   activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]',
+                    ? 'border-l-2 border-texto text-texto pl-[14px] bg-superficie-suave'
+                    : 'border-l-2 border-transparent text-texto-2 hover:text-texto hover:bg-superficie-suave',
                 )}>
                 {item.icon}<span>{item.label}</span>
               </button>

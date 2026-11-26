@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s, colorEstado } from '../estilos'
+import { estilosPDF as s, colorEstado, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { OTDetalleResumen, OTPorEstado } from '../../../store/reporteOTPresupuestosStore'
@@ -60,7 +60,7 @@ export const PDFReporteOTPresupuestos = ({
             <Text style={s.totalFinalValor}>{money(facturacionOTs)}</Text>
           </View>
         </View>
-        <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>
+        <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>
           Tiempo promedio de cierre: no disponible — el schema no registra una fecha de cierre distinta de la fecha de creación.
         </Text>
       </View>
@@ -105,7 +105,7 @@ export const PDFReporteOTPresupuestos = ({
             </View>
           )
         })}
-        {otsDetalle.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin órdenes de trabajo en el período</Text>}
+        {otsDetalle.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin órdenes de trabajo en el período</Text>}
       </View>
 
       <PiePagina negocio={negocio} fecha={fecha} />

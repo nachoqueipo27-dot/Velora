@@ -143,15 +143,6 @@ select option {
 }
 
 @layer utilities {
-  .animate-slide-out-left {
-    animation: slideOutLeft 250ms ease-in-out forwards;
-  }
-  .animate-slide-out-right {
-    animation: slideOutRight 250ms ease-in-out forwards;
-  }
-  .animate-slide-in {
-    animation: slideIn 250ms ease-in-out forwards;
-  }
   .animate-fade-slide-down {
     animation: fadeSlideDown 200ms ease forwards;
   }
@@ -166,26 +157,11 @@ select option {
     background-size: 200% 100%;
     animation: shimmer 1.4s ease-in-out infinite;
   }
-  .animate-flash-green {
-    animation: flashGreen 700ms ease-out;
-  }
   .animate-toast-in {
     animation: toastIn 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
 }
 
-@keyframes slideOutLeft {
-  from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(-20px); }
-}
-@keyframes slideOutRight {
-  from { opacity: 1; transform: translateX(0); }
-  to   { opacity: 0; transform: translateX(20px); }
-}
-@keyframes slideIn {
-  from { opacity: 0; transform: translateX(10px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
 @keyframes fadeSlideDown {
   from { opacity: 0; transform: translateY(-8px); }
   to   { opacity: 1; transform: translateY(0); }
@@ -201,10 +177,6 @@ select option {
 @keyframes shimmer {
   from { background-position: 200% 0; }
   to   { background-position: -200% 0; }
-}
-@keyframes flashGreen {
-  0%   { background-color: rgba(76, 175, 125, 0.35); }
-  100% { background-color: transparent; }
 }
 @keyframes toastIn {
   from { opacity: 0; transform: translateY(100%); }

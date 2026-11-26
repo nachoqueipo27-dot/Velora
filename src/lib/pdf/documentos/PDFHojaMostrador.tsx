@@ -27,7 +27,7 @@ export const PDFHojaMostrador = ({ items, titulo, fecha }: { items: ItemMostrado
   return (
     <Document title="Hoja de mostrador">
       {hojas.map((hoja, h) => (
-        <Page key={h} size="A4" style={{ fontFamily: FUENTE, padding: mm(10), backgroundColor: '#FFFFFF', color: C.texto }}>
+        <Page key={h} size="A4" style={{ fontFamily: FUENTE, padding: mm(10), backgroundColor: C.papel, color: C.texto }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: mm(4) }}>
             <Text style={{ fontSize: 11, fontFamily: 'Helvetica-Bold' }}>{titulo}</Text>
             <Text style={{ fontSize: 8, color: C.suave }}>Precios al {fecha} · hoja {h + 1} de {hojas.length}</Text>

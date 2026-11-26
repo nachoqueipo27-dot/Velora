@@ -324,28 +324,28 @@ export const DevPanel = () => {
   return (
     <>
       {/* Backdrop */}
-      <div className="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-[4px]" onClick={() => setAbierto(false)} />
+      <div className="fixed inset-0 z-[9998] bg-superficie-suave backdrop-blur-[4px]" onClick={() => setAbierto(false)} />
 
       {/* Panel */}
       <div className={cn(
         'fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-[9999]',
         'w-[480px] max-h-[80vh] overflow-y-auto',
-        'rounded-modal border shadow-2xl',
-        'bg-[#0A0A0A] border-[#2A2A2A]',
-        'light:bg-white light:border-[#E4E4E4]',
+        'rounded-panel border shadow-2xl',
+        'bg-superficie border-borde',
+        '',
         'animate-fade-slide-down',
       )}>
         {/* Header */}
-        <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-[#2A2A2A] light:border-[#E4E4E4] bg-[#0A0A0A] light:bg-white">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 border-b border-borde bg-superficie">
           <div className="flex items-center gap-2">
-            <Terminal size={14} className="text-[#D4921A]" />
-            <span className="text-sm font-semibold text-white light:text-black">Velora Dev Tools</span>
-            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#D4921A]/20 text-[#D4921A] font-medium">DEV</span>
+            <Terminal size={14} className="text-alerta" />
+            <span className="text-sm font-semibold text-texto">Velora Dev Tools</span>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-alerta/20 text-alerta font-medium">DEV</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] text-[#606060]">CTRL+K para cerrar</span>
+            <span className="text-[10px] text-texto-3">CTRL+K para cerrar</span>
             <button onClick={() => setAbierto(false)}
-              className="text-[#606060] hover:text-white light:hover:text-black transition-all duration-150 p-1 rounded-input hover:bg-white/10 light:hover:bg-black/5">
+              className="text-texto-3 hover:text-texto transition-all duration-150 p-1 rounded-control hover:bg-superficie-suave">
               <X size={14} />
             </button>
           </div>
@@ -353,8 +353,8 @@ export const DevPanel = () => {
 
         <div className="p-4 space-y-4">
           {/* ESTADO ACTUAL */}
-          <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] p-3 space-y-1">
-            <p className="text-[10px] font-semibold text-[#606060] uppercase tracking-wider mb-2">Estado actual</p>
+          <div className="rounded-tarjeta border border-borde p-3 space-y-1">
+            <p className="text-[10px] font-semibold text-texto-3 uppercase tracking-wider mb-2">Estado actual</p>
             {[
               ['Auth global', usuarioGlobal ? `${usuarioGlobal.nombre} (${usuarioGlobal.rol})` : '—'],
               ['DNI', usuarioGlobal?.dni ?? '—'],
@@ -364,27 +364,27 @@ export const DevPanel = () => {
               ['Tema', theme],
             ].map(([label, value]) => (
               <div key={label} className="flex items-center justify-between">
-                <span className="text-[11px] text-[#606060]">{label}</span>
-                <span className="text-[11px] text-white light:text-black font-medium">{value}</span>
+                <span className="text-[11px] text-texto-3">{label}</span>
+                <span className="text-[11px] text-texto font-medium">{value}</span>
               </div>
             ))}
           </div>
 
           {/* Confirmación inline */}
           {confirm && (
-            <div className="rounded-card border border-[#D4921A]/40 bg-[#D4921A]/10 p-3">
-              <p className="text-[11px] text-[#D4921A] mb-2">¿Seguro? Esta acción no se puede deshacer.</p>
-              <p className="text-[11px] text-white light:text-black mb-3 font-medium">{confirm.accion}</p>
+            <div className="rounded-tarjeta border border-alerta/40 bg-alerta/10 p-3">
+              <p className="text-[11px] text-alerta mb-2">¿Seguro? Esta acción no se puede deshacer.</p>
+              <p className="text-[11px] text-texto mb-3 font-medium">{confirm.accion}</p>
               {confirm.detalle && (
-                <p className="text-[11px] text-[#A0A0A0] light:text-[#404040] mb-3 leading-5">{confirm.detalle}</p>
+                <p className="text-[11px] text-texto-2 mb-3 leading-5">{confirm.detalle}</p>
               )}
               <div className="flex gap-2">
                 <button onClick={() => setConfirm(null)}
-                  className="flex-1 py-1.5 text-[11px] rounded-input border border-[#2A2A2A] text-[#A0A0A0] hover:bg-white/5 transition-all duration-150">
+                  className="flex-1 py-1.5 text-[11px] rounded-control border border-borde text-texto-2 hover:bg-superficie-suave transition-all duration-150">
                   Cancelar
                 </button>
                 <button onClick={ejecutarConFirm}
-                  className="flex-1 py-1.5 text-[11px] rounded-input bg-[#C0392B]/20 text-[#C0392B] border border-[#C0392B]/30 hover:bg-[#C0392B]/30 transition-all duration-150">
+                  className="flex-1 py-1.5 text-[11px] rounded-control bg-error/20 text-error border border-error/30 hover:bg-error/30 transition-all duration-150">
                   Confirmar
                 </button>
               </div>
@@ -395,17 +395,17 @@ export const DevPanel = () => {
           {secciones.map(({ icon, titulo, acciones }) => (
             <div key={titulo}>
               <div className="flex items-center gap-1.5 mb-2">
-                <span className="text-[#606060]">{icon}</span>
-                <span className="text-[10px] font-semibold text-[#606060] uppercase tracking-wider">{titulo}</span>
+                <span className="text-texto-3">{icon}</span>
+                <span className="text-[10px] font-semibold text-texto-3 uppercase tracking-wider">{titulo}</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {acciones.map(({ label, fn, danger }) => (
                   <button key={label} onClick={fn}
                     className={cn(
-                      'px-3 py-2 text-[11px] rounded-input text-left border transition-all duration-150',
+                      'px-3 py-2 text-[11px] rounded-control text-left border transition-all duration-150',
                       danger
-                        ? 'border-[#C0392B]/30 text-[#C0392B] hover:bg-[#C0392B]/10'
-                        : 'border-[#2A2A2A] text-[#A0A0A0] hover:text-white hover:bg-white/[0.06] light:border-[#E4E4E4] light:text-[#606060] light:hover:text-black light:hover:bg-black/[0.04]',
+                        ? 'border-error/30 text-error hover:bg-error/10'
+                        : 'border-borde text-texto-2 hover:text-texto hover:bg-superficie-suave',
                     )}>
                     {label}
                   </button>
@@ -417,20 +417,20 @@ export const DevPanel = () => {
           {/* INFO + LOG */}
           <div>
             <div className="flex items-center gap-1.5 mb-2">
-              <Info size={12} className="text-[#606060]" />
-              <span className="text-[10px] font-semibold text-[#606060] uppercase tracking-wider">Info</span>
+              <Info size={12} className="text-texto-3" />
+              <span className="text-[10px] font-semibold text-texto-3 uppercase tracking-wider">Info</span>
             </div>
             <div className="flex gap-2 mb-3 items-center">
-              <span className="text-[11px] text-[#606060]">Velora 1.0.0 · DEV · Tauri 2</span>
+              <span className="text-[11px] text-texto-3">Velora 1.0.0 · DEV · Tauri 2</span>
               <button onClick={copiarInfo}
-                className="text-[11px] text-[#4A7FA5] hover:text-white light:hover:text-black transition-all duration-150">
+                className="text-[11px] text-info hover:text-texto transition-all duration-150">
                 Copiar info
               </button>
             </div>
             {log.length > 0 && (
-              <div className="rounded-input border border-[#2A2A2A] light:border-[#E4E4E4] bg-[#0A0A0A] light:bg-[#F4F4F4] p-2 max-h-28 overflow-y-auto">
+              <div className="rounded-control border border-borde bg-superficie p-2 max-h-28 overflow-y-auto">
                 {log.map((line, i) => (
-                  <p key={i} className="text-[10px] text-[#606060] font-mono leading-5">{line}</p>
+                  <p key={i} className="text-[10px] text-texto-3 font-mono leading-5">{line}</p>
                 ))}
               </div>
             )}

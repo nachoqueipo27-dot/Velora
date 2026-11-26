@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { OrdenTrabajo } from '../../../types/ordenesTrabajo'
@@ -46,7 +46,7 @@ export const PDFRemito = ({ ot, negocio, fecha }: Props) => (
         </View>
       </View>
 
-      <Text style={[s.dato, { color: '#606060', marginTop: 16 }]}>Fecha y hora de entrega: {fecha}</Text>
+      <Text style={[s.dato, { color: C.suave, marginTop: 16 }]}>Fecha y hora de entrega: {fecha}</Text>
 
       <PiePagina negocio={negocio} fecha={fecha} />
     </Page>

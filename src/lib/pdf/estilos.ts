@@ -1,22 +1,28 @@
 import { StyleSheet } from '@react-pdf/renderer'
+import { tokens } from '../tokens'
 
 // NOTA: Las fuentes Plus Jakarta Sans (.ttf) no están disponibles en /public/fonts,
 // por lo que usamos Helvetica (incluida por defecto en react-pdf) como fallback.
 // Cuando se agreguen los .ttf se puede registrar la familia con Font.register.
 export const FUENTE = 'Helvetica'
 
-// Paleta del documento (clara — los PDFs siempre se imprimen en blanco)
+// Paleta del documento: los tokens del modo claro (los PDFs siempre se imprimen en blanco).
+const T = tokens.colores
 export const C = {
-  texto: '#0A0A0A',
-  suave: '#606060',
-  tenue: '#888888',
-  borde: '#E4E4E4',
-  bordeTenue: '#F4F4F4',
-  fondoAlt: '#FAFAFA',
-  success: '#2E7D52',
-  warning: '#B57614',
-  error: '#A62E22',
-  info: '#3A6585',
+  papel: T.superficie,
+  texto: T.texto,
+  suave: T.texto2,
+  tenue: T.texto3,
+  borde: T.borde,
+  bordeTenue: T.superficieSuave,
+  fondoAlt: T.fondo,
+  success: T.ok,
+  warning: T.alerta,
+  error: T.error,
+  info: T.info,
+  okSuave: T.okSuave,
+  alertaSuave: T.alertaSuave,
+  acentoSuave: T.acentoSuave,
 }
 
 export const estilosPDF = StyleSheet.create({
@@ -25,7 +31,7 @@ export const estilosPDF = StyleSheet.create({
     fontSize: 10,
     padding: 40,
     paddingBottom: 64,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: C.papel,
     color: C.texto,
   },
   encabezado: {
@@ -42,7 +48,7 @@ export const estilosPDF = StyleSheet.create({
   logo: { width: 52, height: 52, objectFit: 'contain' },
   logoPlaceholder: {
     width: 52, height: 52, borderRadius: 8,
-    backgroundColor: '#0A0A0A', color: '#FFFFFF',
+    backgroundColor: C.texto, color: C.papel,
     alignItems: 'center', justifyContent: 'center',
     fontSize: 20, fontWeight: 700,
   },
@@ -93,7 +99,7 @@ export const estilosPDF = StyleSheet.create({
 
   piePagina: {
     position: 'absolute', bottom: 30, left: 40, right: 40,
-    textAlign: 'center', fontSize: 8, color: '#A0A0A0',
+    textAlign: 'center', fontSize: 8, color: C.tenue,
     borderTopWidth: 1, borderTopColor: C.borde, paddingTop: 8,
   },
 
@@ -116,14 +122,14 @@ export const estilosPDF = StyleSheet.create({
 // Colores de badge por estado de OT / presupuesto
 export const colorEstado = (estado: string): { bg: string; color: string } => {
   switch (estado) {
-    case 'recepcion':  return { bg: '#E8F0F5', color: C.info }
-    case 'en_proceso': return { bg: '#FBF1DF', color: C.warning }
+    case 'recepcion':  return { bg: C.bordeTenue, color: C.info }
+    case 'en_proceso': return { bg: C.alertaSuave, color: C.warning }
     case 'finalizado':
-    case 'aprobado':   return { bg: '#E4F2EA', color: C.success }
+    case 'aprobado':   return { bg: C.okSuave, color: C.success }
     case 'entregado':
-    case 'convertido': return { bg: '#EFEFEF', color: C.suave }
+    case 'convertido': return { bg: C.bordeTenue, color: C.suave }
     case 'cancelado':
-    case 'rechazado':  return { bg: '#F7E4E2', color: C.error }
+    case 'rechazado':  return { bg: C.acentoSuave, color: C.error }
     default:           return { bg: C.bordeTenue, color: C.suave }
   }
 }

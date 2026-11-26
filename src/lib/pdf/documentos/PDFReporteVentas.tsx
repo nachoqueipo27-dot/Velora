@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { ProductoTop, VentaResumen } from '../../../store/reporteVentasStore'
@@ -38,7 +38,7 @@ const TablaTop = ({ titulo, items }: { titulo: string; items: ProductoTop[] }) =
         <Text style={s.colPrecio}>{money(it.facturacion)}</Text>
       </View>
     ))}
-    {items.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin datos en el período</Text>}
+    {items.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin datos en el período</Text>}
   </View>
 )
 
@@ -88,7 +88,7 @@ export const PDFReporteVentas = ({
             <Text style={s.colSubtotal}>{money(v.totalFinal)}</Text>
           </View>
         ))}
-        {ventas.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin ventas en el período</Text>}
+        {ventas.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin ventas en el período</Text>}
       </View>
 
       <PiePagina negocio={negocio} fecha={fecha} />

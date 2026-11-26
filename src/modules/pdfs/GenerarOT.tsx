@@ -54,10 +54,10 @@ export const GenerarOT = () => {
         <div className="flex flex-col gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-lg font-semibold text-white light:text-black">OT #{String(sel.numero).padStart(3, '0')}</h3>
+              <h3 className="text-lg font-semibold text-texto">OT #{String(sel.numero).padStart(3, '0')}</h3>
               <EstadoBadgeOT estado={sel.estado} />
             </div>
-            <p className="text-[12px] text-[#606060]">{sel.clienteNombre} · {format(new Date(sel.creadoEn), 'dd/MM/yyyy')}</p>
+            <p className="text-[12px] text-texto-3">{sel.clienteNombre} · {format(new Date(sel.creadoEn), 'dd/MM/yyyy')}</p>
           </div>
           <ResumenRow label="Producto" value={sel.productoNombre} />
           <ResumenRow label="Tipo" value={sel.tipoItem === 'conjunto' ? 'Conjunto' : 'Simple'} />
@@ -90,47 +90,47 @@ export const Layout = ({ titulo, subtitulo, q, setQ, lista, vacio, children }: {
   <div className="flex h-full gap-5 overflow-hidden">
     <div className="w-72 shrink-0 flex flex-col gap-3 overflow-hidden">
       <div>
-        <h2 className="text-lg font-semibold text-white light:text-black">{titulo}</h2>
-        <p className="text-[12px] text-[#606060]">{subtitulo}</p>
+        <h2 className="text-lg font-semibold text-texto">{titulo}</h2>
+        <p className="text-[12px] text-texto-3">{subtitulo}</p>
       </div>
       <div className="relative">
-        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#606060]" />
+        <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-texto-3" />
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar por número o cliente"
-          className="w-full pl-8 pr-3 py-2 text-sm rounded-input border bg-transparent outline-none border-[#2A2A2A] text-white focus:border-white light:border-[#E4E4E4] light:text-black" />
+          className="w-full pl-8 pr-3 py-2 text-sm rounded-control border bg-transparent outline-none border-borde text-texto focus:border-texto" />
       </div>
       <div className="flex-1 overflow-y-auto flex flex-col gap-1 pr-1">
         {lista.length === 0 ? (
-          <p className="text-[13px] text-[#606060] px-1 py-4 text-center">{vacio}</p>
+          <p className="text-[13px] text-texto-3 px-1 py-4 text-center">{vacio}</p>
         ) : lista.map(it => (
           <button key={it.id} onClick={it.onClick}
-            className={cn('flex items-center justify-between gap-2 px-3 py-2 rounded-input border text-left transition-all',
+            className={cn('flex items-center justify-between gap-2 px-3 py-2 rounded-control border text-left transition-all',
               it.activo
-                ? 'border-white bg-white/[0.04] light:border-black light:bg-black/[0.03]'
-                : 'border-transparent hover:bg-white/[0.03] light:hover:bg-black/[0.02]')}>
+                ? 'border-texto bg-superficie-suave'
+                : 'border-transparent hover:bg-superficie-suave')}>
             <span className="min-w-0">
-              <span className="block text-[13px] font-medium text-white light:text-black truncate">{it.principal}</span>
-              <span className="block text-[11px] text-[#606060] truncate">{it.secundario}</span>
+              <span className="block text-[13px] font-medium text-texto truncate">{it.principal}</span>
+              <span className="block text-[11px] text-texto-3 truncate">{it.secundario}</span>
             </span>
             {it.extra}
           </button>
         ))}
       </div>
     </div>
-    <div className="flex-1 overflow-y-auto rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] p-5">
+    <div className="flex-1 overflow-y-auto rounded-tarjeta border border-borde p-5">
       {children}
     </div>
   </div>
 )
 
 export const ResumenRow = ({ label, value, fuerte }: { label: string; value: string; fuerte?: boolean }) => (
-  <div className="flex items-center justify-between border-b border-[#1C1C1C] light:border-[#F0F0F0] pb-2">
-    <span className="text-[12px] text-[#606060]">{label}</span>
-    <span className={cn(fuerte ? 'text-base font-bold' : 'text-[13px]', 'text-white light:text-black')}>{value}</span>
+  <div className="flex items-center justify-between border-b border-borde pb-2">
+    <span className="text-[12px] text-texto-3">{label}</span>
+    <span className={cn(fuerte ? 'text-base font-bold' : 'text-[13px]', 'text-texto')}>{value}</span>
   </div>
 )
 
 export const Placeholder = () => (
   <div className="h-full flex items-center justify-center">
-    <p className="text-[13px] text-[#606060]">Seleccioná un documento de la lista para generar el PDF.</p>
+    <p className="text-[13px] text-texto-3">Seleccioná un documento de la lista para generar el PDF.</p>
   </div>
 )

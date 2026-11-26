@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { Devolucion } from '../../../types/devoluciones'
@@ -28,7 +28,7 @@ export const PDFDevolucion = ({ devolucion: d, negocio }: Props) => {
         <View style={s.seccion}>
           <Text style={s.labelSeccion}>Cliente</Text>
           <Text style={s.datoFuerte}>{d.clienteNombre || 'Sin cliente'}</Text>
-          <Text style={[s.dato, { color: '#606060' }]}>Origen: {origen}</Text>
+          <Text style={[s.dato, { color: C.suave }]}>Origen: {origen}</Text>
         </View>
 
         {/* Tabla de items devueltos */}
@@ -57,10 +57,10 @@ export const PDFDevolucion = ({ devolucion: d, negocio }: Props) => {
         <View style={[s.seccion, { marginTop: 20 }]}>
           <Text style={s.labelSeccion}>Motivo</Text>
           <Text style={s.dato}>{d.motivo}</Text>
-          {d.observacion ? <Text style={[s.dato, { color: '#606060' }]}>{d.observacion}</Text> : null}
+          {d.observacion ? <Text style={[s.dato, { color: C.suave }]}>{d.observacion}</Text> : null}
         </View>
 
-        <Text style={[s.dato, { color: '#606060', marginTop: 8 }]}>Procesado por: {d.procesadoPor}</Text>
+        <Text style={[s.dato, { color: C.suave, marginTop: 8 }]}>Procesado por: {d.procesadoPor}</Text>
 
         <PiePagina negocio={negocio} fecha={fecha} />
       </Page>

@@ -6,18 +6,17 @@ interface BadgeProps {
   className?: string
 }
 
-export const Badge = ({ label, variant = 'default', className }: BadgeProps) => {
-  return (
-    <span className={cn(
-      'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium',
-      variant === 'default' && 'bg-white/10 text-[#A0A0A0] light:bg-black/5 light:text-[#606060]',
-      variant === 'success' && 'bg-[#4CAF7D]/15 text-[#4CAF7D]',
-      variant === 'warning' && 'bg-[#D4921A]/15 text-[#D4921A]',
-      variant === 'error'   && 'bg-[#C0392B]/15 text-[#C0392B]',
-      variant === 'info'    && 'bg-[#4A7FA5]/15 text-[#4A7FA5]',
-      className
-    )}>
-      {label}
-    </span>
-  )
-}
+/** Pastilla chica (API de antes; en pantallas nuevas, `Pastilla` de kit.tsx). */
+export const Badge = ({ label, variant = 'default', className }: BadgeProps) => (
+  <span className={cn(
+    'inline-flex items-center rounded-pastilla border px-2.5 py-0.5 text-[12px]',
+    variant === 'default' && 'border-borde text-texto-2',
+    variant === 'success' && 'border-ok/30 bg-ok-suave text-ok',
+    variant === 'warning' && 'border-alerta/30 bg-alerta-suave text-alerta',
+    variant === 'error' && 'border-error/30 bg-error/10 text-error',
+    variant === 'info' && 'border-info/30 text-info',
+    className,
+  )}>
+    {label}
+  </span>
+)

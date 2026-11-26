@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { MovimientoStockResumen } from '../../../store/reporteInventarioStore'
@@ -84,7 +84,7 @@ export const PDFReporteInventario = ({
             <Text style={s.colNombre}>{m.motivo ?? '—'}</Text>
           </View>
         ))}
-        {movimientos.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin movimientos en el período</Text>}
+        {movimientos.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin movimientos en el período</Text>}
       </View>
 
       <PiePagina negocio={negocio} fecha={fecha} />

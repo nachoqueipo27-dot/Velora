@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type {
@@ -73,7 +73,7 @@ export const PDFReporteRRHH = ({
             <Text style={s.colPrecio}>{horas(r.horas)}</Text>
           </View>
         ))}
-        {rankingHoras.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin fichajes en el período</Text>}
+        {rankingHoras.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin fichajes en el período</Text>}
       </View>
 
       <View style={[s.seccion, { marginTop: 12 }]}>
@@ -97,7 +97,7 @@ export const PDFReporteRRHH = ({
             <Text style={s.colPrecio}>{minutos(r.minutos)}</Text>
           </View>
         ))}
-        {rankingExtras.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin horas extra en el período</Text>}
+        {rankingExtras.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin horas extra en el período</Text>}
       </View>
 
       <View style={[s.seccion, { marginTop: 12 }]}>
@@ -130,7 +130,7 @@ export const PDFReporteRRHH = ({
             <Text style={s.colNombre}>{format(new Date(a.fechaFin), 'dd/MM/yyyy')}</Text>
           </View>
         ))}
-        {ausencias.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin ausencias en el período</Text>}
+        {ausencias.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin ausencias en el período</Text>}
       </View>
 
       <View style={[s.seccion, { marginTop: 12 }]}>
@@ -151,7 +151,7 @@ export const PDFReporteRRHH = ({
             <Text style={s.colPrecio}>{f.horasTrabajadas != null ? horas(f.horasTrabajadas) : '—'}</Text>
           </View>
         ))}
-        {fichajes.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin fichajes en el período</Text>}
+        {fichajes.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin fichajes en el período</Text>}
       </View>
 
       <PiePagina negocio={negocio} fecha={fecha} />

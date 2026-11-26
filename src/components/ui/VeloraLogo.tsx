@@ -15,9 +15,9 @@ export const VeloraLogo = ({
   const h = size
 
   const colorClass =
-    variant === 'dark'  ? 'text-white' :
-    variant === 'light' ? 'text-[#0A0A0A]' :
-    'text-[#0A0A0A] dark:text-white light:text-[#0A0A0A]'
+    variant === 'dark'  ? 'text-superficie' :
+    variant === 'light' ? 'text-texto' :
+    'text-texto'
 
   return (
     <svg

@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { AvanceMesResumen, CierreCajaResumen, CierreMesResumen, GastoOperativoResumen, GastoPorCategoria } from '../../../store/reporteCajaFinanzasStore'
@@ -79,7 +79,7 @@ export const PDFReporteCajaFinanzas = ({
             <Text style={s.dato}>Gastos: {money(cierreMes.totalGastos)}</Text>
             <Text style={s.dato}>Margen: {money(cierreMes.margenOperativo)}</Text>
           </View>
-          <Text style={[s.dato, { color: '#606060' }]}>Cerrado por {cierreMes.cerradoPor}</Text>
+          <Text style={[s.dato, { color: C.suave }]}>Cerrado por {cierreMes.cerradoPor}</Text>
         </View>
       )}
 
@@ -93,7 +93,7 @@ export const PDFReporteCajaFinanzas = ({
             <Text style={s.dato}>Gastos: {money(avanceMes.totalGastos)}</Text>
             <Text style={s.dato}>Margen: {money(avanceMes.margenOperativo)}</Text>
           </View>
-          <Text style={[s.dato, { color: '#606060' }]}>El mes todavía no se cerró — datos parciales hasta la fecha del reporte</Text>
+          <Text style={[s.dato, { color: C.suave }]}>El mes todavía no se cerró — datos parciales hasta la fecha del reporte</Text>
         </View>
       )}
 
@@ -109,7 +109,7 @@ export const PDFReporteCajaFinanzas = ({
             <Text style={s.colSubtotal}>{money(g.monto)}</Text>
           </View>
         ))}
-        {gastosPorCategoria.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin gastos en el período</Text>}
+        {gastosPorCategoria.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin gastos en el período</Text>}
       </View>
 
       <View style={[s.seccion, { marginTop: 12 }]}>
@@ -130,7 +130,7 @@ export const PDFReporteCajaFinanzas = ({
             <Text style={s.colNombre}>{c.cerradoPor}</Text>
           </View>
         ))}
-        {cierres.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin cierres en el período</Text>}
+        {cierres.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin cierres en el período</Text>}
       </View>
 
       <View style={[s.seccion, { marginTop: 12 }]}>
@@ -149,7 +149,7 @@ export const PDFReporteCajaFinanzas = ({
             <Text style={s.colNombre}>{g.descripcion ?? '—'}</Text>
           </View>
         ))}
-        {gastos.length === 0 && <Text style={[s.dato, { color: '#888888', marginTop: 4 }]}>Sin gastos en el período</Text>}
+        {gastos.length === 0 && <Text style={[s.dato, { color: C.tenue, marginTop: 4 }]}>Sin gastos en el período</Text>}
       </View>
 
       <PiePagina negocio={negocio} fecha={fecha} />

@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s } from '../estilos'
+import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { Presupuesto, ItemPresupuesto } from '../../../types/presupuestos'
@@ -29,7 +29,7 @@ export const PDFPresupuesto = ({ presupuesto: p, items, negocio }: Props) => {
         <View style={s.seccion}>
           <Text style={s.labelSeccion}>Cliente</Text>
           <Text style={s.datoFuerte}>{p.clienteNombre || 'Sin cliente'}</Text>
-          <Text style={[s.dato, { color: '#606060' }]}>Válido hasta el {vigencia}</Text>
+          <Text style={[s.dato, { color: C.suave }]}>Válido hasta el {vigencia}</Text>
         </View>
 
         {p.descripcion ? <Text style={[s.dato, { marginBottom: 12 }]}>{p.descripcion}</Text> : null}
@@ -73,7 +73,7 @@ export const PDFPresupuesto = ({ presupuesto: p, items, negocio }: Props) => {
         </View>
 
         <View style={[s.seccion, { marginTop: 24 }]}>
-          <Text style={[s.dato, { color: '#888888', fontSize: 9 }]}>
+          <Text style={[s.dato, { color: C.tenue, fontSize: 9 }]}>
             Este presupuesto tiene validez hasta el {vigencia}. Precios sujetos a modificación sin previo aviso.
           </Text>
         </View>

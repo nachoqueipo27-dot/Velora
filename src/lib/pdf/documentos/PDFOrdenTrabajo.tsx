@@ -1,5 +1,5 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import { estilosPDF as s, colorEstado } from '../estilos'
+import { estilosPDF as s, colorEstado, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import { ESTADOS_OT, type OrdenTrabajo } from '../../../types/ordenesTrabajo'
@@ -39,7 +39,7 @@ export const PDFOrdenTrabajo = ({ ot, negocio, fecha }: Props) => {
           <Text style={s.labelSeccion}>Producto / Servicio</Text>
           <Text style={s.datoFuerte}>{ot.productoNombre}</Text>
           <Text style={s.dato}>{ot.tipoItem === 'conjunto' ? 'Conjunto' : 'Simple'}</Text>
-          {ot.descripcion ? <Text style={[s.dato, { color: '#606060' }]}>{ot.descripcion}</Text> : null}
+          {ot.descripcion ? <Text style={[s.dato, { color: C.suave }]}>{ot.descripcion}</Text> : null}
         </View>
 
         <View style={s.totalesBox}>

@@ -1,5 +1,3 @@
-import plugin from 'tailwindcss/plugin'
-
 // Los colores salen de variables CSS (src/index.css): claro en :root, oscuro cálido en .dark.
 const v = (nombre) => `rgb(var(--${nombre}) / <alpha-value>)`
 
@@ -47,22 +45,6 @@ export default {
         'alerta': { DEFAULT: v('alerta'), suave: v('alerta-suave') },
         'error':  v('error'),
         'info':   v('info'),
-
-        // Valores fijos del modo oscuro cálido, para las pantallas que todavía usan dark:… a mano.
-        // Las pantallas con tokens no los necesitan (ya cambian solas con el tema).
-        'oscuro': {
-          fondo:      '#171613',
-          superficie: '#201E1A',
-          elevado:    '#2A2823',
-          borde:      '#3A3731',
-          texto:      '#F3F0EA',
-          'texto-2':  '#BDB8AE',
-          'texto-3':  '#8E897F',
-        },
-
-        // ALIAS VIEJOS → tokens nuevos (en uso en pantallas; no borrar hasta migrarlas)
-        'aviso-fondo': v('acento-suave'),
-        'aviso-texto': v('acento-texto'),
       },
       borderRadius: {
         // Tokens nuevos
@@ -70,10 +52,6 @@ export default {
         'tarjeta':  '14px',  // tarjetas chicas
         'panel':    '16px',  // paneles
         'pastilla': '999px', // pastillas
-        // ALIAS VIEJOS → tokens nuevos (muy usados en pantallas)
-        'input': '10px', // = control
-        'card':  '14px', // = tarjeta
-        'modal': '16px', // = panel
       },
       transitionDuration: {
         '120': '120ms',
@@ -84,11 +62,5 @@ export default {
       },
     },
   },
-  plugins: [
-    // Variant `light:` — se activa cuando el <html> tiene la clase `light`.
-    // Necesario porque Tailwind solo provee `dark:` de fábrica con darkMode:'class'.
-    plugin(function ({ addVariant }) {
-      addVariant('light', '.light &')
-    }),
-  ],
+  plugins: [],
 }
