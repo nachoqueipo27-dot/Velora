@@ -1,26 +1,34 @@
 import { cn } from '../../../lib/utils'
 
+export type TonoBarra = 'ok' | 'alerta' | 'error' | 'info' | 'texto'
+
+const RELLENO: Record<TonoBarra, string> = {
+  ok: 'bg-ok', alerta: 'bg-alerta', error: 'bg-error', info: 'bg-info', texto: 'bg-texto',
+}
+
 interface BarraProgresoProps {
   label: string
   valor: number
   maximo: number
-  color?: string
+  tono?: TonoBarra
   sufijo?: React.ReactNode
 }
 
-export const BarraProgreso = ({ label, valor, maximo, color = '#4A7FA5', sufijo }: BarraProgresoProps) => {
+export const BarraProgreso = ({ label, valor, maximo, tono = 'info', sufijo }: BarraProgresoProps) => {
   const pct = maximo > 0 ? Math.min(100, Math.round((valor / maximo) * 100)) : 0
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between">
-        <span className="text-[13px] text-white light:text-black truncate">{label}</span>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="text-[12px] text-[#606060] tabular-nums">{valor}</span>
-          {sufijo}
+      {(label || sufijo) && (
+        <div className="flex items-center justify-between">
+          <span className="truncate text-[13px] text-texto">{label}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="font-mono text-[12px] tabular-nums text-texto-3">{valor}</span>
+            {sufijo}
+          </div>
         </div>
-      </div>
-      <div className={cn('h-2 rounded-full overflow-hidden bg-[#1C1C1C] light:bg-[#F0F0F0]')}>
-        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${pct}%`, backgroundColor: color }} />
+      )}
+      <div className="h-2 overflow-hidden rounded-full bg-superficie-suave">
+        <div className={cn('h-full rounded-full transition-all duration-700', RELLENO[tono])} style={{ width: `${pct}%` }} />
       </div>
     </div>
   )

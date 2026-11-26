@@ -1,144 +1,187 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
+import { getDb } from '../../db'
 import { useDashboardStore } from '../../store/dashboardStore'
-import { useNavigationStore } from '../../store/navigationStore'
+import { useNavigationStore, type ModuleId } from '../../store/navigationStore'
 import { useOTStore } from '../../store/otStore'
+import { useCajaStore } from '../../store/cajaStore'
+import { usePermiso } from '../../lib/permisos'
+import { resumenDeudas } from '../../lib/finanzas/resumen'
+import { alertasReposicion, leerRedondeo } from '../../lib/finanzas/avisos'
 import type { OrdenTrabajo } from '../../types/ordenesTrabajo'
 import { CardMetrica } from './components/CardMetrica'
 import { KanbanResumen } from './components/KanbanResumen'
-import { BarraProgreso } from './components/BarraProgreso'
+import { BarraProgreso, type TonoBarra } from './components/BarraProgreso'
 import { Vencimientos } from './Vencimientos'
-import { Badge } from '../../components/ui/Badge'
-import {
-  ClipboardList, DollarSign, PackageX, FileWarning, Clock, Users,
-  AlertTriangle, ShieldAlert, X, CheckCircle2,
-} from 'lucide-react'
+import { CheckCircle2, ChevronRight } from 'lucide-react'
 import { formatearPesos } from '../../lib/dinero'
 
-// Montos en centavos → "$ 1.234,56"
+// Inicio (Inicio.dc.html): el resumen del día y "Para hacer hoy", con lo que ya calcula el
+// dashboard (y, si el rol los ve, la caja, la agenda y Finanzas). Cada cosa lleva a su pantalla.
+
 const money = formatearPesos
-const NIVEL_COLOR = { libre: '#4CAF7D', moderado: '#D4921A', saturado: '#C0392B' }
-const NIVEL_VARIANT = { libre: 'success', moderado: 'warning', saturado: 'error' } as const
+const NIVEL_TONO: Record<'libre' | 'moderado' | 'saturado', TonoBarra> = { libre: 'ok', moderado: 'alerta', saturado: 'error' }
+const NIVEL_TEXTO = { libre: 'Libre', moderado: 'Moderado', saturado: 'Saturado' }
+const panel = 'rounded-panel border border-borde bg-superficie px-5 py-[18px]'
+const titulo = 'm-0 text-[15px] font-semibold'
+
+type Punto = 'acento' | 'alerta' | 'error' | 'neutro'
+const PUNTO: Record<Punto, string> = { acento: 'bg-acento', alerta: 'bg-alerta', error: 'bg-error', neutro: 'bg-texto-3' }
+
+interface Extras {
+  citasHoy: number | null
+  proximaCita: string | null
+  cobrarVencidas: { cantidad: number; total: number } | null
+  perdieronMargen: number | null
+}
+
+/** Lo que Inicio suma de otros módulos (solo si el rol los ve; los cálculos ya existen). */
+function useExtras(verAgenda: boolean, verFinanzas: boolean): Extras {
+  const [e, setE] = useState<Extras>({ citasHoy: null, proximaCita: null, cobrarVencidas: null, perdieronMargen: null })
+  useEffect(() => {
+    let vivo = true
+    void (async () => {
+      const nuevo: Extras = { citasHoy: null, proximaCita: null, cobrarVencidas: null, perdieronMargen: null }
+      try {
+        if (verAgenda) {
+          const d = new Date()
+          const desde = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString()
+          const hasta = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59).toISOString()
+          const db = await getDb()
+          const [r] = await db.select<{ n: number; proxima: string | null }[]>(
+            `SELECT COUNT(*) AS n, MIN(CASE WHEN fecha_inicio >= ? THEN fecha_inicio END) AS proxima
+             FROM citas WHERE fecha_inicio >= ? AND fecha_inicio <= ?`, [d.toISOString(), desde, hasta])
+          nuevo.citasHoy = r?.n ?? 0
+          nuevo.proximaCita = r?.proxima ?? null
+        }
+        if (verFinanzas) {
+          const [deudas, alertas] = await Promise.all([resumenDeudas(), leerRedondeo().then(alertasReposicion)])
+          nuevo.cobrarVencidas = { cantidad: deudas.cobrar.vencidas, total: deudas.cobrar.total }
+          nuevo.perdieronMargen = alertas.length
+        }
+      } catch (err) {
+        console.error('inicio: datos de otros módulos', err)
+      }
+      if (vivo) setE(nuevo)
+    })()
+    return () => { vivo = false }
+  }, [verAgenda, verFinanzas])
+  return e
+}
 
 export const VistaGeneral = () => {
   const { data } = useDashboardStore()
-  const { setModule } = useNavigationStore()
-  const [descartadas, setDescartadas] = useState<Set<string>>(new Set())
+  const { setModule, modulosVisibles } = useNavigationStore()
+  const verCaja = modulosVisibles.includes('caja-diaria')
+  const verAgenda = modulosVisibles.includes('agenda')
+  const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
+  const { resumenHoy, cargarCajaHoy } = useCajaStore()
+  const extras = useExtras(verAgenda, verFinanzas)
 
-  if (!data) return <div className="text-[13px] text-[#606060] p-2">Cargando dashboard…</div>
+  useEffect(() => { if (verCaja) cargarCajaHoy().catch(e => console.error('inicio: caja', e)) }, [verCaja, cargarCajaHoy])
+
+  if (!data) return <div className="p-2 text-[13px] text-texto-3">Cargando…</div>
 
   const verOT = (ot: OrdenTrabajo) => { useOTStore.getState().seleccionar(ot); setModule('ordenes-trabajo') }
   const irOTs = () => { useOTStore.getState().seleccionar(null); setModule('ordenes-trabajo') }
+  const ticket = data.cobrosHoy > 0 ? Math.round(data.ingresosHoy / data.cobrosHoy) : 0
+  const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n === 1 ? s : p}`
 
-  const alertas = [
-    data.itemsStockCritico.length > 0 && {
-      key: 'stock', icon: <AlertTriangle size={15} className="text-[#C0392B]" />,
-      texto: `${data.itemsStockCritico.length} item${data.itemsStockCritico.length !== 1 ? 's' : ''} con stock crítico`,
-      accion: 'Ver inventario', onClick: () => setModule('inventario'), tono: 'error' as const,
-    },
-    data.presupuestosVencidos > 0 && {
-      key: 'presup', icon: <FileWarning size={15} className="text-[#D4921A]" />,
-      texto: `${data.presupuestosVencidos} presupuesto${data.presupuestosVencidos !== 1 ? 's' : ''} vencido${data.presupuestosVencidos !== 1 ? 's' : ''} sin respuesta`,
-      accion: 'Ver presupuestos', onClick: () => setModule('presupuestos'), tono: 'warning' as const,
-    },
-    data.garantiasProximasVencer > 0 && {
-      key: 'gar', icon: <ShieldAlert size={15} className="text-[#D4921A]" />,
-      texto: `${data.garantiasProximasVencer} garantía${data.garantiasProximasVencer !== 1 ? 's' : ''} próxima${data.garantiasProximasVencer !== 1 ? 's' : ''} a vencer (≤7 días)`,
-      accion: 'Ver garantías', onClick: () => setModule('ordenes-trabajo'), tono: 'warning' as const,
-    },
-  ].filter(Boolean).filter(a => !descartadas.has((a as any).key)) as {
-    key: string; icon: React.ReactNode; texto: string; accion: string; onClick: () => void; tono: 'error' | 'warning'
-  }[]
+  // "Para hacer hoy": lo pendiente, cada uno con su pantalla.
+  const tareas: { clave: string; texto: string; punto: Punto; ir: ModuleId }[] = []
+  if (data.itemsStockCritico.length) tareas.push({ clave: 'stock', texto: `Reponer ${plural(data.itemsStockCritico.length, 'producto')} con stock bajo`, punto: 'alerta', ir: 'inventario' })
+  if (data.presupuestosVencidos) tareas.push({ clave: 'presup', texto: `${plural(data.presupuestosVencidos, 'presupuesto vencido', 'presupuestos vencidos')} sin respuesta`, punto: 'neutro', ir: 'presupuestos' })
+  if (data.garantiasProximasVencer) tareas.push({ clave: 'gar', texto: `${plural(data.garantiasProximasVencer, 'garantía', 'garantías')} vence${data.garantiasProximasVencer === 1 ? '' : 'n'} en 7 días o menos`, punto: 'alerta', ir: 'ordenes-trabajo' })
+  if (data.otsSinMovimiento.length) tareas.push({ clave: 'ots', texto: `${plural(data.otsSinMovimiento.length, 'orden', 'órdenes')} de trabajo sin movimiento`, punto: 'acento', ir: 'ordenes-trabajo' })
+  if (extras.cobrarVencidas?.cantidad) tareas.push({ clave: 'cobrar', texto: `${plural(extras.cobrarVencidas.cantidad, 'cuenta por cobrar vencida', 'cuentas por cobrar vencidas')}`, punto: 'error', ir: 'finanzas' })
+  if (extras.perdieronMargen) tareas.push({ clave: 'margen', texto: `${plural(extras.perdieronMargen, 'producto perdió', 'productos perdieron')} margen: revisar precio`, punto: 'error', ir: 'finanzas' })
 
   const maxCarga = Math.max(6, ...data.cargaPorEmpleado.map(c => c.otsActivas))
+  const proxima = extras.proximaCita ? new Date(extras.proximaCita).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }) : null
 
   return (
-    <div className="flex flex-col gap-6 h-full overflow-y-auto pr-1 pb-4">
-      {/* Alertas */}
-      {alertas.length > 0 && (
-        <div className="flex flex-col gap-2">
-          {alertas.map(a => (
-            <div key={a.key} className={cn('flex items-center gap-3 rounded-card border px-4 py-2.5',
-              a.tono === 'error'
-                ? 'border-[#C0392B]/30 bg-[#C0392B]/[0.06]'
-                : 'border-[#D4921A]/30 bg-[#D4921A]/[0.06]')}>
-              {a.icon}
-              <span className="text-[13px] text-white light:text-black flex-1">{a.texto}</span>
-              <button onClick={a.onClick} className="text-[12px] font-medium text-[#A0A0A0] light:text-[#404040] hover:text-white light:hover:text-black transition-colors">{a.accion}</button>
-              <button onClick={() => setDescartadas(s => new Set(s).add(a.key))} className="p-1 rounded text-[#606060] hover:text-white light:hover:text-black hover:bg-white/10 light:hover:bg-black/5 transition-all"><X size={13} /></button>
-            </div>
-          ))}
-        </div>
-      )}
+    <div className="flex h-full flex-col gap-4 overflow-y-auto pb-4 pr-1">
+      {/* Resumen del día */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <CardMetrica titulo="Ventas de hoy" valor={data.ingresosHoy} formato={money}
+          subtitulo={`${plural(data.cobrosHoy, 'cobro')} · ticket promedio ${money(ticket)}`} onClick={verCaja ? () => setModule('caja-diaria') : undefined} />
+        {verCaja && resumenHoy ? (
+          <CardMetrica titulo="En caja" valor={resumenHoy.saldoNeto} formato={money}
+            subtitulo={`Efectivo ${money(resumenHoy.totalEfectivo)} · Transf. ${money(resumenHoy.totalTransferencia)} · Tarjeta ${money(resumenHoy.totalTarjeta)}`}
+            color={resumenHoy.saldoNeto < 0 ? 'error' : 'default'} onClick={() => setModule('caja-diaria')} />
+        ) : (
+          <CardMetrica titulo="Saldo del día" valor={data.saldoNetoHoy} formato={money} subtitulo="Cobros menos gastos" color={data.saldoNetoHoy < 0 ? 'error' : 'default'} />
+        )}
+        <CardMetrica titulo="Órdenes abiertas" valor={data.totalOTsActivas}
+          subtitulo={data.otsSinMovimiento.length ? `${plural(data.otsSinMovimiento.length, 'sin movimiento')}` : 'Todas con movimiento'} onClick={irOTs} />
+        {verAgenda && extras.citasHoy !== null ? (
+          <CardMetrica titulo="Citas hoy" valor={extras.citasHoy} subtitulo={proxima ? `Próxima a las ${proxima}` : 'No quedan más por hoy'} onClick={() => setModule('agenda')} />
+        ) : (
+          <CardMetrica titulo="Presupuestos vencidos" valor={data.presupuestosVencidos} subtitulo="sin respuesta"
+            color={data.presupuestosVencidos > 0 ? 'warning' : 'default'} onClick={() => setModule('presupuestos')} />
+        )}
+      </div>
 
       {/* Lotes por vencer y vencidos (solo si hay) */}
       <Vencimientos />
 
-      {/* Sección 1 — Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <CardMetrica titulo="OTs activas" valor={data.totalOTsActivas} subtitulo="en curso"
-          icono={<ClipboardList size={15} />} onClick={irOTs} />
-        <CardMetrica titulo="Ingresos hoy" valor={data.ingresosHoy} formato={money} subtitulo={`${data.cobrosHoy} cobro${data.cobrosHoy !== 1 ? 's' : ''}`}
-          color="success" icono={<DollarSign size={15} />} onClick={() => setModule('caja-diaria')} />
-        <CardMetrica titulo="Stock crítico" valor={data.itemsStockCritico.length} subtitulo="bajo mínimo"
-          color={data.itemsStockCritico.length > 0 ? 'error' : 'default'} icono={<PackageX size={15} />} onClick={() => setModule('inventario')} />
-        <CardMetrica titulo="Presup. vencidos" valor={data.presupuestosVencidos} subtitulo="sin respuesta"
-          color={data.presupuestosVencidos > 0 ? 'warning' : 'default'} icono={<FileWarning size={15} />} onClick={() => setModule('presupuestos')} />
-      </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <section className={cn(panel, 'min-w-0 flex-[1_1_420px]')}>
+          <h2 className={cn(titulo, 'mb-2')}>Para hacer hoy</h2>
+          {tareas.length === 0 ? (
+            <p className="flex items-center gap-2 border-t border-borde py-3 text-seccion text-ok"><CheckCircle2 size={16} /> Todo al día</p>
+          ) : tareas.map(t => (
+            <button key={t.clave} type="button" onClick={() => setModule(t.ir)}
+              className="flex w-full items-center gap-3 border-t border-borde py-3 text-left text-seccion text-texto hover:text-texto-2">
+              <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', PUNTO[t.punto])} />
+              <span className="flex-1">{t.texto}</span>
+              <ChevronRight size={16} className="text-texto-3" aria-hidden="true" />
+            </button>
+          ))}
+        </section>
 
-      {/* Sección 2 — Kanban resumen */}
-      <div>
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] mb-2">Órdenes de trabajo</h3>
-        <KanbanResumen porEstado={data.otsActivasPorEstado} onVerOT={verOT} onVerTodas={irOTs} />
-      </div>
-
-      {/* Sección 3 — Dos columnas */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* OTs sin movimiento */}
-        <div className="flex flex-col">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] mb-2 flex items-center gap-1.5">
-            <Clock size={12} /> OTs sin movimiento
-          </h3>
+        <section className={cn(panel, 'min-w-0 flex-[1_1_420px]')}>
+          <h2 className={cn(titulo, 'mb-2')}>Órdenes sin movimiento</h2>
           {data.otsSinMovimiento.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] px-4 py-6 text-[13px] text-[#4CAF7D]">
-              <CheckCircle2 size={16} /> Todo al día
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {data.otsSinMovimiento.slice(0, 6).map(o => (
-                <div key={o.id} className="flex items-center justify-between gap-2 rounded-input border border-[#2A2A2A] light:border-[#E4E4E4] px-3 py-2">
-                  <div className="min-w-0">
-                    <div className="text-[13px] font-medium text-white light:text-black truncate">#{String(o.numero).padStart(3, '0')} · {o.clienteNombre}</div>
-                    <div className="text-[11px] text-[#606060] truncate">{o.productoNombre}</div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Badge label={`${o.diasSinMovimiento}d`} variant={o.diasSinMovimiento >= 7 ? 'error' : 'warning'} />
-                    <button onClick={() => verOT(o)} className="text-[11px] text-[#606060] hover:text-white light:hover:text-black transition-colors">Ver OT</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Carga por empleado */}
-        <div className="flex flex-col">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] mb-2 flex items-center gap-1.5">
-            <Users size={12} /> Carga del equipo
-          </h3>
-          {data.cargaPorEmpleado.length === 0 ? (
-            <div className="rounded-card border border-[#2A2A2A] light:border-[#E4E4E4] px-4 py-6 text-[13px] text-[#606060]">Sin empleados activos</div>
-          ) : (
-            <div className="flex flex-col gap-3 rounded-card border border-[#2A2A2A] bg-[#141414] light:border-[#E4E4E4] light:bg-white p-4">
-              {data.cargaPorEmpleado.map(c => (
-                <BarraProgreso key={c.empleadoId} label={c.nombre} valor={c.otsActivas} maximo={maxCarga}
-                  color={NIVEL_COLOR[c.nivel]}
-                  sufijo={<Badge label={c.nivel === 'libre' ? 'Libre' : c.nivel === 'moderado' ? 'Moderado' : 'Saturado'} variant={NIVEL_VARIANT[c.nivel]} />} />
-              ))}
-            </div>
-          )}
-        </div>
+            <p className="flex items-center gap-2 border-t border-borde py-3 text-seccion text-ok"><CheckCircle2 size={16} /> Todo al día</p>
+          ) : data.otsSinMovimiento.slice(0, 6).map(o => (
+            <button key={o.id} type="button" onClick={() => verOT(o)}
+              className="flex w-full items-center justify-between gap-3 border-t border-borde py-2.5 text-left">
+              <span className="min-w-0">
+                <span className="block truncate text-seccion font-medium"><span className="font-mono">#{String(o.numero).padStart(3, '0')}</span> · {o.clienteNombre}</span>
+                <span className="block truncate text-[12px] text-texto-2">{o.productoNombre}</span>
+              </span>
+              <span className={cn('shrink-0 rounded-pastilla px-2.5 py-0.5 font-mono text-[12px]', o.diasSinMovimiento >= 7 ? 'bg-acento-suave text-error' : 'bg-alerta-suave text-alerta')}>
+                {o.diasSinMovimiento} d
+              </span>
+            </button>
+          ))}
+        </section>
       </div>
+
+      {/* Órdenes de trabajo por estado */}
+      <section className={panel}>
+        <div className="mb-3 flex items-baseline justify-between gap-3">
+          <h2 className={titulo}>Órdenes de trabajo</h2>
+          <button type="button" onClick={irOTs} className="text-[13px] text-texto-2 underline-offset-2 hover:text-texto hover:underline">Ver todas</button>
+        </div>
+        <KanbanResumen porEstado={data.otsActivasPorEstado} onVerOT={verOT} onVerTodas={irOTs} />
+      </section>
+
+      {/* Carga del equipo */}
+      <section className={panel}>
+        <h2 className={cn(titulo, 'mb-3')}>Carga del equipo</h2>
+        {data.cargaPorEmpleado.length === 0 ? (
+          <p className="text-[13px] text-texto-3">Sin empleados activos</p>
+        ) : (
+          <div className="grid gap-x-8 gap-y-3 lg:grid-cols-2">
+            {data.cargaPorEmpleado.map(c => (
+              <BarraProgreso key={c.empleadoId} label={c.nombre} valor={c.otsActivas} maximo={maxCarga} tono={NIVEL_TONO[c.nivel]}
+                sufijo={<span className="text-[12px] text-texto-2">{NIVEL_TEXTO[c.nivel]}</span>} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   )
 }
