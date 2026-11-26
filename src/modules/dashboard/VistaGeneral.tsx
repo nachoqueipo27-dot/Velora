@@ -14,6 +14,11 @@ import { KanbanResumen } from './components/KanbanResumen'
 import { BarraProgreso, type TonoBarra } from './components/BarraProgreso'
 import { Vencimientos } from './Vencimientos'
 import { CheckCircle2, ChevronRight } from 'lucide-react'
+import { comparacionesDelDia, pendientesDelDia, ventasPorHora, nombreDelDia, type ComparacionesDelDia, type VentasPorHora } from '../../lib/inicio'
+import { useIngresoStore } from '../../store/ingresoStore'
+import { useRecepcionStore } from '../../store/recepcionStore'
+import { Comparacion } from './components/Comparacion'
+import { GraficoVentasHora } from './components/GraficoVentasHora'
 import { formatearPesos } from '../../lib/dinero'
 
 // Inicio (Inicio.dc.html): el resumen del día y "Para hacer hoy", con lo que ya calcula el
@@ -32,17 +37,40 @@ interface Extras {
   citasHoy: number | null
   proximaCita: string | null
   cobrarVencidas: { cantidad: number; total: number } | null
+  pagarVencidas: number | null
   perdieronMargen: number | null
+  borradores: number
+  ordenesParciales: number
+  ingresoAbierto: boolean
+  recepcionAbierta: boolean
+  comparaciones: ComparacionesDelDia | null
+  porHora: VentasPorHora | null
+}
+
+const SIN_EXTRAS: Extras = {
+  citasHoy: null, proximaCita: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
+  borradores: 0, ordenesParciales: 0, ingresoAbierto: false, recepcionAbierta: false, comparaciones: null, porHora: null,
 }
 
 /** Lo que Inicio suma de otros módulos (solo si el rol los ve; los cálculos ya existen). */
-function useExtras(verAgenda: boolean, verFinanzas: boolean): Extras {
-  const [e, setE] = useState<Extras>({ citasHoy: null, proximaCita: null, cobrarVencidas: null, perdieronMargen: null })
+function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: boolean, verProveedores: boolean): Extras {
+  const [e, setE] = useState<Extras>(SIN_EXTRAS)
   useEffect(() => {
     let vivo = true
     void (async () => {
-      const nuevo: Extras = { citasHoy: null, proximaCita: null, cobrarVencidas: null, perdieronMargen: null }
+      const nuevo: Extras = { ...SIN_EXTRAS }
       try {
+        const [pend, comparaciones, porHora] = await Promise.all([pendientesDelDia(), comparacionesDelDia(), ventasPorHora()])
+        nuevo.comparaciones = comparaciones
+        nuevo.porHora = porHora
+        if (verInventario) {
+          nuevo.borradores = pend.borradores
+          nuevo.ingresoAbierto = !!(await useIngresoStore.getState().buscarAbierto().catch(() => null))
+        }
+        if (verProveedores) {
+          nuevo.ordenesParciales = pend.ordenesParciales
+          nuevo.recepcionAbierta = !!(await useRecepcionStore.getState().buscarAbierta().catch(() => null))
+        }
         if (verAgenda) {
           const d = new Date()
           const desde = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString()
@@ -57,6 +85,7 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean): Extras {
         if (verFinanzas) {
           const [deudas, alertas] = await Promise.all([resumenDeudas(), leerRedondeo().then(alertasReposicion)])
           nuevo.cobrarVencidas = { cantidad: deudas.cobrar.vencidas, total: deudas.cobrar.total }
+          nuevo.pagarVencidas = deudas.pagar.vencidas
           nuevo.perdieronMargen = alertas.length
         }
       } catch (err) {
@@ -65,18 +94,18 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean): Extras {
       if (vivo) setE(nuevo)
     })()
     return () => { vivo = false }
-  }, [verAgenda, verFinanzas])
+  }, [verAgenda, verFinanzas, verInventario, verProveedores])
   return e
 }
 
 export const VistaGeneral = () => {
   const { data } = useDashboardStore()
-  const { setModule, modulosVisibles } = useNavigationStore()
+  const { setModule, modulosVisibles, pedir } = useNavigationStore()
   const verCaja = modulosVisibles.includes('caja-diaria')
   const verAgenda = modulosVisibles.includes('agenda')
   const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
   const { resumenHoy, cargarCajaHoy } = useCajaStore()
-  const extras = useExtras(verAgenda, verFinanzas)
+  const extras = useExtras(verAgenda, verFinanzas, modulosVisibles.includes('inventario'), modulosVisibles.includes('proveedores'))
 
   useEffect(() => { if (verCaja) cargarCajaHoy().catch(e => console.error('inicio: caja', e)) }, [verCaja, cargarCajaHoy])
 
@@ -88,12 +117,17 @@ export const VistaGeneral = () => {
   const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n === 1 ? s : p}`
 
   // "Para hacer hoy": lo pendiente, cada uno con su pantalla.
-  const tareas: { clave: string; texto: string; punto: Punto; ir: ModuleId }[] = []
+  const tareas: { clave: string; texto: string; punto: Punto; ir: ModuleId; seccion?: string }[] = []
+  if (extras.borradores) tareas.push({ clave: 'borradores', texto: `Completar ${plural(extras.borradores, 'producto cargado', 'productos cargados')} como borrador`, punto: 'acento', ir: 'inventario', seccion: 'por-completar' })
+  if (extras.ingresoAbierto) tareas.push({ clave: 'ingreso', texto: 'Hay un ingreso de stock sin confirmar', punto: 'alerta', ir: 'inventario' })
+  if (extras.recepcionAbierta) tareas.push({ clave: 'recepcion', texto: 'Hay una recepción sin confirmar', punto: 'alerta', ir: 'proveedores' })
+  if (extras.ordenesParciales) tareas.push({ clave: 'oc', texto: `${plural(extras.ordenesParciales, 'orden de compra parcial', 'órdenes de compra parciales')}: falta recibir una parte`, punto: 'alerta', ir: 'proveedores', seccion: 'ordenes' })
   if (data.itemsStockCritico.length) tareas.push({ clave: 'stock', texto: `Reponer ${plural(data.itemsStockCritico.length, 'producto')} con stock bajo`, punto: 'alerta', ir: 'inventario' })
   if (data.presupuestosVencidos) tareas.push({ clave: 'presup', texto: `${plural(data.presupuestosVencidos, 'presupuesto vencido', 'presupuestos vencidos')} sin respuesta`, punto: 'neutro', ir: 'presupuestos' })
   if (data.garantiasProximasVencer) tareas.push({ clave: 'gar', texto: `${plural(data.garantiasProximasVencer, 'garantía', 'garantías')} vence${data.garantiasProximasVencer === 1 ? '' : 'n'} en 7 días o menos`, punto: 'alerta', ir: 'ordenes-trabajo' })
   if (data.otsSinMovimiento.length) tareas.push({ clave: 'ots', texto: `${plural(data.otsSinMovimiento.length, 'orden', 'órdenes')} de trabajo sin movimiento`, punto: 'acento', ir: 'ordenes-trabajo' })
   if (extras.cobrarVencidas?.cantidad) tareas.push({ clave: 'cobrar', texto: `${plural(extras.cobrarVencidas.cantidad, 'cuenta por cobrar vencida', 'cuentas por cobrar vencidas')}`, punto: 'error', ir: 'finanzas' })
+  if (extras.pagarVencidas) tareas.push({ clave: 'pagar', texto: `${plural(extras.pagarVencidas, 'cuenta por pagar vencida', 'cuentas por pagar vencidas')}`, punto: 'error', ir: 'finanzas' })
   if (extras.perdieronMargen) tareas.push({ clave: 'margen', texto: `${plural(extras.perdieronMargen, 'producto perdió', 'productos perdieron')} margen: revisar precio`, punto: 'error', ir: 'finanzas' })
 
   const maxCarga = Math.max(6, ...data.cargaPorEmpleado.map(c => c.otsActivas))
@@ -104,11 +138,13 @@ export const VistaGeneral = () => {
       {/* Resumen del día */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <CardMetrica titulo="Ventas de hoy" valor={data.ingresosHoy} formato={money}
-          subtitulo={`${plural(data.cobrosHoy, 'cobro')} · ticket promedio ${money(ticket)}`} onClick={verCaja ? () => setModule('caja-diaria') : undefined} />
+          subtitulo={`${plural(data.cobrosHoy, 'cobro')} · ticket promedio ${money(ticket)}`} onClick={verCaja ? () => setModule('caja-diaria') : undefined}
+          extra={<Comparacion c={extras.comparaciones?.ingresos} />} />
         {verCaja && resumenHoy ? (
           <CardMetrica titulo="En caja" valor={resumenHoy.saldoNeto} formato={money}
             subtitulo={`Efectivo ${money(resumenHoy.totalEfectivo)} · Transf. ${money(resumenHoy.totalTransferencia)} · Tarjeta ${money(resumenHoy.totalTarjeta)}`}
-            color={resumenHoy.saldoNeto < 0 ? 'error' : 'default'} onClick={() => setModule('caja-diaria')} />
+            color={resumenHoy.saldoNeto < 0 ? 'error' : 'default'} onClick={() => setModule('caja-diaria')}
+            extra={<Comparacion c={extras.comparaciones?.saldo} />} />
         ) : (
           <CardMetrica titulo="Saldo del día" valor={data.saldoNetoHoy} formato={money} subtitulo="Cobros menos gastos" color={data.saldoNetoHoy < 0 ? 'error' : 'default'} />
         )}
@@ -131,7 +167,7 @@ export const VistaGeneral = () => {
           {tareas.length === 0 ? (
             <p className="flex items-center gap-2 border-t border-borde py-3 text-seccion text-ok"><CheckCircle2 size={16} /> Todo al día</p>
           ) : tareas.map(t => (
-            <button key={t.clave} type="button" onClick={() => setModule(t.ir)}
+            <button key={t.clave} type="button" onClick={() => (t.seccion ? pedir({ modulo: t.ir, seccion: t.seccion }) : setModule(t.ir))}
               className="flex w-full items-center gap-3 border-t border-borde py-3 text-left text-seccion text-texto hover:text-texto-2">
               <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', PUNTO[t.punto])} />
               <span className="flex-1">{t.texto}</span>
@@ -140,6 +176,16 @@ export const VistaGeneral = () => {
           ))}
         </section>
 
+        <section className={cn(panel, 'min-w-0 flex-[1_1_420px]')}>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className={titulo}>Ventas por hora</h2>
+            <span className="text-[12px] text-texto-2">Hoy{extras.porHora?.promedio ? ` contra el promedio de los ${nombreDelDia().replace(/o$/, 'os')}` : ''}</span>
+          </div>
+          <div className="mt-3">{extras.porHora ? <GraficoVentasHora d={extras.porHora} /> : <p className="text-[13px] text-texto-3">Cargando…</p>}</div>
+        </section>
+      </div>
+
+      <div className="flex flex-wrap items-start gap-4">
         <section className={cn(panel, 'min-w-0 flex-[1_1_420px]')}>
           <h2 className={cn(titulo, 'mb-2')}>Órdenes sin movimiento</h2>
           {data.otsSinMovimiento.length === 0 ? (
@@ -157,16 +203,16 @@ export const VistaGeneral = () => {
             </button>
           ))}
         </section>
-      </div>
 
-      {/* Órdenes de trabajo por estado */}
-      <section className={panel}>
+        {/* Órdenes de trabajo por estado */}
+        <section className={cn(panel, 'min-w-0 flex-[1_1_420px]')}>
         <div className="mb-3 flex items-baseline justify-between gap-3">
           <h2 className={titulo}>Órdenes de trabajo</h2>
           <button type="button" onClick={irOTs} className="text-[13px] text-texto-2 underline-offset-2 hover:text-texto hover:underline">Ver todas</button>
         </div>
         <KanbanResumen porEstado={data.otsActivasPorEstado} onVerOT={verOT} onVerTodas={irOTs} />
       </section>
+      </div>
 
       {/* Carga del equipo */}
       <section className={panel}>

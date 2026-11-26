@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../../lib/utils'
 import type { ResumenCaja } from '../../../types/caja'
 import { formatearPesos } from '../../../lib/dinero'
+import { comparacionesDelDia, type ComparacionesDelDia } from '../../../lib/inicio'
+import { Comparacion } from '../../dashboard/components/Comparacion'
 
 function useCountUp(target: number, duration = 600) {
   const [value, setValue] = useState(0)
@@ -19,7 +21,7 @@ function useCountUp(target: number, duration = 600) {
   return value
 }
 
-const Tarjeta = ({ label, valor, nota, tono }: { label: string; valor: number; nota: string; tono?: 'error' }) => {
+const Tarjeta = ({ label, valor, nota, tono, extra }: { label: string; valor: number; nota: string; tono?: 'error'; extra?: React.ReactNode }) => {
   const animado = useCountUp(valor)
   return (
     <div className="min-w-0 rounded-tarjeta border border-borde bg-superficie p-4">
@@ -28,6 +30,7 @@ const Tarjeta = ({ label, valor, nota, tono }: { label: string; valor: number; n
         {formatearPesos(animado)}
       </div>
       <div className="mt-1 truncate text-[12px] text-texto-2">{nota}</div>
+      {extra && <div className="mt-0.5 truncate">{extra}</div>}
     </div>
   )
 }
@@ -37,12 +40,17 @@ export const ResumenDia = ({ resumen }: { resumen: ResumenCaja }) => {
   const nCobros = resumen.cobros.length
   const nGastos = resumen.gastos.length
   const ticket = nCobros > 0 ? Math.round(resumen.totalIngresos / nCobros) : 0
+  // Contra el mismo día de la semana pasada, hasta la misma hora (se recalcula al cambiar el día).
+  const [comp, setComp] = useState<ComparacionesDelDia | null>(null)
+  useEffect(() => {
+    comparacionesDelDia().then(setComp).catch(e => console.error('caja: comparaciones', e))
+  }, [resumen.totalIngresos, resumen.totalGastos])
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <Tarjeta label="Ingresos" valor={resumen.totalIngresos} nota={`${nCobros} cobro${nCobros === 1 ? '' : 's'}`} />
-      <Tarjeta label="Gastos" valor={resumen.totalGastos} nota={`${nGastos} gasto${nGastos === 1 ? '' : 's'}`} />
-      <Tarjeta label="Saldo neto" valor={resumen.saldoNeto} nota={`Efectivo ${formatearPesos(resumen.totalEfectivo)}`} tono={resumen.saldoNeto < 0 ? 'error' : undefined} />
-      <Tarjeta label="Ticket promedio" valor={ticket} nota="Ingresos ÷ cobros del día" />
+      <Tarjeta label="Ingresos" valor={resumen.totalIngresos} nota={`${nCobros} cobro${nCobros === 1 ? '' : 's'}`} extra={<Comparacion c={comp?.ingresos} />} />
+      <Tarjeta label="Gastos" valor={resumen.totalGastos} nota={`${nGastos} gasto${nGastos === 1 ? '' : 's'}`} extra={<Comparacion c={comp?.gastos} invertir />} />
+      <Tarjeta label="Saldo neto" valor={resumen.saldoNeto} nota={`Efectivo ${formatearPesos(resumen.totalEfectivo)}`} tono={resumen.saldoNeto < 0 ? 'error' : undefined} extra={<Comparacion c={comp?.saldo} />} />
+      <Tarjeta label="Ticket promedio" valor={ticket} nota="Ingresos ÷ cobros del día" extra={<Comparacion c={comp?.ticket} />} />
     </div>
   )
 }

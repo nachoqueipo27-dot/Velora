@@ -11,6 +11,8 @@ interface CardMetricaProps {
   onClick?: () => void
   icono?: React.ReactNode
   formato?: (n: number) => string
+  /** Una línea más abajo (ej. la comparación con la semana pasada). */
+  extra?: React.ReactNode
 }
 
 const VALOR_COLOR: Record<Color, string> = {
@@ -38,7 +40,7 @@ function useCountUp(target: number, run: boolean, duration = 800) {
 }
 
 /** Tarjeta de un número (Inicio.dc.html): etiqueta en mono, valor grande y una nota. */
-export const CardMetrica = ({ titulo, valor, subtitulo, color = 'default', onClick, icono, formato }: CardMetricaProps) => {
+export const CardMetrica = ({ titulo, valor, subtitulo, color = 'default', onClick, icono, formato, extra }: CardMetricaProps) => {
   const esNum = typeof valor === 'number'
   const animado = useCountUp(esNum ? valor : 0, esNum)
   const display = esNum ? (formato ? formato(animado) : Math.round(animado).toLocaleString('es-AR')) : valor
@@ -54,6 +56,7 @@ export const CardMetrica = ({ titulo, valor, subtitulo, color = 'default', onCli
       </div>
       <span className={cn('mt-1 truncate font-mono text-[24px] font-semibold leading-tight tracking-[-0.02em] tabular-nums', VALOR_COLOR[color])}>{display}</span>
       {subtitulo && <span className="truncate text-[12px] text-texto-2">{subtitulo}</span>}
+      {extra}
     </Raiz>
   )
 }

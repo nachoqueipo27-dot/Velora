@@ -68,6 +68,7 @@ const Proveedores = () => {
     const p = useNavigationStore.getState().tomarPedido('proveedores')
     if (!p) return
     if (p.seccion === 'recepciones') { seleccionarOrden(null); setFicha(null); setSeccion('recepciones') }
+    if (p.seccion === 'ordenes') { seleccionarOrden(null); setFicha(null); setSeccion('ordenes') }
     if (p.seccion === 'ficha' && p.id) {
       const id = p.id
       void (async () => {
