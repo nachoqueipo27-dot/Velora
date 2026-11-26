@@ -14,7 +14,7 @@ import { fichajeActivo } from '../../lib/empleados/fichaje'
 import { cn, iniciales } from '../../lib/utils'
 import { Boton, Dialogo, campo } from '../../components/ui/kit'
 import { ToastContainer } from '../../components/ui/ToastContainer'
-import { RecuperarPassword } from './RecuperarPassword'
+import { OlvideContrasena } from './OlvideContrasena'
 
 // Pantalla de bloqueo (Bloqueo.dc.html): "¿Quién está atendiendo?" → PIN secreto en el teclado
 // de la pantalla (o el del equipo). El dueño y los encargados ponen además su contraseña la
@@ -379,7 +379,7 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
           En espera queda tal como está y se retoma desde el Punto de venta.
         </p>
       </Dialogo>
-      <RecuperarPassword open={recuperar} onClose={() => setRecuperar(false)} />
+      {sel && <OlvideContrasena open={recuperar} dni={sel.dni} nombre={sel.nombre} onClose={() => setRecuperar(false)} />}
       {sola && <ToastContainer />}
     </div>
   )

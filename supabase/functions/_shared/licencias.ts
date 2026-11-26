@@ -1,4 +1,4 @@
-// Código común de las Edge Functions de licencias (activar, validar, desvincular).
+// Código común de las Edge Functions de licencias (activar, validar, desvincular, desbloquear).
 // Corren con la clave de servicio: son lo único que lee y escribe las tablas de licencias.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
@@ -10,6 +10,7 @@ export type CodigoError =
   | 'limite_equipos'
   | 'demasiados_intentos'
   | 'datos_invalidos'
+  | 'codigo_invalido'
   | 'error_interno'
 
 const MAX_FALLOS_POR_HORA = 10
@@ -36,6 +37,7 @@ const ESTADO_HTTP: Record<CodigoError, number> = {
   limite_equipos: 409,
   demasiados_intentos: 429,
   datos_invalidos: 400,
+  codigo_invalido: 403,
   error_interno: 500,
 }
 
@@ -150,6 +152,13 @@ function obtenerClavePrivada(): Promise<CryptoKey> {
   return clavePrivada
 }
 
+/** Firma cualquier contenido con la clave de las licencias (la app lo verifica con la pública). */
+export async function firmarDatos(contenido: Record<string, unknown>): Promise<string> {
+  const tramo = base64url(new TextEncoder().encode(JSON.stringify(contenido)))
+  const firma = await crypto.subtle.sign({ name: 'Ed25519' }, await obtenerClavePrivada(), new TextEncoder().encode(tramo))
+  return `${tramo}.${base64url(new Uint8Array(firma))}`
+}
+
 export async function firmarToken(lic: Licencia, idEquipo: string): Promise<string> {
   const contenido = {
     v: 1,
@@ -160,9 +169,7 @@ export async function firmarToken(lic: Licencia, idEquipo: string): Promise<stri
     soporte_hasta: lic.soporte_hasta,
     emitido: new Date().toISOString(),
   }
-  const tramo = base64url(new TextEncoder().encode(JSON.stringify(contenido)))
-  const firma = await crypto.subtle.sign({ name: 'Ed25519' }, await obtenerClavePrivada(), new TextEncoder().encode(tramo))
-  return `${tramo}.${base64url(new Uint8Array(firma))}`
+  return firmarDatos(contenido)
 }
 
 /** Envuelve el manejador: CORS, solo POST y errores inesperados como `error_interno`. */

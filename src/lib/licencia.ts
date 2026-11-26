@@ -468,3 +468,37 @@ export function datosLicencia(): ContenidoToken | null {
   const e = useLicenciaStore.getState().estado
   return e?.tipo === 'activa' ? e.datos : null
 }
+
+// ── Código de desbloqueo (dueño que olvidó su contraseña) ────────────────────
+
+/** Número de solicitud que el dueño le pasa a soporte (6 números, nuevo cada vez). */
+export function nuevaSolicitud(): string {
+  const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000
+  return String(n).padStart(6, '0')
+}
+
+/** Clave de la licencia de esta PC (para que soporte la encuentre), o null. */
+export async function claveDeEstaPC(): Promise<string | null> {
+  try { return (await guardadoValido(await obtenerIdEquipo()))?.g.clave ?? null } catch { return null }
+}
+
+/**
+ * Canjea el código de 8 números en la Edge Function `desbloquear`. Hace falta internet y la
+ * licencia activa en esta PC. Responde ok solo si la firma de Supabase lo confirma.
+ */
+export async function canjearCodigoDesbloqueo(codigo: string, solicitud: string): Promise<{ ok: true } | { ok: false; mensaje: string }> {
+  let idEquipo: string
+  try { idEquipo = await obtenerIdEquipo() } catch { return { ok: false, mensaje: traducirError('error_interno') } }
+  const valido = await guardadoValido(idEquipo)
+  if (!valido) return { ok: false, mensaje: 'Esta PC no tiene una licencia activa: el código de soporte solo funciona con la licencia activada. Escribinos por WhatsApp.' }
+  const r = await llamar('desbloquear', { clave: valido.g.clave, id_equipo: idEquipo, codigo: codigo.replace(/\D/g, ''), solicitud })
+  if (!r.ok) {
+    if (r.error === 'sin_conexion') return { ok: false, mensaje: 'Sin internet no se puede validar el código. Conectá la PC a internet y probá de nuevo.' }
+    if (r.error === 'codigo_invalido') return { ok: false, mensaje: 'Ese código no es válido: ya se usó, pasó más de una hora o es de otra solicitud. Pedí uno nuevo.' }
+    return { ok: false, mensaje: traducirError(r.error, r) }
+  }
+  const c = typeof r.token === 'string' ? await verificarToken(r.token, idEquipo) as (ContenidoToken & { tipo?: string; solicitud?: string | null; emitido?: string }) | null : null
+  const reciente = c?.emitido ? Math.abs(Date.now() - new Date(c.emitido).getTime()) < 10 * 60 * 1000 : false
+  if (!c || c.tipo !== 'desbloqueo' || c.solicitud !== solicitud || !reciente) return { ok: false, mensaje: traducirError('error_interno') }
+  return { ok: true }
+}

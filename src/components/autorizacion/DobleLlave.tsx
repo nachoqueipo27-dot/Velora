@@ -8,7 +8,7 @@ import { PIN_MAX } from '../../lib/pin'
 import { marcarUsoProtegido, necesitaLlave, useSeguridadStore } from '../../lib/seguridad'
 import { cn } from '../../lib/utils'
 import { Boton } from '../ui/kit'
-import { RecuperarPassword } from '../../modules/login-global/RecuperarPassword'
+import { OlvideContrasena } from '../../modules/login-global/OlvideContrasena'
 
 const EVENTOS = ['pointerdown', 'keydown', 'wheel'] as const
 const QUE_SE_VE: Record<string, string> = {
@@ -99,7 +99,7 @@ export const DobleLlave = ({ modulo, titulo, children }: { modulo: string; titul
         </div>
         {conClave && <button type="button" onClick={() => setRecuperar(true)} className="text-center text-[13px] text-texto-2 hover:text-texto">Olvidé mi contraseña</button>}
       </form>
-      <RecuperarPassword open={recuperar} onClose={() => setRecuperar(false)} />
+      {usuario && <OlvideContrasena open={recuperar} dni={usuario.dni} nombre={usuario.nombre} onClose={() => setRecuperar(false)} />}
     </div>
   )
 }
