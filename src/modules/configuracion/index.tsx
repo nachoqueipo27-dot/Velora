@@ -22,11 +22,13 @@ import { ConfigInventario } from './ConfigInventario'
 import { ConfigFinanzas } from './ConfigFinanzas'
 import { Licencia } from './Licencia'
 import { ConfigEmpleados } from './ConfigEmpleados'
+import { ConfigTicket } from './ConfigTicket'
+import { useNavigationStore } from '../../store/navigationStore'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -59,6 +61,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
     { id: 'historial', titulo: 'Historial de actividad', ayuda: 'Quién hizo qué y cuándo: cambios de precio, cierres, devoluciones.' },
   ]},
   { titulo: 'Ticket y PDFs', items: [
+    { id: 'ticket', titulo: 'Ticket de venta', ayuda: 'Impresora de tickets, ancho del papel, cajón, qué sale en el ticket y la vista previa.' },
     { id: 'pdf', titulo: 'Editor de PDFs', ayuda: 'Qué partes salen en presupuestos, órdenes, recibos y remitos, y en qué orden.' },
     { id: 'etiquetas', titulo: 'Etiquetas de OT', ayuda: 'Etiquetas de color para agrupar las órdenes de trabajo.' },
     { id: 'plantillas', titulo: 'Plantillas de OT', ayuda: 'Trabajos que se repiten, para crear la orden más rápido.' },
@@ -78,6 +81,13 @@ const Configuracion = () => {
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
 
   useEffect(() => { void cargarTodo() }, [cargarTodo])
+
+  // Otra pantalla pide abrir una sección (ej. Ticket → Datos del negocio para el link de reseñas).
+  const pedido = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('configuracion')
+    if (p && p.seccion in TITULO) setSeccion(p.seccion as Seccion)
+  }, [pedido])
 
   const render = (s: Seccion) => {
     switch (s) {
@@ -100,6 +110,7 @@ const Configuracion = () => {
       case 'backup': return <Backup />
       case 'licencia': return <Licencia />
       case 'empleados': return <ConfigEmpleados />
+      case 'ticket': return <ConfigTicket />
     }
   }
 

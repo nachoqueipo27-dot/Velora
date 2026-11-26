@@ -477,6 +477,10 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   creditoDevolucionId: integer('credito_devolucion_id'),
   // Saldo a favor del cliente usado para pagar (centavos; no entra a la caja).
   saldoUsado:     integer('saldo_usado').default(0),
+  // 2.8.0: efectivo entregado (centavos, para el vuelto del ticket) y cupón usado.
+  recibido:       integer('recibido'),
+  cuponCodigo:    text('cupon_codigo'),
+  cuponPct:       real('cupon_pct'),
 })
 
 export const itemsVentaPOS = sqliteTable('items_venta_pos', {
@@ -492,6 +496,7 @@ export const itemsVentaPOS = sqliteTable('items_venta_pos', {
   subtotal:       integer('subtotal').notNull(),
   tipoDescuentoItem: text('tipo_descuento_item').default('porcentaje'), // 'porcentaje' | 'monto'
   codigo:         text('codigo'), // código escaneado; en 'libre' (Producto X) producto_id = 0
+  serie:          text('serie'), // 2.8.0: número de serie vendido (garantía impresa)
 })
 
 export const cobrosCaja = sqliteTable('cobros_caja', {

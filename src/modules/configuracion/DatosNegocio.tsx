@@ -12,6 +12,7 @@ import { realizarBackup } from '../../lib/backup'
 import { getDb } from '../../db'
 import { exigirEditar } from '../../lib/permisos'
 import { cn } from '../../lib/utils'
+import { problemaLinkResenas } from '../../lib/ticket/resenas'
 import { Boton, Dialogo, campo, etiqueta, panel } from '../../components/ui/kit'
 
 const TABLAS = [
@@ -24,7 +25,7 @@ const TABLAS = [
   'items_devolucion', 'historial_actividad', 'backups', 'configuracion_ticket', 'configuracion_pdf',
   'motivos_cancelacion', 'tipos_cambio', 'configuracion',
   'lotes', 'adjuntos', 'movimientos_fin', 'medios_pago', 'cuentas', 'cobros_deuda', 'por_cobrar', 'pagos_proveedor', 'por_pagar',
-  'avisos_ignorados', 'saldo_clientes', 'cambios_pendientes',
+  'avisos_ignorados', 'saldo_clientes', 'cambios_pendientes', 'ventas_en_espera', 'permisos_accion', 'cupones',
 ]
 
 // Lunes primero, como la Agenda.
@@ -46,6 +47,8 @@ export const DatosNegocio = () => {
   })
   const [logo, setLogo] = useState<string | null>(datos.logo)
   const [horario, setHorario] = useState<HorarioLocal>(datos.horario ?? HORARIO_POR_DEFECTO)
+  const [linkResenas, setLinkResenas] = useState(datos.linkResenas ?? '')
+  const problemaLink = problemaLinkResenas(linkResenas)
   const [guardado, setGuardado] = useState(false)
   const [resetOpen, setResetOpen] = useState(false)
   const [confirmTexto, setConfirmTexto] = useState('')
@@ -61,7 +64,8 @@ export const DatosNegocio = () => {
   const guardar = async () => {
     exigirEditar('configuracion')
     if (horarioInvalido) { toast.error('El horario tiene que cerrar después de abrir.'); return }
-    await guardarNegocio({ ...form, logo, horario })
+    if (problemaLink) { toast.error(problemaLink); return }
+    await guardarNegocio({ ...form, logo, horario, linkResenas: linkResenas.trim() })
     await registrarActividad({ modulo: 'Configuración', accion: 'Editó datos del negocio' })
     setGuardado(true); setTimeout(() => setGuardado(false), 2200)
   }
@@ -155,6 +159,21 @@ export const DatosNegocio = () => {
           </label>
         </div>
         <Ayuda>La Agenda muestra en la semana solo estos días y estas horas. Si hay una cita fuera del horario, se agrega ese día o una hora de margen.</Ayuda>
+      </section>
+
+      {/* Link de Google para reseñas: el QR al pie del ticket (Configuración → Ticket). */}
+      <section className={cn(panel, 'flex flex-col gap-3 p-4')}>
+        <span className="text-seccion font-semibold">Link de Google para reseñas</span>
+        <label className={etiqueta}>Link
+          <input value={linkResenas} onChange={e => setLinkResenas(e.target.value)} placeholder="https://g.page/r/…/review" className={cn(campo, 'font-mono', problemaLink && 'border-error')} />
+          {problemaLink && <span className="text-[12px] text-error">{problemaLink}</span>}
+        </label>
+        <ol className="ml-4 list-decimal space-y-1 text-[12.5px] text-texto-2">
+          <li>Entrá a Google con la cuenta del negocio y buscá el nombre de tu comercio (o abrí tu Perfil de Empresa).</li>
+          <li>Tocá <span className="font-medium text-texto">Pedir reseñas</span> y copiá el link que aparece (empieza con <span className="font-mono">g.page/r/</span>).</li>
+          <li>Pegalo acá y guardá. También sirve el link de tu negocio en Google Maps (<span className="font-mono">maps.app.goo.gl/…</span> o <span className="font-mono">google.com/maps/…</span>).</li>
+        </ol>
+        <Ayuda>Con el link cargado podés prender el «QR para reseña en Google» en Configuración → Ticket: se imprime al pie para que el cliente te deje su opinión.</Ayuda>
       </section>
 
       <div>

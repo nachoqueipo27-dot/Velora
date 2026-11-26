@@ -1042,6 +1042,11 @@ async function initSchema(database: Db) {
     // 2.5.0: OT con fecha de entrega comprometida ('YYYY-MM-DD') y cuándo se cobró (NULL = sin cobrar).
     `ALTER TABLE ordenes_trabajo ADD COLUMN fecha_entrega TEXT`,
     `ALTER TABLE ordenes_trabajo ADD COLUMN cobrada_en TEXT`,
+    // 2.8.0 (tickets): efectivo entregado (para el vuelto al reimprimir), cupón usado y serie vendida.
+    `ALTER TABLE ventas_pos ADD COLUMN recibido INTEGER`,
+    `ALTER TABLE ventas_pos ADD COLUMN cupon_codigo TEXT`,
+    `ALTER TABLE ventas_pos ADD COLUMN cupon_pct REAL`,
+    `ALTER TABLE items_venta_pos ADD COLUMN serie TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

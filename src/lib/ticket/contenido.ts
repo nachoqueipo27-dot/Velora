@@ -1,0 +1,229 @@
+import { formatearPesos, porCantidad } from '../dinero'
+import { UNIDAD_ABREVIADA, permiteDecimales, type UnidadMedida } from '../../types/inventario'
+import { ETIQUETA_FORMA } from '../../types/pos'
+import type { Bloque, Raster } from './escpos'
+import type { TicketConfig } from './config'
+import { linkResenas } from './resenas'
+
+// Qué dice cada ticket (desde 2.8.0), como lista de bloques. Lo usan la impresora (escpos.ts), la
+// vista previa en HTML (VistaTicket) y el PDF del plan B, así los tres coinciden.
+
+export interface ItemTicket {
+  nombre: string
+  cantidad: number
+  unidadMedida: UnidadMedida
+  /** Centavos. */
+  precioUnitario: number
+  /** Centavos, ya con el descuento del ítem. */
+  subtotal: number
+  /** Número de serie (garantía impresa). */
+  serie?: string | null
+}
+
+export interface VentaTicket {
+  numero: number
+  /** ISO. */
+  fecha: string
+  cajero: string | null
+  cliente: { nombre: string; telefono: string | null } | null
+  items: ItemTicket[]
+  /** Suma de los ítems (centavos). */
+  subtotal: number
+  /** Descuento de la venta (centavos). */
+  descuento: number
+  total: number
+  formaPago: string
+  credito: number
+  saldoUsado: number
+  /** Lo que se cobró de verdad (total − crédito − saldo). */
+  cobrado: number
+  /** Efectivo que entregó el cliente (para el vuelto), si se sabe. */
+  recibido: number | null
+  cuponUsado?: { codigo: string; pct: number } | null
+  /** Cupón para la próxima compra que se generó con esta venta. */
+  cuponNuevo?: { codigo: string; pct: number; vence: string } | null
+}
+
+export interface NegocioTicket {
+  nombre: string
+  direccion: string
+  telefono: string
+  linkResenas: string
+  logo: Raster | null
+  /** El logo como imagen (vista previa y PDF). */
+  logoUrl: string | null
+}
+
+export interface ExtrasTicket {
+  reimpresion?: boolean
+  /** Días para cambios (Configuración → Punto de venta). */
+  plazoCambioDias: number
+}
+
+const $ = (c: number) => formatearPesos(c, { sinCentavosSiCero: true })
+const dd = (n: number) => String(n).padStart(2, '0')
+const fechaCorta = (iso: string) => { const d = new Date(iso); return `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()}` }
+const fechaHora = (iso: string) => { const d = new Date(iso); return `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()} ${dd(d.getHours())}:${dd(d.getMinutes())}` }
+export const numeroVenta = (n: number) => `#${String(n).padStart(4, '0')}`
+
+/** Lo que trae el código de barras del ticket: "VTA" + número (solo letras y números, así cualquier lector lo tipea igual). */
+export const codigoVenta = (numero: number) => `VTA${String(numero).padStart(6, '0')}`
+export const numeroDeCodigoVenta = (codigo: string): number | null => {
+  const m = /^VTA(\d{6,})$/.exec(codigo.trim().toUpperCase())
+  return m ? Number(m[1]) : null
+}
+
+export function cantidadTicket(i: Pick<ItemTicket, 'cantidad' | 'unidadMedida'>): string {
+  const n = i.cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })
+  return permiteDecimales(i.unidadMedida) ? `${n} ${UNIDAD_ABREVIADA[i.unidadMedida]}` : n
+}
+
+function encabezado(neg: NegocioTicket, reimpresion: boolean | undefined): Bloque[] {
+  const b: Bloque[] = []
+  if (reimpresion) b.push({ tipo: 'texto', texto: '*** REIMPRESIÓN ***', alinear: 'centro', negrita: true }, { tipo: 'espacio' })
+  if (neg.logo) b.push({ tipo: 'imagen', raster: neg.logo, url: neg.logoUrl ?? undefined })
+  b.push({ tipo: 'texto', texto: neg.nombre || 'Mi negocio', alinear: 'centro', negrita: true, grande: true })
+  const contacto = [neg.direccion, neg.telefono && `Tel. ${neg.telefono}`].filter(Boolean).join(' · ')
+  if (contacto) b.push({ tipo: 'texto', texto: contacto, alinear: 'centro', gris: true })
+  b.push({ tipo: 'separador' })
+  return b
+}
+
+function pie(cfg: TicketConfig): Bloque[] {
+  const b: Bloque[] = []
+  if (cfg.mensajeDia.trim()) b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: cfg.mensajeDia.trim(), alinear: 'centro' })
+  b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: 'DOCUMENTO NO VÁLIDO COMO FACTURA', alinear: 'centro', negrita: true })
+  return b
+}
+
+function vencimientoGarantia(fecha: string, meses: number): string {
+  const d = new Date(fecha)
+  d.setMonth(d.getMonth() + meses)
+  return fechaCorta(d.toISOString())
+}
+
+/** ¿Esta venta lleva el QR de reseña? (todas, o una de cada N) */
+export const llevaResena = (cfg: TicketConfig, neg: Pick<NegocioTicket, 'linkResenas'>, numero: number) =>
+  cfg.resena && !!neg.linkResenas.trim() && numero % Math.max(1, cfg.resenaCada) === 0
+
+export function armarTicketVenta(v: VentaTicket, cfg: TicketConfig, neg: NegocioTicket, extras: ExtrasTicket): Bloque[] {
+  const b: Bloque[] = encabezado(neg, extras.reimpresion)
+  b.push({ tipo: 'texto', texto: `VENTA ${numeroVenta(v.numero)} · ${fechaHora(v.fecha)}` })
+  if (v.cajero) b.push({ tipo: 'texto', texto: `CAJERO: ${v.cajero.toUpperCase()}` })
+  if (v.cliente) b.push({ tipo: 'texto', texto: `CLIENTE: ${v.cliente.nombre}` })
+  b.push({ tipo: 'separador' })
+
+  for (const i of v.items) {
+    b.push({ tipo: 'fila', izq: `${cantidadTicket(i)} ${i.nombre}`, der: $(i.subtotal) })
+    const bruto = porCantidad(i.precioUnitario, i.cantidad)
+    const unidad = permiteDecimales(i.unidadMedida) ? `/${UNIDAD_ABREVIADA[i.unidadMedida]}` : ' c/u'
+    if (i.cantidad !== 1 || bruto !== i.subtotal) {
+      const desc = bruto - i.subtotal
+      b.push({ tipo: 'texto', texto: `  ${$(i.precioUnitario)}${unidad}${desc > 0 ? ` · desc. ${$(desc)}` : ''}`, gris: true })
+    }
+    if (cfg.garantia && i.serie) {
+      b.push({ tipo: 'texto', texto: `  Serie ${i.serie} · garantía hasta ${vencimientoGarantia(v.fecha, cfg.garantiaMeses)}`, gris: true })
+    }
+  }
+  b.push({ tipo: 'separador' })
+
+  if (v.descuento > 0) {
+    b.push({ tipo: 'fila', izq: 'SUBTOTAL', der: $(v.subtotal) })
+    b.push({ tipo: 'fila', izq: v.cuponUsado ? `CUPÓN ${v.cuponUsado.codigo} (${v.cuponUsado.pct}%)` : 'DESCUENTO', der: `-${$(v.descuento)}` })
+  }
+  b.push({ tipo: 'fila', izq: 'TOTAL', der: $(v.total), negrita: true, grande: true })
+  if (v.credito > 0) b.push({ tipo: 'fila', izq: 'CRÉDITO DE CAMBIO', der: `-${$(v.credito)}` })
+  if (v.saldoUsado > 0) b.push({ tipo: 'fila', izq: 'SALDO A FAVOR', der: `-${$(v.saldoUsado)}` })
+  if (v.credito > 0 || v.saldoUsado > 0) b.push({ tipo: 'fila', izq: 'A PAGAR', der: $(v.cobrado), negrita: true })
+  if (v.cobrado > 0) {
+    const forma = (ETIQUETA_FORMA[v.formaPago] ?? v.formaPago).toUpperCase()
+    const efectivo = v.formaPago === 'efectivo' && v.recibido !== null && v.recibido >= v.cobrado
+    b.push({ tipo: 'fila', izq: forma, der: $(efectivo ? v.recibido! : v.cobrado) })
+    if (efectivo && v.recibido! > v.cobrado) b.push({ tipo: 'fila', izq: 'VUELTO', der: $(v.recibido! - v.cobrado) })
+  } else {
+    b.push({ tipo: 'fila', izq: 'PAGADO CON', der: (ETIQUETA_FORMA[v.formaPago] ?? v.formaPago).toUpperCase() })
+  }
+
+  b.push({ tipo: 'espacio' }, { tipo: 'barras', datos: codigoVenta(v.numero) },
+    { tipo: 'texto', texto: 'Escaneá para cambios o devoluciones', alinear: 'centro', gris: true })
+
+  if (v.cuponNuevo) {
+    b.push({ tipo: 'espacio' }, {
+      tipo: 'recuadro', bloques: [
+        { tipo: 'texto', texto: `${v.cuponNuevo.pct}% EN TU PRÓXIMA COMPRA`, alinear: 'centro', negrita: true },
+        { tipo: 'texto', texto: `CÓDIGO ${v.cuponNuevo.codigo} · VENCE ${fechaCorta(v.cuponNuevo.vence).slice(0, 5)}`, alinear: 'centro' },
+        { tipo: 'barras', datos: v.cuponNuevo.codigo },
+        { tipo: 'texto', texto: 'Un solo uso. Presentalo al pagar.', alinear: 'centro', gris: true },
+      ],
+    })
+  }
+  if (llevaResena(cfg, neg, v.numero)) {
+    b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: '¿Te atendimos bien? Dejanos tu reseña en Google', alinear: 'centro' },
+      { tipo: 'qr', datos: linkResenas(neg.linkResenas), mm: 25 })
+  }
+  b.push(...pie(cfg))
+  return b
+}
+
+/** Ticket de cambio o regalo: los productos sin precios, con el código para el cambio. */
+export function armarTicketCambio(v: VentaTicket, cfg: TicketConfig, neg: NegocioTicket, extras: ExtrasTicket): Bloque[] {
+  const b: Bloque[] = encabezado(neg, extras.reimpresion)
+  b.push({ tipo: 'texto', texto: 'TICKET DE CAMBIO', alinear: 'centro', negrita: true, grande: true })
+  b.push({ tipo: 'texto', texto: `Venta ${numeroVenta(v.numero)} · ${fechaCorta(v.fecha)} · válido ${extras.plazoCambioDias} días`, alinear: 'centro' })
+  b.push({ tipo: 'separador' })
+  for (const i of v.items) b.push({ tipo: 'texto', texto: `${cantidadTicket(i)} ${i.nombre}` })
+  b.push({ tipo: 'separador' })
+  b.push({ tipo: 'barras', datos: codigoVenta(v.numero) }, { tipo: 'texto', texto: 'Escaneá para cambios o devoluciones', alinear: 'centro', gris: true })
+  b.push(...pie(cfg))
+  return b
+}
+
+export interface CierreTicket {
+  fecha: string
+  cerradoPor: string
+  efectivo: number
+  transferencia: number
+  tarjeta: number
+  devoluciones: number
+  gastos: number
+  /** Gastos pagados con la plata de la Caja (no con otra cuenta). */
+  gastosEfectivo: number
+  saldoNeto: number
+  ventas: number
+  notas: string | null
+}
+
+/** Ticket de cierre de caja: el resumen del día para guardar con la plata. */
+export function armarTicketCierre(c: CierreTicket, neg: NegocioTicket): Bloque[] {
+  const b: Bloque[] = encabezado(neg, false)
+  b.push({ tipo: 'texto', texto: 'CIERRE DE CAJA', alinear: 'centro', negrita: true, grande: true })
+  b.push({ tipo: 'texto', texto: `${fechaHora(c.fecha)} · ${c.cerradoPor}`, alinear: 'centro' }, { tipo: 'separador' })
+  b.push({ tipo: 'fila', izq: `VENTAS DEL DÍA`, der: String(c.ventas) })
+  b.push({ tipo: 'fila', izq: 'EFECTIVO', der: $(c.efectivo) }, { tipo: 'fila', izq: 'TRANSFERENCIA', der: $(c.transferencia) }, { tipo: 'fila', izq: 'TARJETA', der: $(c.tarjeta) })
+  if (c.devoluciones > 0) b.push({ tipo: 'fila', izq: 'DEVOLUCIONES (ya restadas)', der: `-${$(c.devoluciones)}` })
+  b.push({ tipo: 'fila', izq: 'GASTOS', der: `-${$(c.gastos)}` }, { tipo: 'separador' })
+  b.push({ tipo: 'fila', izq: 'SALDO NETO', der: $(c.saldoNeto), negrita: true })
+  b.push({ tipo: 'fila', izq: 'EFECTIVO QUE DEBERÍA HABER', der: $(c.efectivo - c.gastosEfectivo), negrita: true })
+  b.push({ tipo: 'texto', texto: 'Contá la plata y anotá la diferencia:', gris: true }, { tipo: 'espacio' }, { tipo: 'fila', izq: 'CONTADO', der: '______________' },
+    { tipo: 'espacio' }, { tipo: 'fila', izq: 'DIFERENCIA', der: '______________' })
+  if (c.notas) b.push({ tipo: 'separador' }, { tipo: 'texto', texto: `Notas: ${c.notas}` })
+  b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: 'DOCUMENTO NO VÁLIDO COMO FACTURA', alinear: 'centro', negrita: true })
+  return b
+}
+
+/** La venta de ejemplo de la vista previa y de "Imprimir prueba" (como en Ticket.dc.html). */
+export function ventaDeEjemplo(cfg: TicketConfig): VentaTicket {
+  const items: ItemTicket[] = [
+    { nombre: 'Gaseosa cola 1,5 L', cantidad: 2, unidadMedida: 'unidad', precioUnitario: 300000, subtotal: 600000 },
+    { nombre: 'Pan lactal grande', cantidad: 1, unidadMedida: 'unidad', precioUnitario: 250000, subtotal: 250000 },
+    { nombre: 'Jamón cocido', cantidad: 0.25, unidadMedida: 'kilogramo', precioUnitario: 1600000, subtotal: 400000 },
+    { nombre: 'Auriculares inalámbricos', cantidad: 1, unidadMedida: 'unidad', precioUnitario: 480000, subtotal: 480000, serie: 'A82-4417' },
+  ]
+  const total = items.reduce((t, i) => t + i.subtotal, 0)
+  const vence = new Date(); vence.setDate(vence.getDate() + cfg.cuponDias)
+  return {
+    numero: 142, fecha: new Date().toISOString(), cajero: 'Lucía', cliente: null, items,
+    subtotal: total, descuento: 0, total, formaPago: 'efectivo', credito: 0, saldoUsado: 0, cobrado: total, recibido: 2000000,
+    cuponNuevo: cfg.cupon ? { codigo: 'VLR8K2QX', pct: cfg.cuponPct, vence: vence.toISOString() } : null,
+  }
+}

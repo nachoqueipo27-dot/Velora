@@ -19,6 +19,8 @@ export interface DatosDelNegocio {
   funcionesHabilitadas: string[] | null
   /** Horario del local (desde 2.5.0): lo usa la Agenda para la vista semana. */
   horario: HorarioLocal
+  /** Link de Google para reseñas (desde 2.8.0): el QR del pie del ticket. */
+  linkResenas: string
 }
 
 export interface HorarioLocal {
@@ -36,7 +38,7 @@ const CAMPOS = ['nombreNegocio', 'rubro', 'direccion', 'telefono', 'email', 'log
 
 export const DATOS_NEGOCIO_VACIOS: DatosDelNegocio = {
   nombreNegocio: '', rubro: '', direccion: '', telefono: '', email: '', logo: null, funcionesHabilitadas: null,
-  horario: HORARIO_POR_DEFECTO,
+  horario: HORARIO_POR_DEFECTO, linkResenas: '',
 }
 
 /** Toma los datos del negocio de lo que cargó el onboarding. */
@@ -50,6 +52,7 @@ export function datosDesdeOnboarding(data: Partial<OnboardingData>): DatosDelNeg
     logo: data.logo ?? null,
     funcionesHabilitadas: data.funcionesHabilitadas ?? null,
     horario: HORARIO_POR_DEFECTO,
+    linkResenas: '',
   }
 }
 
