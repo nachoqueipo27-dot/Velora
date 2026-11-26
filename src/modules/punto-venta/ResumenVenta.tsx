@@ -66,6 +66,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
       <button type="button" onClick={onConfirmar} disabled={vacio} {...ed}
         className="mt-1 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-pastilla bg-texto text-[15px] font-medium text-superficie transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
         {vacio ? 'Cobrar' : <>Cobrar <span className="font-mono tabular-nums">{formatearPesos(total)}</span></>}
+        <kbd className="rounded-[4px] bg-texto-2 px-1.5 py-px font-mono text-[11px] text-superficie">F2</kbd>
       </button>
     </div>
   )

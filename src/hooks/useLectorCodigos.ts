@@ -47,6 +47,7 @@ function insertarTexto(el: Editable, texto: string) {
 async function procesarEscaneo(codigoCrudo: string) {
   const codigo = normalizarCodigo(codigoCrudo)
   if (!codigo) return
+  if (!useEscaneoStore.getState().lectorVisto) useEscaneoStore.setState({ lectorVisto: true })
 
   // Un formulario abierto que quiere el código (ej. Códigos del producto).
   const captura = capturaActiva()

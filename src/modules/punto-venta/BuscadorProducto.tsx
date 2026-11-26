@@ -5,24 +5,42 @@ import { usePosStore } from '../../store/posStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { ProductoCard } from './components/ProductoCard'
 import { PackageX } from 'lucide-react'
+import { masVendidos } from '../../lib/pos'
+
+type Vista = 'mas' | 'todos'
 
 /** Buscador y grilla de productos del Punto de venta (Main.dc.html). */
 /** `aviso`: va entre el buscador y la grilla (la barra de código desconocido). */
 export const BuscadorProducto = ({ aviso }: { aviso?: React.ReactNode }) => {
   const { productos, loading, cargarProductos } = useInventarioStore()
   const { agregarProducto } = usePosStore()
+  const procesando = usePosStore(s => s.procesando)
   const setModule = useNavigationStore(s => s.setModule)
   const [busqueda, setBusqueda] = useState('')
+  const [vista, setVista] = useState<Vista>('mas')
   const [tipo, setTipo] = useState<'simple' | 'conjunto'>('simple')
+  const [idsMasVendidos, setIdsMasVendidos] = useState<number[] | null>(null)
 
   useEffect(() => { cargarProductos() }, [cargarProductos])
+  // Más vendidos de los últimos 7 días (se vuelve a leer después de cada cobro).
+  useEffect(() => {
+    if (procesando) return
+    masVendidos(7).then(setIdsMasVendidos).catch(e => { console.error('más vendidos', e); setIdsMasVendidos([]) })
+  }, [procesando])
 
+  // Los borradores (sin nombre ni precio) no se venden hasta completarlos en Inventario.
+  const vendibles = useMemo(() => productos.filter(p => p.activo && !p.borrador), [productos])
+  const sinVentas = (idsMasVendidos?.length ?? 0) === 0
+  const q = busqueda.trim().toLowerCase()
   const filtrados = useMemo(() => {
-    const q = busqueda.trim().toLowerCase()
-    // Los borradores (sin nombre ni precio) no se venden hasta completarlos en Inventario.
-    return productos.filter(p => p.tipo === tipo && p.activo && !p.borrador &&
-      (q === '' || p.nombre.toLowerCase().includes(q) || p.codigoSku.toLowerCase().includes(q)))
-  }, [productos, tipo, busqueda])
+    // Buscando: entre todos (simples y conjuntos).
+    if (q) return vendibles.filter(p => p.nombre.toLowerCase().includes(q) || p.codigoSku.toLowerCase().includes(q))
+    if (vista === 'todos') return vendibles.filter(p => p.tipo === tipo)
+    // Más vendidos; si todavía no hay ventas, todos en orden alfabético.
+    if (sinVentas) return [...vendibles].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    const porId = new Map(vendibles.map(p => [p.id, p]))
+    return (idsMasVendidos ?? []).map(id => porId.get(id)).filter((p): p is NonNullable<typeof p> => !!p)
+  }, [vendibles, vista, tipo, q, idsMasVendidos, sinVentas])
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
@@ -37,17 +55,35 @@ export const BuscadorProducto = ({ aviso }: { aviso?: React.ReactNode }) => {
       {aviso}
 
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 px-1 pt-1">
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-etiqueta uppercase text-texto-3">Productos</span>
-          <div role="radiogroup" aria-label="Tipo de producto" className="flex gap-0.5 rounded-control bg-superficie-suave p-0.5">
-            {(['simple', 'conjunto'] as const).map(t => (
-              <button key={t} type="button" role="radio" aria-checked={tipo === t} onClick={() => setTipo(t)}
-                className={cn('h-7 rounded-[8px] px-3 text-[12px] transition-colors',
-                  tipo === t ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
-                {t === 'simple' ? 'Simples' : 'Conjuntos'}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {q ? <span className="font-mono text-etiqueta uppercase text-texto-3">Resultados</span> : (
+            <>
+              <div role="tablist" aria-label="Qué productos ver" className="flex gap-0.5 rounded-control bg-superficie-suave p-0.5">
+                {([['mas', 'Más vendidos'], ['todos', 'Todos']] as const).map(([id, label]) => (
+                  <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)}
+                    className={cn('h-7 rounded-[8px] px-3 text-[12px] transition-colors',
+                      vista === id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {vista === 'todos' ? (
+                <div role="radiogroup" aria-label="Tipo de producto" className="flex gap-0.5 rounded-control bg-superficie-suave p-0.5">
+                  {(['simple', 'conjunto'] as const).map(t => (
+                    <button key={t} type="button" role="radio" aria-checked={tipo === t} onClick={() => setTipo(t)}
+                      className={cn('h-7 rounded-[8px] px-3 text-[12px] transition-colors',
+                        tipo === t ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
+                      {t === 'simple' ? 'Simples' : 'Conjuntos'}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="font-mono text-etiqueta uppercase text-texto-3">
+                  {sinVentas ? 'Sin ventas en 7 días · en orden alfabético' : 'Últimos 7 días'}
+                </span>
+              )}
+            </>
+          )}
         </div>
         <button type="button" onClick={() => setModule('inventario')} className="text-[13px] text-texto-2 underline-offset-2 hover:text-texto hover:underline">
           Ver inventario

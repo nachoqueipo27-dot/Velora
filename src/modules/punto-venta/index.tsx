@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { usePosStore } from '../../store/posStore'
 import { BuscadorProducto } from './BuscadorProducto'
 import { Carrito } from './Carrito'
@@ -16,13 +16,34 @@ import { AltaRapida } from '../../components/escaneo/AltaRapida'
 import { BarraCodigoDesconocido, type OpcionDesconocido } from './escaneo/BarraCodigoDesconocido'
 import { DialogoCantidad, DialogoProductoX } from './escaneo/Dialogos'
 import { useSessionStore } from '../../store/sessionStore'
+import { useAtajosStore } from '../../store/atajosStore'
+import { proximoNumeroVenta } from '../../lib/pos'
 
-const hoyCorto = () => new Date().toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })
+const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
 const PuntoVenta = () => {
   const { carrito, limpiarCarrito, sumarProducto, agregarLibre, empleadoPOS } = usePosStore()
   const usuario = useSessionStore(s => s.usuario)
   const cajero = empleadoPOS?.nombre ?? usuario?.nombre ?? null
+  const lectorVisto = useEscaneoStore(s => s.lectorVisto)
+  const puedeCobrar = usePermiso('punto-venta') === 'editar'
+
+  // Número que va a tener la venta (próximo correlativo) y la hora; se recalcula al cambiar el
+  // carrito y después de cada cobro, por si otro cobro lo usó antes.
+  const [numero, setNumero] = useState<number | null>(null)
+  const [hora, setHora] = useState(horaActual())
+  const procesando = usePosStore(s => s.procesando)
+  useEffect(() => {
+    if (procesando) return
+    proximoNumeroVenta().then(setNumero).catch(e => console.error('próximo número de venta', e))
+  }, [carrito.length, procesando])
+  useEffect(() => { const t = setInterval(() => setHora(horaActual()), 30000); return () => clearInterval(t) }, [])
+
+  // F2 (atajo global) con carrito: abre el cobro.
+  const pedidoCobro = useAtajosStore(s => s.pedidoCobro)
+  useEffect(() => {
+    if (pedidoCobro > 0 && usePosStore.getState().carrito.length > 0 && puedeCobrar) setConfirmar(true)
+  }, [pedidoCobro]) // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmar, setConfirmar] = useState(false)
 
   // ─── Lector de códigos ───────────────────────────────────────────────
@@ -88,7 +109,9 @@ const PuntoVenta = () => {
       <section className="flex min-w-0 flex-1 flex-col gap-4">
         <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
           <p className="text-seccion text-texto-2">Escaneá un código o buscá por nombre. Cada escaneo suma una unidad.</p>
-          {cajero && <span className="font-mono text-etiqueta uppercase text-texto-3">Cajero: {cajero}</span>}
+          <span className="font-mono text-etiqueta uppercase text-texto-3">
+            {lectorVisto ? 'Lector listo' : 'Esperando lector'}{cajero ? ` · Cajero: ${cajero}` : ''}
+          </span>
         </header>
         <div className="min-h-0 flex-1">
           <BuscadorProducto aviso={desconocido && (
@@ -104,9 +127,11 @@ const PuntoVenta = () => {
         className="flex w-[clamp(340px,32vw,440px)] shrink-0 flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-borde px-5 py-4">
           <div className="min-w-0">
-            <div className="text-titulo font-semibold">Venta actual</div>
+            <div className="text-titulo font-semibold">
+              Venta {numero !== null ? <span className="font-mono">#{String(numero).padStart(4, '0')}</span> : 'actual'}
+            </div>
             <div className="mt-0.5 font-mono text-etiqueta uppercase text-texto-3">
-              Hoy · {hoyCorto()} · {carrito.length} producto{carrito.length === 1 ? '' : 's'}
+              Hoy · {hora} · {carrito.length} producto{carrito.length === 1 ? '' : 's'}
             </div>
           </div>
           <button type="button" onClick={limpiarCarrito} disabled={carrito.length === 0}

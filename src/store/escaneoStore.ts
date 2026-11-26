@@ -27,11 +27,14 @@ interface EscaneoStore {
   altaPendiente: string | null
   pedirAlta: (codigo: string) => void
   tomarAltaPendiente: () => string | null
+  /** Ya hubo al menos un escaneo en esta sesión de la app (el aparato no se puede detectar, solo sus escaneos). */
+  lectorVisto: boolean
 }
 
 export const useEscaneoStore = create<EscaneoStore>((set, get) => ({
   config: ESCANEO_DEFAULT,
   altaPendiente: null,
+  lectorVisto: false,
   pedirAlta: (codigo) => set({ altaPendiente: codigo }),
   tomarAltaPendiente: () => {
     const codigo = get().altaPendiente
