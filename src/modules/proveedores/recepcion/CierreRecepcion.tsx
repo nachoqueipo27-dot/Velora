@@ -24,6 +24,7 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
   const { recepcion: r, filas, estadoOrden, totalCobrado, subas } = resultado
   const negocio = useNegocio()
   const actualizarPreciosVenta = useRecepcionStore(s => s.actualizarPreciosVenta)
+  const marcarReclamoEnviado = useRecepcionStore(s => s.marcarReclamoEnviado)
   const pasarPendiente = useProveedoresStore(s => s.pasarPendienteANuevaOrden)
   const pedirEtiquetas = useEtiquetasStore(s => s.pedirEtiquetas)
   const setModule = useNavigationStore(s => s.setModule)
@@ -45,7 +46,7 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
   const texto = useMemo(() => textoReclamo(r, lineas, negocio.nombre), [r, lineas, negocio.nombre])
   const wa = linkWhatsApp(r.proveedorTelefono, texto)
   const copiar = async () => {
-    try { await navigator.clipboard.writeText(texto); toast.success('Texto copiado: pegalo en WhatsApp') }
+    try { await navigator.clipboard.writeText(texto); toast.success('Texto copiado: pegalo en WhatsApp'); void marcarReclamoEnviado(r.id) }
     catch { toast.error('No se pudo copiar el texto') }
   }
   const pdfReclamo = async () => {
@@ -54,6 +55,7 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
         orden={r.ordenNumero ? numeroOrden(r.ordenNumero) : null} fecha={format(new Date(), 'dd/MM/yyyy')} lineas={lineas} />,
       `Reclamo-${numeroRecepcion(r.numero).replace(/\W+/g, '-')}.pdf`)
     if (!ok) toast.error('No se pudo generar el PDF')
+    else void marcarReclamoEnviado(r.id)
   }
 
   // ─── Pendiente a una orden nueva ──────────────────────────────────────
@@ -132,7 +134,7 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
             <pre className="whitespace-pre-wrap rounded-control bg-fondo p-3 font-sans text-[13px] text-texto">{texto}</pre>
             <div className="flex flex-wrap gap-2">
               {wa && (
-                <button type="button" onClick={() => openUrl(wa).catch(() => toast.error('No se pudo abrir WhatsApp'))}
+                <button type="button" onClick={() => openUrl(wa).then(() => marcarReclamoEnviado(r.id)).catch(() => toast.error('No se pudo abrir WhatsApp'))}
                   className="h-10 rounded-pastilla bg-ok px-4 font-medium text-superficie hover:opacity-90">Abrir WhatsApp</button>
               )}
               <button type="button" onClick={() => void copiar()} className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave">Copiar texto para WhatsApp</button>

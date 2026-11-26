@@ -149,6 +149,14 @@ export async function movimientosDelMes(mes: string): Promise<MovimientoFin[]> {
   return filas.map(mapMov)
 }
 
+/** Un movimiento por id (para abrirlo desde un aviso de Finanzas). */
+export async function movimientoPorId(id: number): Promise<MovimientoFin | null> {
+  const db = await getDb()
+  const filas = await db.select<any[]>(
+    `SELECT f.*, k.nombre AS cuenta_nombre FROM movimientos_fin f JOIN cuentas k ON k.id = f.cuenta_id WHERE f.id = ?`, [id])
+  return filas[0] ? mapMov(filas[0]) : null
+}
+
 /** "Depositar el efectivo en el banco": sale de una cuenta y entra en otra. */
 export async function transferir(desde: number, hacia: number, monto: number, nota: string): Promise<void> {
   exigirEditar('finanzas')

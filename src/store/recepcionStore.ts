@@ -244,6 +244,8 @@ interface RecepcionStore {
   quitar: (productoId: number) => Promise<void>
   guardarNotas: (notas: string) => Promise<void>
   descartar: (recepcionId?: number) => Promise<void>
+  /** Registra que se mandó el reclamo (WhatsApp, texto copiado o PDF). Lo usan las "posibles fugas". */
+  marcarReclamoEnviado: (recepcionId: number) => Promise<void>
   confirmar: () => Promise<ResultadoRecepcion>
   cerrarVista: () => void
   /** Después de confirmar: precio de venta nuevo para los productos marcados (mismo margen). */
@@ -415,6 +417,13 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
         try { await borrarAdjuntosDe('recepcion', id) } catch (e) { console.error('adjuntos de la recepción descartada', e) }
       }
       if (get().recepcion?.id === id) set({ recepcion: null, filas: [], guardadoEn: null })
+    },
+
+    marcarReclamoEnviado: async (recepcionId) => {
+      try {
+        await (await getDb()).execute(
+          'UPDATE recepciones SET reclamo_enviado_en = ? WHERE id = ? AND reclamo_enviado_en IS NULL', [new Date().toISOString(), recepcionId])
+      } catch (e) { console.error('reclamo enviado', e) }
     },
 
     confirmar: async () => {

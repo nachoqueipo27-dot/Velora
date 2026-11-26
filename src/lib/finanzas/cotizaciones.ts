@@ -1,5 +1,6 @@
 import { getDb } from '../../db'
 import { URL_FUNCIONES } from '../funcionesNube'
+import { exigirEditar } from '../permisos'
 import { ejecutarScript, textoSql } from './sql'
 import type { Casa, Cotizacion, DatosConversion, IndiceIpc } from './conversion'
 
@@ -41,6 +42,7 @@ export async function leerDolarPreferido(): Promise<Casa> {
 }
 
 export async function guardarDolarPreferido(casa: Casa): Promise<void> {
+  exigirEditar('configuracion')
   if (!ES_CASA(casa)) throw new Error('Dólar inválido.')
   await guardarConfig(CLAVE_DOLAR_PREFERIDO, casa)
 }

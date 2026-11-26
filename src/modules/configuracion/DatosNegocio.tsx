@@ -24,6 +24,7 @@ const TABLAS = [
   'items_devolucion', 'historial_actividad', 'backups', 'configuracion_ticket', 'configuracion_pdf',
   'motivos_cancelacion', 'tipos_cambio', 'configuracion',
   'lotes', 'adjuntos', 'movimientos_fin', 'medios_pago', 'cuentas', 'cobros_deuda', 'por_cobrar', 'pagos_proveedor', 'por_pagar',
+  'avisos_ignorados',
 ]
 
 export const DatosNegocio = () => {

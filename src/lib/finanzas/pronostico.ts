@@ -187,7 +187,7 @@ export function calcularPronostico(e: EntradaPronostico): Pronostico {
     const prob = vencida ? PROB_COBRO_VENCIDO : PROB_COBRO
     flujos.push({
       dia: vencida ? manana : d.vencimiento, tipo: 'cobrar', monto: Math.round(d.saldo * prob),
-      concepto: `${d.nombre} : ${Math.round(prob * 100)}% de lo que debe (${vencida ? 'vencido' : `vence ${fechaCorta(d.vencimiento)}`})`,
+      concepto: `${d.nombre}: ${Math.round(prob * 100)}% de lo que debe (${vencida ? 'vencido' : `vence ${fechaCorta(d.vencimiento)}`})`,
     })
   }
 

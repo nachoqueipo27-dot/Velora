@@ -14,6 +14,7 @@ import { DialogoCobrar, DialogoPagar } from '../../components/finanzas/Dialogos'
 import { DialogoAjustar, DialogoNuevaDeuda, DialogoTransferir } from './DialogosFinanzas'
 import type { DatosFinanzas } from './index'
 import { PronosticoCaja } from './PronosticoCaja'
+import { AlertaReposicion, PosiblesFugas } from './AvisosFinanzas'
 
 type Tarjeta = 'ventas' | 'comisiones' | 'gastos' | 'resultado'
 const fecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : 'Sin vencimiento')
@@ -84,6 +85,7 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-4">
           <PronosticoCaja p={datos.pronostico} elegida={quincena} onElegir={setQuincena} />
+          <AlertaReposicion alertas={datos.alertas} onCambio={onCambio} />
 
           {/* Por cobrar / Por pagar */}
           <div className="grid gap-4 lg:grid-cols-2">
@@ -175,7 +177,7 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
               </div>
             ))}
           </div>
-          {/* Prompt 17: "Posibles fugas" va acá. */}
+          <PosiblesFugas fugas={datos.fugas} onCambio={onCambio} />
         </aside>
       </div>
 

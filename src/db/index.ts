@@ -332,6 +332,7 @@ async function initSchema(database: Db) {
       total_cobrado   INTEGER DEFAULT 0,
       creado_en       TEXT NOT NULL,
       confirmado_en   TEXT,
+      reclamo_enviado_en TEXT,
       FOREIGN KEY (orden_id)     REFERENCES ordenes_compra(id),
       FOREIGN KEY (proveedor_id) REFERENCES proveedores(id)
     )
@@ -741,6 +742,16 @@ async function initSchema(database: Db) {
       indice REAL NOT NULL
     )
   `)
+  // Avisos de Finanzas que el usuario ignoró (alerta de reposición, posibles fugas): no se
+  // vuelven a mostrar. tipo: reposicion | aumento | pactado | gasto | pago. clave: el caso.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS avisos_ignorados (
+      tipo      TEXT NOT NULL,
+      clave     TEXT NOT NULL,
+      creado_en TEXT NOT NULL,
+      PRIMARY KEY (tipo, clave)
+    )
+  `)
 
   await database.execute(`
     CREATE TABLE IF NOT EXISTS cierres_caja (
@@ -926,6 +937,12 @@ async function initSchema(database: Db) {
   // queda a pagar al confirmar una recepción.
   try {
     await database.execute(`ALTER TABLE proveedores ADD COLUMN plazo_pago_dias INTEGER DEFAULT 0`)
+  } catch { /* la columna ya existe */ }
+
+  // Migración (1.9.0): cuándo se mandó (o copió, o se hizo el PDF de) el reclamo al proveedor de
+  // una recepción. Las "posibles fugas" de Finanzas avisan si se cobró más de lo pactado sin reclamo.
+  try {
+    await database.execute(`ALTER TABLE recepciones ADD COLUMN reclamo_enviado_en TEXT`)
   } catch { /* la columna ya existe */ }
 
   // Migración (1.9.0): cuenta con la que se pagó un gasto de caja. NULL = la del efectivo

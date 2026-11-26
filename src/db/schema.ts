@@ -274,6 +274,7 @@ export const recepciones = sqliteTable('recepciones', {
   totalCobrado:   integer('total_cobrado').default(0), // centavos
   creadoEn:       text('creado_en').notNull(),
   confirmadoEn:   text('confirmado_en'),
+  reclamoEnviadoEn: text('reclamo_enviado_en'), // cuándo se mandó el reclamo al proveedor. Desde 1.9.0
 })
 
 // Una fila por producto y estado ('ok' entra al stock; 'danado' / 'vencido' quedan para devolver).
@@ -597,6 +598,13 @@ export const ipc = sqliteTable('ipc', {
   mes:    text('mes').primaryKey(),  // 'YYYY-MM'
   indice: real('indice').notNull(),  // INDEC, base dic 2016 = 100
 })
+
+// Avisos de Finanzas ignorados (reposición, posibles fugas). Desde 1.9.0
+export const avisosIgnorados = sqliteTable('avisos_ignorados', {
+  tipo:     text('tipo').notNull(),   // reposicion | aumento | pactado | gasto | pago
+  clave:    text('clave').notNull(),  // el caso (ej. '<producto>:<cambio de costo>')
+  creadoEn: text('creado_en').notNull(),
+}, t => [primaryKey({ columns: [t.tipo, t.clave] })])
 
 export const cierresCaja = sqliteTable('cierres_caja', {
   id:                 integer('id').primaryKey({ autoIncrement: true }),
