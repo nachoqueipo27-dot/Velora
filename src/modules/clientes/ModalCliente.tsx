@@ -1,11 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
-import { Input } from '../../components/ui/Input'
-import { Button } from '../../components/ui/Button'
 import { useClientesStore } from '../../store/clientesStore'
+import { toast } from '../../store/toastStore'
 import { CATEGORIAS_CLIENTE, type Cliente, type CategoriaCliente } from '../../types/clientes'
 import { useEdicion } from '../../lib/permisos'
-import { X } from 'lucide-react'
+import { Boton, Dialogo, campo, etiqueta } from '../../components/ui/kit'
 
 interface ModalClienteProps {
   open: boolean
@@ -13,122 +12,90 @@ interface ModalClienteProps {
   cliente?: Cliente | null
 }
 
-const labelCls = 'text-xs font-medium text-[#A0A0A0] light:text-[#404040]'
+const Ayuda = ({ children }: { children: React.ReactNode }) => <span className="text-[12px] text-texto-3">{children}</span>
 
+/** Nuevo cliente / Editar cliente, con una línea de ayuda en cada dato. */
 export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
-  const { crearCliente, actualizarCliente } = useClientesStore()
+  const { crearCliente, actualizarCliente, seleccionarCliente } = useClientesStore()
   const ed = useEdicion('clientes')
   const esEdicion = !!cliente
 
-  const [nombre, setNombre] = useState(cliente?.nombre ?? '')
-  const [telefono, setTelefono] = useState(cliente?.telefono ?? '')
-  const [email, setEmail] = useState(cliente?.email ?? '')
-  const [direccion, setDireccion] = useState(cliente?.direccion ?? '')
-  const [categoria, setCategoria] = useState<CategoriaCliente>(cliente?.categoria ?? 'General')
-  const [notas, setNotas] = useState(cliente?.notas ?? '')
+  const [nombre, setNombre] = useState('')
+  const [telefono, setTelefono] = useState('')
+  const [email, setEmail] = useState('')
+  const [direccion, setDireccion] = useState('')
+  const [categoria, setCategoria] = useState<CategoriaCliente>('General')
+  const [notas, setNotas] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
 
-  if (!open) return null
+  useEffect(() => {
+    if (!open) return
+    setNombre(cliente?.nombre ?? ''); setTelefono(cliente?.telefono ?? ''); setEmail(cliente?.email ?? '')
+    setDireccion(cliente?.direccion ?? ''); setCategoria(cliente?.categoria ?? 'General'); setNotas(cliente?.notas ?? '')
+    setTouched(false); setGuardando(false)
+  }, [open, cliente])
 
   const nombreInvalido = nombre.trim() === ''
 
-  const handleGuardar = async () => {
+  const guardar = async () => {
     if (nombreInvalido) { setTouched(true); return }
     setGuardando(true)
     try {
+      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas }
       if (esEdicion && cliente) {
-        await actualizarCliente(cliente.id, { nombre, telefono, email, direccion, categoria, notas })
+        await actualizarCliente(cliente.id, datos)
+        seleccionarCliente({ ...cliente, ...datos })
       } else {
-        await crearCliente({ nombre, telefono, email, direccion, categoria, notas })
+        await crearCliente(datos)
       }
+      toast.success(esEdicion ? 'Cliente guardado' : `Cliente «${datos.nombre}» creado`)
       onClose()
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo guardar el cliente')
     } finally {
       setGuardando(false)
     }
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 animate-overlay-in"
-      onMouseDown={onClose}
-    >
-      <div
-        onMouseDown={e => e.stopPropagation()}
-        className={cn(
-          'w-full max-w-md rounded-modal border p-5 shadow-2xl animate-modal-in',
-          'border-[#2A2A2A] bg-[#141414]',
-          'light:border-[#E4E4E4] light:bg-white',
-        )}
-      >
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-semibold text-white light:text-black">
-            {esEdicion ? 'Editar cliente' : 'Nuevo cliente'}
-          </h3>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-input text-[#606060] hover:text-white hover:bg-white/10 light:hover:text-black light:hover:bg-black/5 transition-all"
-          >
-            <X size={16} />
-          </button>
+    <Dialogo abierto={open} titulo={esEdicion ? 'Editar cliente' : 'Nuevo cliente'} onCerrar={onClose} ancho="w-[520px]"
+      acciones={<>
+        <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
+        <Boton principal onClick={() => void guardar()} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+      </>}>
+      <div className="flex flex-col gap-3.5 pb-1">
+        <label className={etiqueta}>Nombre *
+          <input value={nombre} onChange={e => setNombre(e.target.value)} onBlur={() => setTouched(true)} autoFocus
+            placeholder="Nombre y apellido, o razón social" className={cn(campo, touched && nombreInvalido && 'border-error')} />
+          {touched && nombreInvalido ? <span className="text-[12px] text-error">El nombre es obligatorio.</span> : <Ayuda>Así aparece en el punto de venta, los presupuestos y las OT.</Ayuda>}
+        </label>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <label className={etiqueta}>Teléfono
+            <input value={telefono} onChange={e => setTelefono(e.target.value)} inputMode="tel" placeholder="11 5555-1234" className={cn(campo, 'font-mono')} />
+            <Ayuda>Con él se abre WhatsApp o la llamada desde la ficha. Sin código de país se toma Argentina.</Ayuda>
+          </label>
+          <label className={etiqueta}>Email
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="nombre@mail.com" className={campo} />
+            <Ayuda>Opcional. Para mandarle presupuestos o comprobantes.</Ayuda>
+          </label>
         </div>
-
-        <div className="flex flex-col gap-3">
-          <Input
-            label="Nombre *"
-            placeholder="Nombre del cliente"
-            value={nombre}
-            onChange={e => setNombre(e.target.value)}
-            error={touched && nombreInvalido ? 'El nombre es obligatorio' : undefined}
-            autoFocus
-          />
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Teléfono" value={telefono} onChange={e => setTelefono(e.target.value)} />
-            <Input label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
-          </div>
-          <Input label="Dirección" value={direccion} onChange={e => setDireccion(e.target.value)} />
-
-          <div className="flex flex-col gap-1">
-            <label className={labelCls}>Categoría</label>
-            <select
-              value={categoria}
-              onChange={e => setCategoria(e.target.value as CategoriaCliente)}
-              className={cn(
-                'w-full px-3 py-2 text-sm rounded-input border bg-transparent outline-none transition-all duration-150',
-                'border-[#2A2A2A] text-white focus:border-white',
-                'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]',
-              )}
-            >
-              {CATEGORIAS_CLIENTE.map(c => (
-                <option key={c} value={c} className="bg-[#141414] light:bg-white">{c}</option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className={labelCls}>Notas</label>
-            <textarea
-              value={notas}
-              onChange={e => setNotas(e.target.value)}
-              rows={3}
-              placeholder="Observaciones, preferencias, condiciones de pago..."
-              className={cn(
-                'w-full px-3 py-2 text-sm rounded-input border bg-transparent outline-none resize-none transition-all duration-150',
-                'placeholder:text-[#606060]',
-                'border-[#2A2A2A] text-white focus:border-white',
-                'light:border-[#E4E4E4] light:text-[#0A0A0A] light:focus:border-[#0A0A0A]',
-              )}
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end gap-2 mt-5">
-          <Button variant="ghost" onClick={onClose} disabled={guardando}>Cancelar</Button>
-          <Button onClick={handleGuardar} disabled={guardando} {...ed}>
-            {guardando ? 'Guardando...' : 'Guardar'}
-          </Button>
-        </div>
+        <label className={etiqueta}>Dirección
+          <input value={direccion} onChange={e => setDireccion(e.target.value)} placeholder="Calle, número, localidad" className={campo} />
+          <Ayuda>Opcional. Útil para envíos o visitas.</Ayuda>
+        </label>
+        <label className={etiqueta}>Categoría
+          <select value={categoria} onChange={e => setCategoria(e.target.value as CategoriaCliente)} className={campo}>
+            {CATEGORIAS_CLIENTE.map(x => <option key={x} value={x}>{x}</option>)}
+          </select>
+          <Ayuda>Para agrupar y filtrar la lista (por ejemplo, mayoristas o frecuentes).</Ayuda>
+        </label>
+        <label className={etiqueta}>Notas
+          <textarea value={notas} onChange={e => setNotas(e.target.value)} rows={3}
+            placeholder="Preferencias, condiciones de pago…" className={cn(campo, 'h-auto resize-none py-2')} />
+          <Ayuda>Solo las ve el equipo, en la ficha del cliente.</Ayuda>
+        </label>
       </div>
-    </div>
+    </Dialogo>
   )
 }

@@ -1,97 +1,80 @@
-import { useEffect, useState } from 'react'
-import { cn } from '../../lib/utils'
+import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, Plus, Users } from 'lucide-react'
 import { useClientesStore } from '../../store/clientesStore'
+import { toast } from '../../store/toastStore'
 import type { Cliente } from '../../types/clientes'
+import { useEdicion } from '../../lib/permisos'
+import { datosListaClientes, type DatosLista } from '../../lib/clientes/resumen'
 import { ListadoClientes } from './ListadoClientes'
 import { FichaCliente } from './FichaCliente'
 import { LogComunicaciones } from './LogComunicaciones'
-import { Users, ClipboardList, MessageSquare } from 'lucide-react'
+import { ModalCliente } from './ModalCliente'
 
-type Seccion = 'listado' | 'historial' | 'log'
-
-const SUBMENU: { id: Seccion; label: string; icon: React.ReactNode }[] = [
-  { id: 'listado',   label: 'Listado de clientes', icon: <Users size={15} /> },
-  { id: 'historial', label: 'Historial de OTs',    icon: <ClipboardList size={15} /> },
-  { id: 'log',       label: 'Log de comunicaciones', icon: <MessageSquare size={15} /> },
-]
-
+// Clientes (Clientes.dc.html): la lista a la izquierda y la ficha del cliente elegido a la
+// derecha. El log de comunicaciones se abre desde la ficha ("Mensajes").
 const Clientes = () => {
-  const { cargarClientes, clienteSeleccionado, seleccionarCliente } = useClientesStore()
-  const [seccion, setSeccion] = useState<Seccion>('listado')
+  const { clientes, loading, cargarClientes, clienteSeleccionado, seleccionarCliente } = useClientesStore()
+  const ed = useEdicion('clientes')
+  const [datos, setDatos] = useState<DatosLista | null>(null)
+  const [modal, setModal] = useState<{ open: boolean; cliente: Cliente | null }>({ open: false, cliente: null })
+  const [verLog, setVerLog] = useState(false)
 
-  useEffect(() => {
-    cargarClientes()
-  }, [cargarClientes])
+  const recargarDatos = useCallback(() => {
+    datosListaClientes().then(setDatos).catch(e => { console.error('datos de clientes', e); toast.error('No se pudieron cargar los totales de los clientes') })
+  }, [])
+  useEffect(() => { void cargarClientes(); recargarDatos() }, [cargarClientes, recargarDatos])
+  useEffect(() => () => seleccionarCliente(null), [seleccionarCliente])
 
-  const handleVer = (c: Cliente) => {
-    seleccionarCliente(c)
-    setSeccion('listado')
-  }
+  // La ficha muestra la versión al día del cliente (después de editarlo).
+  const actual = clienteSeleccionado ? clientes.find(c => c.id === clienteSeleccionado.id) ?? clienteSeleccionado : null
 
-  const irA = (id: Seccion) => {
-    if (id === 'listado') seleccionarCliente(null)
-    setSeccion(id)
-  }
-
-  const renderContenido = () => {
-    if (seccion === 'listado') {
-      return clienteSeleccionado ? (
-        <FichaCliente onVolver={() => seleccionarCliente(null)} onIrLog={() => setSeccion('log')} />
-      ) : (
-        <ListadoClientes onVer={handleVer} />
-      )
-    }
-    if (seccion === 'log') {
-      return <LogComunicaciones />
-    }
-    // historial — placeholder (Paso 9)
+  if (verLog && actual) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-2 text-center">
-        <div className="w-12 h-12 rounded-full flex items-center justify-center bg-white/[0.04] light:bg-black/[0.03]">
-          <ClipboardList size={20} className="text-[#606060]" />
-        </div>
-        <p className="text-sm text-[#A0A0A0] light:text-[#404040]">Historial de Órdenes de Trabajo</p>
-        <p className="text-[11px] text-[#606060]">Se habilitará al implementar el módulo de OTs (Paso 9).</p>
+      <div className="flex h-full flex-col gap-4 overflow-hidden bg-fondo p-5 text-cuerpo text-texto">
+        <button type="button" onClick={() => setVerLog(false)} className="flex items-center gap-1.5 self-start text-[13px] text-texto-2 hover:text-texto">
+          <ArrowLeft size={14} /> Volver a la ficha de {actual.nombre}
+        </button>
+        <div className="min-h-0 flex-1 overflow-y-auto"><LogComunicaciones /></div>
       </div>
     )
   }
 
   return (
-    <div className="flex h-full overflow-hidden">
-      {/* Sub-menú lateral */}
-      <aside className={cn(
-        'w-48 shrink-0 border-r flex flex-col py-4',
-        'border-[#2A2A2A] light:border-[#E4E4E4]',
-      )}>
-        <span className="px-4 mb-3 text-[11px] font-semibold uppercase tracking-wider text-[#606060]">
-          Clientes
-        </span>
-        <nav className="flex flex-col">
-          {SUBMENU.map(item => {
-            const activo = seccion === item.id
-            return (
-              <button
-                key={item.id}
-                onClick={() => irA(item.id)}
-                className={cn(
-                  'flex items-center gap-2.5 px-4 py-2 text-[13px] text-left transition-all duration-150',
-                  activo
-                    ? 'border-l-2 border-white text-white pl-[14px] bg-white/[0.04] light:border-black light:text-black light:bg-black/[0.03]'
-                    : 'border-l-2 border-transparent text-[#A0A0A0] hover:text-white hover:bg-white/[0.03] light:text-[#404040] light:hover:text-black light:hover:bg-black/[0.02]',
-                )}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            )
-          })}
-        </nav>
-      </aside>
+    <div className="flex h-full flex-col gap-4 overflow-hidden bg-fondo p-5 text-cuerpo text-texto">
+      <header className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-1">
+        <p className="text-seccion text-texto-2">
+          {clientes.length} cliente{clientes.length === 1 ? '' : 's'}
+          {datos ? ` · ${datos.compraronEsteMes} compr${datos.compraronEsteMes === 1 ? 'ó' : 'aron'} este mes` : ''}
+        </p>
+        <button type="button" onClick={() => setModal({ open: true, cliente: null })} {...ed}
+          className="flex h-10 items-center gap-2 rounded-pastilla bg-texto px-4 text-[13px] font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+          <Plus size={15} /> Nuevo cliente
+        </button>
+      </header>
 
-      {/* Contenido */}
-      <section className="flex-1 overflow-hidden p-6">
-        {renderContenido()}
-      </section>
+      <div className="flex min-h-0 flex-1 flex-wrap items-stretch gap-4 overflow-y-auto">
+        <div className="flex min-h-[320px] min-w-0 flex-[999_1_480px] flex-col">
+          <ListadoClientes clientes={clientes} datos={datos} cargando={loading} seleccionadoId={actual?.id ?? null}
+            onVer={c => seleccionarCliente(c)} />
+        </div>
+        <div className="flex min-h-[320px] min-w-0 max-w-[440px] flex-[1_1_360px] flex-col">
+          {actual ? (
+            <FichaCliente cliente={actual} onCambio={recargarDatos}
+              onEditar={() => setModal({ open: true, cliente: actual })}
+              onEliminado={() => { seleccionarCliente(null); recargarDatos() }}
+              onIrLog={() => setVerLog(true)} />
+          ) : (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-panel border border-dashed border-borde-fuerte p-8 text-center">
+              <Users size={20} className="text-texto-3" aria-hidden="true" />
+              <p className="text-seccion text-texto-2">Elegí un cliente para ver su ficha</p>
+              <p className="text-[12px] text-texto-3">Contacto, lo que compró, lo que debe y su saldo a favor.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ModalCliente open={modal.open} cliente={modal.cliente}
+        onClose={() => { setModal({ open: false, cliente: null }); recargarDatos() }} />
     </div>
   )
 }

@@ -32,6 +32,8 @@ interface ModalDevolucionProps {
   open: boolean
   onClose: () => void
   otNumeroInicial?: number
+  /** Abre con esta venta del punto de venta ya buscada (desde la ficha del cliente). */
+  ventaNumeroInicial?: number
   onDevolucion?: (d: Devolucion) => void
 }
 
@@ -44,7 +46,7 @@ const OPCIONES: { id: ResolucionDevolucion; titulo: string }[] = [
   { id: 'saldo', titulo: 'Saldo a favor para la próxima compra' },
 ]
 
-export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }: ModalDevolucionProps) => {
+export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroInicial, onDevolucion }: ModalDevolucionProps) => {
   const { buscarOT, buscarVentaPOS, crearDevolucion } = useDevolucionesStore()
   const ed = useEdicion('devoluciones')
   const puedeCaja = usePermiso('caja-diaria') === 'editar'
@@ -76,22 +78,24 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, onDevolucion }
     setForma('efectivo'); setCliente(null); setProcesando(false); setCreada(null)
   }
 
-  // Pre-carga desde DetalleOT
+  // Pre-carga desde DetalleOT (OT) o desde la ficha del cliente (venta)
   useEffect(() => {
     if (!open) return
     reset()
     leerDiasDevolucion().then(setPlazo).catch(e => console.error('plazo de devolución', e))
-    if (otNumeroInicial != null) {
-      setTipo('ot'); setNumeroInput(String(otNumeroInicial))
+    const inicial = otNumeroInicial != null ? { tipo: 'ot' as const, n: otNumeroInicial }
+      : ventaNumeroInicial != null ? { tipo: 'pos' as const, n: ventaNumeroInicial } : null
+    if (inicial) {
+      setTipo(inicial.tipo); setNumeroInput(String(inicial.n))
       ;(async () => {
         setBuscando(true)
-        const o = await buscarOT(otNumeroInicial)
+        const o = inicial.tipo === 'ot' ? await buscarOT(inicial.n) : await buscarVentaPOS(inicial.n)
         setBuscando(false)
         if (o) aplicarOrigen(o)
       })()
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, otNumeroInicial])
+  }, [open, otNumeroInicial, ventaNumeroInicial])
 
   // Al encontrar el origen, arranca con todo marcado y volviendo al stock: se destilda lo que no.
   const aplicarOrigen = (o: OrigenDevolucion) => {
