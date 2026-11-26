@@ -38,13 +38,11 @@ export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'uso',             label: 'Uso' },
 ]
 
-// Sub-secciones desplegables del menú de módulos del Navbar, en orden de aparición.
-// `abiertoPorDefecto`: estado con el que arranca cada vez que se abre el menú.
-export const GRUPOS_MENU: { id: string; label: string; modulos: ModuleId[]; abiertoPorDefecto?: boolean }[] = [
-  { id: 'general',       label: 'General',                modulos: ['punto-venta', 'inventario', 'caja-diaria'], abiertoPorDefecto: true },
-  { id: 'proveedores',   label: 'Proveedores y clientes', modulos: ['proveedores', 'clientes', 'agenda', 'presupuestos', 'ordenes-trabajo', 'lista-precios'] },
-  { id: 'configurables', label: 'Configurables',          modulos: ['pdfs', 'uso', 'empleados', 'configuracion'] },
-  { id: 'administracion', label: 'Gestión',               modulos: ['finanzas', 'dashboard', 'reportes'] },
+// Grupos del menú lateral (Sidebar.dc.html), en orden. Configuración va aparte, abajo.
+export const GRUPOS_MENU: { id: string; label: string; modulos: ModuleId[] }[] = [
+  { id: 'operacion', label: 'Operación', modulos: ['dashboard', 'punto-venta', 'caja-diaria', 'clientes', 'presupuestos', 'ordenes-trabajo', 'agenda'] },
+  { id: 'stock',     label: 'Stock',     modulos: ['inventario', 'proveedores', 'lista-precios'] },
+  { id: 'gestion',   label: 'Gestión',   modulos: ['finanzas', 'reportes', 'empleados', 'pdfs', 'uso'] },
 ]
 
 // Módulos siempre visibles, independientes de funcionesHabilitadas (no de los permisos del rol).

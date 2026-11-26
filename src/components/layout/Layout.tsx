@@ -1,10 +1,8 @@
 import { useEffect } from 'react'
-import { Navbar } from './Navbar'
+import { Sidebar } from './Sidebar'
+import { BarraSuperior } from './BarraSuperior'
 import { StatusBar } from './StatusBar'
-import { AvisoActualizacion } from './AvisoActualizacion'
-import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoEscaneo } from './AvisoEscaneo'
-import { AvisoReimprimir } from './AvisoReimprimir'
 import { useEtiquetasStore } from '../../store/etiquetasStore'
 import { useLectorCodigos } from '../../hooks/useLectorCodigos'
 import { useEscaneoStore } from '../../store/escaneoStore'
@@ -16,7 +14,6 @@ import { usePermisosStore } from '../../lib/permisos'
 import { ToastContainer } from '../ui/ToastContainer'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { VeloraLogo } from '../ui/VeloraLogo'
-import { cn } from '../../lib/utils'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 
 // Importar todos los módulos
@@ -57,7 +54,7 @@ const MODULE_COMPONENTS = {
 }
 
 export const Layout = () => {
-  const { activeModule, actualizarModulosVisibles, isDropdownOpen, closeDropdown } = useNavigationStore()
+  const { activeModule, actualizarModulosVisibles } = useNavigationStore()
   const funcionesHabilitadas = useNegocioStore(s => s.datos.funcionesHabilitadas)
   const { cargado: negocioCargado, cargar: cargarNegocio } = useNegocioStore()
   const ActiveComponent = MODULE_COMPONENTS[activeModule]
@@ -85,46 +82,27 @@ export const Layout = () => {
   if (error) return <PantallaErrorBase error={error} />
 
   if (!ready || !permisosListos || !negocioCargado) return (
-    <div className="flex h-screen flex-col items-center justify-center gap-6 bg-[#0A0A0A] light:bg-[#FAFAFA]">
+    <div className="flex h-screen flex-col items-center justify-center gap-5 bg-fondo text-texto">
       <div className="animate-pulse">
-        <VeloraLogo size={64} variant="auto" />
+        <VeloraLogo size={56} className="text-acento-hover dark:text-acento-hover light:text-acento-hover" />
       </div>
-      <span className="text-[11px] text-[#606060] tracking-widest uppercase">Iniciando...</span>
+      <span className="font-mono text-etiqueta uppercase text-texto-3">Iniciando…</span>
     </div>
   )
 
+  // Marco: menú lateral | (barra superior, pantalla, barra inferior).
+  // Los avisos de actualización, licencia y reimprimir van en la barra superior.
   return (
-    <div className={cn(
-      'flex flex-col h-screen overflow-hidden',
-      'bg-[#0A0A0A] text-white',
-      'light:bg-[#FAFAFA] light:text-[#0A0A0A]',
-    )}>
-      <AvisoLicencia />
-      <AvisoActualizacion />
-      <Navbar />
-      <main className="flex-1 overflow-hidden">
-        {niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido /> : <ActiveComponent />}
-      </main>
-      <StatusBar />
+    <div className="flex h-screen overflow-hidden bg-fondo text-texto">
+      <Sidebar />
+      <div className="flex min-w-0 flex-1 flex-col border-l border-borde">
+        <BarraSuperior />
+        <main className="min-h-0 flex-1 overflow-hidden">
+          {niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido /> : <ActiveComponent />}
+        </main>
+        <StatusBar />
+      </div>
 
-      {/* Overlay difuminado del menú de módulos.
-          Vive acá (no en Navbar) para quedar como hermano de <main> y del <header>:
-          con z-40 tapa y difumina todo el contenido del módulo activo, mientras el
-          Navbar (z-50) queda por encima, sin difuminar y con sus botones usables.
-          Siempre montado y animado sólo con opacidad, así el fade se ve tanto al
-          abrir como al cerrar; `pointer-events-none` lo vuelve inerte con el menú
-          cerrado para no bloquear ninguna interacción. */}
-      <div
-        onClick={closeDropdown}
-        aria-hidden="true"
-        className={cn(
-          'fixed inset-0 z-40 backdrop-blur-sm transition-opacity duration-200',
-          'bg-black/40 light:bg-black/20',
-          isDropdownOpen ? 'opacity-100' : 'opacity-0 pointer-events-none',
-        )}
-      />
-
-      <AvisoReimprimir />
       <AvisoEscaneo />
       <ToastContainer />
     </div>

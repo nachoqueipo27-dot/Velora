@@ -1,7 +1,6 @@
 import { useSessionStore } from '../../store/sessionStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useNavigationStore, MODULES } from '../../store/navigationStore'
-import { cn } from '../../lib/utils'
 import { realizarBackup } from '../../lib/backup'
 import { toast } from '../../store/toastStore'
 import { VeloraLogo } from '../ui/VeloraLogo'
@@ -24,48 +23,25 @@ export const StatusBar = () => {
   }
 
   return (
-    <footer className={cn(
-      'flex items-center justify-between px-4 py-1.5 border-t',
-      'border-[#2A2A2A] bg-[#0A0A0A]',
-      'light:border-[#E4E4E4] light:bg-[#FAFAFA]',
-    )}>
+    <footer className="flex h-8 shrink-0 select-none items-center justify-between border-t border-borde bg-fondo px-4 text-[11px] text-texto-3">
       {/* Izquierda — usuario */}
       <div className="flex items-center gap-2">
-        {/* Avatar */}
         <div className="relative">
-          <div className={cn(
-            'w-6 h-6 rounded-full flex items-center justify-center',
-            'text-[10px] font-semibold',
-            'bg-[#2A2A2A] text-[#A0A0A0]',
-            'light:bg-[#E4E4E4] light:text-[#404040]',
-          )}>
+          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-superficie-suave text-[9px] font-semibold text-texto-2">
             {iniciales}
           </div>
-          {/* Punto verde online */}
-          <span className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#4CAF7D] border border-[#0A0A0A] light:border-[#FAFAFA]" />
+          {/* Punto verde: sesión abierta */}
+          <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-fondo bg-ok" />
         </div>
 
         {usuario ? (
-          <span className={cn(
-            'text-[11px] font-medium',
-            'text-[#808080]',
-            'light:text-[#707070]',
-          )}>
-            {usuario.nombre} — {usuario.rol}
-          </span>
+          <span className="font-medium">{usuario.nombre} — {usuario.rol}</span>
         ) : (
-          <VeloraLogo size={16} variant="auto" />
+          <VeloraLogo size={14} variant="auto" />
         )}
 
-        <button
-          onClick={() => logoutGlobal()}
-          className={cn(
-            'p-1 rounded-input transition-all duration-150',
-            'text-[#808080] hover:text-[#C0392B] hover:bg-[#C0392B]/10',
-            'light:text-[#707070] light:hover:text-[#C0392B]',
-          )}
-          title="Cerrar sesión"
-        >
+        <button onClick={() => logoutGlobal()} title="Cerrar sesión" aria-label="Cerrar sesión"
+          className="rounded-control p-1 transition-colors hover:bg-error/10 hover:text-error">
           <LogOut size={12} />
         </button>
       </div>
@@ -73,27 +49,13 @@ export const StatusBar = () => {
       {/* Derecha — backup y posición */}
       <div className="flex items-center gap-3">
         {usuarioGlobal?.esAdminGeneral && (
-          <button
-            onClick={handleBackup}
-            className={cn(
-              'flex items-center gap-1.5 text-[11px] transition-all duration-150',
-              'text-[#808080] hover:text-white',
-              'light:text-[#707070] light:hover:text-black',
-            )}
-            title="Backup inmediato"
-          >
+          <button onClick={handleBackup} title="Backup inmediato"
+            className="flex items-center gap-1.5 rounded-control px-1.5 py-0.5 transition-colors hover:bg-superficie hover:text-texto">
             <Save size={12} />
             <span>Backup</span>
           </button>
         )}
-
-        <span className={cn(
-          'text-[11px]',
-          'text-[#808080]',
-          'light:text-[#707070]',
-        )}>
-          {activeIndex} / {MODULES.length}
-        </span>
+        <span className="font-mono tabular-nums">{activeIndex} / {MODULES.length}</span>
       </div>
     </footer>
   )

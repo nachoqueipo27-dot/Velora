@@ -39,7 +39,7 @@ export const AvisoEscaneo = () => {
 
   return (
     <div role="status" aria-live="polite"
-      className="fixed bottom-12 left-4 z-[900] w-[320px] max-w-[calc(100vw-2rem)] rounded-tarjeta border border-borde bg-superficie p-4 text-cuerpo text-texto shadow-lg">
+      className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[900] w-[320px] max-w-[calc(100vw-2rem)] rounded-tarjeta border border-borde bg-superficie p-4 text-cuerpo text-texto shadow-lg">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-etiqueta uppercase text-texto-3">{p ? 'Código escaneado' : 'Código no registrado'}</div>

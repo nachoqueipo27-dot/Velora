@@ -23,19 +23,19 @@ export const PantallaErrorBase = ({ error }: { error: ErrorInitDb }) => {
   }
 
   return (
-    <div className="flex h-screen items-center justify-center p-6 bg-fondo text-texto dark:bg-oscuro-fondo dark:text-oscuro-texto">
+    <div className="flex h-screen items-center justify-center p-6 bg-fondo text-texto">
       <div
         role="alert"
-        className="w-full max-w-md flex flex-col gap-4 p-6 rounded-panel border border-borde bg-superficie dark:border-oscuro-borde dark:bg-oscuro-superficie"
+        className="w-full max-w-md flex flex-col gap-4 p-6 rounded-panel border border-borde bg-superficie"
       >
-        <VeloraLogo size={40} variant="auto" />
+        <VeloraLogo size={36} className="text-acento-hover dark:text-acento-hover light:text-acento-hover" />
         <p className="text-titulo font-semibold">{error.mensaje}</p>
-        <p className="text-cuerpo text-texto-3 dark:text-oscuro-texto-2">
+        <p className="text-cuerpo text-texto-2">
           Tocá "Copiar detalle" y mandáselo a soporte por WhatsApp: con eso podemos ver qué pasó.
         </p>
         <button
           onClick={copiar}
-          className="self-start px-4 py-2 rounded-control bg-acento text-superficie text-cuerpo font-semibold transition-colors duration-150 hover:bg-acento-hover"
+          className="self-start h-10 px-4 rounded-pastilla bg-texto text-superficie text-cuerpo font-medium transition-opacity duration-150 hover:opacity-90"
         >
           {copiado ? 'Detalle copiado' : 'Copiar detalle'}
         </button>
@@ -45,7 +45,7 @@ export const PantallaErrorBase = ({ error }: { error: ErrorInitDb }) => {
             rows={6}
             value={detalleVisible}
             onFocus={e => e.target.select()}
-            className="w-full p-3 rounded-control border border-borde bg-superficie-suave text-etiqueta font-mono select-text dark:border-oscuro-borde dark:bg-oscuro-elevado"
+            className="w-full p-3 rounded-control border border-borde bg-superficie-suave text-etiqueta font-mono select-text"
           />
         )}
       </div>
