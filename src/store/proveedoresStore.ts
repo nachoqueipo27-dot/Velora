@@ -19,6 +19,7 @@ export interface NuevoProveedor {
   email: string
   direccion: string
   notas: string
+  plazoPagoDias: number
 }
 
 interface ProveedoresStore {
@@ -57,6 +58,7 @@ const mapProveedor = (r: any): Proveedor => ({
   direccion: r.direccion ?? '',
   notas: r.notas ?? '',
   activo: r.activo === 1 || r.activo === true,
+  plazoPagoDias: r.plazo_pago_dias ?? 0,
   creadoEn: r.creado_en,
   actualizadoEn: r.actualizado_en,
 })
@@ -99,9 +101,9 @@ export const useProveedoresStore = create<ProveedoresStore>((set, get) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
-      `INSERT INTO proveedores (nombre, rubro, contacto, telefono, email, direccion, notas, activo, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-      [data.nombre, data.rubro, data.contacto, data.telefono, data.email, data.direccion, data.notas, now, now]
+      `INSERT INTO proveedores (nombre, rubro, contacto, telefono, email, direccion, notas, plazo_pago_dias, activo, creado_en, actualizado_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      [data.nombre, data.rubro, data.contacto, data.telefono, data.email, data.direccion, data.notas, Math.max(0, Math.round(data.plazoPagoDias || 0)), now, now]
     )
     await get().cargarProveedores()
   },
@@ -111,8 +113,8 @@ export const useProveedoresStore = create<ProveedoresStore>((set, get) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
-      `UPDATE proveedores SET nombre=?, rubro=?, contacto=?, telefono=?, email=?, direccion=?, notas=?, actualizado_en=? WHERE id=?`,
-      [data.nombre, data.rubro, data.contacto, data.telefono, data.email, data.direccion, data.notas, now, id]
+      `UPDATE proveedores SET nombre=?, rubro=?, contacto=?, telefono=?, email=?, direccion=?, notas=?, plazo_pago_dias=?, actualizado_en=? WHERE id=?`,
+      [data.nombre, data.rubro, data.contacto, data.telefono, data.email, data.direccion, data.notas, Math.max(0, Math.round(data.plazoPagoDias || 0)), now, id]
     )
     await get().cargarProveedores()
   },

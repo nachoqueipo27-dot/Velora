@@ -282,6 +282,7 @@ async function initSchema(database: Db) {
       direccion      TEXT,
       notas          TEXT,
       activo         INTEGER DEFAULT 1,
+      plazo_pago_dias INTEGER DEFAULT 0,
       creado_en      TEXT NOT NULL,
       actualizado_en TEXT NOT NULL
     )
@@ -662,6 +663,64 @@ async function initSchema(database: Db) {
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_movimientos_fin_fecha ON movimientos_fin(fecha)`)
   await seedFinanzasBase(database)
 
+  // Cuentas por cobrar (presupuesto aprobado, OT entregada sin cobrar o a mano). Cada cobro
+  // crea un cobros_caja del día (aparece en la caja) y se registra en cobros_deuda.
+  // estado: 'pendiente' | 'parcial' | 'cobrado' | 'anulado' (se actualiza solo al cobrar).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS por_cobrar (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id  INTEGER,
+      origen      TEXT NOT NULL DEFAULT 'manual',
+      origen_id   INTEGER,
+      descripcion TEXT,
+      monto       INTEGER NOT NULL,
+      vencimiento TEXT,
+      estado      TEXT NOT NULL DEFAULT 'pendiente',
+      creado_en   TEXT NOT NULL,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS cobros_deuda (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      por_cobrar_id INTEGER NOT NULL,
+      fecha         TEXT NOT NULL,
+      monto         INTEGER NOT NULL,
+      forma_pago    TEXT NOT NULL,
+      cobro_caja_id INTEGER,
+      FOREIGN KEY (por_cobrar_id) REFERENCES por_cobrar(id),
+      FOREIGN KEY (cobro_caja_id) REFERENCES cobros_caja(id)
+    )
+  `)
+  // Cuentas por pagar (sobre todo, recepciones de mercadería). Cada pago es un egreso de la
+  // cuenta elegida (movimientos_fin, origen 'pago_proveedor').
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS por_pagar (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      proveedor_id INTEGER,
+      origen       TEXT NOT NULL DEFAULT 'manual',
+      origen_id    INTEGER,
+      descripcion  TEXT,
+      monto        INTEGER NOT NULL,
+      vencimiento  TEXT,
+      estado       TEXT NOT NULL DEFAULT 'pendiente',
+      creado_en    TEXT NOT NULL,
+      FOREIGN KEY (proveedor_id) REFERENCES proveedores(id)
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS pagos_proveedor (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      por_pagar_id INTEGER NOT NULL,
+      fecha        TEXT NOT NULL,
+      monto        INTEGER NOT NULL,
+      cuenta_id    INTEGER NOT NULL,
+      nota         TEXT,
+      FOREIGN KEY (por_pagar_id) REFERENCES por_pagar(id),
+      FOREIGN KEY (cuenta_id)    REFERENCES cuentas(id)
+    )
+  `)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS cierres_caja (
       id                   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -840,6 +899,12 @@ async function initSchema(database: Db) {
   } catch { /* la columna ya existe */ }
   try {
     await database.execute(`ALTER TABLE items_ingreso_stock ADD COLUMN lotes TEXT`)
+  } catch { /* la columna ya existe */ }
+
+  // Migración: plazo de pago del proveedor (días; 0 = contado). Para el vencimiento de lo que
+  // queda a pagar al confirmar una recepción.
+  try {
+    await database.execute(`ALTER TABLE proveedores ADD COLUMN plazo_pago_dias INTEGER DEFAULT 0`)
   } catch { /* la columna ya existe */ }
 
   // NOTA sobre productos.stock / movimientos_stock.cantidad / items_venta_pos.cantidad /

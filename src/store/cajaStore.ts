@@ -7,6 +7,7 @@ import { exigirEditar } from '../lib/permisos'
 import {
   ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, sqlMovimientoDeGasto, textoSql,
 } from '../lib/finanzas/sql'
+import { sqlQuitarCobroDeDeuda } from '../lib/finanzas/deudasSql'
 import type {
   CobroCaja, GastoOperativo, ResumenCaja, CierreCaja, CierreMes, ResumenMes,
   DatosComparativo, FormaPago, ItemVentaCaja,
@@ -185,6 +186,8 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     const db = await getDb()
     const cid = entero(id, 'cobro')
     await ejecutarScript(db, [
+      // Si cobraba una deuda, la deuda vuelve a deber ese monto.
+      ...sqlQuitarCobroDeDeuda(cid),
       `DELETE FROM movimientos_fin WHERE origen IN ('cobro', 'cobro_deuda') AND origen_id = ${cid};`,
       `DELETE FROM cobros_caja WHERE id = ${cid};`,
     ])

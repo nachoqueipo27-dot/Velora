@@ -232,6 +232,7 @@ export const proveedores = sqliteTable('proveedores', {
   direccion:     text('direccion'),
   notas:         text('notas'),
   activo:        integer('activo').default(1),
+  plazoPagoDias: integer('plazo_pago_dias').default(0), // 0 = contado (desde 1.8.0)
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
 })
@@ -535,6 +536,50 @@ export const movimientosFin = sqliteTable('movimientos_fin', {
   descripcion: text('descripcion'),
   empleadoId:  integer('empleado_id'),
   creadoEn:    text('creado_en').notNull(),
+})
+
+// estado: 'pendiente'|'parcial'|'cobrado'|'anulado'. origen: 'presupuesto'|'ot'|'venta'|'manual'.
+export const porCobrar = sqliteTable('por_cobrar', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  clienteId:   integer('cliente_id'),
+  origen:      text('origen').notNull().default('manual'),
+  origenId:    integer('origen_id'),
+  descripcion: text('descripcion'),
+  monto:       integer('monto').notNull(), // centavos
+  vencimiento: text('vencimiento'),        // 'YYYY-MM-DD'
+  estado:      text('estado').notNull().default('pendiente'),
+  creadoEn:    text('creado_en').notNull(),
+})
+
+export const cobrosDeuda = sqliteTable('cobros_deuda', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  porCobrarId: integer('por_cobrar_id').notNull(),
+  fecha:       text('fecha').notNull(),
+  monto:       integer('monto').notNull(),
+  formaPago:   text('forma_pago').notNull(),
+  cobroCajaId: integer('cobro_caja_id'), // el cobros_caja que se creó (aparece en la caja)
+})
+
+// estado: 'pendiente'|'parcial'|'pagado'|'anulado'. origen: 'recepcion'|'orden'|'manual'.
+export const porPagar = sqliteTable('por_pagar', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  proveedorId: integer('proveedor_id'),
+  origen:      text('origen').notNull().default('manual'),
+  origenId:    integer('origen_id'),
+  descripcion: text('descripcion'),
+  monto:       integer('monto').notNull(), // centavos
+  vencimiento: text('vencimiento'),        // 'YYYY-MM-DD'
+  estado:      text('estado').notNull().default('pendiente'),
+  creadoEn:    text('creado_en').notNull(),
+})
+
+export const pagosProveedor = sqliteTable('pagos_proveedor', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  porPagarId: integer('por_pagar_id').notNull(),
+  fecha:      text('fecha').notNull(),
+  monto:      integer('monto').notNull(),
+  cuentaId:   integer('cuenta_id').notNull(),
+  nota:       text('nota'),
 })
 
 export const cierresCaja = sqliteTable('cierres_caja', {

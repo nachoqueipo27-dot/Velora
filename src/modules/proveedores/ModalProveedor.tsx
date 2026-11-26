@@ -25,6 +25,7 @@ export const ModalProveedor = ({ open, onClose, proveedor }: ModalProveedorProps
   const [email, setEmail] = useState('')
   const [direccion, setDireccion] = useState('')
   const [notas, setNotas] = useState('')
+  const [plazo, setPlazo] = useState('0')
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
 
@@ -37,6 +38,7 @@ export const ModalProveedor = ({ open, onClose, proveedor }: ModalProveedorProps
     setEmail(proveedor?.email ?? '')
     setDireccion(proveedor?.direccion ?? '')
     setNotas(proveedor?.notas ?? '')
+    setPlazo(String(proveedor?.plazoPagoDias ?? 0))
     setTouched(false)
   }, [open, proveedor])
 
@@ -46,7 +48,7 @@ export const ModalProveedor = ({ open, onClose, proveedor }: ModalProveedorProps
     if (nombreInvalido) { setTouched(true); return }
     setGuardando(true)
     try {
-      const data = { nombre: nombre.trim(), rubro, contacto, telefono, email, direccion, notas }
+      const data = { nombre: nombre.trim(), rubro, contacto, telefono, email, direccion, notas, plazoPagoDias: Number(plazo) || 0 }
       if (esEdicion && proveedor) await actualizarProveedor(proveedor.id, data)
       else await crearProveedor(data)
       onClose()
@@ -76,6 +78,10 @@ export const ModalProveedor = ({ open, onClose, proveedor }: ModalProveedorProps
           <Input label="Email" type="email" value={email} onChange={e => setEmail(e.target.value)} />
         </div>
         <Input label="Dirección" value={direccion} onChange={e => setDireccion(e.target.value)} />
+        <div className="flex flex-col gap-1">
+          <Input label="Plazo de pago (días)" inputMode="numeric" value={plazo} onChange={e => setPlazo(e.target.value.replace(/\D/g, '').slice(0, 3))} />
+          <span className="text-[11px] text-[#606060]">Al confirmar una recepción que queda a pagar, el vencimiento se propone a esta cantidad de días. 0 = contado.</span>
+        </div>
         <Textarea label="Notas" rows={2} value={notas} onChange={e => setNotas(e.target.value)} />
       </div>
     </Modal>

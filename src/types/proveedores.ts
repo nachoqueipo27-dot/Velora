@@ -8,6 +8,8 @@ export interface Proveedor {
   direccion: string
   notas: string
   activo: boolean
+  /** Días para pagar lo que queda a pagar de una recepción (0 = contado). */
+  plazoPagoDias: number
   creadoEn: string
   actualizadoEn: string
 }

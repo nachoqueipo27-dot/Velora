@@ -12,6 +12,7 @@ import { useRecepcionStore, numeroOrden, numeroRecepcion, type RecepcionHistoria
 import { toast } from '../../store/toastStore'
 import { ESTADO_ORDEN_LABEL, type OrdenCompra, type Proveedor } from '../../types/proveedores'
 import { DetalleRecepcion } from './recepcion/HistorialRecepciones'
+import { DeudasProveedor } from '../../components/finanzas/DeudasProveedor'
 
 const ESTADO_ORDEN_CLASE: Record<OrdenCompra['estado'], string> = {
   borrador: 'bg-superficie-suave text-texto-2', enviada: 'bg-info/10 text-info',
@@ -76,6 +77,9 @@ export const FichaProveedor = ({ proveedor, onVolver, onVerOrden }: {
           <button type="button" disabled={!telefono} onClick={() => void copiar()} className={boton}>Copiar teléfono</button>
         </div>
       </header>
+
+      {/* Lo que se le debe (cuentas por pagar; solo con permiso de Finanzas) */}
+      <DeudasProveedor proveedorId={proveedor.id} />
 
       {/* Números del año */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">

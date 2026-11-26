@@ -15,6 +15,7 @@ import { generarYAbrirPDF } from '../../../lib/pdf/generarPDF'
 import { PDFReclamo } from '../../../lib/pdf/documentos/PDFReclamo'
 import { toast } from '../../../store/toastStore'
 import { permiteDecimales } from '../../../types/inventario'
+import { ComoSePaga } from './ComoSePaga'
 
 const bloque = 'flex flex-col gap-3 rounded-panel border border-borde bg-superficie p-5'
 
@@ -85,6 +86,8 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
             {r.ordenNumero && estadoOrden && ` · ${numeroOrden(r.ordenNumero)} ${estadoOrden === 'recibida' ? 'recibida completa' : 'parcial: lo que falta sigue pendiente'}`}
           </p>
         </div>
+
+        {totalCobrado > 0 && <ComoSePaga recepcion={r} totalCobrado={totalCobrado} />}
 
         {subas.length > 0 && (
           <section className={bloque}>

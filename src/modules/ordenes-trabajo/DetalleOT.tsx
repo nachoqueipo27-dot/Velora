@@ -18,6 +18,7 @@ import { ArrowLeft, User, ShieldCheck, Download, Copy, Play, Check, PackageCheck
 import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
+import { DejarACobrar } from '../../components/finanzas/DejarACobrar'
 
 interface DetalleOTProps { onVolver: () => void }
 
@@ -66,6 +67,10 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="secondary" onClick={() => duplicarOT(o.id)} {...ed}><Copy size={14} className="mr-1.5" /> Duplicar</Button>
+          {o.estado === 'entregado' && (
+            <DejarACobrar origen="ot" origenId={o.id} clienteId={o.clienteId} clienteNombre={o.clienteNombre}
+              descripcion={`OT #${String(o.numero).padStart(3, '0')}`} monto={o.totalFinal} puedeEditar={!('disabled' in ed)} />
+          )}
           {permiteDevolucion && (
             <Button size="sm" variant="secondary" onClick={() => setDevolucion(true)} {...edDev}><RotateCcw size={14} className="mr-1.5" /> Registrar devolución</Button>
           )}

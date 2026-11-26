@@ -10,6 +10,7 @@ import { ArrowLeft, Phone, Mail, MapPin, DollarSign, ClipboardList, CalendarCloc
 import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
+import { DeudasCliente } from '../../components/finanzas/DeudasCliente'
 
 interface FichaClienteProps {
   onVolver: () => void
@@ -89,6 +90,9 @@ export const FichaCliente = ({ onVolver, onIrLog }: FichaClienteProps) => {
           <ContactoRow icon={<MapPin size={14} />} value={c.direccion} />
         </div>
       </Card>
+
+      {/* Lo que debe (cuentas por cobrar) */}
+      <DeudasCliente clienteId={c.id} />
 
       {/* Indicadores */}
       <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] mb-2">Indicadores</span>

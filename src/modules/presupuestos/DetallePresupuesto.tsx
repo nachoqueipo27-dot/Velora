@@ -16,6 +16,7 @@ import { ArrowLeft, Download, Send, Check, X, RefreshCw, ArrowRightCircle } from
 import { format } from 'date-fns'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
+import { DejarACobrar } from '../../components/finanzas/DejarACobrar'
 
 interface DetallePresupuestoProps {
   onVolver: () => void
@@ -71,6 +72,10 @@ export const DetallePresupuesto = ({ onVolver, onEditar }: DetallePresupuestoPro
         </div>
         <div className="flex items-center gap-2">
           <Button size="sm" variant="secondary" onClick={descargarPDF} disabled={generando}><Download size={14} className="mr-1.5" /> {generando ? 'Generando...' : 'PDF'}</Button>
+          {p.estado === 'aprobado' && (
+            <DejarACobrar origen="presupuesto" origenId={p.id} clienteId={p.clienteId} clienteNombre={p.clienteNombre}
+              descripcion={`Presupuesto ${numFmt(p.numero)}`} monto={p.totalFinal} puedeEditar={!('disabled' in ed)} />
+          )}
           {accionesEstado(p, { onEditar, cambiarEstado, reenviar, setRechazar, setConvertir, ed, edConvertir })}
         </div>
       </div>
