@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, PackageCheck, Plus, Search, Send, Trash2 } from 'lucide-react'
+import { ArrowLeft, PackageCheck, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
 import { useProveedoresStore } from '../../store/proveedoresStore'
@@ -9,6 +9,7 @@ import { formatearPesos, porCantidad } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { Boton, BotonIcono, cabeceraTabla, campo, panel } from '../../components/ui/kit'
 import { PastillaOrden } from './comun'
+import { ModalOrdenCompra } from './ModalOrdenCompra'
 
 interface RecepcionMercaderiaProps {
   onVolver: () => void
@@ -29,6 +30,7 @@ export const RecepcionMercaderia = ({ onVolver, onRecibir }: RecepcionMercaderia
   // Valor tipeado por ítem: se guarda recién al salir del campo (así un refetch no le
   // "come" el punto de un decimal mientras se escribe).
   const [edits, setEdits] = useState<Record<number, string>>({})
+  const [editar, setEditar] = useState(false)
 
   const o = ordenSeleccionada
 
@@ -86,6 +88,7 @@ export const RecepcionMercaderia = ({ onVolver, onRecibir }: RecepcionMercaderia
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {esBorrador && <Boton onClick={() => setEditar(true)} {...ed}><Pencil size={14} />Editar</Boton>}
           {esBorrador && <Boton onClick={() => void actualizarEstadoOrden(o.id, 'enviada')} {...ed}><Send size={14} />Marcar como enviada</Boton>}
           {o.estado === 'parcial' && <Boton onClick={() => void pasarPendiente()} {...ed}>Pasar lo pendiente a una orden nueva</Boton>}
           {(o.estado === 'enviada' || o.estado === 'parcial') && <Boton principal onClick={onRecibir} {...ed}><PackageCheck size={14} />Recibir</Boton>}
@@ -160,6 +163,7 @@ export const RecepcionMercaderia = ({ onVolver, onRecibir }: RecepcionMercaderia
       </section>
 
       {o.notas && <p className="px-1 text-[13px] text-texto-2"><span className="text-texto-3">Notas: </span>{o.notas}</p>}
+      {editar && <ModalOrdenCompra open orden={o} onClose={() => setEditar(false)} />}
     </div>
   )
 }

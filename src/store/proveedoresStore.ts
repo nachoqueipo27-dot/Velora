@@ -4,6 +4,7 @@ import { getDb } from '../db'
 import type { Proveedor, OrdenCompra, ItemOrdenCompra, EstadoOrdenCompra } from '../types/proveedores'
 import { exigirEditar } from '../lib/permisos'
 import { registrarActividad } from '../lib/registrarActividad'
+import { ejecutarScript, entero, fechaSql, textoSql } from '../lib/finanzas/sql'
 
 export interface ItemOrdenInput {
   productoId: number
@@ -37,6 +38,8 @@ interface ProveedoresStore {
 
   cargarOrdenes: () => Promise<void>
   crearOrden: (proveedorId: number, items: ItemOrdenInput[], notas: string) => Promise<void>
+  /** Cambia proveedor, ítems y notas de una orden en borrador (enviada o después no se edita). */
+  actualizarOrden: (ordenId: number, proveedorId: number, items: ItemOrdenInput[], notas: string) => Promise<void>
   actualizarEstadoOrden: (id: number, estado: EstadoOrdenCompra) => Promise<void>
   /** Orden parcial: lo pendiente va a una orden borrador nueva y esta queda recibida. Devuelve el número nuevo. */
   pasarPendienteANuevaOrden: (ordenId: number) => Promise<number>
@@ -177,6 +180,33 @@ export const useProveedoresStore = create<ProveedoresStore>((set, get) => ({
       )
     }
     await get().cargarOrdenes()
+  },
+
+  actualizarOrden: async (ordenId, proveedorId, items, notas) => {
+    exigirEditar('proveedores')
+    if (items.length === 0) throw new Error('Agregá al menos un producto.')
+    const db = await getDb()
+    const filas = await db.select<{ estado: string }[]>('SELECT estado FROM ordenes_compra WHERE id = ?', [ordenId])
+    if (filas[0]?.estado !== 'borrador') throw new Error('Solo se editan las órdenes en borrador.')
+    const now = new Date().toISOString()
+    const total = items.reduce((s, i) => s + porCantidad(i.precioCosto, i.cantidad), 0) // centavos
+    const id = entero(ordenId, 'orden')
+    const cant = (n: number) => { if (!Number.isFinite(n) || n <= 0) throw new Error('Cantidad inválida.'); return String(n) }
+    // Cabecera e ítems juntos; el AND estado = 'borrador' frena si justo se envió.
+    await ejecutarScript(db, [
+      `UPDATE ordenes_compra SET proveedor_id = ${entero(proveedorId, 'proveedor')}, notas = ${textoSql(notas)}, total = ${entero(total, 'total')},
+         actualizado_en = ${fechaSql(now)} WHERE id = ${id} AND estado = 'borrador';`,
+      `DELETE FROM items_orden_compra WHERE orden_id = ${id} AND (SELECT estado FROM ordenes_compra WHERE id = ${id}) = 'borrador';`,
+      ...items.map(it => `INSERT INTO items_orden_compra (orden_id, producto_id, cantidad, precio_costo)
+         SELECT ${id}, ${entero(it.productoId, 'producto')}, ${cant(it.cantidad)}, ${entero(it.precioCosto, 'costo')}
+         WHERE (SELECT estado FROM ordenes_compra WHERE id = ${id}) = 'borrador';`),
+    ])
+    await get().cargarOrdenes()
+    const sel = get().ordenSeleccionada
+    if (sel && sel.id === ordenId) {
+      set({ ordenSeleccionada: get().ordenes.find(o => o.id === ordenId) ?? null })
+      await get().cargarItemsOrden(ordenId)
+    }
   },
 
   actualizarEstadoOrden: async (id, estado) => {

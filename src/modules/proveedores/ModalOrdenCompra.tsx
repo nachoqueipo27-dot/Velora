@@ -10,6 +10,7 @@ import { aCentavos, aPesos, formatearPesos, porCantidad } from '../../lib/dinero
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { Boton, BotonIcono, Dialogo, cabeceraTabla, campo, etiqueta } from '../../components/ui/kit'
 import { Ayuda } from './comun'
+import type { OrdenCompra } from '../../types/proveedores'
 
 // El form trabaja el costo en pesos (editable); el store y la base, en centavos.
 const subtotalCentavos = (i: { cantidad: number; precioCosto: number }) => porCantidad(aCentavos(i.precioCosto), i.cantidad)
@@ -21,30 +22,39 @@ interface ModalOrdenCompraProps {
   onClose: () => void
   /** Proveedor ya elegido (desde la ficha). */
   proveedorInicial?: number | null
+  /** Orden en borrador para editar (el mismo formulario, cargado con la orden). */
+  orden?: OrdenCompra | null
 }
 
 /** Nueva orden de compra: proveedor, productos (buscador o lector), cantidades y costos. */
-export const ModalOrdenCompra = ({ open, onClose, proveedorInicial }: ModalOrdenCompraProps) => (
-  <Dialogo abierto={open} titulo="Nueva orden de compra" onCerrar={onClose} ancho="w-[760px]">
-    <Formulario onClose={onClose} proveedorInicial={proveedorInicial ?? null} />
+export const ModalOrdenCompra = ({ open, onClose, proveedorInicial, orden }: ModalOrdenCompraProps) => (
+  <Dialogo abierto={open} titulo={orden ? `Editar la orden #${String(orden.numero).padStart(4, '0')}` : 'Nueva orden de compra'} onCerrar={onClose} ancho="w-[760px]">
+    <Formulario onClose={onClose} proveedorInicial={orden?.proveedorId ?? proveedorInicial ?? null} orden={orden ?? null} />
   </Dialogo>
 )
 
 // Va adentro del diálogo: solo existe (y atiende el lector) mientras está abierto.
-const Formulario = ({ onClose, proveedorInicial }: { onClose: () => void; proveedorInicial: number | null }) => {
-  const { proveedores, crearOrden, cargarProveedores } = useProveedoresStore()
+const Formulario = ({ onClose, proveedorInicial, orden }: { onClose: () => void; proveedorInicial: number | null; orden: OrdenCompra | null }) => {
+  const { proveedores, crearOrden, actualizarOrden, cargarProveedores, cargarItemsOrden } = useProveedoresStore()
   const ed = useEdicion('proveedores')
   const verCostos = usePermiso('proveedores') === 'editar'
   const { productos, cargarProductos } = useInventarioStore()
 
   const [proveedorId, setProveedorId] = useState<number | ''>(proveedorInicial ?? '')
   const [items, setItems] = useState<ItemOrdenInput[]>([])
-  const [notas, setNotas] = useState('')
+  const [notas, setNotas] = useState(orden?.notas ?? '')
   const [busqueda, setBusqueda] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
 
   useEffect(() => { void cargarProveedores(); void cargarProductos() }, [cargarProveedores, cargarProductos])
+  // Editar: arranca con los ítems de la orden (costo en pesos, como lo tipea el usuario).
+  useEffect(() => {
+    if (!orden) return
+    void cargarItemsOrden(orden.id).then(() => setItems(useProveedoresStore.getState().items.map(i => ({
+      productoId: i.productoId, cantidad: i.cantidad, precioCosto: aPesos(i.precioCosto),
+    }))))
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const prodPorId = useMemo(() => new Map(productos.map(p => [p.id, p])), [productos])
   const disponibles = useMemo(() => {
@@ -80,8 +90,9 @@ const Formulario = ({ onClose, proveedorInicial }: { onClose: () => void; provee
     if (invalido) { setTouched(true); return }
     setGuardando(true)
     try {
-      await crearOrden(Number(proveedorId), items.map(i => ({ ...i, precioCosto: aCentavos(i.precioCosto) })), notas)
-      toast.success('Orden de compra guardada como borrador')
+      const datos = items.map(i => ({ ...i, precioCosto: aCentavos(i.precioCosto) }))
+      if (orden) { await actualizarOrden(orden.id, Number(proveedorId), datos, notas); toast.success('Orden guardada') }
+      else { await crearOrden(Number(proveedorId), datos, notas); toast.success('Orden de compra guardada como borrador') }
       onClose()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo guardar la orden')
@@ -175,7 +186,7 @@ const Formulario = ({ onClose, proveedorInicial }: { onClose: () => void; provee
         {verCostos ? <span className="flex items-baseline gap-3"><span className="text-seccion font-medium">Total</span><span className="font-mono text-[22px] font-semibold">{money(total)}</span></span> : <span />}
         <div className="flex gap-2">
           <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
-          <Boton principal onClick={() => void guardar()} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar orden'}</Boton>
+          <Boton principal onClick={() => void guardar()} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : orden ? 'Guardar cambios' : 'Guardar orden'}</Boton>
         </div>
       </div>
     </div>
