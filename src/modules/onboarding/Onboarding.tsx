@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react'
 import { useOnboardingStore } from '../../store/onboardingStore'
 import { cn } from '../../lib/utils'
 import { VeloraLogo } from '../../components/ui/VeloraLogo'
@@ -8,7 +9,9 @@ import { Paso4 } from './Paso4'
 import { ResumenFinal } from './ResumenFinal'
 
 const TOTAL_PASOS = 4
+const PASOS = ['Tu negocio', 'Tu usuario', 'Preferencias', 'Funciones', 'Revisión']
 
+// Onboarding.dc.html: a la izquierda los pasos, a la derecha el paso actual.
 export const Onboarding = () => {
   const { paso, setPaso, relanzado, salirDeRelanzado } = useOnboardingStore()
 
@@ -26,62 +29,49 @@ export const Onboarding = () => {
   }
 
   const enResumen = paso > TOTAL_PASOS
-  const pasoActual = Math.min(paso, TOTAL_PASOS)
+  const actual = Math.min(paso, TOTAL_PASOS + 1)
 
   return (
-    <div className={cn(
-      'h-screen w-screen flex items-center justify-center p-6 overflow-hidden',
-      'bg-[#0A0A0A] text-white',
-      'light:bg-[#FAFAFA] light:text-[#0A0A0A]',
-    )}>
-      <div className="w-full max-w-lg flex flex-col gap-6">
-        {/* Brand */}
-        <div className="flex flex-col items-center gap-3">
-          <VeloraLogo size={56} variant="auto" />
-          <span className="text-base font-semibold tracking-[0.3em] uppercase text-white light:text-black">
-            Velora
-          </span>
-          {/* Progreso */}
-          <div className="flex items-center gap-2 w-full max-w-[240px]">
-            {Array.from({ length: TOTAL_PASOS }).map((_, i) => (
-              <div
-                key={i}
-                className={cn(
-                  'h-1 flex-1 rounded-full transition-all duration-300',
-                  i < pasoActual
-                    ? 'bg-white light:bg-black'
-                    : 'bg-[#2A2A2A] light:bg-[#E4E4E4]',
-                )}
-              />
-            ))}
-          </div>
-          <span className="text-[11px] text-[#606060]">
-            {enResumen ? 'Revisión final' : `Paso ${pasoActual} de ${TOTAL_PASOS}`}
-          </span>
+    <div className="flex h-screen w-screen overflow-hidden bg-fondo text-cuerpo text-texto">
+      <nav aria-label="Pasos" className="hidden w-[260px] shrink-0 flex-col gap-1 border-r border-borde bg-superficie px-5 py-6 md:flex">
+        <div className="mb-6 flex items-center gap-2.5 px-1">
+          <VeloraLogo size={26} />
+          <span className="text-[16px] font-semibold tracking-[-0.01em]">Velora</span>
         </div>
-
-        {/* Contenido del paso */}
-        <div
-          key={paso}
-          className={cn(
-            'rounded-modal border p-6 animate-fade-slide-down',
-            'border-[#2A2A2A] bg-[#141414]',
-            'light:border-[#E4E4E4] light:bg-white',
-          )}
-        >
-          {renderPaso()}
-        </div>
-
+        {PASOS.map((t, i) => {
+          const n = i + 1
+          const hecho = n < actual
+          const ahora = n === actual
+          return (
+            <div key={t} className={cn('flex items-center gap-3 rounded-control px-2 py-2', ahora && 'bg-superficie-suave')}>
+              <span className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-[11px]',
+                hecho ? 'bg-texto text-superficie' : ahora ? 'border-2 border-acento text-acento-texto' : 'border border-borde-fuerte text-texto-3')}>
+                {hecho ? <Check size={13} strokeWidth={3} /> : n}
+              </span>
+              <span className={cn('text-[13px]', ahora ? 'font-medium text-texto' : hecho ? 'text-texto-2' : 'text-texto-3')}>{t}</span>
+            </div>
+          )
+        })}
         {relanzado && (
-          <button
-            type="button"
-            onClick={salirDeRelanzado}
-            className="self-center text-cuerpo text-texto-3 hover:text-texto dark:text-oscuro-texto-2 dark:hover:text-oscuro-texto transition-colors duration-150"
-          >
+          <button type="button" onClick={salirDeRelanzado} className="mt-auto px-2 text-left text-[13px] text-texto-3 transition-colors hover:text-texto">
             Salir y volver a Velora
           </button>
         )}
-      </div>
+      </nav>
+
+      <main className="flex min-w-0 flex-1 justify-center overflow-y-auto px-6 py-10">
+        <div className="flex w-full max-w-[620px] flex-col gap-4">
+          <div className="font-mono text-etiqueta uppercase text-texto-3">{enResumen ? 'Revisión final' : `Paso ${actual} de ${TOTAL_PASOS}`}</div>
+          <div key={paso} className="rounded-panel border border-borde bg-superficie p-7 animate-fade-slide-down">
+            {renderPaso()}
+          </div>
+          {relanzado && (
+            <button type="button" onClick={salirDeRelanzado} className="self-center text-[13px] text-texto-3 transition-colors hover:text-texto md:hidden">
+              Salir y volver a Velora
+            </button>
+          )}
+        </div>
+      </main>
     </div>
   )
 }

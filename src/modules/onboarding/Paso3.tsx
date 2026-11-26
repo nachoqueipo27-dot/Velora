@@ -7,15 +7,17 @@ import type { PasoProps } from './types'
 
 interface OptionGroupProps<T extends string> {
   label: string
+  /** Línea de ayuda debajo de las opciones. */
+  ayuda: string
   value: T
   options: { value: T; label: string }[]
   onChange: (v: T) => void
 }
 
-function OptionGroup<T extends string>({ label, value, options, onChange }: OptionGroupProps<T>) {
+function OptionGroup<T extends string>({ label, ayuda, value, options, onChange }: OptionGroupProps<T>) {
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-medium text-[#A0A0A0] light:text-[#404040]">{label}</span>
+      <span className="text-xs font-medium text-texto-2">{label}</span>
       <div className="grid grid-cols-2 gap-2">
         {options.map(opt => {
           const selected = value === opt.value
@@ -25,10 +27,10 @@ function OptionGroup<T extends string>({ label, value, options, onChange }: Opti
               type="button"
               onClick={() => onChange(opt.value)}
               className={cn(
-                'px-4 py-2.5 rounded-input border text-sm font-medium transition-all duration-150',
+                'px-4 py-2.5 rounded-control border text-sm font-medium transition-all duration-150',
                 selected
-                  ? 'border-white bg-white/[0.08] text-white light:border-black light:bg-black/[0.06] light:text-black'
-                  : 'border-[#2A2A2A] text-[#A0A0A0] hover:border-[#3A3A3A] hover:text-white light:border-[#E4E4E4] light:text-[#404040] light:hover:text-black',
+                  ? 'border-texto bg-superficie-suave text-texto'
+                  : 'border-borde text-texto-2 hover:border-borde-fuerte hover:text-texto',
               )}
             >
               {opt.label}
@@ -36,6 +38,7 @@ function OptionGroup<T extends string>({ label, value, options, onChange }: Opti
           )
         })}
       </div>
+      <span className="text-[12px] text-texto-3">{ayuda}</span>
     </div>
   )
 }
@@ -58,10 +61,10 @@ export const Paso3 = ({ onNext, onBack }: PasoProps) => {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold text-white light:text-black">
+        <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-texto">
           Preferencias iniciales
         </h2>
-        <p className="text-[11px] text-[#606060] leading-relaxed">
+        <p className="text-[14px] text-texto-2 leading-relaxed">
           Configurá los valores por defecto. Podés cambiarlos luego desde Configuración.
         </p>
       </div>
@@ -69,6 +72,7 @@ export const Paso3 = ({ onNext, onBack }: PasoProps) => {
       <div className="flex flex-col gap-4">
         <OptionGroup
           label="Moneda"
+          ayuda="La moneda en que se muestran los precios. Los costos en dólares se cargan producto por producto."
           value={moneda}
           options={[
             { value: 'ARS', label: 'Peso argentino (ARS)' },
@@ -79,6 +83,7 @@ export const Paso3 = ({ onNext, onBack }: PasoProps) => {
 
         <OptionGroup
           label="Tema de la interfaz"
+          ayuda="Claro u oscuro. Se cambia cuando quieras desde la barra de arriba."
           value={theme}
           options={[
             { value: 'dark', label: 'Oscuro' },

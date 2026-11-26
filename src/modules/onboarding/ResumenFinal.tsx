@@ -70,8 +70,8 @@ interface ResumenFinalProps {
 
 const Row = ({ label, value }: { label: string; value: string }) => (
   <div className="flex items-center justify-between py-1.5 text-sm">
-    <span className="text-[#606060]">{label}</span>
-    <span className="text-white light:text-black font-medium text-right max-w-[60%] truncate">
+    <span className="text-texto-3">{label}</span>
+    <span className="text-texto font-medium text-right max-w-[60%] truncate">
       {value || '—'}
     </span>
   </div>
@@ -79,11 +79,11 @@ const Row = ({ label, value }: { label: string; value: string }) => (
 
 const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className={cn(
-    'rounded-card border p-4 flex flex-col',
-    'border-[#2A2A2A] bg-[#141414]',
-    'light:border-[#E4E4E4] light:bg-white',
+    'rounded-tarjeta border p-4 flex flex-col',
+    'border-borde bg-superficie',
+    '',
   )}>
-    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#606060] mb-1">{title}</span>
+    <span className="text-[11px] font-semibold uppercase tracking-wider text-texto-3 mb-1">{title}</span>
     {children}
   </div>
 )
@@ -157,8 +157,8 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold text-white light:text-black">Todo listo</h2>
-        <p className="text-[11px] text-[#606060] leading-relaxed">
+        <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-texto">Todo listo</h2>
+        <p className="text-[14px] text-texto-2 leading-relaxed">
           Revisá la configuración antes de comenzar. Todo se puede modificar después desde Configuración.
         </p>
       </div>
@@ -191,7 +191,7 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
         </Section>
       </div>
 
-      {error && <p role="alert" className="text-cuerpo text-error dark:text-acento">{error}</p>}
+      {error && <p role="alert" className="text-cuerpo text-error">{error}</p>}
 
       <div className="flex justify-between pt-1">
         <Button variant="ghost" onClick={onBack} disabled={guardando}>Volver</Button>

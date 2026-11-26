@@ -149,7 +149,7 @@ export const Sidebar = () => {
       <div className={cn('flex items-center gap-2', contraido ? 'flex-col px-0' : 'px-2.5 py-1')}>
         {negocio.logo
           ? <img src={negocio.logo} alt="" className="h-6 w-6 shrink-0 rounded-[6px] object-contain" />
-          : <VeloraLogo size={20} className="shrink-0 text-acento-hover dark:text-acento-hover light:text-acento-hover" />}
+          : <VeloraLogo size={20} className="shrink-0 text-acento-hover" />}
         {!contraido && <span className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]" title={nombre}>{nombre}</span>}
         <button type="button" onClick={alternar} aria-label={contraido ? 'Mostrar el menú completo' : 'Contraer el menú'}
           title={contraido ? 'Mostrar el menú completo' : 'Contraer el menú'}

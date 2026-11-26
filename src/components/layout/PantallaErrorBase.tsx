@@ -28,7 +28,7 @@ export const PantallaErrorBase = ({ error }: { error: ErrorInitDb }) => {
         role="alert"
         className="w-full max-w-md flex flex-col gap-4 p-6 rounded-panel border border-borde bg-superficie"
       >
-        <VeloraLogo size={36} className="text-acento-hover dark:text-acento-hover light:text-acento-hover" />
+        <VeloraLogo size={36} className="text-acento-hover" />
         <p className="text-titulo font-semibold">{error.mensaje}</p>
         <p className="text-cuerpo text-texto-2">
           Tocá "Copiar detalle" y mandáselo a soporte por WhatsApp: con eso podemos ver qué pasó.

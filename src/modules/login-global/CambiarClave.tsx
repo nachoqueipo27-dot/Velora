@@ -9,14 +9,14 @@ const Campo = ({ label, value, onChange, autoFocus }: {
   label: string; value: string; onChange: (v: string) => void; autoFocus?: boolean
 }) => (
   <label className="flex flex-col gap-1">
-    <span className="text-[12px] font-medium text-texto-2 dark:text-oscuro-texto-2">{label}</span>
+    <span className="text-[12px] font-medium text-texto-2">{label}</span>
     <input
       type="password"
       autoComplete="new-password"
       autoFocus={autoFocus}
       value={value}
       onChange={e => onChange(e.target.value)}
-      className="w-full px-3 py-2 text-cuerpo rounded-control border border-borde bg-superficie text-texto outline-none transition-colors duration-150 focus:border-acento dark:border-oscuro-borde dark:bg-oscuro-elevado dark:text-oscuro-texto"
+      className="w-full px-3 py-2 text-cuerpo rounded-control border border-borde bg-superficie text-texto outline-none transition-colors duration-150 focus:border-acento"
     />
   </label>
 )
@@ -46,15 +46,15 @@ export const CambiarClave = () => {
   }
 
   return (
-    <div className="h-screen w-screen flex items-center justify-center p-6 bg-fondo text-texto dark:bg-oscuro-fondo dark:text-oscuro-texto">
+    <div className="h-screen w-screen flex items-center justify-center p-6 bg-fondo text-texto">
       <form
         onSubmit={guardar}
-        className="w-full max-w-sm flex flex-col gap-4 p-6 rounded-panel border border-borde bg-superficie dark:border-oscuro-borde dark:bg-oscuro-superficie"
+        className="w-full max-w-sm flex flex-col gap-4 p-6 rounded-panel border border-borde bg-superficie"
       >
         <VeloraLogo size={40} variant="auto" />
         <div className="flex flex-col gap-1">
           <h1 className="text-titulo font-semibold">Elegí una contraseña nueva</h1>
-          <p className="text-cuerpo text-texto-3 dark:text-oscuro-texto-2">
+          <p className="text-cuerpo text-texto-3">
             {pendienteClave?.nombre}, tu usuario todavía tiene la contraseña por defecto. Cambiala para entrar (mínimo {LARGO_MINIMO} caracteres).
           </p>
         </div>
@@ -62,7 +62,7 @@ export const CambiarClave = () => {
         <Campo label="Contraseña nueva" value={clave} onChange={v => { setClave(v); setError(null) }} autoFocus />
         <Campo label="Repetir contraseña" value={repetida} onChange={v => { setRepetida(v); setError(null) }} />
 
-        {error && <p role="alert" className="text-cuerpo text-error dark:text-acento">{error}</p>}
+        {error && <p role="alert" className="text-cuerpo text-error">{error}</p>}
 
         <button
           type="submit"
@@ -75,7 +75,7 @@ export const CambiarClave = () => {
           type="button"
           onClick={logout}
           disabled={guardando}
-          className="self-center text-cuerpo text-texto-3 hover:text-texto dark:text-oscuro-texto-2 dark:hover:text-oscuro-texto transition-colors duration-150"
+          className="self-center text-cuerpo text-texto-3 hover:text-texto transition-colors duration-150"
         >
           Volver al inicio de sesión
         </button>

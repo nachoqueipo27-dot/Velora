@@ -93,7 +93,7 @@ export const Layout = () => {
   if (!ready || !permisosListos || !negocioCargado) return (
     <div className="flex h-screen flex-col items-center justify-center gap-5 bg-fondo text-texto">
       <div className="animate-pulse">
-        <VeloraLogo size={56} className="text-acento-hover dark:text-acento-hover light:text-acento-hover" />
+        <VeloraLogo size={56} className="text-acento-hover" />
       </div>
       <span className="font-mono text-etiqueta uppercase text-texto-3">Iniciando…</span>
     </div>

@@ -96,7 +96,7 @@ function App() {
 
   if (inicio === null || !sesionVerificada || licencia === null) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-6 bg-[#0A0A0A] light:bg-[#FAFAFA]">
+      <div className="flex h-screen flex-col items-center justify-center gap-6 bg-fondo">
         <div className="animate-pulse">
           <VeloraLogo size={64} variant="auto" />
         </div>

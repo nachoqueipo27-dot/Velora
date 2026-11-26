@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { cn } from '../../lib/utils'
 import { Input } from '../../components/ui/Input'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
@@ -78,21 +77,21 @@ const RecuperarPassword = ({ open, onClose }: { open: boolean; onClose: () => vo
       <div className="flex flex-col gap-3 pb-1">
         {paso === 1 && (
           <>
-            <p className="text-[12px] text-[#808080]">Ingresá tu DNI para buscar tu pregunta de seguridad.</p>
+            <p className="text-[12px] text-texto-2">Ingresá tu DNI para buscar tu pregunta de seguridad.</p>
             <Input label="DNI" placeholder="Tu DNI" inputMode="numeric" autoFocus
               value={dni} onChange={e => setDni(e.target.value.replace(/\D/g, ''))} />
           </>
         )}
         {paso === 2 && (
           <>
-            <p className="text-[12px] text-[#808080]">{labelPreguntaSeguridad(preguntaId)}</p>
+            <p className="text-[12px] text-texto-2">{labelPreguntaSeguridad(preguntaId)}</p>
             <Input label="Respuesta" placeholder="Tu respuesta" autoFocus
               value={respuesta} onChange={e => setRespuesta(e.target.value)} />
           </>
         )}
         {paso === 3 && (
           <>
-            <p className="text-[12px] text-[#808080]">Elegí una contraseña nueva.</p>
+            <p className="text-[12px] text-texto-2">Elegí una contraseña nueva.</p>
             <Input label="Contraseña nueva" type="password" placeholder="••••••••" autoFocus
               value={nuevaPassword} onChange={e => setNuevaPassword(e.target.value)} />
             <Input label="Confirmar contraseña" type="password" placeholder="••••••••"
@@ -101,7 +100,7 @@ const RecuperarPassword = ({ open, onClose }: { open: boolean; onClose: () => vo
         )}
 
         {error && (
-          <div className="text-xs text-[#C0392B] bg-[#C0392B]/10 rounded-input px-3 py-2">{error}</div>
+          <div className="text-xs text-error bg-error/10 rounded-control px-3 py-2">{error}</div>
         )}
 
         <Button
@@ -137,27 +136,17 @@ const LoginGlobal = ({ sinUsuarios = false }: { sinUsuarios?: boolean }) => {
   }
 
   return (
-    <div className={cn(
-      'h-screen w-screen flex items-center justify-center p-6',
-      'bg-[#0A0A0A] text-white',
-      'light:bg-[#FAFAFA] light:text-[#0A0A0A]',
-    )}>
+    <div className="flex h-screen w-screen items-center justify-center bg-fondo p-6 text-cuerpo text-texto">
       <div className="w-full max-w-sm flex flex-col items-center gap-8">
         {/* Marca */}
         <div className="flex flex-col items-center gap-4">
-          <VeloraLogo size={72} variant="auto" />
-          <span className="text-2xl font-semibold tracking-widest uppercase text-white light:text-[#0A0A0A]">
-            Velora
-          </span>
-          <p className="text-[11px] text-[#606060] -mt-2">Acceso al sistema</p>
+          <VeloraLogo size={56} />
+          <span className="text-[26px] font-semibold tracking-[-0.02em] text-texto">Velora</span>
+          <p className="-mt-3 text-seccion text-texto-2">Ingresá con tu DNI y tu contraseña</p>
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className={cn(
-          'w-full rounded-modal border p-6 flex flex-col gap-4',
-          'border-[#2A2A2A] bg-[#141414]',
-          'light:border-[#E4E4E4] light:bg-white',
-        )}>
+        <form onSubmit={handleSubmit} className="flex w-full flex-col gap-4 rounded-panel border border-borde bg-superficie p-6 shadow-sm">
           <Input
             label="DNI"
             placeholder="Ingresá tu DNI"
@@ -175,13 +164,13 @@ const LoginGlobal = ({ sinUsuarios = false }: { sinUsuarios?: boolean }) => {
           />
 
           {sinUsuarios && (
-            <div className="text-xs text-alerta bg-alerta-suave rounded-control px-3 py-2">
+            <div className="rounded-control border border-alerta/30 bg-alerta-suave px-3 py-2 text-[12px] text-alerta">
               Esta PC tiene los datos de un comercio pero ningún usuario para ingresar. Contactá a soporte.
             </div>
           )}
 
           {loginError && (
-            <div className="text-xs text-[#C0392B] bg-[#C0392B]/10 rounded-input px-3 py-2">
+            <div role="alert" className="rounded-control border border-error/30 bg-error/10 px-3 py-2 text-[12px] text-error">
               {loginError}
             </div>
           )}
@@ -193,7 +182,7 @@ const LoginGlobal = ({ sinUsuarios = false }: { sinUsuarios?: boolean }) => {
           <button
             type="button"
             onClick={() => setRecuperarOpen(true)}
-            className="text-[11px] text-[#606060] hover:text-white light:hover:text-black transition-colors self-center"
+            className="self-center text-[12px] text-texto-3 transition-colors hover:text-texto"
           >
             ¿Olvidaste tu contraseña?
           </button>

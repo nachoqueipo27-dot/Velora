@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/utils'
 import { Check, Minus, ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, type FuncionDisponible, type PasoProps } from './types'
+import { DESCRIPCION_FUNCION, FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, type FuncionDisponible, type PasoProps } from './types'
 
 interface CheckBoxProps {
   state: 'on' | 'off' | 'partial'
@@ -17,8 +17,8 @@ const CheckBox = ({ state, onClick }: CheckBoxProps) => (
     className={cn(
       'w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition-all duration-120',
       state !== 'off'
-        ? 'bg-white border-white text-black light:bg-black light:border-black light:text-white'
-        : 'border-[#2A2A2A] text-transparent hover:border-[#3A3A3A] light:border-[#E4E4E4] light:hover:border-[#D0D0D0]',
+        ? 'bg-texto border-texto text-superficie'
+        : 'border-borde text-transparent hover:border-borde-fuerte',
     )}
   >
     {state === 'on' && <Check size={11} strokeWidth={3} />}
@@ -75,10 +75,10 @@ export const Paso4 = ({ onNext, onBack }: PasoProps) => {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold text-white light:text-black">
+        <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-texto">
           Funciones a habilitar
         </h2>
-        <p className="text-[11px] text-[#606060] leading-relaxed">
+        <p className="text-[14px] text-texto-2 leading-relaxed">
           Seleccioná las funciones que querés habilitar. Podés cambiarlas en cualquier momento
           desde Configuración &gt; Funciones.
         </p>
@@ -91,8 +91,8 @@ export const Paso4 = ({ onNext, onBack }: PasoProps) => {
       </div>
 
       <div className={cn(
-        'flex flex-col rounded-card border overflow-y-auto max-h-[320px]',
-        'border-[#2A2A2A] light:border-[#E4E4E4]',
+        'flex flex-col rounded-tarjeta border overflow-y-auto max-h-[320px]',
+        'border-borde',
       )}>
         {FUNCIONES_DISPONIBLES.map((f, idx) => {
           const hasSubs = f.subfunciones.length > 0
@@ -101,7 +101,7 @@ export const Paso4 = ({ onNext, onBack }: PasoProps) => {
             <div
               key={f.id}
               className={cn(
-                idx !== 0 && 'border-t border-[#2A2A2A] light:border-[#E4E4E4]',
+                idx !== 0 && 'border-t border-borde',
               )}
             >
               <div className="flex items-center gap-3 px-4 py-2.5">
@@ -111,13 +111,16 @@ export const Paso4 = ({ onNext, onBack }: PasoProps) => {
                   onClick={() => hasSubs && toggleExpand(f.id)}
                   className={cn(
                     'flex-1 flex items-center justify-between text-left text-sm',
-                    'text-white light:text-black',
+                    'text-texto',
                     hasSubs ? 'cursor-pointer' : 'cursor-default',
                   )}
                 >
-                  <span>{f.label}</span>
+                  <span>
+                    <span className="block text-seccion font-medium">{f.label}</span>
+                    {DESCRIPCION_FUNCION[f.id] && <span className="mt-0.5 block text-[12px] font-normal text-texto-2">{DESCRIPCION_FUNCION[f.id]}</span>}
+                  </span>
                   {hasSubs && (
-                    <span className="text-[#606060]">
+                    <span className="text-texto-3">
                       {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </span>
                   )}
@@ -132,7 +135,7 @@ export const Paso4 = ({ onNext, onBack }: PasoProps) => {
                         state={enabled.includes(s.id) ? 'on' : 'off'}
                         onClick={() => toggleSub(f, s.id)}
                       />
-                      <span className="text-[13px] text-[#A0A0A0] light:text-[#404040]">{s.label}</span>
+                      <span className="text-[13px] text-texto-2">{s.label}</span>
                     </div>
                   ))}
                 </div>
