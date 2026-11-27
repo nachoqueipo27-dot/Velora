@@ -16,7 +16,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const {
     carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago, credito, cliente, saldoCliente, saldoUsado,
     setDescuentoGlobal, setFormaPago, setCredito, setCliente, setSaldoUsado, calcularSubtotal, calcularDescuentoGlobal, calcularTotal,
-    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente,
+    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, cupon, quitarCupon,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
   const [quitarCredito, setQuitarCredito] = useState(false)
@@ -59,6 +59,13 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
           </div>
         </div>
       </div>
+
+      {cupon && (
+        <div className="-mt-1 flex items-center justify-between gap-2 rounded-control border border-acento/30 bg-acento-suave px-3 py-1.5 text-[12px]">
+          <span>Cupón <span className="font-mono font-medium">{cupon.codigo}</span> · {cupon.pct}% de descuento</span>
+          <button type="button" onClick={quitarCupon} className="text-texto-2 hover:text-texto hover:underline">Quitar</button>
+        </div>
+      )}
 
       {/* Cliente (opcional): si tiene saldo a favor, se puede usar como forma de pago */}
       <div className="flex flex-col gap-1.5">

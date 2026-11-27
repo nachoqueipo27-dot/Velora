@@ -6,6 +6,7 @@ import { useNavigationStore } from '../../store/navigationStore'
 import { ProductoCard } from './components/ProductoCard'
 import { PackageX } from 'lucide-react'
 import { masVendidos } from '../../lib/pos'
+import { atenderCodigoDeTicket } from '../../lib/ticket/escaneo'
 
 type Vista = 'mas' | 'todos'
 
@@ -49,7 +50,9 @@ export const BuscadorProducto = ({ aviso }: { aviso?: React.ReactNode }) => {
           aria-hidden="true" className="shrink-0 text-texto-3"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12" /></svg>
         <span className="sr-only">Buscar producto</span>
         <input className="min-w-0 flex-1 bg-transparent text-[15px] text-texto outline-none placeholder:text-texto-3"
-          placeholder="Buscar por nombre o SKU" value={busqueda} onChange={e => setBusqueda(e.target.value)} autoFocus />
+          placeholder="Buscar por nombre o SKU" value={busqueda} onChange={e => setBusqueda(e.target.value)} autoFocus
+          // Un cupón o el código de un ticket tipeado a mano (si el lector no lo toma): Enter lo aplica.
+          onKeyDown={e => { if (e.key === 'Enter' && /^(VLR|VTA|OTR)[A-Z0-9]+$/i.test(busqueda.trim()) && atenderCodigoDeTicket(busqueda)) setBusqueda('') }} />
       </label>
 
       {aviso}

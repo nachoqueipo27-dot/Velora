@@ -877,6 +877,20 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_cambios_pendientes_estado ON cambios_pendientes(estado)`)
 
+  // Cupones para la próxima compra (desde 2.8.0): se imprimen en el ticket y se usan una vez.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS cupones (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      codigo          TEXT NOT NULL UNIQUE,
+      porcentaje      REAL NOT NULL,
+      venta_origen_id INTEGER,
+      vence           TEXT NOT NULL,
+      usado_venta_id  INTEGER,
+      usado_en        TEXT,
+      creado_en       TEXT NOT NULL
+    )
+  `)
+
   // Ventas que quedaron en espera al desbloquear otra persona (desde 2.7.0). El carrito va en JSON.
   await database.execute(`
     CREATE TABLE IF NOT EXISTS ventas_en_espera (

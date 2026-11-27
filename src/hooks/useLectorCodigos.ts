@@ -5,6 +5,7 @@ import { buscarPorCodigo, normalizarCodigo } from '../lib/codigos'
 import { capturaActiva, emitirEscaneo } from '../lib/escaneo'
 import { sonarDesconocido, sonarEncontrado } from '../lib/sonidos'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
+import { atenderCodigoDeTicket } from '../lib/ticket/escaneo'
 
 // Lector de códigos global (se monta una vez en Layout).
 //
@@ -53,6 +54,12 @@ async function procesarEscaneo(codigoCrudo: string) {
   // Un formulario abierto que quiere el código (ej. Códigos del producto).
   const captura = capturaActiva()
   if (captura) { captura(codigo); return }
+
+  // Lo que imprime el ticket (venta, OT, cupón): se atiende acá, no es un producto.
+  if (atenderCodigoDeTicket(codigo)) {
+    if (useEscaneoStore.getState().config.sonido) sonarEncontrado()
+    return
+  }
 
   const modulo = useNavigationStore.getState().activeModule
   let resultado = null

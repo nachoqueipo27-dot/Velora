@@ -12,6 +12,8 @@ import { descontarDeLotes } from '../lib/lotes'
 import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, sqlMovimientoDeReintegro, textoSql } from '../lib/finanzas/sql'
 import { saldoDeCliente, sqlMovimientoSaldo } from '../lib/saldoClientes'
 import { estadoDeCambio, sqlUsarCambio } from '../lib/cambiosPendientes'
+import { crearCupon, validarCupon } from '../lib/cupones'
+import { ticketConfig } from '../lib/ticket/config'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -33,6 +35,8 @@ interface PosStore {
   saldoUsado: number
   /** Crédito de una devolución "Cambio por otro producto" (guardado en cambios_pendientes). */
   credito: CreditoCambio | null
+  /** Cupón de un ticket anterior aplicado como descuento de la venta (desde 2.8.0). */
+  cupon: { codigo: string; pct: number } | null
 
   agregarProducto: (productoId: number, tipoItem: 'simple' | 'conjunto') => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
@@ -52,6 +56,9 @@ interface PosStore {
   setCliente: (cliente: { id: number; nombre: string } | null) => Promise<void>
   setSaldoUsado: (centavos: number) => void
   setCredito: (credito: CreditoCambio | null) => void
+  /** Escaneo de un cupón: lo valida y pone su % como descuento de la venta. Devuelve un mensaje si no se pudo. */
+  aplicarCupon: (codigo: string) => Promise<string | null>
+  quitarCupon: () => void
 
   calcularSubtotal: () => number
   calcularDescuentoGlobal: () => number
@@ -126,6 +133,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
   saldoCliente: 0,
   saldoUsado: 0,
   credito: null,
+  cupon: null,
 
   agregarProducto: async (productoId, tipoItem) => {
     const { productos, cargarProductos } = useInventarioStore.getState()
@@ -203,7 +211,20 @@ export const usePosStore = create<PosStore>((set, get) => ({
   setFormaPago: (forma) => set({ formaPago: forma }),
   setEmpleadoPOS: (empleado) => set({ empleadoPOS: empleado }),
   // Vaciar el carrito no saca el cliente ni el crédito del cambio (siguen esperando la venta).
-  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0 }),
+  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0, cupon: null }),
+
+  aplicarCupon: async (codigo) => {
+    const r = await validarCupon(codigo)
+    if (!r.ok) return r.mensaje
+    set({ cupon: { codigo: r.cupon.codigo, pct: r.cupon.porcentaje } })
+    get().setDescuentoGlobal(r.cupon.porcentaje, 'porcentaje')
+    return null
+  },
+  quitarCupon: () => {
+    if (!get().cupon) return
+    set({ cupon: null })
+    get().setDescuentoGlobal(0, 'porcentaje')
+  },
 
   setCliente: async (cliente) => {
     set({ cliente, saldoCliente: 0, saldoUsado: 0 })
@@ -234,6 +255,12 @@ export const usePosStore = create<PosStore>((set, get) => ({
   confirmarVenta: async (opciones = {}) => {
     exigirEditar('punto-venta')
     const { carrito, tipoDescuentoGlobal, cliente, credito } = get()
+    // El cupón sigue aplicado solo si el descuento de la venta es el suyo (si lo cambiaron a mano, no se usa).
+    const cupon = get().cupon && tipoDescuentoGlobal === 'porcentaje' && get().descuentoGlobal === get().cupon!.pct ? get().cupon : null
+    if (cupon) {
+      const v = await validarCupon(cupon.codigo)
+      if (!v.ok) { set({ cupon: null }); throw new Error(`${v.mensaje} Sacá el descuento del cupón para cobrar.`) }
+    }
     if (carrito.length === 0) return null
     // El cambio puede haberse usado o pasado a saldo a favor en otra pantalla.
     if (credito && await estadoDeCambio(credito.cambioId) !== 'pendiente') {
@@ -276,11 +303,12 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
       const res = await db.execute(
         `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
-                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
          cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
-         formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null]
+         formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null,
+         cupon?.codigo ?? null, cupon?.pct ?? null]
       )
       const ventaId = Number(res.lastInsertId)
 
@@ -317,6 +345,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
       // El crédito del cambio queda usado por esta venta.
       if (credito) script.push(sqlUsarCambio(credito.cambioId))
+      // El cupón usado no vale más.
+      if (cupon) script.push(`UPDATE cupones SET usado_venta_id = ${entero(ventaId, 'venta')}, usado_en = ${fechaSql(now)} WHERE codigo = ${textoSql(cupon.codigo)} AND usado_venta_id IS NULL;`)
       if (excedente > 0 && credito) {
         const nota = `Diferencia de cambio · Devolución #${String(credito.numero).padStart(3, '0')}`
         if (opciones.excedente === 'dinero') {
@@ -333,6 +363,12 @@ export const usePosStore = create<PosStore>((set, get) => ({
         }
       }
       if (script.length) await ejecutarScript(db, script)
+
+      // Cupón para la próxima compra (Configuración → Ticket): se imprime en este ticket.
+      try {
+        const cfg = await ticketConfig()
+        if (cfg.cupon) await crearCupon(ventaId, cfg.cuponPct, cfg.cuponDias)
+      } catch (e) { console.error('cupón de la venta', e) }
 
       const venta: VentaPOS = {
         id: ventaId, numero, empleadoId: empleado?.id ?? null, empleadoNombre: empleado?.nombre ?? null,

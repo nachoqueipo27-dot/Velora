@@ -21,6 +21,7 @@ import { ToastContainer } from '../ui/ToastContainer'
 import { DialogoAutorizacion } from '../autorizacion/DialogoAutorizacion'
 import { DobleLlave } from '../autorizacion/DobleLlave'
 import { DialogoCodigosPin } from '../../modules/empleados/CodigoPin'
+import { DialogoVentaEscaneada } from '../ticket/DialogoVentaEscaneada'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { VeloraLogo } from '../ui/VeloraLogo'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
@@ -132,6 +133,8 @@ export const Layout = () => {
       <DialogoAutorizacion />
       {/* Código temporal para crear el PIN: se muestra una sola vez. */}
       <DialogoCodigosPin />
+      {/* Ticket escaneado desde cualquier pantalla: la venta con Devolución o cambio. */}
+      <DialogoVentaEscaneada />
       <ToastContainer />
     </div>
   )

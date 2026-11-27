@@ -717,6 +717,18 @@ export const cambiosPendientes = sqliteTable('cambios_pendientes', {
   creadoEn:     text('creado_en').notNull(),
 })
 
+// Cupón para la próxima compra (desde 2.8.0): impreso en el ticket, un solo uso.
+export const cupones = sqliteTable('cupones', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  codigo:        text('codigo').notNull().unique(), // 'VLR' + 5 letras/números
+  porcentaje:    real('porcentaje').notNull(),
+  ventaOrigenId: integer('venta_origen_id'),
+  vence:         text('vence').notNull(),
+  usadoVentaId:  integer('usado_venta_id'),
+  usadoEn:       text('usado_en'),
+  creadoEn:      text('creado_en').notNull(),
+})
+
 // Venta sin terminar que quedó en espera al desbloquear otra persona (desde 2.7.0).
 export const ventasEnEspera = sqliteTable('ventas_en_espera', {
   id:             integer('id').primaryKey({ autoIncrement: true }),

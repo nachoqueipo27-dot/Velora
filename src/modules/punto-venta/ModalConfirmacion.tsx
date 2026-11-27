@@ -69,7 +69,9 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
     const pos = usePosStore.getState()
     const bruto = pos.carrito.reduce((s, i) => s + porCantidad(i.precioUnitario, i.cantidad), 0)
     const conDescuento = pos.calcularTotal()
-    const pct = bruto > 0 ? ((bruto - conDescuento) / bruto) * 100 : 0
+    // El descuento de un cupón ya está autorizado (lo dio el comercio): no cuenta para el tope.
+    const pctCupon = pos.cupon && pos.tipoDescuentoGlobal === 'porcentaje' && pos.descuentoGlobal === pos.cupon.pct ? pos.cupon.pct : 0
+    const pct = (bruto > 0 ? ((bruto - conDescuento) / bruto) * 100 : 0) - pctCupon
     if (pct > await leerUmbralDescuento() + 1e-9) {
       const ok = await autorizar({
         accion: 'descuento', titulo: `Descuento del ${pct.toLocaleString('es-AR', { maximumFractionDigits: 1 })}% en la venta`,
