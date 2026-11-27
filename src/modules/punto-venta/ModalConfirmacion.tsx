@@ -71,7 +71,9 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
     const conDescuento = pos.calcularTotal()
     // El descuento de un cupón ya está autorizado (lo dio el comercio): no cuenta para el tope.
     const pctCupon = pos.cupon && pos.tipoDescuentoGlobal === 'porcentaje' && pos.descuentoGlobal === pos.cupon.pct ? pos.cupon.pct : 0
-    const pct = (bruto > 0 ? ((bruto - conDescuento) / bruto) * 100 : 0) - pctCupon
+    // Las promociones automáticas tampoco cuentan para el tope; un descuento manual encima, sí.
+    const manual = bruto - pos.calcularAhorroPromos() - conDescuento
+    const pct = (bruto > 0 ? (manual / bruto) * 100 : 0) - pctCupon
     if (pct > await leerUmbralDescuento() + 1e-9) {
       const ok = await autorizar({
         accion: 'descuento', titulo: `Descuento del ${pct.toLocaleString('es-AR', { maximumFractionDigits: 1 })}% en la venta`,

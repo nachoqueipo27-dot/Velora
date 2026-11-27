@@ -46,6 +46,8 @@ export interface ItemCarrito {
   subtotal: number
   imagen: string | null
   unidadMedida: UnidadMedida
+  /** Promoción automática aplicada (desde 2.9.0); su ahorro ya está restado del subtotal. */
+  promo?: { promoId: number; nombre: string; etiqueta: string; ahorro: number } | null
 }
 
 export interface ItemVentaPOS {

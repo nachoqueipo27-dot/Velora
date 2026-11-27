@@ -18,6 +18,8 @@ export interface ItemTicket {
   subtotal: number
   /** Número de serie (garantía impresa). */
   serie?: string | null
+  /** Promoción automática del ítem ("2x1 · Gaseosas") y su ahorro, ya restado del subtotal. */
+  promo?: { texto: string; ahorro: number } | null
 }
 
 export interface VentaTicket {
@@ -40,6 +42,8 @@ export interface VentaTicket {
   /** Efectivo que entregó el cliente (para el vuelto), si se sabe. */
   recibido: number | null
   cuponUsado?: { codigo: string; pct: number } | null
+  /** Promo por medio de pago (incluida en `descuento`). */
+  promoMedio?: { nombre: string; ahorro: number } | null
   /** Cupón para la próxima compra que se generó con esta venta. */
   cuponNuevo?: { codigo: string; pct: number; vence: string } | null
 }
@@ -117,10 +121,12 @@ export function armarTicketVenta(v: VentaTicket, cfg: TicketConfig, neg: Negocio
     b.push({ tipo: 'fila', izq: `${cantidadTicket(i)} ${i.nombre}`, der: $(i.subtotal) })
     const bruto = porCantidad(i.precioUnitario, i.cantidad)
     const unidad = permiteDecimales(i.unidadMedida) ? `/${UNIDAD_ABREVIADA[i.unidadMedida]}` : ' c/u'
-    if (i.cantidad !== 1 || bruto !== i.subtotal) {
-      const desc = bruto - i.subtotal
+    const ahorroPromo = i.promo?.ahorro ?? 0
+    if (i.cantidad !== 1 || bruto - ahorroPromo !== i.subtotal) {
+      const desc = bruto - ahorroPromo - i.subtotal
       b.push({ tipo: 'texto', texto: `  ${$(i.precioUnitario)}${unidad}${desc > 0 ? ` · desc. ${$(desc)}` : ''}`, gris: true })
     }
+    if (i.promo && i.promo.ahorro > 0) b.push({ tipo: 'texto', texto: `  ${i.promo.texto}: -${$(i.promo.ahorro)}` })
     if (cfg.garantia && i.serie) {
       b.push({ tipo: 'texto', texto: `  Serie ${i.serie} · garantía hasta ${vencimientoGarantia(v.fecha, cfg.garantiaMeses)}`, gris: true })
     }
@@ -128,8 +134,10 @@ export function armarTicketVenta(v: VentaTicket, cfg: TicketConfig, neg: Negocio
   b.push({ tipo: 'separador' })
 
   if (v.descuento > 0) {
+    const medio = v.promoMedio?.ahorro ?? 0
     b.push({ tipo: 'fila', izq: 'SUBTOTAL', der: $(v.subtotal) })
-    b.push({ tipo: 'fila', izq: v.cuponUsado ? `CUPÓN ${v.cuponUsado.codigo} (${v.cuponUsado.pct}%)` : 'DESCUENTO', der: `-${$(v.descuento)}` })
+    if (v.descuento - medio > 0) b.push({ tipo: 'fila', izq: v.cuponUsado ? `CUPÓN ${v.cuponUsado.codigo} (${v.cuponUsado.pct}%)` : 'DESCUENTO', der: `-${$(v.descuento - medio)}` })
+    if (v.promoMedio && medio > 0) b.push({ tipo: 'fila', izq: v.promoMedio.nombre.toUpperCase(), der: `-${$(medio)}` })
   }
   b.push({ tipo: 'fila', izq: 'TOTAL', der: $(v.total), negrita: true, grande: true })
   if (v.credito > 0) b.push({ tipo: 'fila', izq: 'CRÉDITO DE CAMBIO', der: `-${$(v.credito)}` })
@@ -144,6 +152,8 @@ export function armarTicketVenta(v: VentaTicket, cfg: TicketConfig, neg: Negocio
     b.push({ tipo: 'fila', izq: 'PAGADO CON', der: (ETIQUETA_FORMA[v.formaPago] ?? v.formaPago).toUpperCase() })
   }
 
+  const ahorrado = v.items.reduce((t, i) => t + (i.promo?.ahorro ?? 0), 0) + (v.promoMedio?.ahorro ?? 0)
+  if (ahorrado > 0) b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: `AHORRASTE ${$(ahorrado)} CON LAS PROMOS`, alinear: 'centro', negrita: true })
   b.push({ tipo: 'espacio' }, { tipo: 'barras', datos: codigoVenta(v.numero) },
     { tipo: 'texto', texto: 'Escaneá para cambios o devoluciones', alinear: 'centro', gris: true })
 
@@ -229,7 +239,7 @@ export function armarTicketCierre(c: CierreTicket, neg: NegocioTicket): Bloque[]
 /** La venta de ejemplo de la vista previa y de "Imprimir prueba" (como en Ticket.dc.html). */
 export function ventaDeEjemplo(cfg: TicketConfig): VentaTicket {
   const items: ItemTicket[] = [
-    { nombre: 'Gaseosa cola 1,5 L', cantidad: 2, unidadMedida: 'unidad', precioUnitario: 300000, subtotal: 600000 },
+    { nombre: 'Gaseosa cola 1,5 L', cantidad: 2, unidadMedida: 'unidad', precioUnitario: 300000, subtotal: 300000, promo: { texto: '2x1 · Gaseosas', ahorro: 300000 } },
     { nombre: 'Pan lactal grande', cantidad: 1, unidadMedida: 'unidad', precioUnitario: 250000, subtotal: 250000 },
     { nombre: 'Jamón cocido', cantidad: 0.25, unidadMedida: 'kilogramo', precioUnitario: 1600000, subtotal: 400000 },
     { nombre: 'Auriculares inalámbricos', cantidad: 1, unidadMedida: 'unidad', precioUnitario: 480000, subtotal: 480000, serie: 'A82-4417' },

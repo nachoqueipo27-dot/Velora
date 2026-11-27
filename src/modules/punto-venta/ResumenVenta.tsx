@@ -16,7 +16,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const {
     carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago, credito, cliente, saldoCliente, saldoUsado,
     setDescuentoGlobal, setFormaPago, setCredito, setCliente, setSaldoUsado, calcularSubtotal, calcularDescuentoGlobal, calcularTotal,
-    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, cupon, quitarCupon,
+    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, cupon, quitarCupon, calcularPromoMedio, calcularAhorroPromos,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
   const [quitarCredito, setQuitarCredito] = useState(false)
@@ -25,6 +25,9 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const subtotal = calcularSubtotal()
   const desc = calcularDescuentoGlobal()
   const total = calcularTotal()
+  // Promociones automáticas: la del medio de pago y lo que ahorra el cliente en total.
+  const promoMedio = calcularPromoMedio()
+  const ahorro = calcularAhorroPromos()
   const creditoAplicado = calcularCredito()
   const saldo = calcularSaldo()
   const aCobrar = calcularACobrar()
@@ -123,11 +126,23 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
         </div>
       )}
 
+      {promoMedio && (
+        <div className="flex justify-between text-seccion text-texto-2">
+          <span>{promoMedio.nombre} <span className="text-[12px]">({promoMedio.etiqueta})</span></span>
+          <span className="font-mono tabular-nums text-texto">− {formatearPesos(promoMedio.ahorro)}</span>
+        </div>
+      )}
+
       {/* Total */}
       <div className="flex items-baseline justify-between pt-1">
         <span className="text-[15px] font-medium">Total</span>
         <span className="font-mono text-[30px] font-semibold tracking-[-0.02em] tabular-nums">{formatearPesos(total)}</span>
       </div>
+      {ahorro > 0 && (
+        <div className="-mt-1 flex justify-end">
+          <span className="rounded-pastilla bg-ok-suave px-2.5 py-0.5 text-[12px] font-medium text-ok">Ahorraste {formatearPesos(ahorro)} con las promos</span>
+        </div>
+      )}
       {(creditoAplicado > 0 || saldo > 0) && (
         <div className="-mt-1 flex items-baseline justify-between text-seccion">
           <span className="text-texto-2">A cobrar</span>

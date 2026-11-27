@@ -14,6 +14,7 @@ import { saldoDeCliente, sqlMovimientoSaldo } from '../lib/saldoClientes'
 import { estadoDeCambio, sqlUsarCambio } from '../lib/cambiosPendientes'
 import { crearCupon, validarCupon } from '../lib/cupones'
 import { ticketConfig } from '../lib/ticket/config'
+import { promoMedioPago, promosDelCarrito, usePromosStore, type PromoAplicada } from '../lib/promociones'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -56,6 +57,12 @@ interface PosStore {
   setCliente: (cliente: { id: number; nombre: string } | null) => Promise<void>
   setSaldoUsado: (centavos: number) => void
   setCredito: (credito: CreditoCambio | null) => void
+  /** Vuelve a aplicar las promociones (al cargarlas o al retomar una venta). */
+  recalcularPromos: () => void
+  /** Promo por medio de pago que corresponde al medio elegido, con su ahorro. */
+  calcularPromoMedio: () => PromoAplicada | null
+  /** Lo que ahorran las promociones automáticas en esta venta (productos + medio de pago). */
+  calcularAhorroPromos: () => number
   /** Escaneo de un cupón: lo valida y pone su % como descuento de la venta. Devuelve un mensaje si no se pudo. */
   aplicarCupon: (codigo: string) => Promise<string | null>
   quitarCupon: () => void
@@ -85,16 +92,32 @@ interface PosStore {
 const descuentoEnCentavos = (bruto: number, valor: number, tipo: 'porcentaje' | 'monto') =>
   tipo === 'porcentaje' ? aplicarPorcentaje(bruto, valor || 0) : aCentavos(valor || 0)
 
+// El ahorro de la promoción automática (si hay) también se resta del subtotal del ítem; un
+// descuento manual se puede sumar encima.
 const subtotalItem = (
-  it: { precioUnitario: number; cantidad: number; descuentoItem: number },
+  it: { precioUnitario: number; cantidad: number; descuentoItem: number; promo?: { ahorro: number } | null },
   tipo: 'porcentaje' | 'monto',
 ) => {
   const bruto = porCantidad(it.precioUnitario, it.cantidad)
-  return Math.max(0, bruto - descuentoEnCentavos(bruto, it.descuentoItem, tipo))
+  return Math.max(0, bruto - descuentoEnCentavos(bruto, it.descuentoItem, tipo) - (it.promo?.ahorro ?? 0))
 }
 
-const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCarrito[] =>
-  items.map(i => ({ ...i, subtotal: subtotalItem(i, tipo) }))
+/** Recalcula subtotales y promociones automáticas (la mejor por producto, sin acumular). */
+const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCarrito[] => {
+  const promos = usePromosStore.getState().promos
+  let mapa = new Map<number, PromoAplicada>()
+  if (promos.length) {
+    const productos = useInventarioStore.getState().productos
+    mapa = promosDelCarrito(items.filter(i => i.tipoItem !== 'libre').map(i => ({
+      productoId: i.productoId, cantidad: i.cantidad, precioUnitario: i.precioUnitario,
+      categoriaId: productos.find(p => p.id === i.productoId)?.categoriaId ?? null,
+    })), promos)
+  }
+  return items.map(i => {
+    const promo = i.tipoItem === 'libre' ? null : mapa.get(i.productoId) ?? null
+    return { ...i, promo, subtotal: subtotalItem({ ...i, promo }, tipo) }
+  })
+}
 
 async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId: number, tipoItem: string, cantidad: number, numero: number, now: string) {
   const motivo = `Venta POS #${String(numero).padStart(3, '0')}`
@@ -158,7 +181,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         cantidad: 1, descuentoItem: 0, subtotal: prod.precio, imagen: prod.imagen,
         unidadMedida: prod.unidadMedida,
       }
-      set({ carrito: [...get().carrito, nuevo] })
+      set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
     }
   },
 
@@ -187,7 +210,13 @@ export const usePosStore = create<PosStore>((set, get) => ({
     set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
   },
 
-  quitarProducto: (productoId) => set({ carrito: get().carrito.filter(i => i.productoId !== productoId) }),
+  quitarProducto: (productoId) => set({ carrito: recomputar(get().carrito.filter(i => i.productoId !== productoId), get().tipoDescuentoGlobal) }),
+  recalcularPromos: () => set({ carrito: recomputar(get().carrito, get().tipoDescuentoGlobal) }),
+  calcularPromoMedio: () => {
+    const sub = get().calcularSubtotal()
+    return promoMedioPago(sub - get().calcularDescuentoGlobal(), get().formaPago, usePromosStore.getState().promos)
+  },
+  calcularAhorroPromos: () => get().carrito.reduce((t, i) => t + (i.promo?.ahorro ?? 0), 0) + (get().calcularPromoMedio()?.ahorro ?? 0),
 
   limpiarItemEnEdicion: () => set({ itemEnEdicion: null }),
 
@@ -246,7 +275,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
     return Math.min(sub, Math.max(0, d))
   },
 
-  calcularTotal: () => Math.max(0, get().calcularSubtotal() - get().calcularDescuentoGlobal()),
+  // El descuento por medio de pago (si hay) se aplica sobre lo que queda después del descuento de la venta.
+  calcularTotal: () => Math.max(0, get().calcularSubtotal() - get().calcularDescuentoGlobal() - (get().calcularPromoMedio()?.ahorro ?? 0)),
   calcularCredito: () => Math.min(get().credito?.monto ?? 0, get().calcularTotal()),
   calcularSaldo: () => Math.min(get().saldoUsado, get().saldoCliente, Math.max(0, get().calcularTotal() - get().calcularCredito())),
   calcularACobrar: () => Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSaldo()),
@@ -287,7 +317,9 @@ export const usePosStore = create<PosStore>((set, get) => ({
       const db = await getDb()
       const now = new Date().toISOString()
       const subtotal = get().calcularSubtotal()
-      const descuento = get().calcularDescuentoGlobal()
+      const promoMedio = get().calcularPromoMedio()
+      // El descuento de la venta incluye el del medio de pago: subtotal − descuento = total.
+      const descuento = get().calcularDescuentoGlobal() + (promoMedio?.ahorro ?? 0)
       const totalFinal = get().calcularTotal()
       const creditoAplicado = get().calcularCredito()
       const aCobrar = get().calcularACobrar()
@@ -303,23 +335,23 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
       const res = await db.execute(
         `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
-                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct, promo_medio, promo_medio_ahorro)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
          cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
          formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null,
-         cupon?.codigo ?? null, cupon?.pct ?? null]
+         cupon?.codigo ?? null, cupon?.pct ?? null, promoMedio?.nombre ?? null, promoMedio?.ahorro ?? 0]
       )
       const ventaId = Number(res.lastInsertId)
 
       for (const it of carrito) {
         const libre = it.tipoItem === 'libre'
         await db.execute(
-          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nombre, it.cantidad, it.precioUnitario,
            descuentoItemGuardado(it.descuentoItem), it.subtotal, tipoDescuentoGlobal, it.codigo ?? null,
-           opciones.series?.[it.productoId]?.trim() || null]
+           opciones.series?.[it.productoId]?.trim() || null, it.promo?.etiqueta ? `${it.promo.etiqueta} · ${it.promo.nombre}` : null, it.promo?.ahorro ?? 0]
         )
         // "Producto X" no está en el inventario: no descuenta stock.
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)
@@ -345,6 +377,19 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
       // El crédito del cambio queda usado por esta venta.
       if (credito) script.push(sqlUsarCambio(credito.cambioId))
+      // Promociones aplicadas (para los reportes): por promo, lo vendido con ella y lo descontado.
+      const porPromo = new Map<number, { nombre: string; vendido: number; ahorro: number }>()
+      for (const it of carrito) {
+        if (!it.promo) continue
+        const p = porPromo.get(it.promo.promoId) ?? { nombre: it.promo.nombre, vendido: 0, ahorro: 0 }
+        p.vendido += it.subtotal; p.ahorro += it.promo.ahorro
+        porPromo.set(it.promo.promoId, p)
+      }
+      if (promoMedio) porPromo.set(promoMedio.promoId, { nombre: promoMedio.nombre, vendido: totalFinal, ahorro: promoMedio.ahorro })
+      for (const [pid, p] of porPromo) {
+        script.push(`INSERT INTO venta_promociones (venta_id, promocion_id, nombre, vendido, ahorro, fecha)
+          VALUES (${entero(ventaId, 'venta')}, ${entero(pid, 'promo')}, ${textoSql(p.nombre)}, ${entero(p.vendido, 'vendido')}, ${entero(p.ahorro, 'ahorro')}, ${fechaSql(now)});`)
+      }
       // El cupón usado no vale más.
       if (cupon) script.push(`UPDATE cupones SET usado_venta_id = ${entero(ventaId, 'venta')}, usado_en = ${fechaSql(now)} WHERE codigo = ${textoSql(cupon.codigo)} AND usado_venta_id IS NULL;`)
       if (excedente > 0 && credito) {

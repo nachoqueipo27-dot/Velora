@@ -59,6 +59,11 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
             title="Cambiar el precio en esta venta" className="rounded-control font-mono tabular-nums underline-offset-2 hover:text-texto hover:underline disabled:no-underline">
             {formatearPesos(item.precioUnitario)}{permite ? `/${abrev}` : ' c/u'}
           </button>
+          {item.promo && (
+            <span className="rounded-pastilla bg-acento-suave px-2 py-px text-[11px] font-medium text-acento-texto" title={item.promo.nombre}>
+              {item.promo.etiqueta} · −{formatearPesos(item.promo.ahorro, { sinCentavosSiCero: true })}
+            </span>
+          )}
           <label className={cn('flex h-6 items-center overflow-hidden rounded-pastilla border transition-colors',
             item.descuentoItem > 0 ? 'border-alerta/40 bg-alerta-suave' : 'border-borde')}>
             <span className="pl-2 text-[11px] text-texto-3">Desc.</span>

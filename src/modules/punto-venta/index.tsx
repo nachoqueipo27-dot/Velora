@@ -22,6 +22,7 @@ import { AvisoCambioPendiente } from './CambiosPendientes'
 import { BotonEnEspera, ListaEnEspera } from './VentasEnEspera'
 import { CobroListo } from './CobroListo'
 import { asegurarCajaAbierta } from '../../lib/caja/apertura'
+import { usePromosStore } from '../../lib/promociones'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
@@ -49,6 +50,8 @@ const PuntoVenta = () => {
     if (pedidoCobro > 0 && usePosStore.getState().carrito.length > 0 && puedeCobrar) void cobrar()
   }, [pedidoCobro]) // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmar, setConfirmar] = useState(false)
+  // Promociones automáticas: se cargan al entrar y se aplican al carrito.
+  useEffect(() => { usePromosStore.getState().cargar().then(() => usePosStore.getState().recalcularPromos()).catch(e => console.error('promociones', e)) }, [])
   // La primera venta del día abre la caja (fondo inicial).
   const cobrar = async () => { if (await asegurarCajaAbierta()) setConfirmar(true) }
 

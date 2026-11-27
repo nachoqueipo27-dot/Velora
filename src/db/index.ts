@@ -890,6 +890,34 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_cambios_pendientes_estado ON cambios_pendientes(estado)`)
 
+  // Promociones automáticas (desde 2.9.0): tipo nxm | segunda | combo | mayorista | medio_pago, config en JSON.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS promociones (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre      TEXT NOT NULL,
+      tipo        TEXT NOT NULL,
+      config      TEXT NOT NULL,
+      desde       TEXT,
+      hasta       TEXT,
+      dias_semana TEXT,
+      activa      INTEGER NOT NULL DEFAULT 1,
+      creado_en   TEXT NOT NULL
+    )
+  `)
+  // Qué promoción se aplicó en cada venta (reportes): lo vendido con la promo y lo descontado (centavos).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS venta_promociones (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      venta_id     INTEGER NOT NULL,
+      promocion_id INTEGER NOT NULL,
+      nombre       TEXT NOT NULL,
+      vendido      INTEGER NOT NULL DEFAULT 0,
+      ahorro       INTEGER NOT NULL DEFAULT 0,
+      fecha        TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_venta_promociones_fecha ON venta_promociones(fecha)`)
+
   // Cupones para la próxima compra (desde 2.8.0): se imprimen en el ticket y se usan una vez.
   await database.execute(`
     CREATE TABLE IF NOT EXISTS cupones (
@@ -1092,6 +1120,11 @@ async function initSchema(database: Db) {
     `ALTER TABLE cierres_caja ADD COLUMN billetes TEXT`,
     // 2.9.0: nombre opcional de la venta en espera ("Señora de rojo").
     `ALTER TABLE ventas_en_espera ADD COLUMN nombre TEXT`,
+    // 2.9.0 (promociones): la promo de cada ítem y la del medio de pago, para el ticket.
+    `ALTER TABLE items_venta_pos ADD COLUMN promo_nombre TEXT`,
+    `ALTER TABLE items_venta_pos ADD COLUMN promo_ahorro INTEGER DEFAULT 0`,
+    `ALTER TABLE ventas_pos ADD COLUMN promo_medio TEXT`,
+    `ALTER TABLE ventas_pos ADD COLUMN promo_medio_ahorro INTEGER DEFAULT 0`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

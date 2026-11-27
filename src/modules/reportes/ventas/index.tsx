@@ -11,6 +11,7 @@ import type { ProductoTop } from '../../../store/reporteVentasStore'
 import { UNIDAD_ABREVIADA } from '../../../types/inventario'
 import { DollarSign, ShoppingCart, Receipt } from 'lucide-react'
 import { formatearPesos } from '../../../lib/dinero'
+import { resultadosPromociones, type ResultadoPromo } from '../../../lib/promociones'
 
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
@@ -30,12 +31,15 @@ const Ventas = () => {
   const { desde, hasta } = periodo
   const [pagina, setPagina] = useState(0)
   const [serie, setSerie] = useState<{ porMes: boolean; puntos: PuntoSerie[] } | null>(null)
+  // Promociones: cuánto se vendió con cada una y cuánto se descontó (desde 2.9.0).
+  const [promos, setPromos] = useState<ResultadoPromo[]>([])
   useEffect(() => { ventasEnElTiempo(desde, hasta).then(setSerie).catch(() => setSerie(null)) }, [desde, hasta])
 
   useEffect(() => { cargarReporte(desde, hasta, pagina) }, [desde, hasta, pagina, cargarReporte])
 
   // Al cambiar el período, vuelve a la primera página.
   useEffect(() => { setPagina(0) }, [desde, hasta])
+  useEffect(() => { resultadosPromociones(desde.slice(0, 10), hasta.slice(0, 10)).then(setPromos).catch(() => setPromos([])) }, [desde, hasta])
 
   const totalPaginas = Math.max(1, Math.ceil(totalVentas / PAGE))
 
@@ -80,6 +84,23 @@ const Ventas = () => {
         <TopTabla titulo="Top 5 — Más vendidos" items={topPorCantidad} valor={i => `${i.cantidad} ${UNIDAD_ABREVIADA[i.unidadMedida]}`} />
         <TopTabla titulo="Top 5 — Mayor facturación" items={topPorFacturacion} valor={i => money(i.facturacion)} />
       </div>
+
+      {promos.length > 0 && (
+        <Seccion titulo="Promociones" nota="Lo vendido con cada promoción (ya con el descuento) y lo que se descontó">
+          <table className="w-full text-[13px] tabular-nums">
+            <thead><tr className="border-b border-borde text-left font-mono text-etiqueta uppercase text-texto-3">
+              <th className="px-3 py-2 font-medium">Promoción</th><th className="px-3 py-2 text-right font-medium">Ventas</th>
+              <th className="px-3 py-2 text-right font-medium">Vendido</th><th className="px-3 py-2 text-right font-medium">Descontado</th>
+            </tr></thead>
+            <tbody>{promos.map(p => (
+              <tr key={p.promocionId} className="border-b border-borde last:border-0">
+                <td className="px-3 py-2">{p.nombre}</td><td className="px-3 py-2 text-right font-mono">{p.ventas}</td>
+                <td className="px-3 py-2 text-right font-mono">{money(p.vendido)}</td><td className="px-3 py-2 text-right font-mono text-alerta">− {money(p.descontado)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </Seccion>
+      )}
 
       {/* Detalle */}
       <div>

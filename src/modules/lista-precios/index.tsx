@@ -9,14 +9,16 @@ import { PreciosActuales } from './PreciosActuales'
 import { ActualizacionMasiva } from './ActualizacionMasiva'
 import { HistorialListas } from './HistorialListas'
 import { RecalculoDolar } from './RecalculoDolar'
+import { Promociones } from './Promociones'
 
-type Seccion = 'actuales' | 'masiva' | 'historial' | 'dolar'
+type Seccion = 'actuales' | 'masiva' | 'historial' | 'dolar' | 'promos'
 
 const PESTANAS: { id: Seccion; label: string }[] = [
   { id: 'actuales', label: 'Precios' },
   { id: 'masiva', label: 'Actualizar por porcentaje' },
   { id: 'historial', label: 'Historial de listas' },
   { id: 'dolar', label: 'Dólar' },
+  { id: 'promos', label: 'Promociones' },
 ]
 
 // Lista de precios (Precios.dc.html). El aviso de reimprimir etiquetas sale solo (barra de
@@ -66,6 +68,7 @@ const ListaPrecios = () => {
       {seccion === 'masiva' && <ActualizacionMasiva seleccion={seleccion} onAplicado={() => setSeleccion(new Set())} />}
       {seccion === 'historial' && <HistorialListas />}
       {seccion === 'dolar' && <RecalculoDolar />}
+      {seccion === 'promos' && <Promociones />}
     </div>
   )
 }

@@ -479,6 +479,8 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   saldoUsado:     integer('saldo_usado').default(0),
   // 2.8.0: efectivo entregado (centavos, para el vuelto del ticket) y cupón usado.
   recibido:       integer('recibido'),
+  promoMedio:       text('promo_medio'), // 2.9.0: promo por medio de pago aplicada
+  promoMedioAhorro: integer('promo_medio_ahorro').default(0),
   cuponCodigo:    text('cupon_codigo'),
   cuponPct:       real('cupon_pct'),
 })
@@ -497,6 +499,8 @@ export const itemsVentaPOS = sqliteTable('items_venta_pos', {
   tipoDescuentoItem: text('tipo_descuento_item').default('porcentaje'), // 'porcentaje' | 'monto'
   codigo:         text('codigo'), // código escaneado; en 'libre' (Producto X) producto_id = 0
   serie:          text('serie'), // 2.8.0: número de serie vendido (garantía impresa)
+  promoNombre:    text('promo_nombre'), // 2.9.0: promoción aplicada al ítem
+  promoAhorro:    integer('promo_ahorro').default(0),
 })
 
 export const cobrosCaja = sqliteTable('cobros_caja', {
@@ -742,6 +746,30 @@ export const cambiosPendientes = sqliteTable('cambios_pendientes', {
   clienteId:    integer('cliente_id'),
   estado:       text('estado').notNull().default('pendiente'), // 'pendiente' | 'usado' | 'convertido'
   creadoEn:     text('creado_en').notNull(),
+})
+
+// Promociones automáticas (desde 2.9.0). config: JSON según el tipo (lib/promociones/motor.ts).
+export const promociones = sqliteTable('promociones', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  nombre:     text('nombre').notNull(),
+  tipo:       text('tipo').notNull(), // 'nxm' | 'segunda' | 'combo' | 'mayorista' | 'medio_pago'
+  config:     text('config').notNull(),
+  desde:      text('desde'), // YYYY-MM-DD
+  hasta:      text('hasta'),
+  diasSemana: text('dias_semana'), // JSON [0..6], null = todos
+  activa:     integer('activa').notNull().default(1),
+  creadoEn:   text('creado_en').notNull(),
+})
+
+// Promoción aplicada en una venta (para los reportes).
+export const ventaPromociones = sqliteTable('venta_promociones', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  ventaId:     integer('venta_id').notNull(),
+  promocionId: integer('promocion_id').notNull(),
+  nombre:      text('nombre').notNull(),
+  vendido:     integer('vendido').notNull().default(0), // centavos, ya con la promo
+  ahorro:      integer('ahorro').notNull().default(0), // centavos
+  fecha:       text('fecha').notNull(),
 })
 
 // Cupón para la próxima compra (desde 2.8.0): impreso en el ticket, un solo uso.

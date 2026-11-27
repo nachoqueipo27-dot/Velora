@@ -71,6 +71,8 @@ export async function retomarVenta(id: number): Promise<void> {
     carrito: g.carrito, descuentoGlobal: g.descuentoGlobal, tipoDescuentoGlobal: g.tipoDescuentoGlobal, formaPago: g.formaPago, itemEnEdicion: null,
   })
   if (g.cliente) await pos.setCliente(g.cliente)
+  // Las promociones pueden haber cambiado desde que quedó en espera.
+  usePosStore.getState().recalcularPromos()
 }
 
 export async function descartarVenta(id: number, motivo = ''): Promise<void> {

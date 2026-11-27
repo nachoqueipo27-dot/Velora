@@ -8,17 +8,18 @@ interface FilaVenta {
   id: number; numero: number; empleado_nombre: string | null; subtotal: number; descuento: number | null; total_final: number
   forma_pago: string; fecha: string; credito: number | null; saldo_usado: number | null; recibido: number | null
   cupon_codigo: string | null; cupon_pct: number | null; cliente_nombre: string | null; cliente_telefono: string | null
+  promo_medio: string | null; promo_medio_ahorro: number | null
 }
 
 async function leer(where: string, valor: number): Promise<VentaTicket & { id: number } | null> {
   const db = await getDb()
   const [v] = await db.select<FilaVenta[]>(
     `SELECT v.id, v.numero, v.empleado_nombre, v.subtotal, v.descuento, v.total_final, v.forma_pago, v.fecha, v.credito, v.saldo_usado,
-            v.recibido, v.cupon_codigo, v.cupon_pct, c.nombre AS cliente_nombre, c.telefono AS cliente_telefono
+            v.recibido, v.cupon_codigo, v.cupon_pct, v.promo_medio, v.promo_medio_ahorro, c.nombre AS cliente_nombre, c.telefono AS cliente_telefono
        FROM ventas_pos v LEFT JOIN clientes c ON c.id = v.cliente_id WHERE ${where} = ?`, [valor])
   if (!v) return null
-  const items = await db.select<{ nombre: string; cantidad: number; precio_unitario: number; subtotal: number; serie: string | null; unidad_medida: string | null }[]>(
-    `SELECT i.nombre, i.cantidad, i.precio_unitario, i.subtotal, i.serie, p.unidad_medida
+  const items = await db.select<{ nombre: string; cantidad: number; precio_unitario: number; subtotal: number; serie: string | null; unidad_medida: string | null; promo_nombre: string | null; promo_ahorro: number | null }[]>(
+    `SELECT i.nombre, i.cantidad, i.precio_unitario, i.subtotal, i.serie, i.promo_nombre, i.promo_ahorro, p.unidad_medida
        FROM items_venta_pos i LEFT JOIN productos p ON p.id = i.producto_id AND i.tipo_item <> 'libre'
       WHERE i.venta_id = ? ORDER BY i.id`, [v.id])
   let cuponNuevo: VentaTicket['cuponNuevo'] = null
@@ -34,10 +35,12 @@ async function leer(where: string, valor: number): Promise<VentaTicket & { id: n
     items: items.map(i => ({
       nombre: i.nombre, cantidad: i.cantidad, unidadMedida: (i.unidad_medida ?? 'unidad') as UnidadMedida,
       precioUnitario: i.precio_unitario, subtotal: i.subtotal, serie: i.serie,
+      promo: i.promo_nombre && i.promo_ahorro ? { texto: i.promo_nombre, ahorro: i.promo_ahorro } : null,
     })),
     subtotal: v.subtotal, descuento: v.descuento ?? 0, total: v.total_final, formaPago: v.forma_pago,
     credito, saldoUsado: saldo, cobrado: Math.max(0, v.total_final - credito - saldo), recibido: v.recibido,
     cuponUsado: v.cupon_codigo ? { codigo: v.cupon_codigo, pct: v.cupon_pct ?? 0 } : null,
+    promoMedio: v.promo_medio && v.promo_medio_ahorro ? { nombre: v.promo_medio, ahorro: v.promo_medio_ahorro } : null,
     cuponNuevo,
   }
 }
