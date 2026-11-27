@@ -23,12 +23,13 @@ import { ConfigFinanzas } from './ConfigFinanzas'
 import { Licencia } from './Licencia'
 import { ConfigEmpleados } from './ConfigEmpleados'
 import { ConfigTicket } from './ConfigTicket'
+import { ConfigConectores } from './ConfigConectores'
 import { useNavigationStore } from '../../store/navigationStore'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -43,7 +44,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
     { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
     { id: 'motivos', titulo: 'Motivos de cancelación', ayuda: 'Las razones que se eligen al cancelar una venta u orden.' },
     { id: null, titulo: 'Pantalla externa', ayuda: 'Un monitor para mostrarle la venta al cliente o pasar videos.', proximamente: true },
-    { id: null, titulo: 'Conectores', ayuda: 'Mercado Pago, Tiendanube, Mercado Libre e importar o exportar Excel.', proximamente: true },
+    { id: 'conectores', titulo: 'Conectores', ayuda: 'Mercado Pago (QR y transferencias verificadas). Tiendanube, Mercado Libre y Excel, próximamente.' },
   ]},
   { titulo: 'Inventario', items: [
     { id: 'inventario', titulo: 'Inventario', ayuda: 'Con cuántos días de anticipación avisar los lotes por vencer.' },
@@ -111,6 +112,7 @@ const Configuracion = () => {
       case 'licencia': return <Licencia />
       case 'empleados': return <ConfigEmpleados />
       case 'ticket': return <ConfigTicket />
+      case 'conectores': return <ConfigConectores />
     }
   }
 

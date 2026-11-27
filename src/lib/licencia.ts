@@ -502,3 +502,17 @@ export async function canjearCodigoDesbloqueo(codigo: string, solicitud: string)
   if (!c || c.tipo !== 'desbloqueo' || c.solicitud !== solicitud || !reciente) return { ok: false, mensaje: traducirError('error_interno') }
   return { ok: true }
 }
+
+// ── Pedidos con la licencia (Mercado Pago, desde 3.0.0) ──────────────────────
+
+/**
+ * Llama a una Edge Function con el token de licencia firmado y el id de esta PC (así Supabase
+ * sabe de qué comercio es). Sin licencia activa responde { ok: false, error: 'licencia_invalida' }.
+ */
+export async function llamarConLicencia(funcion: string, cuerpo: Record<string, unknown> = {}): Promise<Respuesta> {
+  let idEquipo: string
+  try { idEquipo = await obtenerIdEquipo() } catch { return { ok: false, error: 'licencia_invalida' } }
+  const valido = await guardadoValido(idEquipo)
+  if (!valido) return { ok: false, error: 'licencia_invalida' }
+  return llamar(funcion, { ...cuerpo, token: valido.g.token, id_equipo: idEquipo })
+}
