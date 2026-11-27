@@ -104,6 +104,9 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
     if (rows.length === 0) return null
     const v = rows[0]
     const itemRows = await db.select<any[]>('SELECT * FROM items_venta_pos WHERE venta_id = ?', [v.id])
+    // Se devuelve lo que se pagó: el subtotal del ítem (ya con su descuento y su promo) con el
+    // descuento general de la venta prorrateado (incluye cupón y promo por medio de pago).
+    const factor = v.subtotal > 0 ? Math.min(1, v.total_final / v.subtotal) : 1
     return {
       tipo: 'pos',
       otId: null,
@@ -119,7 +122,9 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
         productoId: r.producto_id,
         nombre: r.nombre,
         cantidadOriginal: r.cantidad,
-        precioUnitario: r.precio_unitario,
+        precioUnitario: r.cantidad > 0 ? Math.round((r.subtotal * factor) / r.cantidad) : r.precio_unitario,
+        pagadoTotal: Math.round(r.subtotal * factor),
+        precioLista: r.precio_unitario,
       })),
     }
   },

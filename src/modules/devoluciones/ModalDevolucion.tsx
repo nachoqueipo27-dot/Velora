@@ -9,7 +9,7 @@ import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFDevolucion } from '../../lib/pdf/documentos/PDFDevolucion'
 import {
-  MOTIVOS_DEVOLUCION, MOTIVOS_SIN_STOCK, type Devolucion, type OrigenDevolucion, type ResolucionDevolucion, type TipoDevolucion,
+  MOTIVOS_DEVOLUCION, MOTIVOS_SIN_STOCK, type Devolucion, type OrigenDevolucion, type OrigenItem, type ResolucionDevolucion, type TipoDevolucion,
 } from '../../types/devoluciones'
 import { ETIQUETA_FORMA } from '../../types/pos'
 import { Search, Minus, Plus, CheckCircle2, Download, AlertTriangle } from 'lucide-react'
@@ -28,6 +28,9 @@ import { cambioDeDevolucion } from '../../lib/cambiosPendientes'
 // el número de venta: la búsqueda ya funciona por número.
 
 const money = formatearPesos
+/** Lo que se pagó por `cantidad` unidades del ítem (entero: lo pagado justo, sin perder centavos). */
+const pagado = (it: OrigenItem, cantidad: number) =>
+  it.pagadoTotal != null && cantidad >= it.cantidadOriginal ? it.pagadoTotal : porCantidad(it.precioUnitario, cantidad)
 
 interface ModalDevolucionProps {
   open: boolean
@@ -131,7 +134,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
 
   const totalDevuelto = useMemo(() => {
     if (!origen) return 0
-    return origen.items.reduce((s, it) => s + porCantidad(it.precioUnitario, marcas[it.itemId]?.cantidad ?? 0), 0)
+    return origen.items.reduce((s, it) => s + pagado(it, marcas[it.itemId]?.cantidad ?? 0), 0)
   }, [origen, marcas])
 
   const itemsADevolver = useMemo(() =>
@@ -174,7 +177,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
           const vuelve = it.productoId !== 0 && m.vuelveStock
           return {
             itemOrigenId: it.itemId, productoId: it.productoId, nombre: it.nombre, cantidadOriginal: it.cantidadOriginal,
-            cantidadDevuelta: m.cantidad, precioUnitario: it.precioUnitario, subtotalDevuelto: porCantidad(it.precioUnitario, m.cantidad),
+            cantidadDevuelta: m.cantidad, precioUnitario: it.precioUnitario, subtotalDevuelto: pagado(it, m.cantidad),
             vuelveStock: vuelve, motivoSinStock: vuelve ? null : (it.productoId === 0 ? 'Producto X' : m.motivoSinStock),
           }
         }),
@@ -283,7 +286,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-medium">{it.nombre}</span>
                           <span className="mt-0.5 block text-[12px] text-texto-2">
-                            <span className="font-mono">{it.cantidadOriginal}</span> en la venta · <span className="font-mono">{money(it.precioUnitario)}</span> c/u
+                            <span className="font-mono">{it.cantidadOriginal}</span> en la venta · <span className="font-mono">{money(it.precioUnitario)}</span> c/u pagado{it.precioLista && it.precioLista !== it.precioUnitario ? <span className="text-texto-3"> (lista {money(it.precioLista)})</span> : null}
                           </span>
                         </span>
                         <span className="flex h-8 shrink-0 items-center rounded-pastilla border border-borde">
@@ -293,7 +296,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
                           <button type="button" onClick={() => setCantidad(it.itemId, cd + 1, it.cantidadOriginal)} disabled={cd >= it.cantidadOriginal} aria-label="Sumar uno"
                             className="flex h-8 w-8 items-center justify-center rounded-r-pastilla text-texto-2 hover:bg-superficie-suave disabled:opacity-30"><Plus size={12} /></button>
                         </span>
-                        <span className={cn('w-24 shrink-0 text-right font-mono font-medium tabular-nums', cd === 0 && 'text-texto-3')}>{money(porCantidad(it.precioUnitario, cd))}</span>
+                        <span className={cn('w-24 shrink-0 text-right font-mono font-medium tabular-nums', cd === 0 && 'text-texto-3')}>{money(pagado(it, cd))}</span>
                       </div>
                       {cd > 0 && (
                         <div className="ml-[30px] flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">

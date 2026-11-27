@@ -12,6 +12,7 @@ import { ResumenDia } from './components/ResumenDia'
 import { Boton } from './ui'
 import { pedirApertura, useAperturaStore } from '../../lib/caja/apertura'
 import { formatearPesos } from '../../lib/dinero'
+import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
 
 // Caja (Caja.dc.html): encabezado con el estado del día y las acciones, el resumen del día y un
 // panel con pestañas: cobros (las ventas del POS se despliegan), gastos, cierres e historial.
@@ -36,6 +37,8 @@ const CajaDiaria = () => {
   const abrirGasto = useAtajosStore(s => s.abrirGasto)
   const ed = useEdicion('caja-diaria')
   const [seccion, setSeccion] = useState<Seccion>('cobros')
+  // Cierre ciego: sin "Ver diferencias del cierre" no se ven los totales del día (se sumarían a lo esperado).
+  const ve = usePuedoVerDiferencias()
 
   useEffect(() => { cargarCajaHoy() }, [cargarCajaHoy])
   const { apertura, cargar: cargarApertura } = useAperturaStore()
@@ -70,7 +73,12 @@ const CajaDiaria = () => {
         </div>
       </header>
 
-      {resumenHoy && <ResumenDia resumen={resumenHoy} />}
+      {resumenHoy && ve && <ResumenDia resumen={resumenHoy} />}
+      {resumenHoy && ve === false && (
+        <p className="rounded-tarjeta border border-borde bg-superficie px-4 py-3 text-[13px] text-texto-2">
+          Los totales del día los ve el encargado: el cierre de caja es ciego. Abajo están todos los cobros, uno por uno.
+        </p>
+      )}
 
       <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-[18px] py-3.5">

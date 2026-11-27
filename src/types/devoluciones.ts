@@ -58,7 +58,12 @@ export interface OrigenItem {
   productoId: number
   nombre: string
   cantidadOriginal: number
+  /** Lo que se pagó por unidad (centavos): con el descuento del ítem, las promos y el descuento general prorrateado. */
   precioUnitario: number
+  /** Lo que se pagó por todo el ítem (para devolverlo entero sin perder centavos). */
+  pagadoTotal?: number
+  /** Precio de lista por unidad (para mostrar). */
+  precioLista?: number
 }
 
 export interface OrigenDevolucion {

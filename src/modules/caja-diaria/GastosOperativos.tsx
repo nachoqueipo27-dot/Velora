@@ -5,6 +5,7 @@ import { CATEGORIAS_GASTO, type GastoOperativo } from '../../types/caja'
 import { Plus, Pencil, Trash2, Paperclip } from 'lucide-react'
 import { formatearPesos } from '../../lib/dinero'
 import { autorizar } from '../../lib/autorizacion'
+import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
 import { useEdicion } from '../../lib/permisos'
 import { useCuentas } from '../../components/finanzas/Dialogos'
 import { cn } from '../../lib/utils'
@@ -25,6 +26,8 @@ export const GastosOperativos = () => {
 
   const visibles = filtro ? gastosHoy.filter(g => g.categoria === filtro) : gastosHoy
   const total = visibles.reduce((s, g) => s + g.monto, 0)
+  // Cierre ciego: el total de gastos tampoco se muestra a quien no ve las diferencias.
+  const ve = usePuedoVerDiferencias()
   const caja = cuentas.find(c => c.tipo === 'efectivo')
   const pagadoCon = (g: GastoOperativo) => (g.cuentaId === null ? caja?.nombre ?? 'Caja' : cuentas.find(c => c.id === g.cuentaId)?.nombre ?? 'Otra cuenta')
 
@@ -41,7 +44,7 @@ export const GastosOperativos = () => {
           </select>
         </label>
         <div className="flex items-center gap-3">
-          <span className="text-[13px] text-texto-2">Total <strong className="font-mono font-semibold tabular-nums text-texto">{money(total)}</strong></span>
+          {ve && <span className="text-[13px] text-texto-2">Total <strong className="font-mono font-semibold tabular-nums text-texto">{money(total)}</strong></span>}
           {!diaYaCerrado && <Boton principal onClick={abrirNuevo} {...ed}><Plus size={14} />Nuevo gasto</Boton>}
         </div>
       </div>
