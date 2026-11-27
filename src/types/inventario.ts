@@ -18,6 +18,8 @@ export interface Producto {
   stockMinimo: number
   imagen: string | null
   trazabilidad: 'ninguna' | 'serie' | 'lote'
+  /** Meses de garantía del producto (desde 2.9.0); null = el general de Configuración → Ticket. */
+  garantiaMeses: number | null
   unidadMedida: UnidadMedida
   activo: boolean
   /** Alta rápida sin completar (sin nombre real o sin precio). Se ve en "Productos por completar". */

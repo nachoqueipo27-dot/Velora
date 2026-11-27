@@ -18,6 +18,8 @@ export interface ItemTicket {
   subtotal: number
   /** Número de serie (garantía impresa). */
   serie?: string | null
+  /** Meses de garantía del producto (null = el general de Configuración → Ticket). */
+  garantiaMeses?: number | null
   /** Promoción automática del ítem ("2x1 · Gaseosas") y su ahorro, ya restado del subtotal. */
   promo?: { texto: string; ahorro: number } | null
 }
@@ -128,7 +130,7 @@ export function armarTicketVenta(v: VentaTicket, cfg: TicketConfig, neg: Negocio
     }
     if (i.promo && i.promo.ahorro > 0) b.push({ tipo: 'texto', texto: `  ${i.promo.texto}: -${$(i.promo.ahorro)}` })
     if (cfg.garantia && i.serie) {
-      b.push({ tipo: 'texto', texto: `  Serie ${i.serie} · garantía hasta ${vencimientoGarantia(v.fecha, cfg.garantiaMeses)}`, gris: true })
+      b.push({ tipo: 'texto', texto: `  Serie ${i.serie} · garantía hasta ${vencimientoGarantia(v.fecha, i.garantiaMeses ?? cfg.garantiaMeses)}`, gris: true })
     }
   }
   b.push({ tipo: 'separador' })

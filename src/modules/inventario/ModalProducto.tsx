@@ -64,6 +64,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
   const [stock, setStock] = useState('')
   const [stockMinimo, setStockMinimo] = useState('')
   const [trazabilidad, setTrazabilidad] = useState<Trazabilidad>('ninguna')
+  const [garantiaMeses, setGarantiaMeses] = useState('')
   const [unidadMedida, setUnidadMedida] = useState<UnidadMedida>('unidad')
   const [imagen, setImagen] = useState<string | null>(null)
   const [componentes, setComponentes] = useState<ComponenteInput[]>([])
@@ -89,6 +90,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       setStock(String(producto.stock))
       setStockMinimo(String(producto.stockMinimo))
       setTrazabilidad(producto.trazabilidad)
+      setGarantiaMeses(producto.garantiaMeses != null ? String(producto.garantiaMeses) : '')
       setUnidadMedida(producto.unidadMedida)
       setImagen(producto.imagen)
       if (producto.tipo === 'conjunto') {
@@ -149,6 +151,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
         stockMinimo: num(stockMinimo),
         imagen,
         trazabilidad,
+        garantiaMeses: garantiaMeses === '' ? null : Math.max(0, Math.round(Number(garantiaMeses) || 0)),
         unidadMedida,
         activo: producto?.activo ?? true,
         codigos,
@@ -278,6 +281,9 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
               <select value={trazabilidad} onChange={e => setTrazabilidad(e.target.value as Trazabilidad)} className={campo}>
                 {TRAZABILIDAD_OPCIONES.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
+            </Campo>
+            <Campo label="Meses de garantía" ayuda="Sale en el ticket con el número de serie (garantía impresa). Vacío: usa el general de Configuración → Ticket.">
+              <input value={garantiaMeses} onChange={e => setGarantiaMeses(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" placeholder="General" className={cn(campo, 'font-mono')} />
             </Campo>
           </Seccion>
         </div>

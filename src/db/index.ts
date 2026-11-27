@@ -1125,6 +1125,8 @@ async function initSchema(database: Db) {
     `ALTER TABLE items_venta_pos ADD COLUMN promo_ahorro INTEGER DEFAULT 0`,
     `ALTER TABLE ventas_pos ADD COLUMN promo_medio TEXT`,
     `ALTER TABLE ventas_pos ADD COLUMN promo_medio_ahorro INTEGER DEFAULT 0`,
+    // 2.9.0: meses de garantía por producto (NULL = el general de Configuración → Ticket).
+    `ALTER TABLE productos ADD COLUMN garantia_meses INTEGER`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

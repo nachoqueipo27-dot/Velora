@@ -29,6 +29,8 @@ export interface NuevoProducto {
   stockMinimo: number
   imagen: string | null
   trazabilidad: Trazabilidad
+  /** Meses de garantía; null o sin poner = el general de Configuración → Ticket. */
+  garantiaMeses?: number | null
   unidadMedida: UnidadMedida
   activo: boolean
   /** Códigos de barras. undefined = no tocar los que ya tiene. */
@@ -85,6 +87,7 @@ export const mapProducto = (r: any): Producto => ({
   stockMinimo: r.stock_minimo ?? 0,
   imagen: r.imagen ?? null,
   trazabilidad: (r.trazabilidad ?? 'ninguna') as Trazabilidad,
+  garantiaMeses: r.garantia_meses ?? null,
   unidadMedida: (r.unidad_medida ?? 'unidad') as UnidadMedida,
   activo: r.activo === 1 || r.activo === true,
   borrador: r.borrador === 1,
@@ -203,11 +206,11 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     const codigos = data.codigos ? await validarCodigos(db, null, data.codigos) : []
     const res = await db.execute(
       `INSERT INTO productos
-       (nombre, tipo, descripcion, categoria_id, precio, precio_costo, moneda_costo, codigo_sku, stock, stock_minimo, imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (nombre, tipo, descripcion, categoria_id, precio, precio_costo, moneda_costo, codigo_sku, stock, stock_minimo, imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en, garantia_meses)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [data.nombre, data.tipo, data.descripcion, data.categoriaId, data.precio, data.precioCosto, data.monedaCosto,
        data.codigoSku, data.stock, data.stockMinimo, data.imagen, data.trazabilidad, data.unidadMedida, data.activo ? 1 : 0,
-       data.borrador ? 1 : 0, now, now]
+       data.borrador ? 1 : 0, now, now, data.garantiaMeses ?? null]
     )
     const id = Number(res.lastInsertId)
     if (data.tipo === 'conjunto') await guardarComponentes(db, id, componentes)
@@ -241,10 +244,11 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     const sigueBorrador = eraBorrador && !estaCompleto(data)
     await db.execute(
       `UPDATE productos SET nombre=?, tipo=?, descripcion=?, categoria_id=?, precio=?, precio_costo=?, moneda_costo=?,
-        codigo_sku=?, stock=?, stock_minimo=?, imagen=?, trazabilidad=?, unidad_medida=?, activo=?, borrador=?, actualizado_en=? WHERE id=?`,
+        codigo_sku=?, stock=?, stock_minimo=?, imagen=?, trazabilidad=?, unidad_medida=?, activo=?, borrador=?, actualizado_en=?,
+        garantia_meses=? WHERE id=?`,
       [data.nombre, data.tipo, data.descripcion, data.categoriaId, data.precio, data.precioCosto, data.monedaCosto,
        data.codigoSku, data.stock, data.stockMinimo, data.imagen, data.trazabilidad, data.unidadMedida, data.activo ? 1 : 0,
-       sigueBorrador ? 1 : 0, now, id]
+       sigueBorrador ? 1 : 0, now, data.garantiaMeses === undefined ? (previo?.garantiaMeses ?? null) : data.garantiaMeses, id]
     )
     if (data.tipo === 'conjunto') await guardarComponentes(db, id, componentes)
     else await db.execute('DELETE FROM conjunto_componentes WHERE conjunto_id = ?', [id])

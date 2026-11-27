@@ -18,8 +18,8 @@ async function leer(where: string, valor: number): Promise<VentaTicket & { id: n
             v.recibido, v.cupon_codigo, v.cupon_pct, v.promo_medio, v.promo_medio_ahorro, c.nombre AS cliente_nombre, c.telefono AS cliente_telefono
        FROM ventas_pos v LEFT JOIN clientes c ON c.id = v.cliente_id WHERE ${where} = ?`, [valor])
   if (!v) return null
-  const items = await db.select<{ nombre: string; cantidad: number; precio_unitario: number; subtotal: number; serie: string | null; unidad_medida: string | null; promo_nombre: string | null; promo_ahorro: number | null }[]>(
-    `SELECT i.nombre, i.cantidad, i.precio_unitario, i.subtotal, i.serie, i.promo_nombre, i.promo_ahorro, p.unidad_medida
+  const items = await db.select<{ nombre: string; cantidad: number; precio_unitario: number; subtotal: number; serie: string | null; unidad_medida: string | null; promo_nombre: string | null; promo_ahorro: number | null; garantia_meses: number | null }[]>(
+    `SELECT i.nombre, i.cantidad, i.precio_unitario, i.subtotal, i.serie, i.promo_nombre, i.promo_ahorro, p.unidad_medida, p.garantia_meses
        FROM items_venta_pos i LEFT JOIN productos p ON p.id = i.producto_id AND i.tipo_item <> 'libre'
       WHERE i.venta_id = ? ORDER BY i.id`, [v.id])
   let cuponNuevo: VentaTicket['cuponNuevo'] = null
@@ -34,7 +34,7 @@ async function leer(where: string, valor: number): Promise<VentaTicket & { id: n
     cliente: v.cliente_nombre ? { nombre: v.cliente_nombre, telefono: v.cliente_telefono } : null,
     items: items.map(i => ({
       nombre: i.nombre, cantidad: i.cantidad, unidadMedida: (i.unidad_medida ?? 'unidad') as UnidadMedida,
-      precioUnitario: i.precio_unitario, subtotal: i.subtotal, serie: i.serie,
+      precioUnitario: i.precio_unitario, subtotal: i.subtotal, serie: i.serie, garantiaMeses: i.garantia_meses,
       promo: i.promo_nombre && i.promo_ahorro ? { texto: i.promo_nombre, ahorro: i.promo_ahorro } : null,
     })),
     subtotal: v.subtotal, descuento: v.descuento ?? 0, total: v.total_final, formaPago: v.forma_pago,

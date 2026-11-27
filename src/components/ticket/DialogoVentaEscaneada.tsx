@@ -25,7 +25,7 @@ export const DialogoVentaEscaneada = () => {
   }, [numero])
 
   if (numero === null) return null
-  const vence = (fecha: string) => { const d = new Date(fecha); d.setMonth(d.getMonth() + meses); return d }
+  const vence = (fecha: string, propios?: number | null) => { const d = new Date(fecha); d.setMonth(d.getMonth() + (propios ?? meses)); return d }
 
   return (
     <Dialogo abierto titulo={`Venta ${numeroVenta(numero)}`} onCerrar={cerrar} ancho="w-[560px]"
@@ -46,9 +46,9 @@ export const DialogoVentaEscaneada = () => {
                       {i.serie && (
                         <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-texto-2">
                           Serie <span className="font-mono">{i.serie}</span>
-                          {vence(venta.fecha).getTime() >= Date.now()
-                            ? <Pastilla tono="ok">Garantía hasta {vence(venta.fecha).toLocaleDateString('es-AR')}</Pastilla>
-                            : <Pastilla tono="alerta">Garantía vencida el {vence(venta.fecha).toLocaleDateString('es-AR')}</Pastilla>}
+                          {vence(venta.fecha, i.garantiaMeses).getTime() >= Date.now()
+                            ? <Pastilla tono="ok">Garantía hasta {vence(venta.fecha, i.garantiaMeses).toLocaleDateString('es-AR')}</Pastilla>
+                            : <Pastilla tono="alerta">Garantía vencida el {vence(venta.fecha, i.garantiaMeses).toLocaleDateString('es-AR')}</Pastilla>}
                         </span>
                       )}
                     </td>
