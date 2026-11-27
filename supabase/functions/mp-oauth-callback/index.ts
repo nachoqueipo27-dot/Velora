@@ -2,7 +2,8 @@
 // Canjea el código por los tokens, los guarda cifrados y deja lista una sucursal y una caja
 // (store/POS) para los QR. Responde una página simple: "Listo, volvé a Velora".
 import { clienteServicio } from '../_shared/licencias.ts'
-import { ErrorApiMP, REDIRECCION, cifrar, mpFetch, pedirTokens, verificarEstado } from '../_shared/mp.ts'
+import { ErrorApiMP, REDIRECCION, cifrar, cuentaConToken, mpFetch, pedirTokens, verificarEstado } from '../_shared/mp.ts'
+import { asegurarCaja } from '../_shared/mp-caja.ts'
 
 const pagina = (titulo: string, texto: string, ok: boolean) => new Response(
   `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titulo}</title></head>
@@ -34,49 +35,12 @@ Deno.serve(async req => {
     const { error } = await db.from('mp_cuentas').upsert(fila, { onConflict: 'licencia_id' })
     if (error) throw error
 
-    // Sucursal y caja para los QR: se reusan si ya existen (reconectar no duplica).
-    const externo = `VELORA${licenciaId}`
-    let storeId: string | null = null
+    // Sucursal y caja para los QR (se reusan si ya existen). Si falla, la cuenta queda conectada y
+    // se vuelve a intentar al consultarla o al crear el primer QR.
     try {
-      const s = await mpFetch<any>(t.access_token, `/users/${uid}/stores/search?external_id=${externo}`)
-      storeId = s?.results?.[0]?.id ? String(s.results[0].id) : null
-    } catch (e) { console.error('buscar sucursal', e) }
-    if (!storeId) {
-      const nueva = await mpFetch<any>(t.access_token, `/users/${uid}/stores`, {
-        method: 'POST',
-        body: JSON.stringify({
-          name: 'Velora', external_id: externo,
-          // Dirección de referencia: el dueño puede corregirla en Mercado Pago (Tu negocio → Sucursales).
-          location: { street_number: '0', street_name: 'Sin dirección', city_name: 'Buenos Aires', state_name: 'Capital Federal', latitude: -34.6037, longitude: -58.3816, reference: 'Cargada por Velora' },
-        }),
-      })
-      storeId = String(nueva.id)
-    }
-    const externoPos = `${externo}CAJA1`
-    let posId: string | null = null
-    try {
-      const p = await mpFetch<any>(t.access_token, `/pos?external_id=${externoPos}`)
-      posId = p?.results?.[0]?.id ? String(p.results[0].id) : null
-    } catch (e) { console.error('buscar caja', e) }
-    if (!posId) {
-      try {
-        const p = await mpFetch<any>(t.access_token, '/pos', {
-          method: 'POST', idempotencia: crypto.randomUUID(),
-          body: JSON.stringify({ name: 'Caja 1', store_id: Number(storeId), external_store_id: externo, external_id: externoPos, fixed_amount: true, category: 621102 }),
-        })
-        posId = String(p.id)
-      } catch (e) {
-        // Formato nuevo (v2) si el anterior no lo acepta.
-        if (!(e instanceof ErrorApiMP)) throw e
-        const p = await mpFetch<any>(t.access_token, '/v2/pos', {
-          method: 'POST', idempotencia: crypto.randomUUID(),
-          body: JSON.stringify({ name: 'Caja 1', store_id: Number(storeId), external_id: externoPos, config: { qr: { operating_mode: 'pdv' } } }),
-        })
-        posId = String(p.id)
-      }
-    }
-    const { error: e2 } = await db.from('mp_cuentas').update({ store_id: storeId, pos_id: posId, external_pos_id: externoPos }).eq('licencia_id', licenciaId)
-    if (e2) throw e2
+      const cc = await cuentaConToken(db, { licenciaId })
+      if (cc) await asegurarCaja(db, cc.cuenta, cc.token)
+    } catch (e) { console.error('sucursal y caja', e instanceof ErrorApiMP ? JSON.stringify(e.cuerpo) : e) }
     return pagina('Mercado Pago conectado', `Listo${yo?.nickname ? `, ${yo.nickname}` : ''}. Ya podés cerrar esta ventana y volver a Velora.`, true)
   } catch (e) {
     console.error('oauth', e instanceof ErrorApiMP ? JSON.stringify(e.cuerpo) : e)

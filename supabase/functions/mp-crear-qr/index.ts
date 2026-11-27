@@ -3,6 +3,7 @@
 import { clienteServicio, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
 import { ErrorApiMP, cuentaConToken, errorMP, verificarComercio } from '../_shared/mp.ts'
 import { aMonto, mpFetch } from '../_shared/mp.ts'
+import { asegurarCaja } from '../_shared/mp-caja.ts'
 
 servir(async req => {
   const db = clienteServicio()
@@ -14,14 +15,15 @@ servir(async req => {
     const ref = (texto(cuerpo?.venta_ref, 64) ?? '').replace(/[^A-Za-z0-9_-]/g, '')
     if (!Number.isInteger(monto) || monto < 100 || !ref) return errorMP('datos_invalidos')
     const cc = await cuentaConToken(db, { licenciaId: c.licenciaId })
-    if (!cc || !cc.cuenta.external_pos_id) return errorMP('mp_no_conectado')
+    if (!cc) return errorMP('mp_no_conectado')
+    const externalPosId = await asegurarCaja(db, cc.cuenta, cc.token)
     const vence = new Date(Date.now() + 15 * 60_000).toISOString()
     const o = await mpFetch<any>(cc.token, '/v1/orders', {
       method: 'POST', idempotencia: crypto.randomUUID(),
       body: JSON.stringify({
         type: 'qr', total_amount: aMonto(monto), description: (texto(cuerpo?.descripcion, 140) ?? 'Venta en el local'),
         external_reference: ref, expiration_time: 'PT15M',
-        config: { qr: { external_pos_id: cc.cuenta.external_pos_id, mode: 'dynamic' } },
+        config: { qr: { external_pos_id: externalPosId, mode: 'dynamic' } },
         transactions: { payments: [{ amount: aMonto(monto) }] },
       }),
     })
