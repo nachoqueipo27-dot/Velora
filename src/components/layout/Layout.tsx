@@ -22,6 +22,7 @@ import { DialogoAutorizacion } from '../autorizacion/DialogoAutorizacion'
 import { DobleLlave } from '../autorizacion/DobleLlave'
 import { DialogoCodigosPin } from '../../modules/empleados/CodigoPin'
 import { DialogoVentaEscaneada } from '../ticket/DialogoVentaEscaneada'
+import { DialogoApertura } from '../caja/DialogoApertura'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { VeloraLogo } from '../ui/VeloraLogo'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
@@ -135,6 +136,8 @@ export const Layout = () => {
       <DialogoCodigosPin />
       {/* Ticket escaneado desde cualquier pantalla: la venta con Devolución o cambio. */}
       <DialogoVentaEscaneada />
+      {/* Abrir la caja con el fondo inicial (la primera venta o cobro del día). */}
+      <DialogoApertura />
       <ToastContainer />
     </div>
   )

@@ -787,6 +787,19 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // Apertura de caja (desde 2.9.0): una por día y PC, con el fondo inicial en efectivo (centavos).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS aperturas_caja (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      fecha           TEXT NOT NULL UNIQUE,
+      empleado_id     INTEGER,
+      empleado_nombre TEXT,
+      fondo_inicial   INTEGER NOT NULL DEFAULT 0,
+      abierta_en      TEXT NOT NULL,
+      cierre_id       INTEGER
+    )
+  `)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS cierres_mes (
       id                   INTEGER PRIMARY KEY AUTOINCREMENT,

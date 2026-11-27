@@ -11,6 +11,7 @@ import { Boton, Dialogo, Segmentado, campo } from '../../components/ui/kit'
 import { numeroOT } from './comun'
 import { ticketConfig, type AlConfirmar } from '../../lib/ticket/config'
 import { imprimirTicketOT } from '../../lib/ticket/imprimir'
+import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 
 /**
  * Cobrar la OT en el momento, como el cobro del punto de venta: forma de pago, saldo a favor
@@ -44,6 +45,7 @@ export const DialogoCobrarOT = ({ ot, onCerrar }: { ot: OrdenTrabajo | null; onC
   const insuficiente = enEfectivo && recibido !== '' && recibidoNum < aCobrar
 
   const confirmar = async () => {
+    if (!(await asegurarCajaAbierta())) return
     setCobrando(true)
     try {
       await cobrarOT(ot.id, { formaPago: forma, saldoUsado: saldo })

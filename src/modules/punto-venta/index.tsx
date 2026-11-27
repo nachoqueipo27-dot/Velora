@@ -21,6 +21,7 @@ import { proximoNumeroVenta } from '../../lib/pos'
 import { AvisoCambioPendiente } from './CambiosPendientes'
 import { AvisoVentasEnEspera } from './VentasEnEspera'
 import { CobroListo } from './CobroListo'
+import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
@@ -45,9 +46,11 @@ const PuntoVenta = () => {
   // F2 (atajo global) con carrito: abre el cobro.
   const pedidoCobro = useAtajosStore(s => s.pedidoCobro)
   useEffect(() => {
-    if (pedidoCobro > 0 && usePosStore.getState().carrito.length > 0 && puedeCobrar) setConfirmar(true)
+    if (pedidoCobro > 0 && usePosStore.getState().carrito.length > 0 && puedeCobrar) void cobrar()
   }, [pedidoCobro]) // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmar, setConfirmar] = useState(false)
+  // La primera venta del día abre la caja (fondo inicial).
+  const cobrar = async () => { if (await asegurarCajaAbierta()) setConfirmar(true) }
 
   // ─── Lector de códigos ───────────────────────────────────────────────
   const puedeDarAlta = usePermiso('inventario') === 'editar'
@@ -149,7 +152,7 @@ const PuntoVenta = () => {
         </div>
 
         <Carrito />
-        <ResumenVenta onConfirmar={() => setConfirmar(true)} />
+        <ResumenVenta onConfirmar={() => void cobrar()} />
       </aside>
 
       <ModalConfirmacion open={confirmar} onClose={() => setConfirmar(false)} onVenta={onVenta} />

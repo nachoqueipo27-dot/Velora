@@ -11,6 +11,7 @@ import { toast } from '../../store/toastStore'
 import { useCajaStore } from '../../store/cajaStore'
 import { usePosStore } from '../../store/posStore'
 import { useLicenciaStore } from '../../lib/licencia'
+import { useAperturaStore } from '../../lib/caja/apertura'
 import { listarCuentas } from '../../lib/finanzas/cuentas'
 import { formatearPesos } from '../../lib/dinero'
 import { cn } from '../../lib/utils'
@@ -85,8 +86,13 @@ function useCajaDelDia(visible: boolean) {
     return () => clearInterval(t)
   }, [visible, procesando, cargarCajaHoy])
 
+  const { apertura, cargar: cargarApertura } = useAperturaStore()
+  useEffect(() => { if (visible) cargarApertura().catch(() => {}) }, [visible, cargarApertura, diaYaCerrado])
   const gastosEnEfectivo = gastosHoy.filter(g => g.cuentaId === null || g.cuentaId === cajaId).reduce((s, g) => s + g.monto, 0)
-  return { efectivo: (resumenHoy?.totalEfectivo ?? 0) - gastosEnEfectivo, cerrada: diaYaCerrado, listo: resumenHoy !== null }
+  return {
+    efectivo: (apertura?.fondoInicial ?? 0) + (resumenHoy?.totalEfectivo ?? 0) - gastosEnEfectivo, cerrada: diaYaCerrado, listo: resumenHoy !== null,
+    abierta: apertura ? `desde ${new Date(apertura.abiertaEn).toLocaleTimeString('es-AR', { hour: 'numeric', minute: '2-digit' })} · ${apertura.empleadoNombre}` : null,
+  }
 }
 
 const Tecla = ({ children }: { children: string }) => (
@@ -196,11 +202,11 @@ export const Sidebar = () => {
           {verCaja && (
             <button type="button" onClick={() => setModule('caja-diaria')} className="flex flex-col gap-1.5 text-left" title="Ir a la Caja">
               <span className="flex items-center gap-2 text-seccion font-medium">
-                <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', caja.cerrada ? 'bg-texto-3' : 'bg-ok')} />
-                {caja.cerrada ? 'Caja cerrada' : 'Caja abierta'}
+                <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', caja.cerrada ? 'bg-texto-3' : caja.abierta ? 'bg-ok' : 'bg-alerta')} />
+                {caja.cerrada ? 'Caja cerrada' : caja.abierta ? 'Caja abierta' : 'Caja sin abrir'}
               </span>
               <span className="font-mono text-[20px] font-semibold tracking-[-0.01em] tabular-nums">{caja.listo ? formatearPesos(caja.efectivo) : '—'}</span>
-              <span className="text-[12px] text-texto-3">Efectivo de hoy</span>
+              <span className="text-[12px] text-texto-3">{caja.abierta && !caja.cerrada ? `Efectivo en caja · ${caja.abierta}` : 'Efectivo de hoy'}</span>
             </button>
           )}
           {verCaja && (

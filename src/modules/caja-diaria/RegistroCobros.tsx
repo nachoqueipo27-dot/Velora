@@ -10,6 +10,7 @@ import { aCentavos, formatearPesos } from '../../lib/dinero'
 import { autorizar } from '../../lib/autorizacion'
 import { useEdicion } from '../../lib/permisos'
 import { BotonesVenta } from '../../components/ticket/BotonesVenta'
+import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 import { Boton, BotonIcono, Dialogo, Pastilla, cabeceraTabla, campo, etiqueta } from './ui'
 
 const money = formatearPesos
@@ -80,6 +81,7 @@ export const RegistroCobros = () => {
 
   const registrar = async () => {
     if (!valido) return
+    if (!(await asegurarCajaAbierta())) return
     await agregarCobro({ monto: montoNum, formaPago, concepto })
     setMonto(''); setConcepto(''); setFormaPago('efectivo')
   }

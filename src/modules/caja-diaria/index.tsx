@@ -10,6 +10,8 @@ import { CierreMes } from './CierreMes'
 import { Historial } from './Historial'
 import { ResumenDia } from './components/ResumenDia'
 import { Boton } from './ui'
+import { pedirApertura, useAperturaStore } from '../../lib/caja/apertura'
+import { formatearPesos } from '../../lib/dinero'
 
 // Caja (Caja.dc.html): encabezado con el estado del día y las acciones, el resumen del día y un
 // panel con pestañas: cobros (las ventas del POS se despliegan), gastos, cierres e historial.
@@ -36,6 +38,9 @@ const CajaDiaria = () => {
   const [seccion, setSeccion] = useState<Seccion>('cobros')
 
   useEffect(() => { cargarCajaHoy() }, [cargarCajaHoy])
+  const { apertura, cargar: cargarApertura } = useAperturaStore()
+  useEffect(() => { cargarApertura().catch(e => console.error('apertura', e)) }, [cargarApertura])
+  const horaApertura = apertura ? new Date(apertura.abiertaEn).toLocaleTimeString('es-AR', { hour: 'numeric', minute: '2-digit' }) : ''
 
   const renderContenido = () => {
     switch (seccion) {
@@ -51,13 +56,17 @@ const CajaDiaria = () => {
     <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
       <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <p className="text-seccion text-texto-2">
-          {fechaLarga()} · <span className={diaYaCerrado ? 'text-texto-3' : 'text-ok'}>{diaYaCerrado ? 'caja cerrada' : 'caja abierta'}</span>
+          {fechaLarga()} · {diaYaCerrado ? <span className="text-texto-3">caja cerrada</span>
+            : apertura ? <span className="text-ok">Caja abierta desde las {horaApertura} por {apertura.empleadoNombre}<span className="text-texto-2"> · fondo {formatearPesos(apertura.fondoInicial)}</span></span>
+            : <span className="text-alerta">caja sin abrir</span>}
         </p>
         <div className="flex flex-wrap gap-2">
           <Boton onClick={abrirGasto} disabled={diaYaCerrado} {...ed} title={diaYaCerrado ? 'La caja de hoy ya está cerrada' : ed.title}>
             Registrar gasto <kbd className="rounded-[4px] bg-superficie-suave px-1.5 font-mono text-[11px] text-texto-2">F4</kbd>
           </Boton>
-          <Boton principal onClick={() => setSeccion('cierre')} disabled={diaYaCerrado}>Cerrar caja</Boton>
+          {!apertura && !diaYaCerrado
+            ? <Boton principal onClick={() => void pedirApertura()} {...ed}>Abrir caja</Boton>
+            : <Boton principal onClick={() => setSeccion('cierre')} disabled={diaYaCerrado}>Cerrar caja</Boton>}
         </div>
       </header>
 

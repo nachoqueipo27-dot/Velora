@@ -645,6 +645,17 @@ export const cierresCaja = sqliteTable('cierres_caja', {
   creadoEn:           text('creado_en').notNull(),
 })
 
+// Apertura de caja (desde 2.9.0): una por día, con el fondo inicial en efectivo.
+export const aperturasCaja = sqliteTable('aperturas_caja', {
+  id:             integer('id').primaryKey({ autoIncrement: true }),
+  fecha:          text('fecha').notNull().unique(), // YYYY-MM-DD, igual que cierres_caja
+  empleadoId:     integer('empleado_id'),
+  empleadoNombre: text('empleado_nombre'),
+  fondoInicial:   integer('fondo_inicial').notNull().default(0), // centavos
+  abiertaEn:      text('abierta_en').notNull(),
+  cierreId:       integer('cierre_id'),
+})
+
 export const cierresMes = sqliteTable('cierres_mes', {
   id:                 integer('id').primaryKey({ autoIncrement: true }),
   anio:               integer('anio').notNull(),
