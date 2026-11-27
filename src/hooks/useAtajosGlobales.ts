@@ -11,6 +11,7 @@ import { useAuthGlobalStore } from '../store/authGlobalStore'
 //  - Ctrl+K: buscador global (también con el foco en un campo: no escribe nada).
 //  - F2: va al Punto de venta; si ya está ahí y hay carrito, abre el cobro (también escribiendo).
 //  - F4: formulario de gasto de Caja.
+//  - F8: en el Punto de venta, poner la venta en espera.
 //  - Ctrl+L: bloquear Velora (la venta en curso sigue ahí).
 // Con Velora bloqueada no actúa ninguno.
 // F2 y F4 no actúan mientras se escribe en un campo de texto (salvo F2 en el POS) ni con un
@@ -52,6 +53,13 @@ export function useAtajosGlobales(): void {
         }
         if (hayDialogo()) return
         if (usePosStore.getState().carrito.length > 0 && puede('punto-venta', 'editar')) useAtajosStore.getState().pedirCobro()
+        return
+      }
+
+      if (e.key === 'F8') {
+        if (useNavigationStore.getState().activeModule !== 'punto-venta' || hayDialogo()) return
+        e.preventDefault()
+        if (usePosStore.getState().carrito.length > 0 && puede('punto-venta', 'editar')) useAtajosStore.getState().pedirEspera()
         return
       }
 

@@ -16,6 +16,7 @@ import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
 import { imprimirCierre } from '../../lib/ticket/imprimir'
 import type { MedioCierre } from '../../lib/ticket/contenido'
 import { Boton, Pastilla, campo, etiqueta } from './ui'
+import { descartarVenta, ventasEnEspera, type VentaEnEspera } from '../../lib/ventasEnEspera'
 
 // Cierre de caja ciego (desde 2.9.0): primero se cuenta sin ver lo esperado; recién al confirmar
 // aparecen esperado, contado y diferencia por medio (a quien tiene el permiso "Ver diferencias del
@@ -57,6 +58,9 @@ export const CierreCaja = () => {
   const [fondo, setFondo] = useState('')
   const [destino, setDestino] = useState<string>('dueno')
   const [cerrando, setCerrando] = useState(false)
+  const [enEspera, setEnEspera] = useState<VentaEnEspera[]>([])
+  const cargarEspera = () => { ventasEnEspera().then(setEnEspera).catch(() => setEnEspera([])) }
+  useEffect(() => { cargarEspera() }, [])
 
   useEffect(() => { cargarHistorialCierres() }, [cargarHistorialCierres])
   useEffect(() => { cargarApertura().catch(() => {}) }, [cargarApertura])
@@ -144,6 +148,16 @@ export const CierreCaja = () => {
           <h3 className="text-[15px] font-semibold">Contá la caja</h3>
           <p className="mt-0.5 text-[13px] text-texto-2">Cargá lo que contás y lo que dicen tus apps y el posnet. Velora no muestra cuánto debería haber: lo compara cuando confirmás.</p>
         </div>
+
+        {enEspera.length > 0 && (
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-3 text-[13px]">
+            <span className="min-w-0 flex-1">
+              <span className="font-medium">Hay {enEspera.length} venta{enEspera.length === 1 ? '' : 's'} en espera sin cobrar</span>
+              <span className="text-texto-2"> · {enEspera.map(v => v.nombre || new Date(v.creadoEn).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })).join(', ')}. Cobralas en el Punto de venta o descartalas (queda en el Historial).</span>
+            </span>
+            <Boton className="h-8 px-3" {...ed} onClick={() => void Promise.all(enEspera.map(v => descartarVenta(v.id, 'al cerrar la caja'))).then(() => { cargarEspera(); toast.success('Ventas en espera descartadas') })}>Descartarlas</Boton>
+          </div>
+        )}
 
         <div className="flex flex-col gap-2 rounded-tarjeta border border-borde p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

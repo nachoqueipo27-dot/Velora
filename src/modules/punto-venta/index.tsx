@@ -19,7 +19,7 @@ import { useSessionStore } from '../../store/sessionStore'
 import { useAtajosStore } from '../../store/atajosStore'
 import { proximoNumeroVenta } from '../../lib/pos'
 import { AvisoCambioPendiente } from './CambiosPendientes'
-import { AvisoVentasEnEspera } from './VentasEnEspera'
+import { BotonEnEspera, ListaEnEspera } from './VentasEnEspera'
 import { CobroListo } from './CobroListo'
 import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 
@@ -122,7 +122,6 @@ const PuntoVenta = () => {
             {lectorVisto ? 'Lector listo' : 'Esperando lector'}{cajero ? ` · Cajero: ${cajero}` : ''}
           </span>
         </header>
-        <AvisoVentasEnEspera />
         <AvisoCambioPendiente />
         <div className="min-h-0 flex-1">
           <BuscadorProducto aviso={desconocido && (
@@ -145,11 +144,16 @@ const PuntoVenta = () => {
               Hoy · {hora} · {carrito.length} producto{carrito.length === 1 ? '' : 's'}
             </div>
           </div>
+          <div className="flex shrink-0 gap-1.5">
+          <BotonEnEspera />
           <button type="button" onClick={limpiarCarrito} disabled={carrito.length === 0}
             className="h-[34px] shrink-0 rounded-pastilla border border-borde-fuerte px-3 text-[13px] text-texto hover:bg-superficie-suave disabled:opacity-40">
             Vaciar
           </button>
+          </div>
         </div>
+
+        <ListaEnEspera />
 
         <Carrito />
         <ResumenVenta onConfirmar={() => void cobrar()} />

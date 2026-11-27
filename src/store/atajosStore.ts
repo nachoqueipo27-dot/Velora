@@ -13,6 +13,9 @@ interface AtajosStore {
   /** Sube cada vez que se pide cobrar con F2; el punto de venta abre la confirmación. */
   pedidoCobro: number
   pedirCobro: () => void
+  /** Sube con F8: el punto de venta pone la venta en espera. */
+  pedidoEspera: number
+  pedirEspera: () => void
 }
 
 export const useAtajosStore = create<AtajosStore>(set => ({
@@ -24,4 +27,6 @@ export const useAtajosStore = create<AtajosStore>(set => ({
   cerrarGasto: () => set({ gastoAbierto: false }),
   pedidoCobro: 0,
   pedirCobro: () => set(s => ({ pedidoCobro: s.pedidoCobro + 1 })),
+  pedidoEspera: 0,
+  pedirEspera: () => set(s => ({ pedidoEspera: s.pedidoEspera + 1 })),
 }))

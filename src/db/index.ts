@@ -1090,6 +1090,8 @@ async function initSchema(database: Db) {
     `ALTER TABLE cierres_caja ADD COLUMN retiro_destino TEXT`,
     `ALTER TABLE cierres_caja ADD COLUMN contado_por TEXT`,
     `ALTER TABLE cierres_caja ADD COLUMN billetes TEXT`,
+    // 2.9.0: nombre opcional de la venta en espera ("Señora de rojo").
+    `ALTER TABLE ventas_en_espera ADD COLUMN nombre TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

@@ -761,6 +761,7 @@ export const ventasEnEspera = sqliteTable('ventas_en_espera', {
   id:             integer('id').primaryKey({ autoIncrement: true }),
   empleadoNombre: text('empleado_nombre').notNull(),
   carrito:        text('carrito').notNull(), // JSON: ítems, descuentos, forma de pago y cliente
+  nombre:         text('nombre'), // 2.9.0: nombre opcional que le pone el cajero
   creadoEn:       text('creado_en').notNull(),
 })
 
