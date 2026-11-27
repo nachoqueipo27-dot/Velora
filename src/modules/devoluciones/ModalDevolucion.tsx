@@ -12,6 +12,8 @@ import {
   MOTIVOS_DEVOLUCION, MOTIVOS_SIN_STOCK, type Devolucion, type OrigenDevolucion, type OrigenItem, type ResolucionDevolucion, type TipoDevolucion,
 } from '../../types/devoluciones'
 import { ETIQUETA_FORMA } from '../../types/pos'
+import { getDb } from '../../db'
+import { reintegrarMP } from '../../lib/mercadopago'
 import { Search, Minus, Plus, CheckCircle2, Download, AlertTriangle } from 'lucide-react'
 import { format } from 'date-fns'
 import { formatearPesos, porCantidad } from '../../lib/dinero'
@@ -152,6 +154,16 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
 
   // El medio original (si no fue efectivo) para devolver por el mismo.
   const formaOriginal = origen?.formaPago && ['transferencia', 'tarjeta'].includes(origen.formaPago) ? origen.formaPago : null
+  // Cobrada con Mercado Pago (QR o transferencia verificada): se puede devolver por Mercado Pago.
+  const [cobroMP, setCobroMP] = useState<{ orderId: string | null; paymentId: string | null; forma: string } | null>(null)
+  useEffect(() => {
+    setCobroMP(null)
+    if (!origen?.ventaPosId) return
+    void getDb().then(db => db.select<{ mp_order_id: string | null; mp_payment_id: string | null; forma_pago: string }[]>(
+      `SELECT mp_order_id, mp_payment_id, forma_pago FROM cobros_caja WHERE venta_pos_id = ? AND mp_verificado = 1 AND monto > 0 ORDER BY id LIMIT 1`, [origen.ventaPosId]))
+      .then(f => setCobroMP(f[0] ? { orderId: f[0].mp_order_id, paymentId: f[0].mp_payment_id, forma: f[0].forma_pago } : null))
+      .catch(() => setCobroMP(null))
+  }, [origen?.ventaPosId])
 
   const confirmar = async () => {
     if (!origen || !puedeConfirmar) return
@@ -160,6 +172,10 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
     if (fueraDePlazo && !permiso) return
     setProcesando(true)
     try {
+      // Por Mercado Pago: primero el reintegro en Mercado Pago; si falla, no se registra nada.
+      if (resolucion === 'dinero' && forma === 'mp' && cobroMP) {
+        await reintegrarMP({ orderId: cobroMP.orderId, paymentId: cobroMP.orderId ? null : cobroMP.paymentId, monto: totalDevuelto })
+      }
       const d = await crearDevolucion({
         tipo: origen.tipo,
         otId: origen.otId,
@@ -169,7 +185,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
         motivo: motivoFinal,
         observacion: observacion.trim() || null,
         resolucion,
-        formaDevolucion: resolucion === 'dinero' ? forma : null,
+        formaDevolucion: resolucion === 'dinero' ? (forma === 'mp' ? (cobroMP?.forma ?? 'qr') : forma) : null,
         fueraPlazoDias: fueraDePlazo ? diasPasados : null,
         autorizadoPor: permiso?.autorizo ?? null,
         items: itemsADevolver.map(it => {
@@ -357,7 +373,11 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
                         {elegida && o.id === 'dinero' && (
                           <div className="ml-[26px] mt-2 flex flex-col gap-1.5 text-[13px]">
                             <label className="flex items-center gap-2"><input type="radio" name="forma" checked={forma === 'efectivo'} onChange={() => setForma('efectivo')} className="accent-acento" />Efectivo de la caja</label>
-                            {formaOriginal && (
+                            {cobroMP && (
+                              <label className="flex items-center gap-2"><input type="radio" name="forma" checked={forma === 'mp'} onChange={() => setForma('mp')} className="accent-acento" />
+                                Devolver por Mercado Pago (vuelve a la cuenta del cliente)</label>
+                            )}
+                            {formaOriginal && !cobroMP && (
                               <label className="flex items-center gap-2"><input type="radio" name="forma" checked={forma === formaOriginal} onChange={() => setForma(formaOriginal)} className="accent-acento" />
                                 Por el medio original ({(ETIQUETA_FORMA[formaOriginal] ?? formaOriginal).toLowerCase()})</label>
                             )}
