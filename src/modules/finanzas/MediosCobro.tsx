@@ -6,7 +6,7 @@ import { calcularComision } from '../../lib/finanzas/sql'
 import { toast } from '../../store/toastStore'
 import { CampoMonto, campo } from '../../components/finanzas/Dialogos'
 
-const NOMBRE: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor' }
+const NOMBRE: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', qr: 'QR Mercado Pago', saldo_favor: 'Saldo a favor' }
 const EJEMPLO = 1000000 // $ 10.000, para mostrar cuánto se queda el medio
 
 /** Pestaña Medios de cobro: a qué cuenta va cada forma de pago y cuánto cobra de comisión. */

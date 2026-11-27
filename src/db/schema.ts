@@ -516,6 +516,10 @@ export const cobrosCaja = sqliteTable('cobros_caja', {
   creadoEn:   text('creado_en').notNull(),
   // Reintegro de una devolución: monto negativo, sale de la caja.
   devolucionId: integer('devolucion_id'),
+  // 3.0.0 (Mercado Pago): pago u orden y si se verificó (1) o quedó sin verificar (0).
+  mpPaymentId:  text('mp_payment_id'),
+  mpOrderId:    text('mp_order_id'),
+  mpVerificado: integer('mp_verificado'),
 })
 
 // ─── Caja diaria ───────────────────────────────────────────────
@@ -664,6 +668,8 @@ export const cierresCaja = sqliteTable('cierres_caja', {
   retiroDestino:           text('retiro_destino'), // id de cuenta de Finanzas o 'dueno'
   contadoPor:              text('contado_por'),
   billetes:                text('billetes'), // JSON { "20000": 3, … } si se contó por billete
+  mpEsperado:              integer('mp_esperado'), // 3.0.0: QR + transferencias verificadas con Mercado Pago
+  diferenciaMp:            integer('diferencia_mp'),
 })
 
 // Apertura de caja (desde 2.9.0): una por día, con el fondo inicial en efectivo.

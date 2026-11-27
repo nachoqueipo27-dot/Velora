@@ -23,6 +23,7 @@ import { BotonEnEspera, ListaEnEspera } from './VentasEnEspera'
 import { CobroListo } from './CobroListo'
 import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 import { usePromosStore } from '../../lib/promociones'
+import { useMPStore } from '../../lib/mercadopago'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
@@ -51,6 +52,8 @@ const PuntoVenta = () => {
   }, [pedidoCobro]) // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmar, setConfirmar] = useState(false)
   // Promociones automáticas: se cargan al entrar y se aplican al carrito.
+  // Mercado Pago: si la cuenta está conectada aparece "QR Mercado Pago" (lo guardado, y se refresca).
+  useEffect(() => { void useMPStore.getState().cargar().then(() => useMPStore.getState().actualizar().catch(() => {})) }, [])
   useEffect(() => { usePromosStore.getState().cargar().then(() => usePosStore.getState().recalcularPromos()).catch(e => console.error('promociones', e)) }, [])
   // La primera venta del día abre la caja (fondo inicial).
   const cobrar = async () => { if (await asegurarCajaAbierta()) setConfirmar(true) }

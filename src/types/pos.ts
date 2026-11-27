@@ -1,12 +1,22 @@
 import type { UnidadMedida } from './inventario'
 
-export type FormaPago = 'efectivo' | 'transferencia' | 'tarjeta'
+/** 'qr': QR de Mercado Pago por el monto (desde 3.0.0). */
+export type FormaPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'qr'
 
 export const FORMAS_PAGO: { value: FormaPago; label: string }[] = [
   { value: 'efectivo',      label: 'Efectivo' },
   { value: 'transferencia', label: 'Transferencia' },
   { value: 'tarjeta',       label: 'Tarjeta' },
+  { value: 'qr',            label: 'QR Mercado Pago' },
 ]
+
+/** Un pago de la venta (con Mercado Pago, verificado o no). Varios si se cobra la diferencia aparte. */
+export interface PagoVenta {
+  forma: FormaPago
+  /** Centavos (negativo: vuelto en efectivo de una transferencia que entró de más). */
+  monto: number
+  mp?: { orderId?: string | null; paymentId?: string | null; comision?: number | null; verificado: boolean } | null
+}
 
 /**
  * Forma de pago guardada en la venta: la del cobro, o si no hubo nada que cobrar,
@@ -15,7 +25,7 @@ export const FORMAS_PAGO: { value: FormaPago; label: string }[] = [
 export type FormaVenta = FormaPago | 'saldo_favor' | 'cambio'
 
 export const ETIQUETA_FORMA: Record<string, string> = {
-  efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor', cambio: 'Cambio',
+  efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', qr: 'QR Mercado Pago', saldo_favor: 'Saldo a favor', cambio: 'Cambio',
 }
 
 /** Crédito de una devolución "Cambio por otro producto" que se descuenta del carrito (centavos). */

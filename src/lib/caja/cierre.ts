@@ -15,8 +15,8 @@ import { hoyCaja, type AperturaCaja } from './apertura'
 //  3. Fondo para mañana: lo que queda; el resto es un retiro a una cuenta de Finanzas o del dueño.
 //  4. La diferencia de efectivo va a Finanzas como ajuste en la cuenta Caja, así el saldo de la
 //     cuenta queda igual a lo contado.
-// Mercado Pago: cuando exista la integración, `esperado.mercadopago` va a venir de su API y se va
-// a cruzar por separado. Hoy los cobros con QR se cargan como transferencia: se comparan juntos.
+// Mercado Pago (desde 3.0.0): lo esperado sale de los cobros verificados con Mercado Pago (QR y
+// transferencias al alias reclamadas), aparte de las transferencias cargadas a mano.
 
 export const BILLETES = [2000000, 1000000, 200000, 100000, 50000, 20000, 10000] // centavos
 export const UMBRAL_POR_DEFECTO = 100000 // $ 1.000
@@ -29,8 +29,8 @@ export interface Esperado {
   efectivo: number
   transferencia: number
   tarjeta: number
-  /** null hasta que exista la integración con Mercado Pago. */
-  mercadopago: number | null
+  /** QR + transferencias verificadas con Mercado Pago. */
+  mercadopago: number
 }
 
 export interface Conteo {
@@ -43,7 +43,7 @@ export interface Conteo {
 }
 
 export type Tono = 'ok' | 'alerta' | 'error'
-export interface Diferencias { efectivo: number; transferencia: number; tarjeta: number }
+export interface Diferencias { efectivo: number; transferencia: number; tarjeta: number; mercadopago: number }
 
 export const tonoDiferencia = (d: number, umbral: number): Tono => (d === 0 ? 'ok' : Math.abs(d) <= umbral ? 'alerta' : 'error')
 
@@ -56,18 +56,18 @@ export function esperadoDelDia(r: ResumenCaja, apertura: AperturaCaja | null, ca
   return {
     fondoInicial,
     efectivo: fondoInicial + r.totalEfectivo - gastosEnEfectivo(r, cajaCuentaId),
-    transferencia: r.totalTransferencia,
+    transferencia: r.totalTransferencia - (r.totalTransferenciaMp ?? 0),
     tarjeta: r.totalTarjeta,
-    mercadopago: null,
+    mercadopago: (r.totalQr ?? 0) + (r.totalTransferenciaMp ?? 0),
   }
 }
 
 export function calcularDiferencias(e: Esperado, c: Conteo): Diferencias {
   return {
     efectivo: c.efectivo - e.efectivo,
-    // Sin integración: lo cobrado con QR se cargó como transferencia, así que se suman.
-    transferencia: c.transferencia + (e.mercadopago === null ? c.mercadopago : 0) - e.transferencia,
+    transferencia: c.transferencia - e.transferencia,
     tarjeta: c.tarjeta - e.tarjeta,
+    mercadopago: c.mercadopago - e.mercadopago,
   }
 }
 
@@ -116,7 +116,8 @@ export async function registrarCierre(d: DatosCierre): Promise<{ diferencias: Di
   const s: string[] = [
     `INSERT INTO cierres_caja (fecha, total_efectivo, total_transferencia, total_tarjeta, total_ingresos, total_gastos, saldo_neto, cerrado_por, notas, creado_en,
        fondo_inicial, efectivo_esperado, efectivo_contado, transferencia_contado, tarjeta_contado, mp_contado,
-       diferencia_efectivo, diferencia_transferencia, diferencia_tarjeta, motivo_diferencia, fondo_manana, retiro, retiro_destino, contado_por, billetes)
+       diferencia_efectivo, diferencia_transferencia, diferencia_tarjeta, motivo_diferencia, fondo_manana, retiro, retiro_destino, contado_por, billetes,
+       mp_esperado, diferencia_mp)
      VALUES (${fechaSql(hoy)}, ${entero(r.totalEfectivo, 'efectivo')}, ${entero(r.totalTransferencia, 'transferencia')}, ${entero(r.totalTarjeta, 'tarjeta')},
        ${entero(r.totalIngresos - r.totalDevoluciones, 'ingresos')}, ${entero(r.totalGastos, 'gastos')}, ${entero(r.saldoNeto, 'neto')}, ${textoSql(nombre)},
        ${textoSql(d.notas)}, ${fechaSql(ahora)},
@@ -124,7 +125,8 @@ export async function registrarCierre(d: DatosCierre): Promise<{ diferencias: Di
        ${entero(d.conteo.transferencia, 'transferencia contada')}, ${entero(d.conteo.tarjeta, 'tarjeta contada')}, ${entero(d.conteo.mercadopago, 'mp contado')},
        ${entero(dif.efectivo, 'dif')}, ${entero(dif.transferencia, 'dif')}, ${entero(dif.tarjeta, 'dif')}, ${textoSql(d.motivo)},
        ${entero(d.fondoManana, 'fondo mañana')}, ${entero(retiro, 'retiro')}, ${textoSql(String(d.retiroDestino))}, ${textoSql(nombre)},
-       ${textoSql(d.conteo.billetes ? JSON.stringify(d.conteo.billetes) : null)});`,
+       ${textoSql(d.conteo.billetes ? JSON.stringify(d.conteo.billetes) : null)},
+       ${entero(d.esperado.mercadopago, 'mp esperado')}, ${entero(dif.mercadopago, 'dif mp')});`,
     `UPDATE aperturas_caja SET cierre_id = ${idCierre} WHERE fecha = ${fechaSql(hoy)};`,
   ]
   // La diferencia de efectivo: ajuste en la cuenta Caja, así Finanzas queda igual a lo contado.

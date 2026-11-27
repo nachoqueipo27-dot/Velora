@@ -1127,6 +1127,12 @@ async function initSchema(database: Db) {
     `ALTER TABLE ventas_pos ADD COLUMN promo_medio_ahorro INTEGER DEFAULT 0`,
     // 2.9.0: meses de garantía por producto (NULL = el general de Configuración → Ticket).
     `ALTER TABLE productos ADD COLUMN garantia_meses INTEGER`,
+    // 3.0.0 (Mercado Pago): pago u orden del cobro y si se verificó (1) o se registró sin verificar (0).
+    `ALTER TABLE cobros_caja ADD COLUMN mp_payment_id TEXT`,
+    `ALTER TABLE cobros_caja ADD COLUMN mp_order_id TEXT`,
+    `ALTER TABLE cobros_caja ADD COLUMN mp_verificado INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN mp_esperado INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN diferencia_mp INTEGER`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }
@@ -1197,7 +1203,7 @@ async function seedFinanzasBase(database: Db) {
   const cuentaDe = (tipo: string) => `(SELECT id FROM cuentas WHERE tipo = '${tipo}' ORDER BY id LIMIT 1)`
   await database.execute(
     `INSERT OR IGNORE INTO medios_pago (forma_pago, cuenta_id) VALUES
-       ('efectivo', ${cuentaDe('efectivo')}), ('transferencia', ${cuentaDe('banco')}), ('tarjeta', ${cuentaDe('mercadopago')})`)
+       ('efectivo', ${cuentaDe('efectivo')}), ('transferencia', ${cuentaDe('banco')}), ('tarjeta', ${cuentaDe('mercadopago')}), ('qr', ${cuentaDe('mercadopago')})`)
   // Saldo a favor (2.3.0): medio sin cuenta ni comisión. No mueve dinero: usa el saldo del cliente.
   await database.execute(
     `INSERT OR IGNORE INTO medios_pago (forma_pago, cuenta_id, comision_pct, comision_fija, iva_sobre_comision)

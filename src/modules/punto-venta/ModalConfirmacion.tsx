@@ -7,6 +7,8 @@ import { aCentavos, formatearPesos, porCantidad } from '../../lib/dinero'
 import { autorizar, leerUmbralDescuento } from '../../lib/autorizacion'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { useTicketStore } from '../../lib/ticket/config'
+import { CobroQR } from './CobroQR'
+import type { PagoVenta } from '../../types/pos'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { cn } from '../../lib/utils'
@@ -29,6 +31,8 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const { usuario } = useSessionStore()
   const [recibido, setRecibido] = useState('')
   const [destino, setDestino] = useState<DestinoExcedente | null>(null)
+  // Con Mercado Pago (QR): primero se cobra en su ventana; la venta se registra cuando entra el pago.
+  const [cobroMP, setCobroMP] = useState<'qr' | null>(null)
 
   // Garantía impresa: el número de serie de los productos con trazabilidad por serie.
   const garantia = useTicketStore(s => s.config.garantia)
@@ -41,10 +45,11 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   // Esc cierra (igual que el resto de los diálogos).
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    // Con el QR a la vista, Esc no cierra (la orden se cancela desde su ventana).
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !cobroMP) onClose() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open, onClose, cobroMP])
 
   if (!open) return null
 
@@ -96,18 +101,27 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
     return true
   }
 
-  const handleConfirmar = async () => {
+  const registrar = async (pagos?: PagoVenta[], aviso?: string) => {
     try {
-      if (!(await autorizarVenta())) return
       const venta = await confirmarVenta({
         ...(destino ? { excedente: destino } : {}),
         recibido: enEfectivo && recibido !== '' ? recibidoNum : null,
         series,
+        ...(pagos ? { pagos } : {}),
       })
+      setCobroMP(null)
+      if (aviso) toast.info(aviso)
       if (venta) onVenta(venta, enEfectivo && recibido !== '' && vuelto > 0 ? vuelto : 0)
     } catch (e) {
+      setCobroMP(null)
       toast.error(e instanceof Error ? e.message : 'No se pudo registrar la venta')
     }
+  }
+
+  const handleConfirmar = async () => {
+    if (!(await autorizarVenta())) return
+    if (formaPago === 'qr' && aCobrar > 0) { setCobroMP('qr'); return }
+    await registrar()
   }
 
   return (
@@ -218,9 +232,13 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
             className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave disabled:opacity-50">Cancelar</button>
           <button type="button" onClick={handleConfirmar} disabled={!puedeConfirmar} {...ed}
             className="h-10 rounded-pastilla bg-texto px-5 font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-            {procesando ? 'Cobrando…' : 'Confirmar y cobrar'}
+            {procesando ? 'Cobrando…' : formaPago === 'qr' ? 'Mostrar el QR' : 'Confirmar y cobrar'}
           </button>
         </div>
+      </div>
+      <div onMouseDown={e => e.stopPropagation()}>
+        <CobroQR abierto={cobroMP === 'qr'} monto={aCobrar} numero={null}
+          onCobrado={(p, aviso) => void registrar([p], aviso)} onCambiarForma={() => setCobroMP(null)} onCancelar={() => { setCobroMP(null); onClose() }} />
       </div>
     </div>
   )

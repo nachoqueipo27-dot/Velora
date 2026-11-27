@@ -20,7 +20,10 @@ export const DetalleCierre = ({ c, ve, umbral, cuentas, onCambio }: {
   }
   const filas: { medio: string; esperado: number | null; contado: number; dif: number | null }[] = [
     { medio: 'Efectivo', esperado: c.efectivoEsperado, contado: c.efectivoContado, dif: c.diferenciaEfectivo },
-    { medio: 'Transferencias + Mercado Pago', esperado: c.totalTransferencia, contado: (c.transferenciaContado ?? 0) + (c.mpContado ?? 0), dif: c.diferenciaTransferencia },
+    ...(c.mpEsperado != null
+      ? [{ medio: 'Mercado Pago (QR y alias)', esperado: c.mpEsperado, contado: c.mpContado ?? 0, dif: c.diferenciaMp },
+         { medio: 'Transferencias a otras cuentas', esperado: (c.transferenciaContado ?? 0) - (c.diferenciaTransferencia ?? 0), contado: c.transferenciaContado ?? 0, dif: c.diferenciaTransferencia }]
+      : [{ medio: 'Transferencias + Mercado Pago', esperado: c.totalTransferencia, contado: (c.transferenciaContado ?? 0) + (c.mpContado ?? 0), dif: c.diferenciaTransferencia }]),
     { medio: 'Tarjeta', esperado: c.totalTarjeta, contado: c.tarjetaContado ?? 0, dif: c.diferenciaTarjeta },
   ]
   const hayDif = filas.some(f => (f.dif ?? 0) !== 0)

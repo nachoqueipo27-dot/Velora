@@ -85,7 +85,7 @@ export const CierreCaja = () => {
   }
   const esperado: Esperado = esperadoDelDia(resumenHoy, apertura, cajaCuenta?.id ?? null)
   const dif: Diferencias = calcularDiferencias(esperado, conteo)
-  const hayDiferencia = dif.efectivo !== 0 || dif.transferencia !== 0 || dif.tarjeta !== 0
+  const hayDiferencia = dif.efectivo !== 0 || dif.transferencia !== 0 || dif.tarjeta !== 0 || dif.mercadopago !== 0
   const fondoNum = fondo === '' ? Math.min(conteo.efectivo, esperado.fondoInicial) : aCentavos(fondo)
   const retiro = conteo.efectivo - fondoNum
   const fondoInvalido = fondoNum < 0 || fondoNum > conteo.efectivo
@@ -93,7 +93,8 @@ export const CierreCaja = () => {
 
   const medios: MedioCierre[] = [
     { nombre: 'Efectivo', esperado: esperado.efectivo, contado: conteo.efectivo, diferencia: dif.efectivo },
-    { nombre: 'Transferencias + Mercado Pago', esperado: esperado.transferencia, contado: conteo.transferencia + conteo.mercadopago, diferencia: dif.transferencia },
+    { nombre: 'Mercado Pago (QR y alias)', esperado: esperado.mercadopago, contado: conteo.mercadopago, diferencia: dif.mercadopago },
+    { nombre: 'Transferencias a otras cuentas', esperado: esperado.transferencia, contado: conteo.transferencia, diferencia: dif.transferencia },
     { nombre: 'Tarjeta', esperado: esperado.tarjeta, contado: conteo.tarjeta, diferencia: dif.tarjeta },
   ]
 
@@ -191,8 +192,8 @@ export const CierreCaja = () => {
         </div>
 
         <div className="grid gap-3.5 sm:grid-cols-3">
-          <Pesos label="Mercado Pago / QR" valor={mp} onCambiar={setMp} ayuda="Lo que cobraste hoy con QR o link, según la app de Mercado Pago." />
-          <Pesos label="Transferencias" valor={transferencia} onCambiar={setTransferencia} ayuda="Lo que entró hoy por transferencia, según tu home banking." />
+          <Pesos label="Mercado Pago / QR" valor={mp} onCambiar={setMp} ayuda="Lo que entró hoy a Mercado Pago (QR y transferencias al alias), según la app." />
+          <Pesos label="Transferencias a otras cuentas" valor={transferencia} onCambiar={setTransferencia} ayuda="Lo que entró hoy por transferencia a tu banco (no al alias de Mercado Pago), según tu home banking." />
           <Pesos label="Tarjeta" valor={tarjeta} onCambiar={setTarjeta} ayuda="El total del cierre de lote del posnet." />
         </div>
 
@@ -233,12 +234,19 @@ export const CierreCaja = () => {
           </table>
           <div className="border-t border-borde bg-fondo px-4 py-2 text-[12px] text-texto-2">
             Efectivo esperado = fondo inicial {money(esperado.fondoInicial)} + cobros en efectivo − gastos pagados con la caja.
-            Mercado Pago se compara junto con Transferencias (hoy los cobros con QR se cargan como transferencia). Ámbar: hasta {money(umbral)}; rojo: más.
+            Mercado Pago: los cobros con QR y las transferencias al alias verificadas. Ámbar: hasta {money(umbral)}; rojo: más.
           </div>
         </div>
       ) : (
         <div className="rounded-tarjeta border border-borde bg-fondo p-4 text-[13px] text-texto-2">
           Conteo cargado. La comparación con lo esperado la revisa el encargado o el dueño en el Historial de la Caja.
+        </div>
+      )}
+
+      {resumenHoy.sinVerificar.length > 0 && (
+        <div role="alert" className="rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-3 text-[13px]">
+          <span className="font-medium">{resumenHoy.sinVerificar.length} cobro{resumenHoy.sinVerificar.length === 1 ? '' : 's'} con Mercado Pago sin verificar</span>
+          <span className="text-texto-2"> · {resumenHoy.sinVerificar.map(c => `${c.concepto ?? 'Cobro'} ${money(c.monto)}`).join(', ')}. Se registraron sin internet o sin soporte: confirmá en la app de Mercado Pago que entraron.</span>
         </div>
       )}
 

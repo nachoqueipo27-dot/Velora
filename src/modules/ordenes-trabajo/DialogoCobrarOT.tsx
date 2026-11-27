@@ -111,7 +111,7 @@ export const DialogoCobrarOT = ({ ot, onCerrar }: { ot: OrdenTrabajo | null; onC
         {aCobrar > 0 && (
           <div className="flex flex-col gap-1.5">
             <span className="text-[12px] text-texto-2">Forma de pago</span>
-            <Segmentado etiqueta="Forma de pago" valor={forma} onCambiar={setForma} opciones={FORMAS_PAGO.map(f => ({ id: f.value, label: f.label }))} />
+            <Segmentado etiqueta="Forma de pago" valor={forma} onCambiar={setForma} opciones={FORMAS_PAGO.filter(f => f.value !== 'qr').map(f => ({ id: f.value, label: f.label }))} />
           </div>
         )}
 

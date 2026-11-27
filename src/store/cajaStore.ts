@@ -21,6 +21,8 @@ const mapCobro = (r: any): CobroCaja => ({
   concepto: r.concepto ?? null, otId: r.ot_id ?? null,
   ventaPosId: r.venta_pos_id ?? null, empleadoId: r.empleado_id ?? null,
   devolucionId: r.devolucion_id ?? null,
+  mpPaymentId: r.mp_payment_id ?? null, mpOrderId: r.mp_order_id ?? null,
+  mpVerificado: r.mp_verificado == null ? null : r.mp_verificado === 1,
 })
 
 const mapGasto = (r: any): GastoOperativo => ({
@@ -36,7 +38,7 @@ const mapCierre = (r: any): CierreCaja => ({
   fondoInicial: r.fondo_inicial ?? null, efectivoEsperado: r.efectivo_esperado ?? null, efectivoContado: r.efectivo_contado ?? null,
   transferenciaContado: r.transferencia_contado ?? null, tarjetaContado: r.tarjeta_contado ?? null, mpContado: r.mp_contado ?? null,
   diferenciaEfectivo: r.diferencia_efectivo ?? null, diferenciaTransferencia: r.diferencia_transferencia ?? null,
-  diferenciaTarjeta: r.diferencia_tarjeta ?? null, motivoDiferencia: r.motivo_diferencia ?? null, fondoManana: r.fondo_manana ?? null,
+  diferenciaTarjeta: r.diferencia_tarjeta ?? null, mpEsperado: r.mp_esperado ?? null, diferenciaMp: r.diferencia_mp ?? null, motivoDiferencia: r.motivo_diferencia ?? null, fondoManana: r.fondo_manana ?? null,
   retiro: r.retiro ?? null, retiroDestino: r.retiro_destino ?? null, contadoPor: r.contado_por ?? null,
 })
 
@@ -142,6 +144,9 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
       totalEfectivo: por('efectivo'),
       totalTransferencia: por('transferencia'),
       totalTarjeta: por('tarjeta'),
+      totalQr: por('qr'),
+      totalTransferenciaMp: cobros.filter(c => c.formaPago === 'transferencia' && c.mpVerificado === true).reduce((s, c) => s + c.monto, 0),
+      sinVerificar: cobros.filter(c => c.mpVerificado === false),
       totalIngresos,
       totalDevoluciones,
       totalGastos,

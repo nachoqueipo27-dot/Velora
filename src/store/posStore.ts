@@ -4,7 +4,7 @@ import { verificarClaveEmpleado } from '../db/claves'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { permiteDecimales } from '../types/inventario'
-import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, VentaPOS } from '../types/pos'
+import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, PagoVenta, VentaPOS } from '../types/pos'
 import type { Producto } from '../types/inventario'
 import { aCentavos, aplicarPorcentaje, porCantidad } from '../lib/dinero'
 import { exigirEditar } from '../lib/permisos'
@@ -81,7 +81,8 @@ interface PosStore {
 
   /** Con excedente de crédito hay que decir qué se hace con la diferencia. Lanza Error con mensaje. */
   /** recibido: efectivo que entregó el cliente (vuelto del ticket); series: n.º de serie por producto (garantía). */
-  confirmarVenta: (opciones?: { excedente?: DestinoExcedente; recibido?: number | null; series?: Record<number, string> }) => Promise<VentaPOS | null>
+  /** pagos: cómo se cobró (Mercado Pago, o la diferencia de otra forma). Sin pagos, todo con la forma elegida. */
+  confirmarVenta: (opciones?: { excedente?: DestinoExcedente; recibido?: number | null; series?: Record<number, string>; pagos?: PagoVenta[] }) => Promise<VentaPOS | null>
   verificarPIN: (pin: string) => Promise<boolean>
 }
 
@@ -324,7 +325,9 @@ export const usePosStore = create<PosStore>((set, get) => ({
       const creditoAplicado = get().calcularCredito()
       const aCobrar = get().calcularACobrar()
       // Sin nada que cobrar, la venta queda con la forma que la pagó.
-      const formaPago: FormaVenta = aCobrar > 0 ? get().formaPago : saldo > 0 ? 'saldo_favor' : 'cambio'
+      const pagos: PagoVenta[] = opciones.pagos?.length ? opciones.pagos : [{ forma: get().formaPago, monto: Math.round(aCobrar) }]
+      if (aCobrar > 0 && pagos.reduce((t, p) => t + p.monto, 0) !== Math.round(aCobrar)) throw new Error('Los pagos no suman el total a cobrar.')
+      const formaPago: FormaVenta = aCobrar > 0 ? pagos.reduce((a, b) => (b.monto > a.monto ? b : a)).forma : saldo > 0 ? 'saldo_favor' : 'cambio'
       const empleado = get().empleadoPOS ?? (() => {
         const u = useSessionStore.getState().usuario
         return u ? { id: u.id, nombre: u.nombre } : null
@@ -363,11 +366,30 @@ export const usePosStore = create<PosStore>((set, get) => ({
       const etiquetaVenta = `Venta POS #${String(numero).padStart(3, '0')}`
       const script: string[] = []
       if (aCobrar > 0) {
-        script.push(
-          `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, empleado_id, creado_en)
-           VALUES (${fechaSql(now)}, ${entero(Math.round(aCobrar), 'total')}, ${textoSql(formaPago)}, ${textoSql(etiquetaVenta)},
-                   ${entero(ventaId, 'venta')}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)});`,
-          sqlMovimientoDeCobro('last_insert_rowid()', now))
+        for (const p of pagos) {
+          if (p.monto === 0) continue
+          const mp = p.mp ?? null
+          script.push(
+            `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, empleado_id, creado_en, mp_payment_id, mp_order_id, mp_verificado)
+             VALUES (${fechaSql(now)}, ${entero(p.monto, 'pago')}, ${textoSql(p.forma)}, ${textoSql(p.monto < 0 ? `Vuelto · ${etiquetaVenta}` : etiquetaVenta)},
+                     ${entero(ventaId, 'venta')}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)},
+                     ${textoSql(mp?.paymentId ?? null)}, ${textoSql(mp?.orderId ?? null)}, ${mp ? (mp.verificado ? 1 : 0) : 'NULL'});`)
+          if (p.monto < 0) {
+            // Vuelto en efectivo de una transferencia que entró de más: sale de la caja.
+            script.push(`INSERT INTO movimientos_fin (fecha, cuenta_id, tipo, monto, comision, origen, origen_id, categoria, descripcion, empleado_id, creado_en)
+              SELECT c.fecha, COALESCE(m.cuenta_id, (SELECT id FROM cuentas WHERE tipo = 'efectivo' ORDER BY activa DESC, orden, id LIMIT 1)), 'egreso', -c.monto, 0, 'cobro', c.id,
+                     'Ventas', c.concepto, c.empleado_id, ${fechaSql(now)}
+              FROM cobros_caja c LEFT JOIN medios_pago m ON m.forma_pago = c.forma_pago WHERE c.id = last_insert_rowid();`)
+            continue
+          }
+          script.push(sqlMovimientoDeCobro('last_insert_rowid()', now))
+          // La comisión real que informó Mercado Pago reemplaza la estimada.
+          if (mp?.comision != null) script.push(`UPDATE movimientos_fin SET comision = ${entero(mp.comision, 'comisión')} WHERE id = last_insert_rowid();`)
+          // Una transferencia verificada entró a la cuenta de Mercado Pago (no al banco).
+          if (mp?.verificado && p.forma === 'transferencia') {
+            script.push(`UPDATE movimientos_fin SET cuenta_id = COALESCE((SELECT id FROM cuentas WHERE tipo = 'mercadopago' AND activa = 1 ORDER BY orden, id LIMIT 1), cuenta_id) WHERE id = last_insert_rowid();`)
+          }
+        }
       }
       if (saldo > 0 && cliente) {
         script.push(sqlMovimientoSaldo({

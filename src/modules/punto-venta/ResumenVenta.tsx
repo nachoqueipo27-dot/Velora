@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { usePosStore } from '../../store/posStore'
 import { FORMAS_PAGO } from '../../types/pos'
+import { useMPStore } from '../../lib/mercadopago'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 import { aCentavos, aPesos } from '../../lib/dinero'
@@ -19,6 +20,9 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
     calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, cupon, quitarCupon, calcularPromoMedio, calcularAhorroPromos,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
+  // "QR Mercado Pago" aparece con la cuenta conectada (Configuración → Conectores).
+  const mpConectado = useMPStore(s => s.cuenta.conectada)
+  const formas = FORMAS_PAGO.filter(f => f.value !== 'qr' || mpConectado)
   const [quitarCredito, setQuitarCredito] = useState(false)
   const [aSaldo, setASaldo] = useState<CambioAConvertir | null>(null)
 
@@ -151,8 +155,8 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
       )}
 
       {/* Forma de pago */}
-      <div role="radiogroup" aria-label="Forma de pago" className={cn('mt-1 grid grid-cols-3 gap-1 rounded-[12px] bg-superficie-suave p-1', !vacio && aCobrar === 0 && 'opacity-40')}>
-        {FORMAS_PAGO.map(f => (
+      <div role="radiogroup" aria-label="Forma de pago" className={cn('mt-1 grid gap-1 rounded-[12px] bg-superficie-suave p-1', formas.length > 3 ? 'grid-cols-2' : 'grid-cols-3', !vacio && aCobrar === 0 && 'opacity-40')}>
+        {formas.map(f => (
           <button key={f.value} type="button" role="radio" aria-checked={formaPago === f.value} onClick={() => setFormaPago(f.value)}
             className={cn('h-9 truncate rounded-[9px] px-1 text-[13px] transition-colors',
               formaPago === f.value ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>

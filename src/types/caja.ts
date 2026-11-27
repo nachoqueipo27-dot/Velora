@@ -1,6 +1,7 @@
 import type { UnidadMedida } from './inventario'
 
-export type FormaPago = 'efectivo' | 'transferencia' | 'tarjeta'
+/** 'qr': QR de Mercado Pago por el monto (desde 3.0.0). */
+export type FormaPago = 'efectivo' | 'transferencia' | 'tarjeta' | 'qr'
 
 /** Ítem de una venta del POS, para ver desde la caja qué se vendió. */
 export interface ItemVentaCaja {
@@ -27,6 +28,10 @@ export interface CobroCaja {
   empleadoId: number | null
   /** Reintegro de una devolución (monto negativo: sale de la caja). */
   devolucionId?: number | null
+  /** Mercado Pago (desde 3.0.0): pago u orden, y si se verificó (null = no es de Mercado Pago). */
+  mpPaymentId?: string | null
+  mpOrderId?: string | null
+  mpVerificado?: boolean | null
 }
 
 export interface GastoOperativo {
@@ -45,6 +50,12 @@ export interface ResumenCaja {
   totalEfectivo: number
   totalTransferencia: number
   totalTarjeta: number
+  /** QR de Mercado Pago (desde 3.0.0). */
+  totalQr: number
+  /** Transferencias verificadas con Mercado Pago (al alias). */
+  totalTransferenciaMp: number
+  /** Cobros con Mercado Pago que se registraron sin verificar (sin internet o sin soporte). */
+  sinVerificar: CobroCaja[]
   /** Solo cobros (sin los reintegros de devoluciones). */
   totalIngresos: number
   /** Reintegros de devoluciones del día, en positivo (restan del saldo y de su medio). */
@@ -79,6 +90,9 @@ export interface CierreCaja {
   diferenciaEfectivo: number | null
   diferenciaTransferencia: number | null
   diferenciaTarjeta: number | null
+  /** Mercado Pago (desde 3.0.0): esperado de los cobros verificados y su diferencia. */
+  mpEsperado: number | null
+  diferenciaMp: number | null
   motivoDiferencia: string | null
   fondoManana: number | null
   retiro: number | null
