@@ -1,11 +1,15 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFCierreMes } from '../../lib/pdf/documentos/PDFCierreMes'
 import { MESES } from '../../types/caja'
-import { FileDown, FileSpreadsheet } from 'lucide-react'
+import { ChevronDown, FileDown, FileSpreadsheet } from 'lucide-react'
+import { DetalleCierre } from './DetalleCierre'
+import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
+import { leerUmbral, UMBRAL_POR_DEFECTO } from '../../lib/caja/cierre'
+import { listarCuentas } from '../../lib/finanzas/cuentas'
 import { formatearPesos } from '../../lib/dinero'
 import { Boton, BotonIcono, cabeceraTabla } from './ui'
 
@@ -20,6 +24,12 @@ export const Historial = () => {
   const negocio = useNegocio()
   const { descargar } = usePDF()
   const [tab, setTab] = useState<Tab>('diarios')
+  // Cada cierre diario se despliega con su detalle (esperado y diferencias solo para quien puede verlas).
+  const ve = usePuedoVerDiferencias() ?? false
+  const [abierto, setAbierto] = useState<number | null>(null)
+  const [umbral, setUmbral] = useState(UMBRAL_POR_DEFECTO)
+  const [cuentas, setCuentas] = useState<{ id: number; nombre: string }[]>([])
+  useEffect(() => { leerUmbral().then(setUmbral).catch(() => {}); listarCuentas(true).then(setCuentas).catch(() => {}) }, [])
 
   useEffect(() => { cargarHistorialCierres(); cargarCierresMes() }, [cargarHistorialCierres, cargarCierresMes])
 
@@ -53,14 +63,16 @@ export const Historial = () => {
                 <th className="px-3 py-2.5 text-right font-normal">Gastos</th>
                 <th className="px-3 py-2.5 text-right font-normal">Neto</th>
                 <th className="px-[18px] py-2.5 font-normal">Cerrado por</th>
+                <th className="w-10" />
               </tr>
             </thead>
             <tbody>
               {cierresCaja.length === 0 && (
-                <tr><td colSpan={8} className="px-4 py-10 text-center text-texto-3">Sin cierres diarios registrados</td></tr>
+                <tr><td colSpan={9} className="px-4 py-10 text-center text-texto-3">Sin cierres diarios registrados</td></tr>
               )}
               {cierresCaja.map(c => (
-                <tr key={c.id} className="border-b border-borde last:border-0 hover:bg-fondo">
+                <Fragment key={c.id}>
+                <tr onClick={() => setAbierto(a => (a === c.id ? null : c.id))} aria-expanded={abierto === c.id} className={cn('cursor-pointer border-b border-borde last:border-0 hover:bg-fondo', abierto === c.id && 'bg-fondo')}>
                   <td className="px-[18px] py-2.5 font-mono">{fechaCorta(c.fecha)}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-texto-2">{money(c.totalEfectivo)}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-texto-2">{money(c.totalTransferencia)}</td>
@@ -68,8 +80,15 @@ export const Historial = () => {
                   <td className="px-3 py-2.5 text-right font-mono text-ok">{money(c.totalIngresos)}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-error">{money(c.totalGastos)}</td>
                   <td className={cn('px-3 py-2.5 text-right font-mono font-semibold', c.saldoNeto < 0 && 'text-error')}>{money(c.saldoNeto)}</td>
-                  <td className="px-[18px] py-2.5 text-texto-2">{c.cerradoPor}</td>
+                  <td className="px-[18px] py-2.5 text-texto-2">{c.cerradoPor}{ve && (c.diferenciaEfectivo ?? 0) !== 0 && <span className="ml-2 text-alerta">· diferencia</span>}</td>
+                  <td className="pr-4"><ChevronDown size={14} className={cn('text-texto-3 transition-transform', abierto === c.id && 'rotate-180')} aria-hidden="true" /></td>
                 </tr>
+                {abierto === c.id && (
+                  <tr className="border-b border-borde bg-fondo"><td colSpan={9} className="px-[18px] pb-4 pt-1">
+                    <DetalleCierre c={c} ve={ve} umbral={umbral} cuentas={cuentas} onCambio={cargarHistorialCierres} />
+                  </td></tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

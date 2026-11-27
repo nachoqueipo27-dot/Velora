@@ -14,7 +14,7 @@ import { rolDeFabrica } from '../../lib/roles'
 import { mostrarCodigosPin } from '../empleados/CodigoPin'
 import {
   ACCIONES, NIVELES_ACCION, UMBRAL_POR_DEFECTO, guardarNivelesAccionRol, guardarUmbralDescuento, leerUmbralDescuento, nivelesAccionRol,
-  type AccionSensible, type NivelAccion,
+  type AccionSensible, type NivelAccion, verDiferenciasRol, guardarVerDiferenciasRol,
 } from '../../lib/autorizacion'
 
 type Nivel = 'sin_acceso' | 'solo_ver' | 'editar'
@@ -72,6 +72,7 @@ export const UsuariosRoles = () => {
   // Acciones sensibles del rol (Puede / Con autorización / No puede) y el % del descuento.
   const [acciones, setAcciones] = useState<Record<AccionSensible, NivelAccion> | null>(null)
   const [umbral, setUmbral] = useState(String(UMBRAL_POR_DEFECTO))
+  const [verDif, setVerDif] = useState(false)
   const [umbralGuardado, setUmbralGuardado] = useState(String(UMBRAL_POR_DEFECTO))
   useEffect(() => { leerUmbralDescuento().then(n => { setUmbral(String(n)); setUmbralGuardado(String(n)) }).catch(e => console.error('umbral', e)) }, [])
 
@@ -96,6 +97,7 @@ export const UsuariosRoles = () => {
     // Si el rol no está configurado se parte de los de fábrica: guardar no le saca accesos.
     setPermisos(await nivelesDeRol(rol))
     setAcciones(await nivelesAccionRol(rid))
+    setVerDif(await verDiferenciasRol(rid))
     setRolSel(rid); setUsuarioSel(u); setCambiado(false)
   }
 
@@ -132,6 +134,7 @@ export const UsuariosRoles = () => {
     try {
       await guardarPermisosRol(rolSel, Object.fromEntries(MODULOS.map(m => [m.id, permisos[m.id] ?? 'sin_acceso'])))
       if (acciones) await guardarNivelesAccionRol(rolSel, acciones)
+      await guardarVerDiferenciasRol(rolSel, verDif)
       if (umbral !== umbralGuardado) { await guardarUmbralDescuento(Number(umbral || '0')); setUmbralGuardado(umbral) }
       toast.success(`Permisos del rol ${rolDe(rolSel)?.nombre ?? ''} guardados`)
       setCambiado(false)
@@ -245,6 +248,19 @@ export const UsuariosRoles = () => {
                       ))}
                     </div>
                   )}
+                  <div className="mt-2 flex flex-col gap-2 border-t border-borde py-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-seccion font-medium">Ver diferencias del cierre de caja</span>
+                      <div className={cn(!editable && 'pointer-events-none opacity-60')} aria-disabled={!editable}>
+                        <Segmentado etiqueta="Ver diferencias del cierre" chico valor={verDif ? 'si' : 'no'} onCambiar={v => { setVerDif(v === 'si'); setCambiado(true) }}
+                          opciones={[{ id: 'si', label: 'Sí' }, { id: 'no', label: 'No' }]} />
+                      </div>
+                    </div>
+                    <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">
+                      El cierre de caja es ciego: se cuenta sin ver cuánto debería haber. Con «No», quien cierra solo ve «Cierre registrado» y no ve el efectivo esperado;
+                      la diferencia (faltante o sobrante) la revisa alguien con «Sí» en el Historial de la Caja. Por defecto: dueño y encargado sí, cajero no.
+                    </p>
+                  </div>
                   {editable && (
                     <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-borde bg-superficie py-3">
                       {cambiado && <span className="text-[12px] text-texto-3">Cambia para todos los usuarios con el rol {rol.nombre}.</span>}

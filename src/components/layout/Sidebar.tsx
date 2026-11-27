@@ -12,6 +12,7 @@ import { useCajaStore } from '../../store/cajaStore'
 import { usePosStore } from '../../store/posStore'
 import { useLicenciaStore } from '../../lib/licencia'
 import { useAperturaStore } from '../../lib/caja/apertura'
+import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
 import { listarCuentas } from '../../lib/finanzas/cuentas'
 import { formatearPesos } from '../../lib/dinero'
 import { cn } from '../../lib/utils'
@@ -87,10 +88,12 @@ function useCajaDelDia(visible: boolean) {
   }, [visible, procesando, cargarCajaHoy])
 
   const { apertura, cargar: cargarApertura } = useAperturaStore()
+  // Cierre ciego: el efectivo que debería haber no se muestra a quien no ve las diferencias.
+  const ve = usePuedoVerDiferencias()
   useEffect(() => { if (visible) cargarApertura().catch(() => {}) }, [visible, cargarApertura, diaYaCerrado])
   const gastosEnEfectivo = gastosHoy.filter(g => g.cuentaId === null || g.cuentaId === cajaId).reduce((s, g) => s + g.monto, 0)
   return {
-    efectivo: (apertura?.fondoInicial ?? 0) + (resumenHoy?.totalEfectivo ?? 0) - gastosEnEfectivo, cerrada: diaYaCerrado, listo: resumenHoy !== null,
+    efectivo: (apertura?.fondoInicial ?? 0) + (resumenHoy?.totalEfectivo ?? 0) - gastosEnEfectivo, cerrada: diaYaCerrado, listo: resumenHoy !== null && ve === true,
     abierta: apertura ? `desde ${new Date(apertura.abiertaEn).toLocaleTimeString('es-AR', { hour: 'numeric', minute: '2-digit' })} · ${apertura.empleadoNombre}` : null,
   }
 }

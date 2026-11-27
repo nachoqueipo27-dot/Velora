@@ -178,35 +178,50 @@ export function armarTicketCambio(v: VentaTicket, cfg: TicketConfig, neg: Negoci
   return b
 }
 
+/** Un medio del cierre ciego: lo esperado (null si no se sabe), lo contado y la diferencia. */
+export interface MedioCierre { nombre: string; esperado: number | null; contado: number; diferencia: number | null }
+
 export interface CierreTicket {
   fecha: string
   cerradoPor: string
-  efectivo: number
-  transferencia: number
-  tarjeta: number
+  ventas: number
   devoluciones: number
   gastos: number
-  /** Gastos pagados con la plata de la Caja (no con otra cuenta). */
-  gastosEfectivo: number
-  saldoNeto: number
-  ventas: number
+  fondoInicial: number
+  medios: MedioCierre[]
+  /** Sin el permiso "Ver diferencias del cierre" el ticket muestra solo lo contado. */
+  verDiferencias: boolean
+  motivo: string | null
+  fondoManana: number
+  retiro: number
+  /** "a Banco Galicia" o "del dueño". */
+  retiroDestino: string
   notas: string | null
 }
 
-/** Ticket de cierre de caja: el resumen del día para guardar con la plata. */
+const conSigno = (d: number) => (d === 0 ? $(0) : `${d > 0 ? '+' : '-'}${$(Math.abs(d))}`)
+
+/** Ticket de cierre de caja (cierre ciego): esperado, contado y diferencia por medio. */
 export function armarTicketCierre(c: CierreTicket, neg: NegocioTicket): Bloque[] {
   const b: Bloque[] = encabezado(neg, false)
   b.push({ tipo: 'texto', texto: 'CIERRE DE CAJA', alinear: 'centro', negrita: true, grande: true })
   b.push({ tipo: 'texto', texto: `${fechaHora(c.fecha)} · ${c.cerradoPor}`, alinear: 'centro' }, { tipo: 'separador' })
-  b.push({ tipo: 'fila', izq: `VENTAS DEL DÍA`, der: String(c.ventas) })
-  b.push({ tipo: 'fila', izq: 'EFECTIVO', der: $(c.efectivo) }, { tipo: 'fila', izq: 'TRANSFERENCIA', der: $(c.transferencia) }, { tipo: 'fila', izq: 'TARJETA', der: $(c.tarjeta) })
-  if (c.devoluciones > 0) b.push({ tipo: 'fila', izq: 'DEVOLUCIONES (ya restadas)', der: `-${$(c.devoluciones)}` })
-  b.push({ tipo: 'fila', izq: 'GASTOS', der: `-${$(c.gastos)}` }, { tipo: 'separador' })
-  b.push({ tipo: 'fila', izq: 'SALDO NETO', der: $(c.saldoNeto), negrita: true })
-  b.push({ tipo: 'fila', izq: 'EFECTIVO QUE DEBERÍA HABER', der: $(c.efectivo - c.gastosEfectivo), negrita: true })
-  b.push({ tipo: 'texto', texto: 'Contá la plata y anotá la diferencia:', gris: true }, { tipo: 'espacio' }, { tipo: 'fila', izq: 'CONTADO', der: '______________' },
-    { tipo: 'espacio' }, { tipo: 'fila', izq: 'DIFERENCIA', der: '______________' })
+  b.push({ tipo: 'fila', izq: 'VENTAS DEL DÍA', der: String(c.ventas) })
+  if (c.devoluciones > 0) b.push({ tipo: 'fila', izq: 'DEVOLUCIONES', der: `-${$(c.devoluciones)}` })
+  b.push({ tipo: 'fila', izq: 'GASTOS', der: `-${$(c.gastos)}` }, { tipo: 'fila', izq: 'FONDO INICIAL', der: $(c.fondoInicial) }, { tipo: 'separador' })
+  for (const m of c.medios) {
+    b.push({ tipo: 'texto', texto: m.nombre.toUpperCase(), negrita: true })
+    if (c.verDiferencias && m.esperado !== null) b.push({ tipo: 'fila', izq: 'Esperado', der: $(m.esperado), sangria: true })
+    b.push({ tipo: 'fila', izq: 'Contado', der: $(m.contado), sangria: true })
+    if (c.verDiferencias && m.diferencia !== null) {
+      b.push({ tipo: 'fila', izq: m.diferencia === 0 ? 'Diferencia' : m.diferencia < 0 ? 'Faltante' : 'Sobrante', der: conSigno(m.diferencia), sangria: true, negrita: m.diferencia !== 0 })
+    }
+  }
+  if (c.verDiferencias && c.motivo) b.push({ tipo: 'texto', texto: `Motivo: ${c.motivo}` })
+  b.push({ tipo: 'separador' }, { tipo: 'fila', izq: 'FONDO PARA MAÑANA', der: $(c.fondoManana), negrita: true })
+  if (c.retiro > 0) b.push({ tipo: 'fila', izq: `RETIRO ${c.retiroDestino.toUpperCase()}`, der: $(c.retiro) })
   if (c.notas) b.push({ tipo: 'separador' }, { tipo: 'texto', texto: `Notas: ${c.notas}` })
+  b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: 'Firma: ____________________' })
   b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: 'DOCUMENTO NO VÁLIDO COMO FACTURA', alinear: 'centro', negrita: true })
   return b
 }

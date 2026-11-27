@@ -1074,6 +1074,22 @@ async function initSchema(database: Db) {
     `ALTER TABLE ventas_pos ADD COLUMN cupon_codigo TEXT`,
     `ALTER TABLE ventas_pos ADD COLUMN cupon_pct REAL`,
     `ALTER TABLE items_venta_pos ADD COLUMN serie TEXT`,
+    // 2.9.0 (cierre ciego): esperado, contado y diferencia por medio, fondo para mañana y retiro.
+    `ALTER TABLE cierres_caja ADD COLUMN fondo_inicial INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN efectivo_esperado INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN efectivo_contado INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN transferencia_contado INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN tarjeta_contado INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN mp_contado INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN diferencia_efectivo INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN diferencia_transferencia INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN diferencia_tarjeta INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN motivo_diferencia TEXT`,
+    `ALTER TABLE cierres_caja ADD COLUMN fondo_manana INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN retiro INTEGER`,
+    `ALTER TABLE cierres_caja ADD COLUMN retiro_destino TEXT`,
+    `ALTER TABLE cierres_caja ADD COLUMN contado_por TEXT`,
+    `ALTER TABLE cierres_caja ADD COLUMN billetes TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

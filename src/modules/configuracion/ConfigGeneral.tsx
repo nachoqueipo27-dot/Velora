@@ -4,6 +4,31 @@ import { useEdicion } from '../../lib/permisos'
 import { BLOQUEO_MAXIMO, useSeguridadStore } from '../../lib/seguridad'
 import { toast } from '../../store/toastStore'
 import { Interruptor } from './components/Interruptor'
+import { guardarUmbral, leerUmbral, UMBRAL_POR_DEFECTO } from '../../lib/caja/cierre'
+import { aCentavos, formatearPesos } from '../../lib/dinero'
+
+/** Diferencia de caja aceptable (cierre ciego): hasta ese monto se marca en ámbar; más, en rojo. */
+const UmbralCaja = ({ bloqueado, title }: { bloqueado: boolean; title?: string }) => {
+  const [valor, setValor] = useState(UMBRAL_POR_DEFECTO)
+  const [texto, setTexto] = useState('')
+  useEffect(() => { leerUmbral().then(n => { setValor(n); setTexto(String(n / 100)) }).catch(() => {}) }, [])
+  const guardar = async () => {
+    const n = aCentavos(texto)
+    if (n === valor) return
+    try { await guardarUmbral(n); setValor(n); toast.success('Guardado') } catch (e) { setTexto(String(valor / 100)); toast.error(e instanceof Error ? e.message : 'No se pudo guardar') }
+  }
+  return (
+    <fieldset className="m-0 flex flex-col gap-1 border-0 py-3.5" disabled={bloqueado} title={title}>
+      <label className="flex flex-wrap items-center gap-2 text-seccion font-medium">
+        Diferencia de caja aceptable: hasta $
+        <input value={texto} onChange={e => setTexto(e.target.value)} onBlur={() => void guardar()} inputMode="decimal" aria-label="Diferencia de caja aceptable"
+          onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
+          className="h-9 w-24 rounded-control border border-borde-fuerte bg-superficie px-2 text-center font-mono text-[14px] outline-none focus:border-texto" />
+      </label>
+      <p className="text-[13px] text-texto-2">En el cierre de caja, una diferencia de hasta {formatearPesos(valor)} se marca en ámbar (chica); una mayor, en rojo. Cualquier diferencia pide motivo.</p>
+    </fieldset>
+  )
+}
 
 /** Campo de minutos con su línea de ayuda (se guarda al salir del campo o con Enter). */
 const CampoMinutos = ({ antes, despues, valor, onGuardar, ayuda, etiqueta, bloqueado, title }: {
@@ -69,6 +94,7 @@ export const ConfigGeneral = () => {
         <CampoMinutos antes="Pedir la contraseña en Finanzas y Reportes después de" despues="minutos sin usarlos" etiqueta="Minutos para volver a pedir la contraseña"
           valor={dobleLlaveMinutos} onGuardar={guardarDobleLlave} bloqueado={'disabled' in ed} title={ed.title}
           ayuda="Doble llave: aunque la persona ya entró con su PIN, para ver Finanzas y Reportes vuelve a poner su contraseña si pasó ese tiempo sin usarlos. 0 = cada vez que se entra." />
+        <UmbralCaja bloqueado={'disabled' in ed} title={ed.title} />
       </section>
     </div>
   )

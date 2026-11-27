@@ -643,6 +643,22 @@ export const cierresCaja = sqliteTable('cierres_caja', {
   cerradoPor:         text('cerrado_por').notNull(),
   notas:              text('notas'),
   creadoEn:           text('creado_en').notNull(),
+  // 2.9.0 (cierre ciego), centavos: lo esperado, lo contado y la diferencia por medio.
+  fondoInicial:            integer('fondo_inicial'),
+  efectivoEsperado:        integer('efectivo_esperado'),
+  efectivoContado:         integer('efectivo_contado'),
+  transferenciaContado:    integer('transferencia_contado'),
+  tarjetaContado:          integer('tarjeta_contado'),
+  mpContado:               integer('mp_contado'),
+  diferenciaEfectivo:      integer('diferencia_efectivo'),
+  diferenciaTransferencia: integer('diferencia_transferencia'),
+  diferenciaTarjeta:       integer('diferencia_tarjeta'),
+  motivoDiferencia:        text('motivo_diferencia'),
+  fondoManana:             integer('fondo_manana'),
+  retiro:                  integer('retiro'),
+  retiroDestino:           text('retiro_destino'), // id de cuenta de Finanzas o 'dueno'
+  contadoPor:              text('contado_por'),
+  billetes:                text('billetes'), // JSON { "20000": 3, … } si se contó por billete
 })
 
 // Apertura de caja (desde 2.9.0): una por día, con el fondo inicial en efectivo.

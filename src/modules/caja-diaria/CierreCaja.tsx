@@ -1,128 +1,263 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Calculator, Lock } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
-import { Lock } from 'lucide-react'
-import { formatearPesos } from '../../lib/dinero'
-import { useEdicion } from '../../lib/permisos'
-import { Boton, Dialogo, Pastilla, campo, etiqueta } from './ui'
-import { imprimirCierre } from '../../lib/ticket/imprimir'
 import { useSessionStore } from '../../store/sessionStore'
 import { toast } from '../../store/toastStore'
+import { aCentavos, formatearPesos } from '../../lib/dinero'
+import { useEdicion } from '../../lib/permisos'
+import { listarCuentas, type Cuenta } from '../../lib/finanzas/cuentas'
+import { useAperturaStore } from '../../lib/caja/apertura'
+import {
+  BILLETES, calcularDiferencias, esperadoDelDia, leerUmbral, registrarCierre, tonoDiferencia, UMBRAL_POR_DEFECTO,
+  type Conteo, type Diferencias, type Esperado,
+} from '../../lib/caja/cierre'
+import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
+import { imprimirCierre } from '../../lib/ticket/imprimir'
+import type { MedioCierre } from '../../lib/ticket/contenido'
+import { Boton, Pastilla, campo, etiqueta } from './ui'
+
+// Cierre de caja ciego (desde 2.9.0): primero se cuenta sin ver lo esperado; recién al confirmar
+// aparecen esperado, contado y diferencia por medio (a quien tiene el permiso "Ver diferencias del
+// cierre"). Después: fondo para mañana y retiro del resto a Finanzas.
 
 const money = formatearPesos
-const hoyISO = () => new Date().toISOString().split('T')[0]
-const fechaLarga = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const conSigno = (d: number) => (d === 0 ? money(0) : `${d > 0 ? '+' : '−'} ${money(Math.abs(d))}`)
+const aTexto = (c: number) => (c ? String(c / 100).replace('.', ',') : '')
 
-const DESGLOSE: { key: 'totalEfectivo' | 'totalTransferencia' | 'totalTarjeta'; label: string; barra: string }[] = [
-  { key: 'totalEfectivo',      label: 'Efectivo',      barra: 'bg-ok' },
-  { key: 'totalTransferencia', label: 'Transferencia', barra: 'bg-info' },
-  { key: 'totalTarjeta',       label: 'Tarjeta',       barra: 'bg-alerta' },
-]
+type Paso = 'contar' | 'resultado'
 
-/** Cierre de caja del día: desglose por forma de pago, notas y el cierre (o lo ya cerrado). */
+const Ayuda = ({ children }: { children: React.ReactNode }) => <span className="text-[12px] text-texto-3">{children}</span>
+
+/** Campo de pesos. */
+const Pesos = ({ label, valor, onCambiar, ayuda }: { label: string; valor: string; onCambiar: (v: string) => void; ayuda: string }) => (
+  <label className={etiqueta}>{label}
+    <input value={valor} onChange={e => onCambiar(e.target.value)} inputMode="decimal" placeholder="0" className={cn(campo, 'font-mono text-[15px]')} />
+    <Ayuda>{ayuda}</Ayuda>
+  </label>
+)
+
 export const CierreCaja = () => {
-  const { resumenHoy, diaYaCerrado, cerrarCaja, cierresCaja, cargarHistorialCierres } = useCajaStore()
+  const { resumenHoy, diaYaCerrado, cierresCaja, cargarHistorialCierres, cargarCajaHoy } = useCajaStore()
   const ed = useEdicion('caja-diaria')
+  const ve = usePuedoVerDiferencias()
+  const { apertura, cargar: cargarApertura } = useAperturaStore()
+  const [cuentas, setCuentas] = useState<Cuenta[]>([])
+  const [umbral, setUmbral] = useState(UMBRAL_POR_DEFECTO)
+  const [paso, setPaso] = useState<Paso>('contar')
+  const [efectivo, setEfectivo] = useState('')
+  const [porBillete, setPorBillete] = useState(false)
+  const [billetes, setBilletes] = useState<Record<number, string>>({})
+  const [monedas, setMonedas] = useState('')
+  const [mp, setMp] = useState('')
+  const [transferencia, setTransferencia] = useState('')
+  const [tarjeta, setTarjeta] = useState('')
   const [notas, setNotas] = useState('')
-  const [confirmar, setConfirmar] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [fondo, setFondo] = useState('')
+  const [destino, setDestino] = useState<string>('dueno')
   const [cerrando, setCerrando] = useState(false)
 
   useEffect(() => { cargarHistorialCierres() }, [cargarHistorialCierres])
+  useEffect(() => { cargarApertura().catch(() => {}) }, [cargarApertura])
+  useEffect(() => { listarCuentas().then(setCuentas).catch(() => setCuentas([])); leerUmbral().then(setUmbral).catch(() => {}) }, [])
 
-  const cierreHoy = cierresCaja.find(c => c.fecha === hoyISO())
+  // Efectivo por billete: suma sola.
+  const sumaBilletes = useMemo(
+    () => BILLETES.reduce((t, b) => t + b * (Number(billetes[b]) || 0), 0) + aCentavos(monedas),
+    [billetes, monedas])
 
-  if (!resumenHoy) return null
+  if (!resumenHoy || ve === null) return null
 
-  const maxForma = Math.max(1, ...DESGLOSE.map(d => resumenHoy[d.key]))
+  const hoy = new Date().toISOString().split('T')[0]
+  const cierreHoy = cierresCaja.find(c => c.fecha === hoy)
+  const cajaCuenta = cuentas.find(c => c.tipo === 'efectivo') ?? null
+  const destinos = cuentas.filter(c => c.activa && c.id !== cajaCuenta?.id)
+  const efectivoContado = porBillete ? sumaBilletes : aCentavos(efectivo)
 
-  const confirmarCierre = async () => {
+  const conteo: Conteo = {
+    efectivo: efectivoContado, transferencia: aCentavos(transferencia), tarjeta: aCentavos(tarjeta), mercadopago: aCentavos(mp),
+    billetes: porBillete ? { ...Object.fromEntries(BILLETES.map(b => [String(b), Number(billetes[b]) || 0])), monedas: aCentavos(monedas) } : null,
+  }
+  const esperado: Esperado = esperadoDelDia(resumenHoy, apertura, cajaCuenta?.id ?? null)
+  const dif: Diferencias = calcularDiferencias(esperado, conteo)
+  const hayDiferencia = dif.efectivo !== 0 || dif.transferencia !== 0 || dif.tarjeta !== 0
+  const fondoNum = fondo === '' ? Math.min(conteo.efectivo, esperado.fondoInicial) : aCentavos(fondo)
+  const retiro = conteo.efectivo - fondoNum
+  const fondoInvalido = fondoNum < 0 || fondoNum > conteo.efectivo
+  const faltaMotivo = ve && hayDiferencia && motivo.trim() === ''
+
+  const medios: MedioCierre[] = [
+    { nombre: 'Efectivo', esperado: esperado.efectivo, contado: conteo.efectivo, diferencia: dif.efectivo },
+    { nombre: 'Transferencias + Mercado Pago', esperado: esperado.transferencia, contado: conteo.transferencia + conteo.mercadopago, diferencia: dif.transferencia },
+    { nombre: 'Tarjeta', esperado: esperado.tarjeta, contado: conteo.tarjeta, diferencia: dif.tarjeta },
+  ]
+
+  const cerrar = async () => {
     setCerrando(true)
-    const r = resumenHoy
-    const ok = await cerrarCaja(notas)
-    await cargarHistorialCierres()
-    // Ticket de cierre de caja (si está activado en Configuración → Ticket).
-    if (ok && r) {
+    try {
+      const nombreDestino = destino === 'dueno' ? 'del dueño' : `a ${cuentas.find(c => String(c.id) === destino)?.nombre ?? 'Finanzas'}`
+      const r = await registrarCierre({
+        resumen: resumenHoy, esperado, conteo, motivo: motivo.trim() || null, notas: notas.trim() || null,
+        fondoManana: fondoNum, retiroDestino: destino === 'dueno' ? 'dueno' : Number(destino),
+      })
+      await cargarCajaHoy(); await cargarHistorialCierres(); await cargarApertura()
+      toast.success(ve ? 'Caja cerrada' : 'Cierre registrado')
+      // Ticket de cierre (si está activado): con esperado y diferencia solo para quien puede verlos.
       const impreso = await imprimirCierre({
         fecha: new Date().toISOString(), cerradoPor: useSessionStore.getState().usuario?.nombre ?? 'Sistema',
-        efectivo: r.totalEfectivo, transferencia: r.totalTransferencia, tarjeta: r.totalTarjeta, devoluciones: r.totalDevoluciones,
-        gastos: r.totalGastos, gastosEfectivo: r.gastos.filter(g => g.cuentaId == null).reduce((t, g) => t + g.monto, 0),
-        saldoNeto: r.saldoNeto, ventas: r.cobros.filter(c => c.ventaPosId != null).length, notas: notas.trim() || null,
+        ventas: resumenHoy.cobros.filter(c => c.ventaPosId != null).length, devoluciones: resumenHoy.totalDevoluciones,
+        gastos: resumenHoy.totalGastos, fondoInicial: esperado.fondoInicial, medios, verDiferencias: ve,
+        motivo: motivo.trim() || null, fondoManana: fondoNum, retiro: r.retiro, retiroDestino: nombreDestino, notas: notas.trim() || null,
       })
       if (impreso && !impreso.ok) toast.error(`La caja quedó cerrada, pero no se pudo imprimir el ticket: ${impreso.mensaje}`)
-    }
-    setCerrando(false)
-    setConfirmar(false)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo cerrar la caja')
+    } finally { setCerrando(false) }
   }
 
-  return (
-    <div className="flex max-w-3xl flex-col gap-4 p-[18px]">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-seccion capitalize text-texto-2">{fechaLarga(hoyISO())}</p>
-        {diaYaCerrado && <Pastilla tono="ok">{cierreHoy ? `Caja cerrada — ${new Date(cierreHoy.fecha + 'T00:00:00').toLocaleDateString('es-AR')}` : 'Caja cerrada'}</Pastilla>}
-      </div>
-
-      {/* Desglose por forma de pago */}
-      <div className="flex flex-col gap-3 rounded-tarjeta border border-borde p-4">
-        <span className="font-mono text-etiqueta uppercase text-texto-3">Desglose por forma de pago</span>
-        {DESGLOSE.map(d => (
-          <div key={d.key} className="flex items-center gap-3">
-            <span className="w-28 text-[13px] text-texto-2">{d.label}</span>
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-superficie-suave">
-              <div className={cn('h-full rounded-full transition-all duration-700', d.barra)} style={{ width: `${Math.max(0, resumenHoy[d.key] / maxForma) * 100}%` }} />
-            </div>
-            <span className="w-28 text-right font-mono text-[13px] font-medium tabular-nums">{money(resumenHoy[d.key])}</span>
+  // ── Ya cerrada ────────────────────────────────────────────────────────────
+  if (diaYaCerrado) {
+    const c = cierreHoy
+    return (
+      <div className="flex max-w-3xl flex-col gap-3 p-[18px]">
+        <div className="flex items-center gap-2 text-ok"><Lock size={15} /><span className="text-seccion font-medium">{ve ? 'Caja cerrada' : 'Cierre registrado'}</span></div>
+        {c && (
+          <div className="grid grid-cols-2 gap-y-1.5 rounded-tarjeta border border-borde p-4 text-[13px]">
+            <span className="text-texto-2">Contó y cerró</span><span className="text-right">{c.contadoPor ?? c.cerradoPor}</span>
+            {c.efectivoContado != null && <><span className="text-texto-2">Efectivo contado</span><span className="text-right font-mono">{money(c.efectivoContado)}</span></>}
+            {ve && c.diferenciaEfectivo != null && <><span className="text-texto-2">Diferencia de efectivo</span><span className={cn('text-right font-mono', c.diferenciaEfectivo !== 0 && 'text-alerta')}>{conSigno(c.diferenciaEfectivo)}</span></>}
+            {c.fondoManana != null && <><span className="text-texto-2">Fondo para mañana</span><span className="text-right font-mono">{money(c.fondoManana)}</span></>}
+            {!!c.retiro && <><span className="text-texto-2">Retiro</span><span className="text-right font-mono">{money(c.retiro)}</span></>}
           </div>
-        ))}
-        {resumenHoy.totalDevoluciones > 0 && (
-          <p className="text-[12px] text-texto-3">
-            Incluye devoluciones por <span className="font-mono text-error">− {money(resumenHoy.totalDevoluciones)}</span>, restadas del medio con que se devolvieron.
-          </p>
         )}
-        <div className="flex items-center justify-between border-t border-borde pt-3 text-seccion">
-          <span className="text-texto-2">Saldo neto del día</span>
-          <span className={cn('font-mono font-semibold tabular-nums', resumenHoy.saldoNeto < 0 && 'text-error')}>{money(resumenHoy.saldoNeto)}</span>
+        <p className="text-[12px] text-texto-3">El detalle de cada cierre está en Historial.</p>
+      </div>
+    )
+  }
+
+  // ── Contar ────────────────────────────────────────────────────────────────
+  if (paso === 'contar') {
+    return (
+      <div className="flex max-w-3xl flex-col gap-4 p-[18px]">
+        <div>
+          <h3 className="text-[15px] font-semibold">Contá la caja</h3>
+          <p className="mt-0.5 text-[13px] text-texto-2">Cargá lo que contás y lo que dicen tus apps y el posnet. Velora no muestra cuánto debería haber: lo compara cuando confirmás.</p>
+        </div>
+
+        <div className="flex flex-col gap-2 rounded-tarjeta border border-borde p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-seccion font-medium">Efectivo</span>
+            <button type="button" onClick={() => setPorBillete(v => !v)} className="flex items-center gap-1.5 text-[12px] text-texto-2 hover:text-texto">
+              <Calculator size={13} />{porBillete ? 'Cargar el total' : 'Contar por billete'}
+            </button>
+          </div>
+          {porBillete ? (
+            <div className="flex flex-col gap-1.5">
+              {BILLETES.map(b => (
+                <label key={b} className="flex items-center justify-between gap-3 text-[13px]">
+                  <span className="w-24 font-mono">{money(b, { sinCentavosSiCero: true })}</span>
+                  <span className="text-texto-3">×</span>
+                  <input value={billetes[b] ?? ''} onChange={e => setBilletes(s => ({ ...s, [b]: e.target.value.replace(/\D/g, '') }))} inputMode="numeric" placeholder="0"
+                    aria-label={`Billetes de ${money(b, { sinCentavosSiCero: true })}`} className={cn(campo, 'h-9 w-24 text-right font-mono')} />
+                  <span className="w-28 text-right font-mono text-texto-2">{money(b * (Number(billetes[b]) || 0), { sinCentavosSiCero: true })}</span>
+                </label>
+              ))}
+              <label className="flex items-center justify-between gap-3 text-[13px]">
+                <span className="w-24">Monedas</span><span className="text-texto-3">$</span>
+                <input value={monedas} onChange={e => setMonedas(e.target.value)} inputMode="decimal" placeholder="0" aria-label="Monedas" className={cn(campo, 'h-9 w-24 text-right font-mono')} />
+                <span className="w-28" />
+              </label>
+              <div className="flex justify-between border-t border-borde pt-2 text-seccion font-semibold"><span>Total contado</span><span className="font-mono">{money(sumaBilletes)}</span></div>
+            </div>
+          ) : (
+            <input value={efectivo} onChange={e => setEfectivo(e.target.value)} inputMode="decimal" placeholder="0" autoFocus aria-label="Efectivo contado" className={cn(campo, 'font-mono text-[15px]')} />
+          )}
+          <Ayuda>Todo el efectivo que hay en la caja ahora, incluido el fondo con el que abriste.</Ayuda>
+        </div>
+
+        <div className="grid gap-3.5 sm:grid-cols-3">
+          <Pesos label="Mercado Pago / QR" valor={mp} onCambiar={setMp} ayuda="Lo que cobraste hoy con QR o link, según la app de Mercado Pago." />
+          <Pesos label="Transferencias" valor={transferencia} onCambiar={setTransferencia} ayuda="Lo que entró hoy por transferencia, según tu home banking." />
+          <Pesos label="Tarjeta" valor={tarjeta} onCambiar={setTarjeta} ayuda="El total del cierre de lote del posnet." />
+        </div>
+
+        <label className={etiqueta}>Notas del cierre (opcional)
+          <textarea value={notas} onChange={e => setNotas(e.target.value)} rows={2} placeholder="Observaciones del día…" className={cn(campo, 'h-auto resize-none py-2')} />
+        </label>
+        <div className="flex justify-end">
+          <Boton principal onClick={() => { setFondo(''); setPaso('resultado') }} {...ed}>Confirmar conteo</Boton>
         </div>
       </div>
+    )
+  }
 
-      {diaYaCerrado && cierreHoy ? (
-        <div className="flex flex-col gap-2 rounded-tarjeta border border-borde p-4">
-          <div className="flex items-center gap-2 text-ok"><Lock size={14} /><span className="text-[13px] font-medium">Caja cerrada</span></div>
-          <div className="grid grid-cols-2 gap-y-1 text-[13px]">
-            <span className="text-texto-2">Saldo neto</span>
-            <span className="text-right font-mono tabular-nums">{money(cierreHoy.saldoNeto)}</span>
-            <span className="text-texto-2">Cerrado por</span>
-            <span className="text-right">{cierreHoy.cerradoPor}</span>
-            {cierreHoy.notas && <><span className="text-texto-2">Notas</span><span className="text-right">{cierreHoy.notas}</span></>}
+  // ── Resultado ─────────────────────────────────────────────────────────────
+  return (
+    <div className="flex max-w-3xl flex-col gap-4 p-[18px]">
+      {ve ? (
+        <div className="overflow-hidden rounded-tarjeta border border-borde">
+          <table className="w-full border-collapse text-[13px] tabular-nums">
+            <thead><tr className="border-b border-borde text-left font-mono text-[11px] uppercase tracking-[0.06em] text-texto-3">
+              <th className="px-4 py-2.5 font-normal">Medio</th><th className="px-3 py-2.5 text-right font-normal">Esperado</th>
+              <th className="px-3 py-2.5 text-right font-normal">Contado</th><th className="px-4 py-2.5 text-right font-normal">Diferencia</th>
+            </tr></thead>
+            <tbody>
+              {medios.map(m => (
+                <tr key={m.nombre} className="border-b border-borde last:border-0">
+                  <td className="px-4 py-2.5">{m.nombre}</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-texto-2">{m.esperado != null ? money(m.esperado) : '—'}</td>
+                  <td className="px-3 py-2.5 text-right font-mono">{money(m.contado)}</td>
+                  <td className="px-4 py-2.5 text-right">
+                    <Pastilla tono={tonoDiferencia(m.diferencia ?? 0, umbral)}>
+                      {m.diferencia === 0 ? 'Justo' : `${(m.diferencia ?? 0) < 0 ? 'Faltan' : 'Sobran'} ${money(Math.abs(m.diferencia ?? 0))}`}
+                    </Pastilla>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="border-t border-borde bg-fondo px-4 py-2 text-[12px] text-texto-2">
+            Efectivo esperado = fondo inicial {money(esperado.fondoInicial)} + cobros en efectivo − gastos pagados con la caja.
+            Mercado Pago se compara junto con Transferencias (hoy los cobros con QR se cargan como transferencia). Ámbar: hasta {money(umbral)}; rojo: más.
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          <label className={etiqueta}>Notas del cierre (opcional)
-            <textarea value={notas} onChange={e => setNotas(e.target.value)} rows={2} placeholder="Observaciones del día…"
-              className={cn(campo, 'h-auto resize-none py-2')} />
-          </label>
-          <div className="flex justify-end">
-            <Boton principal onClick={() => setConfirmar(true)} {...ed}><Lock size={14} />Cerrar caja del día</Boton>
-          </div>
+        <div className="rounded-tarjeta border border-borde bg-fondo p-4 text-[13px] text-texto-2">
+          Conteo cargado. La comparación con lo esperado la revisa el encargado o el dueño en el Historial de la Caja.
         </div>
       )}
 
-      <Dialogo abierto={confirmar} titulo="Cerrar caja del día" onCerrar={() => setConfirmar(false)}
-        acciones={<>
-          <Boton onClick={() => setConfirmar(false)} disabled={cerrando}>Cancelar</Boton>
-          <Boton principal onClick={confirmarCierre} disabled={cerrando} {...ed}>{cerrando ? 'Cerrando…' : 'Cerrar caja'}</Boton>
-        </>}>
-        <div className="flex flex-col gap-3 pb-1">
-          <p className="text-[13px] text-texto-2">
-            ¿Cerrar la caja del día <span className="capitalize text-texto">{fechaLarga(hoyISO())}</span>?
-          </p>
-          <p className="text-[12px] text-alerta">Una vez cerrada no podrás modificar los registros de hoy.</p>
-          <div className="flex items-center justify-between rounded-control border border-borde px-3 py-2">
-            <span className="text-[12px] text-texto-2">Saldo neto</span>
-            <span className={cn('font-mono text-[16px] font-semibold tabular-nums', resumenHoy.saldoNeto >= 0 ? 'text-ok' : 'text-error')}>{money(resumenHoy.saldoNeto)}</span>
-          </div>
+      {ve && hayDiferencia && (
+        <label className={etiqueta}>Motivo de la diferencia *
+          <input value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={200} placeholder="Ej.: se dio mal un vuelto, un gasto sin cargar…" className={cn(campo, faltaMotivo && 'border-error')} />
+          <Ayuda>Queda en el cierre y en el ajuste de Finanzas que deja la cuenta Caja igual a lo contado.</Ayuda>
+        </label>
+      )}
+
+      <div className="flex flex-col gap-3 rounded-tarjeta border border-borde p-4">
+        <span className="text-seccion font-medium">Fondo para mañana</span>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className={cn(etiqueta, 'w-44')}>Queda en la caja
+            <input value={fondo === '' ? aTexto(fondoNum) : fondo} onChange={e => setFondo(e.target.value)} inputMode="decimal" className={cn(campo, 'font-mono', fondoInvalido && 'border-error')} />
+          </label>
+          <label className={cn(etiqueta, 'min-w-[220px] flex-1')}>El resto ({money(Math.max(0, retiro))}) va a
+            <select value={destino} onChange={e => setDestino(e.target.value)} className={campo} disabled={retiro <= 0}>
+              <option value="dueno">Retiro del dueño</option>
+              {destinos.map(c => <option key={c.id} value={c.id}>{c.nombre} (Finanzas)</option>)}
+            </select>
+          </label>
         </div>
-      </Dialogo>
+        <Ayuda>
+          El fondo es el efectivo con el que arranca la caja mañana (se precarga al abrirla). Lo demás se registra como retiro: pasa a la cuenta que
+          elijas en Finanzas o sale como retiro del dueño. {fondoInvalido && <span className="text-error">El fondo no puede ser mayor que el efectivo contado.</span>}
+        </Ayuda>
+      </div>
+
+      <div className="flex justify-end gap-2">
+        <Boton onClick={() => setPaso('contar')} disabled={cerrando}>Volver a contar</Boton>
+        <Boton principal onClick={() => void cerrar()} disabled={cerrando || fondoInvalido || faltaMotivo} {...ed}><Lock size={14} />{cerrando ? 'Cerrando…' : 'Cerrar caja'}</Boton>
+      </div>
     </div>
   )
 }

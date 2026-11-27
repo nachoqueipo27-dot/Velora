@@ -76,7 +76,8 @@ export async function guardarNivelesAccionRol(rolId: number, niveles: Record<Acc
   const db = await getDb()
   const [rol] = await db.select<{ es_admin: number | null }[]>('SELECT es_admin FROM roles WHERE id = ?', [rolId])
   if (!rol || rol.es_admin === 1) throw new ErrorValidacion('El rol Admin siempre puede todo.')
-  const sentencias = [`DELETE FROM permisos_accion WHERE rol_id = ${entero(rolId, 'rol')};`]
+  // Solo las acciones sensibles (el permiso "ver diferencias del cierre" vive en la misma tabla).
+  const sentencias = [`DELETE FROM permisos_accion WHERE rol_id = ${entero(rolId, 'rol')} AND accion IN (${IDS.map(i => textoSql(i)).join(', ')});`]
   for (const id of IDS) {
     const n = niveles[id]
     if (!NIVELES_ACCION.some(x => x.id === n)) throw new Error(`Nivel inválido: ${id} / ${n}`)
@@ -205,3 +206,34 @@ export async function registrarAutorizacion(abierto: Abierto, autorizo: Autoriza
 }
 
 export const textoAccion = etiqueta
+
+// ── Ver diferencias del cierre de caja (desde 2.9.0) ─────────────────────────
+// Con el cierre ciego, el cajero cuenta sin ver lo esperado; las diferencias las ve quien tiene
+// este permiso (por defecto dueño, admin y encargado). Vive en permisos_accion.
+
+const VER_DIFERENCIAS = 'ver_diferencias_cierre'
+
+export async function verDiferenciasRol(rolId: number): Promise<boolean> {
+  const db = await getDb()
+  const [rol] = await db.select<{ nombre: string; es_admin: number | null }[]>('SELECT nombre, es_admin FROM roles WHERE id = ?', [rolId])
+  if (!rol) return false
+  if (rol.es_admin === 1) return true
+  const f = await db.select<{ nivel: string }[]>('SELECT nivel FROM permisos_accion WHERE rol_id = ? AND accion = ?', [rolId, VER_DIFERENCIAS])
+  return f[0] ? f[0].nivel === 'puede' : rolDeFabrica(rol.nombre) === 'encargado'
+}
+
+export async function guardarVerDiferenciasRol(rolId: number, puedeVer: boolean): Promise<void> {
+  await exigirDueno(useAuthGlobalStore.getState().usuario?.dni ?? null, 'Solo el dueño puede cambiar quién ve las diferencias del cierre.')
+  const db = await getDb()
+  await db.execute(`INSERT INTO permisos_accion (rol_id, accion, nivel) VALUES (?, ?, ?) ON CONFLICT(rol_id, accion) DO UPDATE SET nivel = excluded.nivel`,
+    [rolId, VER_DIFERENCIAS, puedeVer ? 'puede' : 'no_puede'])
+}
+
+/** ¿Quien está usando Velora ve las diferencias del cierre? */
+export async function puedoVerDiferencias(): Promise<boolean> {
+  const u = useAuthGlobalStore.getState().usuario
+  if (!u) return false
+  if (u.esAdminGeneral || await esDueno(u.dni)) return true
+  const rolId = await rolDeDni(u.dni)
+  return rolId !== null && verDiferenciasRol(rolId)
+}

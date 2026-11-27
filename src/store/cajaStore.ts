@@ -33,6 +33,11 @@ const mapCierre = (r: any): CierreCaja => ({
   id: r.id, fecha: r.fecha, totalEfectivo: r.total_efectivo, totalTransferencia: r.total_transferencia,
   totalTarjeta: r.total_tarjeta, totalIngresos: r.total_ingresos, totalGastos: r.total_gastos,
   saldoNeto: r.saldo_neto, cerradoPor: r.cerrado_por, notas: r.notas ?? null,
+  fondoInicial: r.fondo_inicial ?? null, efectivoEsperado: r.efectivo_esperado ?? null, efectivoContado: r.efectivo_contado ?? null,
+  transferenciaContado: r.transferencia_contado ?? null, tarjetaContado: r.tarjeta_contado ?? null, mpContado: r.mp_contado ?? null,
+  diferenciaEfectivo: r.diferencia_efectivo ?? null, diferenciaTransferencia: r.diferencia_transferencia ?? null,
+  diferenciaTarjeta: r.diferencia_tarjeta ?? null, motivoDiferencia: r.motivo_diferencia ?? null, fondoManana: r.fondo_manana ?? null,
+  retiro: r.retiro ?? null, retiroDestino: r.retiro_destino ?? null, contadoPor: r.contado_por ?? null,
 })
 
 const mapCierreMes = (r: any): CierreMes => ({
@@ -86,7 +91,6 @@ interface CajaStore {
   agregarGasto: (data: GastoData) => Promise<void>
   editarGasto: (id: number, data: GastoData) => Promise<void>
   eliminarGasto: (id: number) => Promise<void>
-  cerrarCaja: (notas?: string) => Promise<boolean>
   cargarHistorialCierres: () => Promise<void>
   calcularResumenMes: (anio: number, mes: number) => Promise<ResumenMes>
   cerrarMes: (anio: number, mes: number) => Promise<CierreMes | null>
@@ -245,31 +249,6 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
       `DELETE FROM gastos_operativos WHERE id = ${gid};`,
     ])
     await get().cargarCajaHoy()
-  },
-
-  cerrarCaja: async (notas) => {
-    exigirEditar('caja-diaria')
-    if (get().diaYaCerrado) return false
-    const db = await getDb()
-    const hoy = hoyISO()
-    const now = new Date().toISOString()
-    const r = get().calcularResumen(get().cobrosHoy, get().gastosHoy)
-    const cerradoPor = useSessionStore.getState().usuario?.nombre ?? 'Sistema'
-    try {
-      await db.execute(
-        `INSERT INTO cierres_caja
-         (fecha, total_efectivo, total_transferencia, total_tarjeta, total_ingresos, total_gastos, saldo_neto, cerrado_por, notas, creado_en)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        // Ingresos del cierre netos de devoluciones: así ingresos − gastos = saldo neto en el historial.
-        [hoy, r.totalEfectivo, r.totalTransferencia, r.totalTarjeta, r.totalIngresos - r.totalDevoluciones, r.totalGastos, r.saldoNeto, cerradoPor, notas || null, now]
-      )
-      set({ diaYaCerrado: true })
-      await registrarActividad({ modulo: 'Caja Diaria', accion: 'Cerró la caja del día', detalle: `${hoy} · neto ${formatearPesos(r.saldoNeto)}` })
-      return true
-    } catch (e) {
-      console.error('cerrarCaja', e)
-      return false
-    }
   },
 
   cargarHistorialCierres: async () => {

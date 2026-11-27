@@ -68,6 +68,23 @@ export interface CierreCaja {
   saldoNeto: number
   cerradoPor: string
   notas: string | null
+  // Cierre ciego (desde 2.9.0). En los cierres de antes quedan en null.
+  fondoInicial: number | null
+  efectivoEsperado: number | null
+  efectivoContado: number | null
+  transferenciaContado: number | null
+  tarjetaContado: number | null
+  /** Mercado Pago / QR contado (hoy se compara junto con Transferencias). */
+  mpContado: number | null
+  diferenciaEfectivo: number | null
+  diferenciaTransferencia: number | null
+  diferenciaTarjeta: number | null
+  motivoDiferencia: string | null
+  fondoManana: number | null
+  retiro: number | null
+  /** Cuenta de Finanzas del retiro (id) o 'dueno'. */
+  retiroDestino: string | null
+  contadoPor: string | null
 }
 
 export interface CierreMes {
