@@ -8,6 +8,8 @@ import { autorizar, leerUmbralDescuento } from '../../lib/autorizacion'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { useTicketStore } from '../../lib/ticket/config'
 import { CobroQR } from './CobroQR'
+import { CobroTransferencia } from './CobroTransferencia'
+import { useMPStore } from '../../lib/mercadopago'
 import type { PagoVenta } from '../../types/pos'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
@@ -32,7 +34,9 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const [recibido, setRecibido] = useState('')
   const [destino, setDestino] = useState<DestinoExcedente | null>(null)
   // Con Mercado Pago (QR): primero se cobra en su ventana; la venta se registra cuando entra el pago.
-  const [cobroMP, setCobroMP] = useState<'qr' | null>(null)
+  const [cobroMP, setCobroMP] = useState<'qr' | 'transferencia' | null>(null)
+  // Con Mercado Pago conectado, la transferencia se verifica (entra al alias); si no, es a mano como antes.
+  const mpConectado = useMPStore(s => s.cuenta.conectada)
 
   // Garantía impresa: el número de serie de los productos con trazabilidad por serie.
   const garantia = useTicketStore(s => s.config.garantia)
@@ -121,6 +125,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const handleConfirmar = async () => {
     if (!(await autorizarVenta())) return
     if (formaPago === 'qr' && aCobrar > 0) { setCobroMP('qr'); return }
+    if (formaPago === 'transferencia' && mpConectado && aCobrar > 0) { setCobroMP('transferencia'); return }
     await registrar()
   }
 
@@ -232,13 +237,15 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
             className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave disabled:opacity-50">Cancelar</button>
           <button type="button" onClick={handleConfirmar} disabled={!puedeConfirmar} {...ed}
             className="h-10 rounded-pastilla bg-texto px-5 font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-            {procesando ? 'Cobrando…' : formaPago === 'qr' ? 'Mostrar el QR' : 'Confirmar y cobrar'}
+            {procesando ? 'Cobrando…' : formaPago === 'qr' ? 'Mostrar el QR' : formaPago === 'transferencia' && mpConectado ? 'Esperar la transferencia' : 'Confirmar y cobrar'}
           </button>
         </div>
       </div>
       <div onMouseDown={e => e.stopPropagation()}>
         <CobroQR abierto={cobroMP === 'qr'} monto={aCobrar} numero={null}
           onCobrado={(p, aviso) => void registrar([p], aviso)} onCambiarForma={() => setCobroMP(null)} onCancelar={() => { setCobroMP(null); onClose() }} />
+        <CobroTransferencia abierto={cobroMP === 'transferencia'} monto={aCobrar}
+          onCobrado={pagos => void registrar(pagos)} onCambiarForma={() => setCobroMP(null)} onCancelar={() => { setCobroMP(null); onClose() }} />
       </div>
     </div>
   )
