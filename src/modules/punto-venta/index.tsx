@@ -24,6 +24,7 @@ import { CobroListo } from './CobroListo'
 import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 import { usePromosStore } from '../../lib/promociones'
 import { useMPStore } from '../../lib/mercadopago'
+import { mostrarGracias } from '../../lib/pantalla/cliente'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
@@ -112,6 +113,8 @@ const PuntoVenta = () => {
   // Cierre del cobro: la venta registrada, el ticket (según Configuración → Ticket) y WhatsApp.
   const [lista, setLista] = useState<{ venta: VentaPOS; vuelto: number } | null>(null)
   const onVenta = (v: VentaPOS, vuelto: number) => {
+    // Pantalla del cliente: "¡Gracias por tu compra!" con el vuelto, el cupón y la reseña.
+    mostrarGracias(v, vuelto)
     setConfirmar(false)
     setLista({ venta: v, vuelto })
   }

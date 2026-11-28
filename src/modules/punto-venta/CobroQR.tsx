@@ -4,6 +4,7 @@ import { formatearPesos } from '../../lib/dinero'
 import { cancelarQR, crearQR, ErrorMP, estadoQR, refVenta, type EstadoQR, type OrdenQR } from '../../lib/mercadopago'
 import { Boton } from '../../components/ui/kit'
 import type { PagoVenta } from '../../types/pos'
+import { conSeguridad, useClienteStore } from '../../lib/pantalla/cliente'
 
 // Cobro con QR de Mercado Pago (Cobro.dc.html): QR por el monto exacto, "Esperando el pago…" con
 // el vencimiento a los 15 minutos. Se confirma por webhook; la app consulta cada 2 s como respaldo.
@@ -39,10 +40,12 @@ export const CobroQR = ({ monto, numero, abierto, onCobrado, onCambiarForma, onC
   const [motivo, setMotivo] = useState('')
   const [ahora, setAhora] = useState(Date.now())
   const [ocupado, setOcupado] = useState(false)
+  // Mercado Pago está procesando el pago (el cliente ya lo confirmó en su app).
+  const [enProceso, setEnProceso] = useState(false)
   const terminado = useRef(false)
 
   const crear = useCallback(async () => {
-    setFase('creando'); setMotivo(''); terminado.current = false
+    setFase('creando'); setMotivo(''); setOrden(null); setEnProceso(false); terminado.current = false
     try {
       const o = await crearQR(monto, refVenta(numero ? `VTA${numero}` : 'VTA'), numero ? `Venta #${numero}` : 'Venta en el local')
       setOrden(o); setFase('esperando')
@@ -68,6 +71,7 @@ export const CobroQR = ({ monto, numero, abierto, onCobrado, onCambiarForma, onC
       setAhora(Date.now())
       estadoQR(orden.orderId).then(e => {
         if (e.estado === 'processed') aprobar(orden, e)
+        else if (e.estado === 'processing' || e.estado === 'action_required') setEnProceso(true)
         else if (['canceled', 'expired', 'failed', 'refunded'].includes(e.estado)) {
           setMotivo(e.estado === 'expired' ? 'El QR venció sin pagarse.' : e.estado === 'canceled' ? 'Se canceló el cobro.' : 'El pago fue rechazado.')
           setFase('fallo')
@@ -76,6 +80,18 @@ export const CobroQR = ({ monto, numero, abierto, onCobrado, onCambiarForma, onC
     }, CONSULTA_MS)
     return () => clearInterval(t)
   }, [fase, orden, aprobar])
+
+  // Pantalla del cliente: el QR, "Procesando tu pago" o "El pago no se completó".
+  useEffect(() => {
+    const { poner, quitar } = useClienteStore.getState()
+    const medio = 'QR Mercado Pago'
+    if (!abierto) quitar(['cobrando', 'procesando', 'rechazado'])
+    else if (fase === 'aprobado' || (fase === 'esperando' && enProceso)) poner(conSeguridad({ momento: 'procesando', total: monto, medio }))
+    else if (fase === 'esperando' && orden) poner({ momento: 'cobrando', total: monto, qr: { datos: orden.qrData, vence: orden.vence } })
+    else if (fase === 'fallo' && orden) poner({ momento: 'rechazado', total: monto, medio })
+    else quitar(['cobrando', 'procesando', 'rechazado'])
+  }, [abierto, fase, orden, monto, enProceso])
+  useEffect(() => () => useClienteStore.getState().quitar(['cobrando', 'procesando', 'rechazado']), [])
 
   // Sale de la espera: cancela la orden. Si el pago entró justo antes, se registra igual.
   const salir = async (despues: () => void) => {

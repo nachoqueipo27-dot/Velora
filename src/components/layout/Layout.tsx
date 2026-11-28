@@ -25,6 +25,9 @@ import { DialogoVentaEscaneada } from '../ticket/DialogoVentaEscaneada'
 import { DialogoApertura } from '../caja/DialogoApertura'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { Logo } from '../marca/Logo'
+import { usePantallasExternas } from '../../lib/pantalla/monitores'
+import { usePantallaCliente } from '../../lib/pantalla/cliente'
+import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 
 // Importar todos los módulos
@@ -84,6 +87,11 @@ export const Layout = () => {
   // Bloqueo por inactividad (Configuración → General). Bloqueada, la app queda inerte debajo.
   useBloqueoInactividad()
   const bloqueado = useAuthGlobalStore(s => s.bloqueado)
+  // Pantalla externa (Configuración → Punto de venta → Pantalla externa): ventanas en los monitores
+  // extra y el estado de la venta para la pantalla del cliente.
+  const pantallasListas = ready && !!negocioCargado
+  usePantallasExternas(pantallasListas)
+  usePantallaCliente(pantallasListas)
   const { gastoAbierto, cerrarGasto } = useAtajosStore()
   const cargarEscaneo = useEscaneoStore(s => s.cargar)
   useEffect(() => { if (ready) cargarEscaneo().catch(e => console.error('cargarEscaneo', e)) }, [ready, cargarEscaneo])
@@ -138,6 +146,7 @@ export const Layout = () => {
       <DialogoVentaEscaneada />
       {/* Abrir la caja con el fondo inicial (la primera venta o cobro del día). */}
       <DialogoApertura />
+      <AvisoPantallaNueva />
       <ToastContainer />
     </div>
   )

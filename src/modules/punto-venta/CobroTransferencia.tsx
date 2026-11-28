@@ -5,6 +5,8 @@ import { formatearPesos } from '../../lib/dinero'
 import { ErrorMP, reclamarTransferencia, refVenta, transferenciasDesde, useMPStore, type TransferenciaMP } from '../../lib/mercadopago'
 import { Boton } from '../../components/ui/kit'
 import type { PagoVenta } from '../../types/pos'
+import { conSeguridad, useClienteStore } from '../../lib/pantalla/cliente'
+import { useNegocioStore } from '../../store/negocioStore'
 
 // Cobro por transferencia al alias, verificada con Mercado Pago (TransferenciaEspera.dc.html y
 // TransferenciaRecibida.dc.html). Al tocar se guarda la hora; Velora revisa la cuenta cada 3 s y
@@ -42,6 +44,7 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
   onCancelar: () => void
 }) => {
   const cuenta = useMPStore(s => s.cuenta)
+  const nombreNegocio = useNegocioStore(s => s.datos.nombreNegocio)
   const [fase, setFase] = useState<Fase>('esperando')
   const [t0, setT0] = useState(() => new Date().toISOString())
   const [desdeEspera, setDesdeEspera] = useState(Date.now())
@@ -75,6 +78,15 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
       } else toast.error(e instanceof Error ? e.message : 'No se pudo tomar la transferencia')
     } finally { setOcupado(false) }
   }, [onCobrado])
+
+  // Pantalla del cliente: total, alias y "Esperando tu transferencia…"; después, "¡Recibimos tu transferencia!".
+  useEffect(() => {
+    const { poner, quitar } = useClienteStore.getState()
+    if (!abierto) quitar(['transferencia', 'transferencia-recibida'])
+    else if (fase === 'ok') poner(conSeguridad({ momento: 'transferencia-recibida', total: entro?.monto ?? monto }))
+    else poner({ momento: 'transferencia', total: monto, transferencia: cuenta.alias ? { alias: cuenta.alias, titular: nombreNegocio.trim() || cuenta.nickname || '' } : null })
+  }, [abierto, fase, monto, entro, cuenta.alias, cuenta.nickname, nombreNegocio])
+  useEffect(() => () => useClienteStore.getState().quitar(['transferencia', 'transferencia-recibida']), [])
 
   // Revisa la cuenta cada 3 s, hasta 3 minutos (después, "Seguir esperando").
   useEffect(() => {
