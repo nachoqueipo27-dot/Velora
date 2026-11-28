@@ -6,7 +6,6 @@ import { ErrorMP, reclamarTransferencia, refVenta, transferenciasDesde, useMPSto
 import { Boton } from '../../components/ui/kit'
 import type { PagoVenta } from '../../types/pos'
 import { conSeguridad, useClienteStore } from '../../lib/pantalla/cliente'
-import { useNegocioStore } from '../../store/negocioStore'
 
 // Cobro por transferencia al alias, verificada con Mercado Pago (TransferenciaEspera.dc.html y
 // TransferenciaRecibida.dc.html). Al tocar se guarda la hora; Velora revisa la cuenta cada 3 s y
@@ -44,7 +43,6 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
   onCancelar: () => void
 }) => {
   const cuenta = useMPStore(s => s.cuenta)
-  const nombreNegocio = useNegocioStore(s => s.datos.nombreNegocio)
   const [fase, setFase] = useState<Fase>('esperando')
   const [t0, setT0] = useState(() => new Date().toISOString())
   const [desdeEspera, setDesdeEspera] = useState(Date.now())
@@ -84,8 +82,8 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
     const { poner, quitar } = useClienteStore.getState()
     if (!abierto) quitar(['transferencia', 'transferencia-recibida'])
     else if (fase === 'ok') poner(conSeguridad({ momento: 'transferencia-recibida', total: entro?.monto ?? monto }))
-    else poner({ momento: 'transferencia', total: monto, transferencia: cuenta.alias ? { alias: cuenta.alias, titular: nombreNegocio.trim() || cuenta.nickname || '' } : null })
-  }, [abierto, fase, monto, entro, cuenta.alias, cuenta.nickname, nombreNegocio])
+    else poner({ momento: 'transferencia', total: monto, transferencia: cuenta.alias ? { alias: cuenta.alias, titular: cuenta.titular ?? '' } : null })
+  }, [abierto, fase, monto, entro, cuenta.alias, cuenta.titular])
   useEffect(() => () => useClienteStore.getState().quitar(['transferencia', 'transferencia-recibida']), [])
 
   // Revisa la cuenta cada 3 s, hasta 3 minutos (después, "Seguir esperando").
@@ -130,7 +128,7 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
               <div className="min-w-0">
                 <div className="font-mono text-[11px] tracking-[0.08em] text-texto-3">TRANSFERIR AL ALIAS</div>
                 <div className="mt-1 truncate font-mono text-[20px] font-semibold">{cuenta.alias || 'Cargá el alias en Conectores'}</div>
-                <div className="text-[12px] text-texto-2">{cuenta.nickname ?? ''} · Mercado Pago</div>
+                <div className="text-[12px] text-texto-2">{cuenta.titular ?? ''} · Mercado Pago</div>
               </div>
               {cuenta.alias && (
                 <Boton className="h-9 shrink-0 px-3" onClick={() => void navigator.clipboard.writeText(cuenta.alias!).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500) })}>

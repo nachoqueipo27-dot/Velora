@@ -11,8 +11,11 @@ export interface CuentaMP {
   conectada: boolean; nickname: string | null; email: string | null; alias: string | null; conectadoEn: string | null
   /** Ya tiene sucursal en Mercado Pago (si no, falta la dirección del local para el QR). */
   sucursal: boolean
+  /** Titular de la cuenta tal como lo ve el cliente al transferir (desde 3.4.0). Lo escribe el dueño
+   *  y queda solo en esta PC: Mercado Pago no lo informa y puede no coincidir con el nombre del negocio. */
+  titular: string | null
 }
-const SIN_CUENTA: CuentaMP = { conectada: false, nickname: null, email: null, alias: null, conectadoEn: null, sucursal: false }
+const SIN_CUENTA: CuentaMP = { conectada: false, nickname: null, email: null, alias: null, conectadoEn: null, sucursal: false, titular: null }
 
 /** Mensaje en español para cada error de las funciones de Mercado Pago. */
 export function mensajeMP(error: string | undefined): string {
@@ -57,26 +60,36 @@ async function leerCuentaLocal(): Promise<CuentaMP> {
   try { return f[0] ? { ...SIN_CUENTA, ...JSON.parse(f[0].valor) } : SIN_CUENTA } catch { return SIN_CUENTA }
 }
 
-export const useMPStore = create<{ cuenta: CuentaMP; cargada: boolean; cargar: () => Promise<void>; actualizar: (alias?: string) => Promise<CuentaMP> }>((set) => ({
+export const useMPStore = create<{
+  cuenta: CuentaMP; cargada: boolean; cargar: () => Promise<void>; actualizar: (alias?: string) => Promise<CuentaMP>
+  guardarTitular: (titular: string) => Promise<void>
+}>((set) => ({
   cuenta: SIN_CUENTA,
   cargada: false,
   cargar: async () => set({ cuenta: await leerCuentaLocal(), cargada: true }),
   actualizar: async (alias) => {
     const r = await mp<{ conectada: boolean; nickname?: string; email?: string; alias?: string; conectado_en?: string; sucursal?: boolean }>('mp-estado-cuenta', alias !== undefined ? { alias } : {})
+    // El titular no viene de Supabase: se conserva el guardado en la PC.
+    const titular = (await leerCuentaLocal()).titular
     const cuenta: CuentaMP = r.conectada
-      ? { conectada: true, nickname: r.nickname ?? null, email: r.email ?? null, alias: r.alias ?? null, conectadoEn: r.conectado_en ?? null, sucursal: r.sucursal ?? false }
+      ? { conectada: true, nickname: r.nickname ?? null, email: r.email ?? null, alias: r.alias ?? null, conectadoEn: r.conectado_en ?? null, sucursal: r.sucursal ?? false, titular }
       : SIN_CUENTA
     await guardarCuentaLocal(cuenta)
     set({ cuenta, cargada: true })
     return cuenta
+  },
+  guardarTitular: async (titular) => {
+    const cuenta = { ...(await leerCuentaLocal()), titular: titular.trim() || null }
+    await guardarCuentaLocal(cuenta)
+    set({ cuenta })
   },
 }))
 
 /** ¿Se puede cobrar con Mercado Pago ahora? (cuenta conectada y soporte al día) */
 export const mpDisponible = () => useMPStore.getState().cuenta.conectada && soporteVigente()
 
-/** La transferencia verificada necesita el alias (la pantalla de espera lo muestra al cliente). */
-export const transferenciaMPLista = (c: CuentaMP) => c.conectada && !!c.alias?.trim()
+/** La transferencia verificada necesita el alias y el titular (la pantalla de espera los muestra al cliente). */
+export const transferenciaMPLista = (c: CuentaMP) => c.conectada && !!c.alias?.trim() && !!c.titular?.trim()
 
 /** "Conectar Mercado Pago": abre el navegador en la autorización de Mercado Pago. */
 export async function conectarMP(): Promise<void> {

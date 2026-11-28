@@ -133,13 +133,14 @@ const SucursalMP = ({ fresca, ed }: { fresca: boolean; ed: ReturnType<typeof use
 }
 
 const MercadoPago = () => {
-  const { cuenta, cargar, actualizar } = useMPStore()
+  const { cuenta, cargar, actualizar, guardarTitular } = useMPStore()
   // true cuando la cuenta se leyó de Supabase en esta pantalla (no solo lo guardado en la PC).
   const [fresca, setFresca] = useState(false)
   const ed = useEdicion('configuracion')
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
   const [esperando, setEsperando] = useState(false)
   const [alias, setAlias] = useState('')
+  const [titular, setTitular] = useState('')
   const [desconectar, setDesconectar] = useState(false)
   const espera = useRef<ReturnType<typeof setInterval> | null>(null)
   const soporte = soporteVigente()
@@ -149,6 +150,7 @@ const MercadoPago = () => {
     return () => { if (espera.current) clearInterval(espera.current) }
   }, [cargar, actualizar])
   useEffect(() => { setAlias(cuenta.alias ?? '') }, [cuenta.alias])
+  useEffect(() => { setTitular(cuenta.titular ?? '') }, [cuenta.titular])
 
   const conectar = async () => {
     try {
@@ -168,6 +170,11 @@ const MercadoPago = () => {
   const guardarAlias = async () => {
     if (!alias.trim() || alias.trim() === (cuenta.alias ?? '')) return
     try { await actualizar(alias.trim()); toast.success('Alias guardado') } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar') }
+  }
+
+  const grabarTitular = async () => {
+    if (!titular.trim() || titular.trim() === (cuenta.titular ?? '')) return
+    try { await guardarTitular(titular); toast.success('Titular guardado') } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar') }
   }
 
   if (!soporte) {
@@ -210,6 +217,12 @@ const MercadoPago = () => {
               <span className="text-texto-2"> · Mercado Pago no lo informó. Escribilo abajo: hasta que lo guardes, «Transferencia» se registra a mano, sin verificar.</span>
             </div>
           )}
+          {cuenta.alias && !cuenta.titular && (
+            <div role="alert" className="rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-3 text-[13px]">
+              <span className="font-medium">Falta el titular de la cuenta (obligatorio para cobrar por transferencia)</span>
+              <span className="text-texto-2"> · Hasta que lo guardes, «Transferencia» se registra a mano, sin verificar.</span>
+            </div>
+          )}
           <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Alias para transferencias{!cuenta.alias && ' *'}
             <span className="flex gap-2">
               <input value={alias} onChange={e => setAlias(e.target.value)} onBlur={() => { if (cuenta.alias) void guardarAlias() }} placeholder="almacen.esquina.mp" maxLength={60}
@@ -220,6 +233,17 @@ const MercadoPago = () => {
           <Ayuda>
             Es el que Velora muestra cuando el cliente paga por transferencia. Lo ves en la app de Mercado Pago → Tu dinero → Tu CVU y alias.
             Velora espera la transferencia que entre después de tocar «Transferencia», controla el monto y la usa una sola vez. Nunca se acepta una captura.
+          </Ayuda>
+          <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Titular de la cuenta (como aparece al transferir){!cuenta.titular && ' *'}
+            <span className="flex gap-2">
+              <input value={titular} onChange={e => setTitular(e.target.value)} onBlur={() => { if (cuenta.titular) void grabarTitular() }} placeholder="Ej.: María Gómez" maxLength={80}
+                className={cn(campo, 'flex-1', !cuenta.titular && 'border-alerta')} disabled={'disabled' in ed} />
+              {!cuenta.titular && <Boton principal onClick={() => void grabarTitular()} disabled={!titular.trim()} {...ed}>Guardar titular</Boton>}
+            </span>
+          </label>
+          <Ayuda>
+            Es el nombre que el cliente ve en su app cuando escribe el alias (puede ser una persona aunque el negocio tenga otro nombre).
+            Velora lo muestra en la pantalla del cliente y en la del cajero, para que el cliente confirme que transfiere a la cuenta correcta.
           </Ayuda>
           <SucursalMP fresca={fresca} ed={ed} />
           <div className="flex flex-col gap-1 border-t border-borde pt-3 text-[13px]">
