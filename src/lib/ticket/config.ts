@@ -30,12 +30,14 @@ export interface TicketConfig {
   /** 1 = en todas las ventas; N = una de cada N. */
   resenaCada: number
   cierre: boolean
+  /** Línea "Sistema velora" al pie (apagada por defecto). */
+  sistemaVelora: boolean
 }
 
 export const TICKET_POR_DEFECTO: TicketConfig = {
   impresora: null, ancho: 80, pagina: 'pc858', qrNativo: true, modo: 'directa', cajon: false, alConfirmar: 'siempre',
   mensajeDia: '', regalo: 'no', garantia: false, garantiaMeses: 6, cupon: false, cuponPct: 10, cuponDias: 30,
-  resena: false, resenaCada: 1, cierre: false,
+  resena: false, resenaCada: 1, cierre: false, sistemaVelora: false,
 }
 
 const CLAVE = 'ticket_config'
@@ -55,6 +57,7 @@ function sano(c: Partial<TicketConfig>): TicketConfig {
     cuponPct: entero(t.cuponPct, 1, 90, 10),
     cuponDias: entero(t.cuponDias, 1, 365, 30),
     resenaCada: entero(t.resenaCada, 1, 100, 1),
+    sistemaVelora: t.sistemaVelora === true,
   }
 }
 

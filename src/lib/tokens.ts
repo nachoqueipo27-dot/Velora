@@ -4,6 +4,12 @@
 // también allá (y en docs/tokens.md). Este archivo sirve para lo que no pasa por CSS (PDF, SVG).
 
 export const tokens = {
+  // Colores del logo (desde 3.1.0): fijos, no cambian con el modo oscuro. Ver docs/marca/.
+  marca: {
+    terracota: '#D9572B', // fondo del ícono, la V sola
+    crema:     '#FBF6F1', // la V sobre el ícono
+  },
+
   // Modo claro — principal.
   colores: {
     fondo:           '#F7F5F1', // fondo general de la app

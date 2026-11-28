@@ -12,7 +12,7 @@ import { Onboarding } from './modules/onboarding/Onboarding'
 import { PantallaBloqueo } from './modules/login-global/PantallaBloqueo'
 import { CambiarClave } from './modules/login-global/CambiarClave'
 import { DevPanel } from './components/dev/DevPanel'
-import { VeloraLogo } from './components/ui/VeloraLogo'
+import { Logo } from './components/marca/Logo'
 import { evaluarLicencia, iniciarValidacionPeriodica, useLicenciaStore } from './lib/licencia'
 import { Activacion } from './modules/licencia/Activacion'
 import { LicenciaBloqueada } from './modules/licencia/LicenciaBloqueada'
@@ -98,7 +98,7 @@ function App() {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-6 bg-fondo">
         <div className="animate-pulse">
-          <VeloraLogo size={64} variant="auto" />
+          <Logo tamano={48} />
         </div>
       </div>
     )

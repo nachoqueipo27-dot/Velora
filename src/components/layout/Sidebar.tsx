@@ -17,7 +17,7 @@ import { listarCuentas } from '../../lib/finanzas/cuentas'
 import { formatearPesos } from '../../lib/dinero'
 import { cn } from '../../lib/utils'
 import { useEnLinea } from '../../hooks/useEnLinea'
-import { VeloraLogo } from '../ui/VeloraLogo'
+import { Logo } from '../marca/Logo'
 
 // Menú lateral (Sidebar.dc.html): logo y nombre del negocio, grupos OPERACIÓN / STOCK / GESTIÓN,
 // Configuración abajo y la tarjeta de estado: caja del día (si se ve la Caja), usuario, licencia,
@@ -134,7 +134,7 @@ export const Sidebar = () => {
     .filter(g => g.modulos.length > 0)
   const enRecepcion = activeModule === 'proveedores' && SECCIONES_RECEPCION.includes(subseccion ?? '')
   const etiqueta = (id: ItemMenu) => (id === 'recepcion' ? 'Recepción' : MODULES.find(m => m.id === id)?.label ?? id)
-  const nombre = negocio.nombreNegocio.trim() || 'Velora'
+  const nombre = negocio.nombreNegocio.trim()
   const iniciales = (usuario?.nombre ?? 'Velora').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
   const ir = (id: ItemMenu) => {
@@ -164,11 +164,11 @@ export const Sidebar = () => {
     <nav aria-label="Menú principal"
       className={cn('flex h-full shrink-0 select-none flex-col gap-4 overflow-y-auto overflow-x-hidden bg-fondo py-4 text-texto transition-[width] duration-200',
         contraido ? 'w-[68px] px-2.5' : 'w-[240px] px-3.5')}>
-      <div className={cn('flex items-center gap-2', contraido ? 'flex-col px-0' : 'px-2.5 py-1')}>
-        {negocio.logo
-          ? <img src={negocio.logo} alt="" className="h-6 w-6 shrink-0 rounded-[6px] object-contain" />
-          : <VeloraLogo size={20} className="shrink-0 text-acento-hover" />}
-        {!contraido && <span className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]" title={nombre}>{nombre}</span>}
+      {/* Marca (Logo.dc.html): ícono + "velora" y debajo el nombre del negocio; contraído, solo el ícono. */}
+      <div className={cn('flex items-center gap-2', contraido ? 'flex-col px-0' : 'px-1.5 py-1')}>
+        {contraido
+          ? <Logo variante="icono" tamano={32} />
+          : <span className="min-w-0 flex-1" title={nombre || undefined}><Logo tamano={32} subtitulo={nombre || undefined} className="max-w-full" /></span>}
         <button type="button" onClick={alternar} aria-label={contraido ? 'Mostrar el menú completo' : 'Contraer el menú'}
           title={contraido ? 'Mostrar el menú completo' : 'Contraer el menú'}
           className="rounded-control p-1.5 text-texto-3 hover:bg-superficie hover:text-texto">

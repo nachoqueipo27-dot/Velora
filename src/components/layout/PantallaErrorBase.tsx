@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { getVersion } from '@tauri-apps/api/app'
 import type { ErrorInitDb } from '../../hooks/useInitDb'
-import { VeloraLogo } from '../ui/VeloraLogo'
+import { Logo } from '../marca/Logo'
 
 /** Reemplaza a la app cuando la base no se pudo abrir o migrar. Sin reintentar, a propósito. */
 export const PantallaErrorBase = ({ error }: { error: ErrorInitDb }) => {
@@ -28,7 +28,7 @@ export const PantallaErrorBase = ({ error }: { error: ErrorInitDb }) => {
         role="alert"
         className="w-full max-w-md flex flex-col gap-4 p-6 rounded-panel border border-borde bg-superficie"
       >
-        <VeloraLogo size={36} className="text-acento-hover" />
+        <Logo tamano={32} className="self-center" />
         <p className="text-titulo font-semibold">{error.mensaje}</p>
         <p className="text-cuerpo text-texto-2">
           Tocá "Copiar detalle" y mandáselo a soporte por WhatsApp: con eso podemos ver qué pasó.

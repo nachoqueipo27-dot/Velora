@@ -3,7 +3,7 @@ import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useNavigationStore, MODULES } from '../../store/navigationStore'
 import { realizarBackup } from '../../lib/backup'
 import { toast } from '../../store/toastStore'
-import { VeloraLogo } from '../ui/VeloraLogo'
+import { Logo } from '../marca/Logo'
 import { Save, LogOut } from 'lucide-react'
 
 export const StatusBar = () => {
@@ -37,7 +37,7 @@ export const StatusBar = () => {
         {usuario ? (
           <span className="font-medium">{usuario.nombre} — {usuario.rol}</span>
         ) : (
-          <VeloraLogo size={14} variant="auto" />
+          <Logo variante="icono" tamano={14} />
         )}
 
         <button onClick={() => logoutGlobal()} title="Cerrar sesión" aria-label="Cerrar sesión"

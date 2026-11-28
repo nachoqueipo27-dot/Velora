@@ -268,6 +268,14 @@ export const ConfigTicket = () => {
                 diferencia. Sirve para guardarlo junto con la plata o dejárselo al dueño.
               </Ayuda>
             </div>
+
+            <div className="flex flex-col gap-2.5 border-t border-borde py-3.5">
+              <Tilde titulo="«Sistema velora» al pie" desc="Una línea chica al final de cada ticket." activo={config.sistemaVelora} onChange={v => cambiar({ sistemaVelora: v })} />
+              <Ayuda sangria>
+                Imprime «Sistema velora» en letra chica debajo de todo, para que quien lo lea sepa con qué programa se hizo el ticket. Viene
+                apagado: el ticket es de tu negocio y arriba siempre va tu nombre y tu logo.
+              </Ayuda>
+            </div>
           </section>
         </fieldset>
 

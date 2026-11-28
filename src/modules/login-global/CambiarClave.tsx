@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { CLAVE_POR_DEFECTO } from '../../db/claves'
-import { VeloraLogo } from '../../components/ui/VeloraLogo'
+import { Logo } from '../../components/marca/Logo'
 
 const LARGO_MINIMO = 6
 
@@ -51,7 +51,7 @@ export const CambiarClave = () => {
         onSubmit={guardar}
         className="w-full max-w-sm flex flex-col gap-4 p-6 rounded-panel border border-borde bg-superficie"
       >
-        <VeloraLogo size={40} variant="auto" />
+        <Logo tamano={32} className="self-center" />
         <div className="flex flex-col gap-1">
           <h1 className="text-titulo font-semibold">Elegí una contraseña nueva</h1>
           <p className="text-cuerpo text-texto-3">

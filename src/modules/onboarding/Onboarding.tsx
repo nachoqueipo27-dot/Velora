@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useOnboardingStore } from '../../store/onboardingStore'
 import { cn } from '../../lib/utils'
-import { VeloraLogo } from '../../components/ui/VeloraLogo'
+import { Logo } from '../../components/marca/Logo'
 import { Paso1 } from './Paso1'
 import { Paso2 } from './Paso2'
 import { Paso3 } from './Paso3'
@@ -35,8 +35,7 @@ export const Onboarding = () => {
     <div className="flex h-screen w-screen overflow-hidden bg-fondo text-cuerpo text-texto">
       <nav aria-label="Pasos" className="hidden w-[260px] shrink-0 flex-col gap-1 border-r border-borde bg-superficie px-5 py-6 md:flex">
         <div className="mb-6 flex items-center gap-2.5 px-1">
-          <VeloraLogo size={26} />
-          <span className="text-[16px] font-semibold tracking-[-0.01em]">Velora</span>
+          <Logo tamano={28} />
         </div>
         {PASOS.map((t, i) => {
           const n = i + 1

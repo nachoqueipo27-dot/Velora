@@ -24,7 +24,7 @@ import { DialogoCodigosPin } from '../../modules/empleados/CodigoPin'
 import { DialogoVentaEscaneada } from '../ticket/DialogoVentaEscaneada'
 import { DialogoApertura } from '../caja/DialogoApertura'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
-import { VeloraLogo } from '../ui/VeloraLogo'
+import { Logo } from '../marca/Logo'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 
 // Importar todos los módulos
@@ -103,7 +103,7 @@ export const Layout = () => {
   if (!ready || !permisosListos || !negocioCargado) return (
     <div className="flex h-screen flex-col items-center justify-center gap-5 bg-fondo text-texto">
       <div className="animate-pulse">
-        <VeloraLogo size={56} className="text-acento-hover" />
+        <Logo tamano={48} />
       </div>
       <span className="font-mono text-etiqueta uppercase text-texto-3">Iniciando…</span>
     </div>

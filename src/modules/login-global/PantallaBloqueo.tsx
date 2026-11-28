@@ -14,6 +14,7 @@ import { fichajeActivo } from '../../lib/empleados/fichaje'
 import { cn, iniciales } from '../../lib/utils'
 import { Boton, Dialogo, campo } from '../../components/ui/kit'
 import { ToastContainer } from '../../components/ui/ToastContainer'
+import { Logo } from '../../components/marca/Logo'
 import { OlvideContrasena } from './OlvideContrasena'
 
 // Pantalla de bloqueo (Bloqueo.dc.html): "¿Quién está atendiendo?" → PIN secreto en el teclado
@@ -296,12 +297,7 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
     <div className={cn('flex flex-col gap-7 overflow-y-auto bg-fondo px-10 py-8 text-cuerpo text-texto', sola ? 'h-screen w-screen' : 'fixed inset-0 z-[990]')}
       role="dialog" aria-modal="true" aria-label="Velora bloqueada">
       <header className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className="text-acento">
-            <path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4" />
-          </svg>
-          <span className="text-[18px] font-semibold">{nombreNegocio || 'Velora'}</span>
-        </div>
+        <Logo tamano={32} subtitulo={nombreNegocio?.trim() || undefined} />
         <div className="text-right">
           <div className="text-[28px] font-semibold tracking-[-0.02em] tabular-nums">{horaCorta(fecha)}</div>
           <div className="text-[13px] text-texto-2">{fechaLarga(fecha)}</div>

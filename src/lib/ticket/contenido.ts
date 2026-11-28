@@ -99,6 +99,7 @@ function pie(cfg: TicketConfig): Bloque[] {
   const b: Bloque[] = []
   if (cfg.mensajeDia.trim()) b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: cfg.mensajeDia.trim(), alinear: 'centro' })
   b.push({ tipo: 'espacio' }, { tipo: 'texto', texto: 'DOCUMENTO NO VÁLIDO COMO FACTURA', alinear: 'centro', negrita: true })
+  if (cfg.sistemaVelora) b.push({ tipo: 'texto', texto: 'Sistema velora', alinear: 'centro', chico: true, gris: true })
   return b
 }
 

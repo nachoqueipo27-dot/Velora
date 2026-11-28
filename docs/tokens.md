@@ -6,6 +6,16 @@ con tokens funciona en los dos temas sin escribir nada doble. Valores de referen
 (si cambiás uno, cambiá los tres: index.css, tokens.ts y este archivo).
 Referencia visual: `docs/diseno/*.dc.html`.
 
+## Marca (logo, fijos)
+
+No cambian con el modo oscuro: el ícono es siempre el mismo. Están en `tokens.marca` (tokens.ts) y los usa
+`src/components/marca/Logo.tsx`. Fuentes del logo: `docs/marca/` (referencia: `docs/diseno/Logo.dc.html`).
+
+| Token | Valor | Uso |
+|---|---|---|
+| marca.terracota | `#D9572B` | fondo del ícono, la V sola |
+| marca.crema | `#FBF6F1` | la V sobre el ícono |
+
 ## Colores (modo claro, principal)
 
 | Token | Valor | Clase Tailwind | Uso |
