@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "pantalla-externa",
+  "description": "Ventanas de la pantalla externa (cliente y videos): solo escuchan eventos de la ventana principal. Sin base de datos ni archivos.",
+  "windows": ["pantalla-*", "identificar-*"],
+  "permissions": [
+    "core:event:default"
+  ]
+}

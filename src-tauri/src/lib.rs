@@ -3,6 +3,9 @@ use bcrypt::{hash, verify, DEFAULT_COST};
 use sha2::{Digest, Sha256};
 
 mod impresion;
+mod pantalla;
+
+use tauri::{Manager, WindowEvent};
 
 #[tauri::command]
 fn greet(name: &str) -> String {
@@ -49,9 +52,25 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // Para reiniciar la app después de instalar una actualización.
         .plugin(tauri_plugin_process::init())
+        // Pantalla externa: ventanas en los monitores extra (y el vigía que las cierra si se desenchufan).
+        .manage(pantalla::Pantallas::default())
+        .setup(|app| {
+            pantalla::vigilar(app.handle().clone());
+            Ok(())
+        })
+        // Al cerrar la ventana del cajero se cierra todo (las pantallas externas no quedan solas).
+        .on_window_event(|w, e| {
+            if w.label() == "main" {
+                if let WindowEvent::Destroyed = e {
+                    w.app_handle().exit(0);
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             greet, hash_password, verify_password, id_equipo, nombre_equipo,
-            impresion::listar_impresoras, impresion::imprimir_raw
+            impresion::listar_impresoras, impresion::imprimir_raw,
+            pantalla::listar_monitores, pantalla::abrir_pantalla, pantalla::cerrar_pantalla,
+            pantalla::pantallas_abiertas, pantalla::identificar_pantallas
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
