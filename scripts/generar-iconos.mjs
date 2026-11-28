@@ -1,25 +1,38 @@
 import sharp from 'sharp'
-import { readFileSync } from 'fs'
+import { readFileSync, writeFileSync } from 'fs'
+import { execSync } from 'child_process'
 
-// Requiere: npm install -D sharp
-// El SVG usa currentColor; lo forzamos a un color sólido para el ícono rasterizado.
-const svgRaw = readFileSync('public/velora-logo.svg', 'utf8')
-// Render del ícono en negro sobre transparente (currentColor -> #0A0A0A)
-const svg = Buffer.from(svgRaw.replaceAll('currentColor', '#0A0A0A'))
+// Ícono del programa (desde 3.1.0): la V de barras sobre el cuadrado terracota.
+// Fuente única: docs/marca/velora-icono.svg (aprobado, no se modifica).
+//
+// Uso: node scripts/generar-iconos.mjs
+//  1. Limpia el SVG (saca el bloque <metadata> que trae el editor) → public/velora-logo.svg (favicon).
+//  2. Lo pasa a PNG de 1024 × 1024 → src-tauri/icons/source-1024.png.
+//  3. Corre `npx tauri icon` con esa fuente: regenera todo src-tauri/icons (.ico, .icns, PNG).
+//  4. Revisa que el .ico tenga 16, 24, 32, 48, 64 y 256.
 
-const tamanios = [
-  { size: 32,  nombre: 'icons/32x32.png' },
-  { size: 128, nombre: 'icons/128x128.png' },
-  { size: 256, nombre: 'icons/128x128@2x.png' },
-]
+const crudo = readFileSync('docs/marca/velora-icono.svg', 'utf8')
+const limpio = crudo
+  .replace(/<metadata>[\s\S]*?<\/metadata>/g, '')
+  .replace(/\s+xmlns:c2pa="[^"]*"/g, '')
+  .trim()
+writeFileSync('public/velora-logo.svg', limpio.replace('<defs>', '<title>Velora</title><defs>') + '\n')
+console.log('Favicon: public/velora-logo.svg')
 
-for (const { size, nombre } of tamanios) {
-  await sharp(svg, { density: 384 })
-    .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .png()
-    .toFile(`src-tauri/${nombre}`)
-  console.log(`Generado: ${nombre}`)
-}
+await sharp(Buffer.from(limpio), { density: 1024 * 72 / 100 })
+  .resize(1024, 1024)
+  .png()
+  .toFile('src-tauri/icons/source-1024.png')
+console.log('Fuente: src-tauri/icons/source-1024.png')
 
-// NOTA: el .ico de Windows no lo genera sharp. Para el .ico real usar png-to-ico o icotool.
-console.log('Íconos PNG generados.')
+execSync('npx tauri icon src-tauri/icons/source-1024.png', { stdio: 'inherit' })
+
+// Tamaños dentro del .ico (cabecera ICONDIR: reservado, tipo, cantidad; 16 bytes por entrada).
+const ico = readFileSync('src-tauri/icons/icon.ico')
+const cantidad = ico.readUInt16LE(4)
+const tamanos = []
+for (let i = 0; i < cantidad; i++) tamanos.push(ico[6 + i * 16] || 256)
+tamanos.sort((a, b) => a - b)
+console.log(`icon.ico: ${tamanos.join(', ')} px`)
+const faltan = [16, 24, 32, 48, 64, 256].filter(t => !tamanos.includes(t))
+if (faltan.length) { console.error(`Faltan en el .ico: ${faltan.join(', ')}`); process.exit(1) }
