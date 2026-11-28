@@ -22,7 +22,7 @@ import { HistorialIngresos } from './ingreso/HistorialIngresos'
 import { ImprimirEtiquetas } from './etiquetas/ImprimirEtiquetas'
 import { HojaMostrador } from './etiquetas/HojaMostrador'
 import { useEtiquetasStore, type DestinoEtiquetas, type PedidoItem } from '../../store/etiquetasStore'
-import { Plus, PackagePlus, Tags, ClipboardList, FileUp } from 'lucide-react'
+import { Plus, PackagePlus, Tags, ClipboardList, FileDown, FileUp } from 'lucide-react'
 
 // Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -71,6 +71,13 @@ const Inventario = () => {
 
   const verFicha = (p: Producto) => seleccionarProducto(p)
 
+  // Exportar a Excel: sin costos si el rol no los ve.
+  const exportar = async () => {
+    try {
+      const { exportarInventario } = await import('../../lib/excel/exportar')
+      if (await exportarInventario()) toast.success('Inventario exportado')
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo exportar') }
+  }
 
   // Lector: código conocido → abre la ficha; desconocido → Alta rápida (si puede editar).
   const puedeDarAlta = usePermiso('inventario') === 'editar'
@@ -177,6 +184,7 @@ const Inventario = () => {
               <Boton onClick={() => irA('etiquetas')}><Tags size={14} />Imprimir etiquetas</Boton>
               <Boton onClick={() => irA('mostrador')}><ClipboardList size={14} />Hoja de mostrador</Boton>
               {puedeDarAlta && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
+              <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>
               <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>
             </div>
           </header>

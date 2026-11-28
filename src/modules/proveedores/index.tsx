@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { FileUp, Plus } from 'lucide-react'
+import { FileDown, FileUp, Plus } from 'lucide-react'
 import { useProveedoresStore } from '../../store/proveedoresStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { useRecepcionStore, numeroOrden, numeroRecepcion, type ResultadoRecepcion, type ResumenAbierta } from '../../store/recepcionStore'
@@ -41,6 +41,12 @@ const Proveedores = () => {
   const [resumen, setResumen] = useState<ResumenProveedores | null>(null)
   const [nuevoProveedor, setNuevoProveedor] = useState(false)
   const [importar, setImportar] = useState(false)
+  const exportar = async () => {
+    try {
+      const { exportarProveedores } = await import('../../lib/excel/exportar')
+      if (await exportarProveedores()) toast.success('Proveedores exportados')
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo exportar') }
+  }
   const [nuevaOrden, setNuevaOrden] = useState<{ proveedorId: number | null } | null>(null)
 
   // ─── Recepción por escaneo ────────────────────────────────────────────
@@ -124,6 +130,7 @@ const Proveedores = () => {
             </p>
             <div className="flex flex-wrap gap-2">
               {puedeRecibir && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
+              <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>
               <Boton onClick={() => setNuevoProveedor(true)} {...ed}><Plus size={14} />Nuevo proveedor</Boton>
               <Boton principal onClick={() => setNuevaOrden({ proveedorId: null })} {...ed}><Plus size={14} />Nueva orden de compra</Boton>
             </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Info, Link2, MapPin, Unlink } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
@@ -12,8 +12,11 @@ import {
 import { useNegocioStore } from '../../store/negocioStore'
 import { Boton, Dialogo, Pastilla, campo, panel } from '../../components/ui/kit'
 
-// Configuración → Conectores (Conectores.dc.html). Por ahora se activa Mercado Pago; Tiendanube,
-// Mercado Libre y Excel siguen "Próximamente".
+// Configuración → Conectores (Conectores.dc.html). Mercado Pago y Excel (desde 3.4.0); Tiendanube y
+// Mercado Libre siguen "Próximamente".
+
+// Excel se carga recién al abrir la pestaña (SheetJS pesa).
+const PanelExcel = lazy(() => import('../importar/PanelExcel'))
 
 type Pestana = 'mp' | 'tiendanube' | 'meli' | 'excel'
 const PESTANAS: { id: Pestana; label: string }[] = [
@@ -284,7 +287,7 @@ export const ConfigConectores = () => {
           </button>
         ))}
       </div>
-      {p === 'mp' ? <MercadoPago /> : (
+      {p === 'mp' ? <MercadoPago /> : p === 'excel' ? <Suspense fallback={null}><PanelExcel /></Suspense> : (
         <section className={cn(panel, 'flex items-center justify-between gap-3 p-5')}>
           <span className="text-[13px] text-texto-2">{PESTANAS.find(t => t.id === p)?.label}: llega en una próxima versión.</span>
           <Pastilla>Próximamente</Pastilla>

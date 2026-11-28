@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, FileUp, Plus, Users } from 'lucide-react'
+import { ArrowLeft, FileDown, FileUp, Plus, Users } from 'lucide-react'
 import { useClientesStore } from '../../store/clientesStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { toast } from '../../store/toastStore'
@@ -24,6 +24,12 @@ const Clientes = () => {
   const [modal, setModal] = useState<{ open: boolean; cliente: Cliente | null }>({ open: false, cliente: null })
   const [verLog, setVerLog] = useState(false)
   const [importar, setImportar] = useState(false)
+  const exportar = async () => {
+    try {
+      const { exportarClientes } = await import('../../lib/excel/exportar')
+      if (await exportarClientes()) toast.success('Clientes exportados')
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo exportar') }
+  }
 
   const recargarDatos = useCallback(() => {
     datosListaClientes().then(setDatos).catch(e => { console.error('datos de clientes', e); toast.error('No se pudieron cargar los totales de los clientes') })
@@ -67,6 +73,7 @@ const Clientes = () => {
         </p>
         <div className="flex flex-wrap gap-2">
         {!('disabled' in ed) && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
+        <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>
         <button type="button" onClick={() => setModal({ open: true, cliente: null })} {...ed}
           className="flex h-10 items-center gap-2 rounded-pastilla bg-texto px-4 text-[13px] font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
           <Plus size={15} /> Nuevo cliente
