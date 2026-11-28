@@ -22,6 +22,11 @@ servir(async req => {
       licencia_id: c.licenciaId, tipo: 'transferencia', payment_id: paymentId, monto, estado: 'reclamado', venta_ref: ref,
       payer_name: nombrePagador(p), comision: comisionDe(p), operation_type: p.operation_type, payment_method_id: p.payment_method_id ?? null,
       aprobado: p.date_approved ?? new Date().toISOString(),
+      detalle: {
+        date_created: p.date_created ?? null, date_approved: p.date_approved ?? null, description: p.description ?? null,
+        payer_identification: p.payer?.identification ?? null, payer_type: p.payer?.type ?? null,
+        bank_transfer: p.point_of_interaction?.transaction_data?.bank_info ?? null, reclamado: new Date().toISOString(),
+      },
     })
     if (error?.code === '23505') return errorMP('ya_usado')
     if (error) throw error
