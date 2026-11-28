@@ -50,14 +50,21 @@ export async function asegurarCaja(db: SupabaseClient, cuenta: CuentaMP, token: 
       })
       posId = String(p.id)
     } catch (e) {
-      // Formato nuevo (v2) si el anterior no lo acepta.
       if (!(e instanceof ErrorApiMP)) throw e
       console.error('pos v1', JSON.stringify(e.cuerpo))
-      const p = await mpFetch<any>(token, '/v2/pos', {
-        method: 'POST', idempotencia: crypto.randomUUID(),
-        body: JSON.stringify({ name: 'Caja 1', store_id: Number(storeId), external_id: externoPos, config: { qr: { operating_mode: 'pdv' } } }),
-      })
-      posId = String(p.id)
+      if (e.status === 409) {
+        // Ya existe (point_of_sale_exists): se busca de nuevo.
+        const p = await mpFetch<any>(token, `/pos?external_id=${externoPos}`)
+        posId = p?.results?.[0]?.id ? String(p.results[0].id) : null
+      }
+      if (!posId) {
+        // Formato nuevo (v2) si el anterior no lo acepta.
+        const p = await mpFetch<any>(token, '/v2/pos', {
+          method: 'POST', idempotencia: crypto.randomUUID(),
+          body: JSON.stringify({ name: 'Caja 1', store_id: String(storeId), external_id: externoPos, config: { qr: { operating_mode: 'pdv' } } }),
+        })
+        posId = String(p.id)
+      }
     }
   }
   const { error } = await db.from('mp_cuentas').update({ store_id: storeId, pos_id: posId, external_pos_id: externoPos }).eq('id', cuenta.id)
