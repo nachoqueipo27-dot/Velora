@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { productoDesdeCodigo, crearDesdeCodigo } from '../../lib/altaDesdeEscaneo'
 import { useCapturaEscaneo } from '../../lib/escaneo'
@@ -7,6 +7,7 @@ import { generarCodigoInterno } from '../../lib/codigosInternos'
 import { toast } from '../../store/toastStore'
 import { UNIDADES_MEDIDA, permiteDecimales, type Producto, type UnidadMedida } from '../../types/inventario'
 import { cn } from '../../lib/utils'
+import { TEXTO_FUENTE, buscarNombre, sePuedeBuscar, type FuenteNombre } from '../../lib/codigosCompartidos'
 
 interface AltaRapidaProps {
   /** Código escaneado; null si se da de alta sin escanear (ofrece generar uno interno). */
@@ -37,6 +38,24 @@ export const AltaRapida = ({ codigo, contexto, onCerrar, onCreado }: AltaRapidaP
   const [guardando, setGuardando] = useState(false)
   const [errores, setErrores] = useState<{ nombre?: string; precio?: string }>({})
   const [generarCodigo, setGenerarCodigo] = useState(true)
+  // Base compartida (3.4.0): nombre sugerido para el código escaneado (máximo 3 s; siempre editable).
+  const [buscando, setBuscando] = useState(false)
+  const [fuente, setFuente] = useState<FuenteNombre | null>(null)
+  const tocoNombre = useRef(false)
+  useEffect(() => {
+    if (!codigo) return
+    let vivo = true
+    void sePuedeBuscar(codigo).then(si => {
+      if (!si || !vivo) return
+      setBuscando(true)
+      void buscarNombre(codigo).then(s => {
+        if (!vivo) return
+        setBuscando(false)
+        if (s && !tocoNombre.current) { setNombre(s.nombre); setFuente(s.fuente) }
+      })
+    })
+    return () => { vivo = false }
+  }, [codigo])
 
   useEffect(() => { void cargarCategorias() }, [cargarCategorias])
   useEffect(() => {
@@ -116,8 +135,10 @@ export const AltaRapida = ({ codigo, contexto, onCerrar, onCreado }: AltaRapidaP
         )}
 
         <label className={etiqueta}>Nombre
-          <input value={nombre} onChange={e => { setNombre(e.target.value); setErrores(x => ({ ...x, nombre: undefined })) }}
-            autoFocus placeholder="Ej.: Dulce de leche clásico 400 g" className={campo} />
+          <input value={nombre} onChange={e => { tocoNombre.current = true; setFuente(null); setNombre(e.target.value); setErrores(x => ({ ...x, nombre: undefined })) }}
+            autoFocus placeholder={buscando ? 'Buscando el nombre…' : 'Ej.: Dulce de leche clásico 400 g'} className={campo} />
+          {buscando && !tocoNombre.current && <span role="status" className="text-[12px] text-texto-3">Buscando el nombre…</span>}
+          {fuente && <span className="text-[12px] text-ok">{TEXTO_FUENTE[fuente]}</span>}
           {errores.nombre && <span className="text-[12px] text-error">{errores.nombre}</span>}
         </label>
 

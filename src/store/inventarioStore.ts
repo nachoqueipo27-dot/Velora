@@ -7,6 +7,7 @@ import { ErrorValidacion } from '../db/acceso'
 import type { CodigoProducto } from '../lib/codigos'
 import { esCodigoDeBalanza, PREFIJO_BALANZA } from '../lib/codigosInternos'
 import { useEtiquetasStore } from './etiquetasStore'
+import { aportarCodigos } from '../lib/codigosCompartidos'
 import type {
   Producto, Categoria, ComponenteConjunto, MovimientoStock, InformeRentabilidad, Trazabilidad, UnidadMedida,
 } from '../types/inventario'
@@ -151,6 +152,16 @@ async function guardarCodigos(db: Db, productoId: number, codigos: CodigoProduct
   }
 }
 
+/** Base compartida (3.4.0): código y nombre del producto, en segundo plano. Solo los códigos de
+ *  unidad (los de pack son otra presentación) y nunca de un borrador. */
+async function aportarDe(db: Db, productoId: number, nombre: string, borrador: boolean) {
+  if (borrador) return
+  try {
+    const cods = await db.select<{ codigo: string }[]>(`SELECT codigo FROM productos_codigos WHERE producto_id = ? AND tipo = 'unidad'`, [productoId])
+    aportarCodigos(cods.map(c => ({ codigo: c.codigo, nombre })))
+  } catch (e) { console.error('aportar códigos', e) }
+}
+
 export const useInventarioStore = create<InventarioStore>((set, get) => ({
   productos: [],
   categorias: [],
@@ -216,6 +227,7 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     if (data.tipo === 'conjunto') await guardarComponentes(db, id, componentes)
     if (codigos.length) await guardarCodigos(db, id, codigos)
     await registrarActividad({ modulo: 'Inventario', accion: 'Creó un producto', detalle: data.nombre, entidadTipo: 'producto', entidadId: id })
+    await aportarDe(db, id, data.nombre, !!data.borrador)
     await get().cargarProductos()
     return id
   },
@@ -228,6 +240,8 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     await db.execute('UPDATE productos SET actualizado_en = ? WHERE id = ?', [new Date().toISOString(), id])
     const nombre = get().productos.find(p => p.id === id)?.nombre
     await registrarActividad({ modulo: 'Inventario', accion: 'Cambió los códigos de un producto', detalle: nombre, entidadTipo: 'producto', entidadId: id })
+    const prod = get().productos.find(p => p.id === id)
+    if (prod) await aportarDe(db, id, prod.nombre, prod.borrador)
     await get().cargarProductos()
     const sel = get().productoSeleccionado
     if (sel && sel.id === id) set({ productoSeleccionado: get().productos.find(p => p.id === id) ?? null })
@@ -258,6 +272,7 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
       await useEtiquetasStore.getState().registrarCambioPrecio([id]).catch(e => console.error('registrarCambioPrecio', e))
     }
     await registrarActividad({ modulo: 'Inventario', accion: 'Editó un producto', detalle: data.nombre, entidadTipo: 'producto', entidadId: id })
+    await aportarDe(db, id, data.nombre, sigueBorrador)
     await get().cargarProductos()
     const sel = get().productoSeleccionado
     if (sel && sel.id === id) set({ productoSeleccionado: get().productos.find(p => p.id === id) ?? null })

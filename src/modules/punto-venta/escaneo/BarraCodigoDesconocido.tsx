@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { cn } from '../../../lib/utils'
 import type { AccionDesconocido } from '../../../store/escaneoStore'
+import { buscarNombre } from '../../../lib/codigosCompartidos'
 
 export type OpcionDesconocido = 'alta' | 'borrador' | 'producto_x' | 'avisar'
 
@@ -40,6 +41,8 @@ export const BarraCodigoDesconocido = ({ codigo, puedeDarAlta, accionEnter, solo
         { id: 'producto_x', label: 'Vender como "Producto X"' },
         { id: 'avisar', label: 'Avisar al encargado' },
       ], [puedeDarAlta, soloAlta])
+  // Base compartida (3.4.0): si se puede dar de alta, el nombre se va buscando ya (el Alta rápida lo usa).
+  useEffect(() => { if (puedeDarAlta || soloAlta) void buscarNombre(codigo) }, [codigo, puedeDarAlta, soloAlta])
   const porDefecto = accionEnter !== 'opciones' && opciones.some(o => o.id === accionEnter)
     ? (accionEnter as OpcionDesconocido)
     : null

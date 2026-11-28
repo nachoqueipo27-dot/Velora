@@ -8,6 +8,7 @@ import { useSessionStore } from '../../store/sessionStore'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { useEtiquetasStore } from '../../store/etiquetasStore'
 import { permiteDecimales, type UnidadMedida } from '../../types/inventario'
+import { aportarCodigos } from '../codigosCompartidos'
 import { columnas, type Mapeo } from './campos'
 import type { Tabla } from './leer'
 import { ErrorValor, leerCantidad, leerCodigo, leerPrecio, leerTexto, leerUnidad, normalizar } from './valores'
@@ -337,6 +338,8 @@ export async function importarProductos(analisis: Analisis, op: OpcionesProducto
   await useInventarioStore.getState().cargarProductos()
   await useInventarioStore.getState().cargarCategorias()
   if (conPrecioNuevo.length) await useEtiquetasStore.getState().registrarCambioPrecio(conPrecioNuevo).catch(e => console.error('etiquetas', e))
+  // Base compartida: solo código y nombre de los productos nuevos con código de fabricante.
+  aportarCodigos(nuevos.filter(f => f.barras && f.nombre).map(f => ({ codigo: f.barras!, nombre: f.nombre! })))
   onPaso?.('listo')
   return r
 }

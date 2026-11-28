@@ -14,6 +14,7 @@ import { CambiarClave } from './modules/login-global/CambiarClave'
 import { DevPanel } from './components/dev/DevPanel'
 import { Logo } from './components/marca/Logo'
 import { evaluarLicencia, iniciarValidacionPeriodica, useLicenciaStore } from './lib/licencia'
+import { enviar as enviarAportesPendientes } from './lib/codigosCompartidos'
 import { Activacion } from './modules/licencia/Activacion'
 import { LicenciaBloqueada } from './modules/licencia/LicenciaBloqueada'
 
@@ -74,6 +75,12 @@ function App() {
   // Con la licencia activa: validación en segundo plano (como mucho una vez cada 7 días).
   const licenciaActiva = licencia?.tipo === 'activa'
   useEffect(() => (licenciaActiva ? iniciarValidacionPeriodica() : undefined), [licenciaActiva])
+  // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
+  useEffect(() => {
+    if (!licenciaActiva) return
+    const t = setTimeout(() => void enviarAportesPendientes(), 60_000)
+    return () => clearTimeout(t)
+  }, [licenciaActiva])
 
   // Sesión única: la sesión operativa refleja al usuario global (login único por DNI).
   // El dueño es Admin; el resto lleva el rol de su empleado. Si el global cierra, se limpia.
