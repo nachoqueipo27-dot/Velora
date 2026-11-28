@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import type { Producto } from '../../types/inventario'
@@ -22,7 +22,10 @@ import { HistorialIngresos } from './ingreso/HistorialIngresos'
 import { ImprimirEtiquetas } from './etiquetas/ImprimirEtiquetas'
 import { HojaMostrador } from './etiquetas/HojaMostrador'
 import { useEtiquetasStore, type DestinoEtiquetas, type PedidoItem } from '../../store/etiquetasStore'
-import { Plus, PackagePlus, Tags, ClipboardList } from 'lucide-react'
+import { Plus, PackagePlus, Tags, ClipboardList, FileUp } from 'lucide-react'
+
+// Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
+const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 
 // Inventario (Inventario.dc.html): cabecera con el resumen y las acciones (Agregar stock,
 // Imprimir etiquetas, Hoja de mostrador, Nuevo producto) y las pestañas de la sección.
@@ -44,6 +47,9 @@ const Inventario = () => {
   const [seccion, setSeccion] = useState<Seccion>('productos')
   const ed = useEdicion('inventario')
   const [nuevo, setNuevo] = useState(false)
+  const [importar, setImportar] = useState(false)
+  // Pedido del onboarding («¿Ya tenés tus productos en un Excel?»): se abre cuando los permisos están listos.
+  const [pedidoImportar, setPedidoImportar] = useState(false)
   // Inicio pide abrir "Productos por completar".
   const [filtroInicial, setFiltroInicial] = useState<FiltroLista | undefined>(undefined)
   const [claveListado, setClaveListado] = useState(0)
@@ -51,6 +57,7 @@ const Inventario = () => {
   useEffect(() => {
     const p = useNavigationStore.getState().tomarPedido('inventario')
     if (p?.seccion === 'por-completar') { seleccionarProducto(null); setSeccion('productos'); setFiltroInicial('completar'); setClaveListado(k => k + 1) }
+    if (p?.seccion === 'importar') setPedidoImportar(true)
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'
@@ -64,9 +71,11 @@ const Inventario = () => {
 
   const verFicha = (p: Producto) => seleccionarProducto(p)
 
+
   // Lector: código conocido → abre la ficha; desconocido → Alta rápida (si puede editar).
   const puedeDarAlta = usePermiso('inventario') === 'editar'
   const [altaCodigo, setAltaCodigo] = useState<string | null>(null)
+  useEffect(() => { if (pedidoImportar && puedeDarAlta) { setImportar(true); setPedidoImportar(false) } }, [pedidoImportar, puedeDarAlta])
 
   // ─── Agregar stock ────────────────────────────────────────────────────
   const { abrir: abrirIngreso, buscarAbierto, descartar: descartarIngreso } = useIngresoStore()
@@ -167,6 +176,7 @@ const Inventario = () => {
               {puedeDarAlta && <Boton onClick={() => void iniciarIngreso()}><PackagePlus size={14} />Agregar stock</Boton>}
               <Boton onClick={() => irA('etiquetas')}><Tags size={14} />Imprimir etiquetas</Boton>
               <Boton onClick={() => irA('mostrador')}><ClipboardList size={14} />Hoja de mostrador</Boton>
+              {puedeDarAlta && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
               <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>
             </div>
           </header>
@@ -189,6 +199,12 @@ const Inventario = () => {
         )}
         <div className="min-h-0 flex-1">{renderContenido()}</div>
       </section>
+
+      {importar && (
+        <Suspense fallback={null}>
+          <AsistenteImportar tipo="productos" onCerrar={() => setImportar(false)} />
+        </Suspense>
+      )}
 
       <ModalProducto open={nuevo} producto={null} tipoInicial={seccion === 'conjuntos' ? 'conjunto' : 'simple'} onClose={() => setNuevo(false)} />
 

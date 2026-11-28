@@ -855,6 +855,28 @@ export const tiposCambio = sqliteTable('tipos_cambio', {
   creadoEn:  text('creado_en').notNull(),
 })
 
+// Importaciones desde Excel (desde 3.4.0). Cada una es un lote que se puede deshacer.
+export const importaciones = sqliteTable('importaciones', {
+  id:           integer('id').primaryKey({ autoIncrement: true }),
+  tipo:         text('tipo').notNull(), // 'productos' | 'clientes' | 'proveedores'
+  archivo:      text('archivo').notNull(),
+  creados:      integer('creados').notNull().default(0),
+  actualizados: integer('actualizados').notNull().default(0),
+  salteados:    integer('salteados').notNull().default(0),
+  usuario:      text('usuario').notNull(),
+  creadoEn:     text('creado_en').notNull(),
+  deshechaEn:   text('deshecha_en'),
+})
+
+export const importacionesItems = sqliteTable('importaciones_items', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  importacionId: integer('importacion_id').notNull(),
+  entidad:       text('entidad').notNull(), // 'producto' | 'categoria' | 'codigo' | 'cliente' | 'proveedor'
+  entidadId:     integer('entidad_id').notNull(),
+  accion:        text('accion').notNull(), // 'creado' | 'actualizado'
+  antes:         text('antes'),            // JSON con los valores anteriores (actualizado)
+})
+
 // Migraciones versionadas de velora.db (ver src/db/migraciones.ts). Una fila por migración aplicada.
 export const migraciones = sqliteTable('_migraciones', {
   id:         text('id').primaryKey(),

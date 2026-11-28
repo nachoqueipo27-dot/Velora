@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { FileUp, Plus } from 'lucide-react'
 import { useProveedoresStore } from '../../store/proveedoresStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { useRecepcionStore, numeroOrden, numeroRecepcion, type ResultadoRecepcion, type ResumenAbierta } from '../../store/recepcionStore'
@@ -17,6 +17,9 @@ import { ModalOrdenCompra } from './ModalOrdenCompra'
 import { SesionRecepcion } from './recepcion/SesionRecepcion'
 import { CierreRecepcion } from './recepcion/CierreRecepcion'
 import { HistorialRecepciones } from './recepcion/HistorialRecepciones'
+
+// Excel (desde 3.4.0): se carga recién al usarlo.
+const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 
 type Seccion = 'registro' | 'ordenes' | 'directa' | 'recepciones'
 
@@ -37,6 +40,7 @@ const Proveedores = () => {
   const [seccion, setSeccion] = useState<Seccion>('registro')
   const [resumen, setResumen] = useState<ResumenProveedores | null>(null)
   const [nuevoProveedor, setNuevoProveedor] = useState(false)
+  const [importar, setImportar] = useState(false)
   const [nuevaOrden, setNuevaOrden] = useState<{ proveedorId: number | null } | null>(null)
 
   // ─── Recepción por escaneo ────────────────────────────────────────────
@@ -119,6 +123,7 @@ const Proveedores = () => {
               {resumen ? <>{resumen.cantidad} proveedor{resumen.cantidad === 1 ? '' : 'es'}{resumen.deudaTotal !== null && <> · deuda total <span className="font-mono">{formatearPesos(resumen.deudaTotal)}</span></>}</> : 'Proveedores, órdenes de compra y recepciones'}
             </p>
             <div className="flex flex-wrap gap-2">
+              {puedeRecibir && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
               <Boton onClick={() => setNuevoProveedor(true)} {...ed}><Plus size={14} />Nuevo proveedor</Boton>
               <Boton principal onClick={() => setNuevaOrden({ proveedorId: null })} {...ed}><Plus size={14} />Nueva orden de compra</Boton>
             </div>
@@ -141,6 +146,7 @@ const Proveedores = () => {
 
       {contenido()}
 
+      {importar && <Suspense fallback={null}><AsistenteImportar tipo="proveedores" onCerrar={() => setImportar(false)} /></Suspense>}
       <ModalProveedor open={nuevoProveedor} proveedor={null} onClose={() => setNuevoProveedor(false)} />
       <ModalOrdenCompra open={nuevaOrden !== null} proveedorInicial={nuevaOrden?.proveedorId ?? null}
         onClose={() => { setNuevaOrden(null); void cargarOrdenes() }} />

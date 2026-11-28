@@ -26,6 +26,7 @@ const TABLAS = [
   'motivos_cancelacion', 'tipos_cambio', 'configuracion',
   'lotes', 'adjuntos', 'movimientos_fin', 'medios_pago', 'cuentas', 'cobros_deuda', 'por_cobrar', 'pagos_proveedor', 'por_pagar',
   'avisos_ignorados', 'saldo_clientes', 'cambios_pendientes', 'ventas_en_espera', 'permisos_accion', 'cupones',
+  'importaciones_items', 'importaciones',
 ]
 
 // Lunes primero, como la Agenda.

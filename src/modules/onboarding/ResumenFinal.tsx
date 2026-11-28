@@ -10,6 +10,7 @@ import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/utils'
 import { FUNCIONES_DISPONIBLES } from './types'
 import { useNegocioStore, datosDesdeOnboarding } from '../../store/negocioStore'
+import { useNavigationStore } from '../../store/navigationStore'
 
 // Guarda el Admin General nacido del onboarding: empleado en la DB del negocio
 // (acceso operativo) + usuario en master.db por DNI, rol admin_master (login del
@@ -92,6 +93,8 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
   const { data, relanzado, setPaso, completarOnboarding } = useOnboardingStore()
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
+  // Paso opcional (desde 3.4.0): al entrar, abre «Importar productos» en Inventario.
+  const [conExcel, setConExcel] = useState(false)
   const { setUsuario } = useSessionStore()
 
   const habilitadas = data.funcionesHabilitadas ?? []
@@ -152,6 +155,7 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
       console.error('[onboarding] No se pudieron guardar los datos del negocio:', e)
     }
     completarOnboarding()
+    if (conExcel) useNavigationStore.getState().pedir({ modulo: 'inventario', seccion: 'importar' })
   }
 
   return (
@@ -190,6 +194,19 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
           <Row label="Funciones totales" value={`${habilitadas.length} activas`} />
         </Section>
       </div>
+
+      {!relanzado && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-tarjeta border border-borde bg-superficie p-4">
+          <input type="checkbox" checked={conExcel} onChange={e => setConExcel(e.target.checked)} className="mt-1 accent-acento" />
+          <span>
+            <span className="block text-[14px] font-medium text-texto">¿Ya tenés tus productos en un Excel?</span>
+            <span className="mt-0.5 block text-[12px] text-texto-2">
+              Al entrar se abre «Importar productos»: elegís el archivo (.xlsx, .xls o .csv), indicás qué columna es cada dato y Velora carga todo en minutos.
+              Si no, lo hacés cuando quieras desde Inventario → Importar.
+            </span>
+          </span>
+        </label>
+      )}
 
       {error && <p role="alert" className="text-cuerpo text-error">{error}</p>}
 

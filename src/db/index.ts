@@ -1007,6 +1007,35 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // Importaciones desde Excel (desde 3.4.0): cada una es un lote que se puede deshacer.
+  // importaciones_items: qué se creó o cambió (entidad 'producto' | 'categoria' | 'codigo' |
+  // 'cliente' | 'proveedor') y, si se actualizó, los valores de antes (JSON) para restaurarlos.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS importaciones (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      tipo         TEXT NOT NULL,
+      archivo      TEXT NOT NULL,
+      creados      INTEGER NOT NULL DEFAULT 0,
+      actualizados INTEGER NOT NULL DEFAULT 0,
+      salteados    INTEGER NOT NULL DEFAULT 0,
+      usuario      TEXT NOT NULL,
+      creado_en    TEXT NOT NULL,
+      deshecha_en  TEXT
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS importaciones_items (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      importacion_id INTEGER NOT NULL,
+      entidad        TEXT NOT NULL,
+      entidad_id     INTEGER NOT NULL,
+      accion         TEXT NOT NULL,
+      antes          TEXT,
+      FOREIGN KEY (importacion_id) REFERENCES importaciones(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_importaciones_items ON importaciones_items(importacion_id)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)

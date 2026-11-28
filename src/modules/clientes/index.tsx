@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, Plus, Users } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, FileUp, Plus, Users } from 'lucide-react'
 import { useClientesStore } from '../../store/clientesStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { toast } from '../../store/toastStore'
 import type { Cliente } from '../../types/clientes'
 import { useEdicion } from '../../lib/permisos'
+import { Boton } from '../../components/ui/kit'
 import { datosListaClientes, type DatosLista } from '../../lib/clientes/resumen'
 import { ListadoClientes } from './ListadoClientes'
 import { FichaCliente } from './FichaCliente'
 import { LogComunicaciones } from './LogComunicaciones'
 import { ModalCliente } from './ModalCliente'
+
+// Excel (desde 3.4.0): se carga recién al usarlo.
+const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 
 // Clientes (Clientes.dc.html): la lista a la izquierda y la ficha del cliente elegido a la
 // derecha. El log de comunicaciones se abre desde la ficha ("Mensajes").
@@ -19,6 +23,7 @@ const Clientes = () => {
   const [datos, setDatos] = useState<DatosLista | null>(null)
   const [modal, setModal] = useState<{ open: boolean; cliente: Cliente | null }>({ open: false, cliente: null })
   const [verLog, setVerLog] = useState(false)
+  const [importar, setImportar] = useState(false)
 
   const recargarDatos = useCallback(() => {
     datosListaClientes().then(setDatos).catch(e => { console.error('datos de clientes', e); toast.error('No se pudieron cargar los totales de los clientes') })
@@ -60,10 +65,13 @@ const Clientes = () => {
           {clientes.length} cliente{clientes.length === 1 ? '' : 's'}
           {datos ? ` · ${datos.compraronEsteMes} compr${datos.compraronEsteMes === 1 ? 'ó' : 'aron'} este mes` : ''}
         </p>
+        <div className="flex flex-wrap gap-2">
+        {!('disabled' in ed) && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
         <button type="button" onClick={() => setModal({ open: true, cliente: null })} {...ed}
           className="flex h-10 items-center gap-2 rounded-pastilla bg-texto px-4 text-[13px] font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
           <Plus size={15} /> Nuevo cliente
         </button>
+        </div>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-wrap items-stretch gap-4 overflow-y-auto">
@@ -89,6 +97,7 @@ const Clientes = () => {
 
       <ModalCliente open={modal.open} cliente={modal.cliente}
         onClose={() => { setModal({ open: false, cliente: null }); recargarDatos() }} />
+      {importar && <Suspense fallback={null}><AsistenteImportar tipo="clientes" onCerrar={() => { setImportar(false); recargarDatos() }} /></Suspense>}
     </div>
   )
 }
