@@ -7,6 +7,7 @@ import { getMasterDb } from '../db/master'
 import { exigirDueno, esClaveDelDueno } from '../db/acceso'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
 import { CARPETA_ADJUNTOS } from './adjuntos'
+import { CARPETA_PANTALLA } from './pantalla/tipos'
 import { copiarCarpeta } from './copiarCarpeta'
 import { aplicarRetencion } from './retencionBackups'
 
@@ -28,8 +29,9 @@ const dniActual = () => useAuthGlobalStore.getState().usuario?.dni ?? null
 const textoSql = (s: string) => `'${s.replace(/'/g, "''")}'`
 const fechaArchivo = () => new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
 
-/** Copia coherente de las dos bases dentro de `carpeta` (se crea), más la carpeta de adjuntos. */
-async function copiarBasesA(carpeta: string): Promise<void> {
+/** Copia coherente de las dos bases dentro de `carpeta` (se crea), más la carpeta de adjuntos y,
+ *  en el backup manual, los videos e imágenes de la pantalla externa (desde 3.3.0). */
+async function copiarBasesA(carpeta: string, conPantalla = false): Promise<void> {
   await mkdir(carpeta, { recursive: true })
   const db = await getDb()
   await db.execute(`VACUUM INTO ${textoSql(await join(carpeta, BASE))}`)
@@ -38,6 +40,9 @@ async function copiarBasesA(carpeta: string): Promise<void> {
   // Fotos y PDF de los remitos (desde 1.7.0).
   const adjuntos = await join(await appDataDir(), CARPETA_ADJUNTOS)
   if (await exists(adjuntos)) await copiarCarpeta(adjuntos, await join(carpeta, CARPETA_ADJUNTOS))
+  // Videos e imágenes de la pantalla externa: solo en el manual (pueden pesar mucho).
+  const pantalla = await join(await appDataDir(), CARPETA_PANTALLA)
+  if (conPantalla && await exists(pantalla)) await copiarCarpeta(pantalla, await join(carpeta, CARPETA_PANTALLA))
 }
 
 /** Crea el backup y devuelve la carpeta, o null si el usuario canceló. Lanza si falla. */
@@ -52,7 +57,7 @@ async function crearBackup(tipo: TipoBackup): Promise<string | null> {
   }
   const nombre = tipo === 'pre_operacion' ? `Velora_pre_restauracion_${fechaArchivo()}` : `Velora_backup_${fechaArchivo()}`
   const destino = await join(carpetaPadre, nombre)
-  await copiarBasesA(destino)
+  await copiarBasesA(destino, tipo === 'manual')
 
   const db = await getDb()
   await db.execute(
@@ -100,6 +105,8 @@ export interface OrigenBackup {
   master: string | null
   /** Carpeta `adjuntos/` del backup (los anteriores a 1.7.0 no la tienen). */
   adjuntos?: string | null
+  /** Carpeta `pantalla/` (videos e imágenes, solo en backups manuales desde 3.3.0). */
+  pantalla?: string | null
 }
 
 /** Formato nuevo: el usuario elige la carpeta del backup. */
@@ -138,7 +145,11 @@ async function origenDesdeCarpeta(carpeta: string): Promise<OrigenBackup> {
   if (!(await exists(base))) throw new Error('La carpeta elegida no tiene un backup de Velora (falta velora.db).')
   const master = await join(carpeta, MASTER)
   const adjuntos = await join(carpeta, CARPETA_ADJUNTOS)
-  return { base, master: (await exists(master)) ? master : null, adjuntos: (await exists(adjuntos)) ? adjuntos : null }
+  const pantalla = await join(carpeta, CARPETA_PANTALLA)
+  return {
+    base, master: (await exists(master)) ? master : null, adjuntos: (await exists(adjuntos)) ? adjuntos : null,
+    pantalla: (await exists(pantalla)) ? pantalla : null,
+  }
 }
 
 const CABECERA_SQLITE = 'SQLite format 3\u0000'
@@ -187,6 +198,7 @@ export async function restaurarBackup(origen: OrigenBackup): Promise<void> {
     }
     // Adjuntos: se suman a los que ya hay (los del backup pisan a los de mismo nombre).
     if (origen.adjuntos) await copiarCarpeta(origen.adjuntos, await join(dataDir, CARPETA_ADJUNTOS))
+    if (origen.pantalla) await copiarCarpeta(origen.pantalla, await join(dataDir, CARPETA_PANTALLA))
   } catch (e) {
     console.error('Restauración interrumpida:', e)
     throw new Error(`La restauración falló a mitad. Las bases anteriores están en ${previo}. Contactá a soporte antes de seguir usando Velora.`)
