@@ -1,11 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Info, Link2, Unlink } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Info, Link2, MapPin, Unlink } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useEdicion } from '../../lib/permisos'
 import { soporteVigente } from '../../lib/licencia'
-import { conectarMP, desconectarMP, useMPStore } from '../../lib/mercadopago'
+import {
+  ErrorMP, PROVINCIAS_MP, conectarMP, desconectarMP, direccionCompleta, guardarSucursalMP, leerDireccionMP,
+  parsearDireccion, useMPStore, type DireccionMP,
+} from '../../lib/mercadopago'
+import { useNegocioStore } from '../../store/negocioStore'
 import { Boton, Dialogo, Pastilla, campo, panel } from '../../components/ui/kit'
 
 // Configuración → Conectores (Conectores.dc.html). Por ahora se activa Mercado Pago; Tiendanube,
@@ -23,9 +27,115 @@ const Ayuda = ({ children }: { children: ReactNode }) => (
 )
 
 const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) : '')
+const textoDireccion = (d: DireccionMP) => `${d.calle} ${d.numero}, ${d.localidad}, ${d.provincia}`
+
+/**
+ * Sucursal de Mercado Pago con la dirección real del local (desde 3.2.0). Al conectar se usa la de
+ * Datos del negocio; si falta o Mercado Pago la rechaza, se pide acá (con los valores que acepte).
+ */
+const SucursalMP = ({ fresca, ed }: { fresca: boolean; ed: ReturnType<typeof useEdicion> }) => {
+  const cuenta = useMPStore(s => s.cuenta)
+  const negocio = useNegocioStore(s => s.datos)
+  const [guardada, setGuardada] = useState<DireccionMP | null>(null)
+  const [form, setForm] = useState<DireccionMP | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [opciones, setOpciones] = useState<{ campo: 'localidad' | 'provincia'; valores: string[] } | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const intentado = useRef(false)
+
+  useEffect(() => { leerDireccionMP().then(setGuardada).catch(() => setGuardada(null)) }, [cuenta.sucursal])
+
+  const guardar = useCallback(async (d: DireccionMP, auto = false) => {
+    setOcupado(true); setError(null)
+    try {
+      await guardarSucursalMP(d, negocio.nombreNegocio)
+      setGuardada(d); setForm(null); setOpciones(null)
+      toast.success(auto ? 'Sucursal de Mercado Pago creada con la dirección de Datos del negocio' : 'Dirección de la sucursal guardada en Mercado Pago')
+    } catch (e) {
+      setForm(d)
+      if (e instanceof ErrorMP && e.codigo === 'direccion_rechazada') {
+        const campo = e.datos.campo === 'provincia' ? 'provincia' : 'localidad'
+        const valores = Array.isArray(e.datos.opciones) ? (e.datos.opciones as string[]) : []
+        setOpciones(valores.length ? { campo, valores } : null)
+        setError(valores.length
+          ? `Mercado Pago no acepta «${campo === 'provincia' ? d.provincia : d.localidad}» como ${campo}. Elegí ${campo === 'provincia' ? 'la provincia' : 'el barrio o la localidad'} de la lista.`
+          : e.message)
+      } else setError(e instanceof Error ? e.message : 'No se pudo guardar la dirección')
+    } finally { setOcupado(false) }
+  }, [negocio.nombreNegocio])
+
+  // Recién conectada y sin sucursal: primero con la dirección de Datos del negocio.
+  useEffect(() => {
+    if (!fresca || !cuenta.conectada || cuenta.sucursal || intentado.current || 'disabled' in ed) return
+    intentado.current = true
+    const d = parsearDireccion(negocio.direccion ?? '')
+    if (direccionCompleta(d)) void guardar(d, true)
+    else setForm(d)
+  }, [fresca, cuenta.conectada, cuenta.sucursal, negocio.direccion, guardar, ed])
+
+  const abrir = () => { setError(null); setOpciones(null); setForm(guardada ?? parsearDireccion(negocio.direccion ?? '')) }
+  const cambiar = (c: Partial<DireccionMP>) => setForm(f => (f ? { ...f, ...c } : f))
+  const pide = fresca && !cuenta.sucursal
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-borde pt-3 text-[13px]">
+      <div className="flex flex-wrap items-center gap-3">
+        <MapPin size={15} className="shrink-0 text-texto-3" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Sucursal del QR</span>
+          <span className="block text-texto-2">
+            {pide ? 'Falta la dirección del local.' : guardada ? textoDireccion(guardada) : 'Creada con una dirección de referencia (San Nicolás, CABA): cargá la del local.'}
+          </span>
+        </span>
+        {!pide && !form && <Boton onClick={abrir} {...ed}>Actualizar la dirección de la sucursal</Boton>}
+      </div>
+      {form && (
+        <div className="flex flex-col gap-3 rounded-tarjeta border border-borde p-4">
+          <div className="grid gap-3 sm:grid-cols-[1fr_110px]">
+            <label className="flex flex-col gap-1.5 text-texto-2">Calle
+              <input value={form.calle} onChange={e => cambiar({ calle: e.target.value })} maxLength={80} placeholder="Av. Corrientes" className={campo} />
+            </label>
+            <label className="flex flex-col gap-1.5 text-texto-2">Número
+              <input value={form.numero} onChange={e => cambiar({ numero: e.target.value.replace(/[^0-9A-Za-z]/g, '') })} maxLength={10} placeholder="1234" className={cn(campo, 'font-mono')} />
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1.5 text-texto-2">Provincia
+              <select value={form.provincia} onChange={e => cambiar({ provincia: e.target.value })} className={campo}>
+                <option value="">Elegí la provincia</option>
+                {(opciones?.campo === 'provincia' ? opciones.valores : PROVINCIAS_MP).map(p => <option key={p} value={p}>{p === 'Capital Federal' ? 'Capital Federal (CABA)' : p}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1.5 text-texto-2">{form.provincia === 'Capital Federal' ? 'Barrio' : 'Localidad'}
+              {opciones?.campo === 'localidad' ? (
+                <select value={opciones.valores.includes(form.localidad) ? form.localidad : ''} onChange={e => cambiar({ localidad: e.target.value })} className={campo}>
+                  <option value="">Elegí de la lista de Mercado Pago</option>
+                  {opciones.valores.map(v => <option key={v} value={v}>{v}</option>)}
+                </select>
+              ) : (
+                <input value={form.localidad} onChange={e => cambiar({ localidad: e.target.value })} maxLength={80} placeholder={form.provincia === 'Capital Federal' ? 'San Nicolás' : 'Escobar'} className={campo} />
+              )}
+            </label>
+          </div>
+          {error && <p role="alert" className="text-error">{error}</p>}
+          <div className="flex justify-end gap-2">
+            {!pide && <Boton onClick={() => setForm(null)} disabled={ocupado}>Cancelar</Boton>}
+            <Boton principal onClick={() => void guardar(form)} disabled={ocupado || !direccionCompleta(form)} {...ed}>{ocupado ? 'Guardando…' : 'Guardar en Mercado Pago'}</Boton>
+          </div>
+        </div>
+      )}
+      <Ayuda>
+        Mercado Pago necesita la dirección del local para crear la caja del QR (la usa para los impuestos). Al conectar, Velora toma la de
+        Configuración → Datos del negocio; si falta o Mercado Pago no la acepta, cargala acá. En CABA va el barrio (por ejemplo, San Nicolás o Palermo).
+      </Ayuda>
+    </div>
+  )
+}
 
 const MercadoPago = () => {
   const { cuenta, cargar, actualizar } = useMPStore()
+  // true cuando la cuenta se leyó de Supabase en esta pantalla (no solo lo guardado en la PC).
+  const [fresca, setFresca] = useState(false)
   const ed = useEdicion('configuracion')
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
   const [esperando, setEsperando] = useState(false)
@@ -35,7 +145,7 @@ const MercadoPago = () => {
   const soporte = soporteVigente()
 
   useEffect(() => {
-    void cargar().then(() => actualizar().catch(() => { /* sin internet: queda lo guardado */ }))
+    void cargar().then(() => actualizar().then(() => setFresca(true)).catch(() => { /* sin internet: queda lo guardado */ }))
     return () => { if (espera.current) clearInterval(espera.current) }
   }, [cargar, actualizar])
   useEffect(() => { setAlias(cuenta.alias ?? '') }, [cuenta.alias])
@@ -49,14 +159,14 @@ const MercadoPago = () => {
       espera.current = setInterval(() => {
         vueltas++
         actualizar().then(c => {
-          if (c.conectada || vueltas > 100) { clearInterval(espera.current!); setEsperando(false); if (c.conectada) toast.success('Mercado Pago conectado') }
+          if (c.conectada || vueltas > 100) { clearInterval(espera.current!); setEsperando(false); if (c.conectada) { setFresca(true); toast.success('Mercado Pago conectado') } }
         }).catch(() => {})
       }, 3000)
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo conectar') }
   }
 
   const guardarAlias = async () => {
-    if (alias.trim() === (cuenta.alias ?? '')) return
+    if (!alias.trim() || alias.trim() === (cuenta.alias ?? '')) return
     try { await actualizar(alias.trim()); toast.success('Alias guardado') } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar') }
   }
 
@@ -94,13 +204,24 @@ const MercadoPago = () => {
 
       {cuenta.conectada && (
         <section className={cn(panel, 'flex flex-col gap-3 p-5')}>
-          <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Alias para transferencias
-            <input value={alias} onChange={e => setAlias(e.target.value)} onBlur={() => void guardarAlias()} placeholder="almacen.esquina.mp" maxLength={60} className={cn(campo, 'font-mono')} disabled={'disabled' in ed} />
+          {!cuenta.alias && (
+            <div role="alert" className="rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-3 text-[13px]">
+              <span className="font-medium">Falta el alias (obligatorio para cobrar por transferencia)</span>
+              <span className="text-texto-2"> · Mercado Pago no lo informó. Escribilo abajo: hasta que lo guardes, «Transferencia» se registra a mano, sin verificar.</span>
+            </div>
+          )}
+          <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Alias para transferencias{!cuenta.alias && ' *'}
+            <span className="flex gap-2">
+              <input value={alias} onChange={e => setAlias(e.target.value)} onBlur={() => { if (cuenta.alias) void guardarAlias() }} placeholder="almacen.esquina.mp" maxLength={60}
+                className={cn(campo, 'flex-1 font-mono', !cuenta.alias && 'border-alerta')} disabled={'disabled' in ed} />
+              {!cuenta.alias && <Boton principal onClick={() => void guardarAlias()} disabled={!alias.trim()} {...ed}>Guardar alias</Boton>}
+            </span>
           </label>
           <Ayuda>
             Es el que Velora muestra cuando el cliente paga por transferencia. Lo ves en la app de Mercado Pago → Tu dinero → Tu CVU y alias.
             Velora espera la transferencia que entre después de tocar «Transferencia», controla el monto y la usa una sola vez. Nunca se acepta una captura.
           </Ayuda>
+          <SucursalMP fresca={fresca} ed={ed} />
           <div className="flex flex-col gap-1 border-t border-borde pt-3 text-[13px]">
             <span className="font-medium">Cobrar con QR desde el punto de venta</span>
             <span className="text-texto-2">Al elegir «QR Mercado Pago», Velora muestra un QR por el monto exacto: el cliente lo paga con Mercado Pago o con la app de cualquier banco, y la venta se cierra sola cuando el pago entra.</span>

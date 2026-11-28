@@ -51,6 +51,20 @@ export function sqlMovimientoDeCobro(idCobro: string, ahora: string, o: { origen
 }
 
 /**
+ * Después de sqlMovimientoDeCobro, para un cobro verificado con Mercado Pago (desde 3.2.0): la
+ * comisión real que informó Mercado Pago y, si es una transferencia al alias, la cuenta de Mercado
+ * Pago (no el banco). Los UPDATE no cambian last_insert_rowid(): sigue siendo el movimiento.
+ */
+export function sqlAjusteCobroMP(forma: string, comision: number | null | undefined): string[] {
+  const s: string[] = []
+  if (comision != null) s.push(`UPDATE movimientos_fin SET comision = ${entero(comision, 'comisión')} WHERE id = last_insert_rowid();`)
+  if (forma === 'transferencia') {
+    s.push(`UPDATE movimientos_fin SET cuenta_id = COALESCE((SELECT id FROM cuentas WHERE tipo = 'mercadopago' AND activa = 1 ORDER BY orden, id LIMIT 1), cuenta_id) WHERE id = last_insert_rowid();`)
+  }
+  return s
+}
+
+/**
  * Egreso del reintegro de una devolución: el cobro de caja tiene monto negativo y
  * devolucion_id. Sale de la cuenta del medio con que se devolvió (o de Caja); sin comisión.
  */

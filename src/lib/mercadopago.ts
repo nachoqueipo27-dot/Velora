@@ -7,8 +7,12 @@ import { llamarConLicencia, soporteVigente } from './licencia'
 // ni ve los tokens: todo pasa por las Edge Functions de Supabase con el token de licencia.
 // Necesita internet y el soporte al día.
 
-export interface CuentaMP { conectada: boolean; nickname: string | null; email: string | null; alias: string | null; conectadoEn: string | null }
-const SIN_CUENTA: CuentaMP = { conectada: false, nickname: null, email: null, alias: null, conectadoEn: null }
+export interface CuentaMP {
+  conectada: boolean; nickname: string | null; email: string | null; alias: string | null; conectadoEn: string | null
+  /** Ya tiene sucursal en Mercado Pago (si no, falta la dirección del local para el QR). */
+  sucursal: boolean
+}
+const SIN_CUENTA: CuentaMP = { conectada: false, nickname: null, email: null, alias: null, conectadoEn: null, sucursal: false }
 
 /** Mensaje en español para cada error de las funciones de Mercado Pago. */
 export function mensajeMP(error: string | undefined): string {
@@ -21,15 +25,20 @@ export function mensajeMP(error: string | undefined): string {
     case 'no_encontrado': return 'Mercado Pago no encontró ese cobro.'
     case 'demasiados_intentos': return 'Mercado Pago pidió esperar un momento. Probá de nuevo en unos segundos.'
     case 'mp_error': return 'Mercado Pago no respondió bien. Probá de nuevo.'
+    case 'sin_sucursal': return 'Falta la dirección del local para cobrar con QR: cargala en Configuración → Conectores.'
+    case 'direccion_rechazada': return 'Mercado Pago no aceptó la dirección. Revisá la localidad y la provincia.'
+    case 'datos_invalidos': return 'Faltan datos o hay alguno mal escrito.'
     default: return 'No se pudo completar con Mercado Pago. Probá de nuevo.'
   }
 }
 
-export class ErrorMP extends Error { constructor(public codigo: string) { super(mensajeMP(codigo)) } }
+export class ErrorMP extends Error {
+  constructor(public codigo: string, public datos: Record<string, unknown> = {}) { super(mensajeMP(codigo)) }
+}
 
 async function mp<T = Record<string, unknown>>(funcion: string, cuerpo: Record<string, unknown> = {}): Promise<T> {
   const r = await llamarConLicencia(funcion, cuerpo)
-  if (!r.ok) throw new ErrorMP(r.error ?? 'error_interno')
+  if (!r.ok) throw new ErrorMP(r.error ?? 'error_interno', r as unknown as Record<string, unknown>)
   return r as unknown as T
 }
 
@@ -53,9 +62,9 @@ export const useMPStore = create<{ cuenta: CuentaMP; cargada: boolean; cargar: (
   cargada: false,
   cargar: async () => set({ cuenta: await leerCuentaLocal(), cargada: true }),
   actualizar: async (alias) => {
-    const r = await mp<{ conectada: boolean; nickname?: string; email?: string; alias?: string; conectado_en?: string }>('mp-estado-cuenta', alias !== undefined ? { alias } : {})
+    const r = await mp<{ conectada: boolean; nickname?: string; email?: string; alias?: string; conectado_en?: string; sucursal?: boolean }>('mp-estado-cuenta', alias !== undefined ? { alias } : {})
     const cuenta: CuentaMP = r.conectada
-      ? { conectada: true, nickname: r.nickname ?? null, email: r.email ?? null, alias: r.alias ?? null, conectadoEn: r.conectado_en ?? null }
+      ? { conectada: true, nickname: r.nickname ?? null, email: r.email ?? null, alias: r.alias ?? null, conectadoEn: r.conectado_en ?? null, sucursal: r.sucursal ?? false }
       : SIN_CUENTA
     await guardarCuentaLocal(cuenta)
     set({ cuenta, cargada: true })
@@ -65,6 +74,9 @@ export const useMPStore = create<{ cuenta: CuentaMP; cargada: boolean; cargar: (
 
 /** ¿Se puede cobrar con Mercado Pago ahora? (cuenta conectada y soporte al día) */
 export const mpDisponible = () => useMPStore.getState().cuenta.conectada && soporteVigente()
+
+/** La transferencia verificada necesita el alias (la pantalla de espera lo muestra al cliente). */
+export const transferenciaMPLista = (c: CuentaMP) => c.conectada && !!c.alias?.trim()
 
 /** "Conectar Mercado Pago": abre el navegador en la autorización de Mercado Pago. */
 export async function conectarMP(): Promise<void> {
@@ -125,8 +137,123 @@ export async function transferenciasDesde(desde: string): Promise<TransferenciaM
 
 /** Marca la transferencia como usada por la venta (una sola vez; si ya se usó, ErrorMP 'ya_usado'). */
 export async function reclamarTransferencia(paymentId: string, ventaRef: string): Promise<{ monto: number; comision: number; payerName: string | null }> {
-  const r = await mp<{ monto: number; comision: number; payer_name: string | null }>('mp-reclamar', { payment_id: paymentId, venta_ref: ventaRef })
-  return { monto: r.monto, comision: r.comision, payerName: r.payer_name }
+  const r = await reclamarCobro({ paymentId, orderId: null }, ventaRef, 'venta')
+  return { monto: r.monto, comision: r.comision, payerName: r.payerName }
+}
+
+// ── Cobros sin venta (desde 3.2.0) ───────────────────────────────────────────
+
+/** Un cobro que entró a Mercado Pago y nadie tomó: solo monto, hora y medio (nada de quien paga). */
+export interface CobroSinVenta {
+  paymentId: string | null
+  orderId: string | null
+  monto: number
+  fecha: string
+  medio: 'transferencia' | 'qr'
+  paymentMethodId: string | null
+  comision: number
+}
+
+/** Cobros de hoy sin venta: los de Mercado Pago que nadie tomó, menos los que ya están en la caja de esta PC. */
+export async function cobrosSinVenta(): Promise<CobroSinVenta[]> {
+  const inicio = new Date(); inicio.setHours(0, 0, 0, 0)
+  const r = await mp<{ cobros: any[] }>('mp-sin-venta', { desde: inicio.toISOString() })
+  const db = await getDb()
+  const enCaja = await db.select<{ mp_payment_id: string | null; mp_order_id: string | null }[]>(
+    'SELECT mp_payment_id, mp_order_id FROM cobros_caja WHERE (mp_payment_id IS NOT NULL OR mp_order_id IS NOT NULL) AND creado_en >= ?',
+    [new Date(inicio.getTime() - 86_400_000).toISOString()])
+  const pagos = new Set(enCaja.map(c => c.mp_payment_id).filter(Boolean))
+  const ordenes = new Set(enCaja.map(c => c.mp_order_id).filter(Boolean))
+  return r.cobros
+    .map(c => ({
+      paymentId: c.payment_id ?? null, orderId: c.order_id ?? null, monto: c.monto, fecha: c.fecha,
+      medio: c.medio === 'qr' ? 'qr' as const : 'transferencia' as const, paymentMethodId: c.payment_method_id ?? null, comision: c.comision ?? 0,
+    }))
+    .filter(c => !(c.paymentId && pagos.has(c.paymentId)) && !(c.orderId && ordenes.has(c.orderId)))
+}
+
+/** Toma un cobro de Mercado Pago (una sola vez; si ya se tomó, ErrorMP 'ya_usado').
+ *  uso: 'venta' (una venta o deuda), 'suelto' (con concepto) o 'ignorado' (con motivo). */
+export async function reclamarCobro(
+  c: { paymentId: string | null; orderId: string | null }, ventaRef: string, uso: 'venta' | 'suelto' | 'ignorado', motivo?: string,
+): Promise<{ paymentId: string | null; orderId: string | null; monto: number; comision: number; payerName: string | null }> {
+  const r = await mp<{ payment_id: string | null; order_id: string | null; monto: number; comision: number; payer_name: string | null }>('mp-reclamar', {
+    ...(c.paymentId && !c.orderId ? { payment_id: c.paymentId } : { order_id: c.orderId }), venta_ref: ventaRef, uso, ...(motivo ? { motivo } : {}),
+  })
+  return { paymentId: r.payment_id ?? c.paymentId, orderId: r.order_id ?? c.orderId, monto: r.monto, comision: r.comision ?? 0, payerName: r.payer_name }
+}
+
+// ── Sucursal con la dirección del local (desde 3.2.0) ────────────────────────
+
+/** Provincias como las acepta Mercado Pago (CABA es "Capital Federal"). */
+export const PROVINCIAS_MP = [
+  'Capital Federal', 'Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba', 'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy',
+  'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Neuquén', 'Río Negro', 'Salta', 'San Juan', 'San Luis', 'Santa Cruz', 'Santa Fe',
+  'Santiago del Estero', 'Tierra del Fuego', 'Tucumán',
+]
+
+export interface DireccionMP { calle: string; numero: string; localidad: string; provincia: string }
+export const DIRECCION_VACIA: DireccionMP = { calle: '', numero: '', localidad: '', provincia: '' }
+
+const sinAcentos = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+
+const ALIAS_PROVINCIA: Record<string, string> = {
+  'caba': 'Capital Federal', 'c a b a': 'Capital Federal', 'capital': 'Capital Federal', 'capital federal': 'Capital Federal',
+  'ciudad autonoma de buenos aires': 'Capital Federal', 'ciudad de buenos aires': 'Capital Federal', 'cdad de buenos aires': 'Capital Federal',
+  'cdad autonoma de buenos aires': 'Capital Federal', 'bs as': 'Buenos Aires', 'bsas': 'Buenos Aires', 'pba': 'Buenos Aires',
+  'provincia de buenos aires': 'Buenos Aires', 'pcia de buenos aires': 'Buenos Aires', 'pcia de bs as': 'Buenos Aires', 'prov de buenos aires': 'Buenos Aires',
+  'tierra del fuego antartida e islas del atlantico sur': 'Tierra del Fuego',
+}
+
+/** Provincia de Mercado Pago a partir de un texto ("CABA", "Pcia. de Bs. As.", "Córdoba"…). */
+export function provinciaMP(texto: string): string | null {
+  const t = sinAcentos(texto)
+  if (!t) return null
+  return ALIAS_PROVINCIA[t] ?? PROVINCIAS_MP.find(p => sinAcentos(p) === t) ?? null
+}
+
+/** Lo que se pueda sacar de la dirección libre de Datos del negocio ("Av. Corrientes 1234, San Nicolás, CABA"). */
+export function parsearDireccion(texto: string): DireccionMP {
+  const partes = texto.split(/[,\n]/).map(p => p.trim()).filter(Boolean)
+  const d: DireccionMP = { ...DIRECCION_VACIA }
+  const primera = partes.shift() ?? ''
+  // "Calle 7 N° 1120": el número es el que sigue a N°; si no hay N°, el primero ("Belgrano 450 - Local 2").
+  const m = /^(.*?)\s+n[°º.]\s*(\d+[A-Za-z]?)\b/i.exec(primera) ?? /^(.*?)\s+(\d+[A-Za-z]?)\b/.exec(primera)
+  if (m) { d.calle = m[1].trim(); d.numero = m[2] } else d.calle = primera
+  for (const p of partes) {
+    const limpio = p.replace(/\b[A-Z]?\d{4}[A-Z]{0,3}\b/gi, '').replace(/\(.*?\)/g, '').trim()  // sin código postal
+    if (!limpio) continue
+    const prov = provinciaMP(limpio)
+    if (prov) { if (!d.provincia) d.provincia = prov; continue }
+    if (!d.localidad && !/piso|depto|dpto|local|of\b|oficina/i.test(limpio)) d.localidad = limpio
+  }
+  // En CABA, "Ciudad de Buenos Aires" también puede venir como localidad.
+  if (!d.provincia && d.localidad && provinciaMP(d.localidad)) { d.provincia = provinciaMP(d.localidad)!; d.localidad = '' }
+  return d
+}
+
+export const direccionCompleta = (d: DireccionMP) => !!(d.calle.trim() && /^\d+[A-Za-z]?$/.test(d.numero.trim()) && d.localidad.trim() && d.provincia.trim())
+
+const CLAVE_DIRECCION = 'mp_direccion'
+
+/** La última dirección que aceptó Mercado Pago (se guarda en esta PC). */
+export async function leerDireccionMP(): Promise<DireccionMP | null> {
+  const db = await getDb()
+  const f = await db.select<{ valor: string }[]>('SELECT valor FROM configuracion WHERE clave = ?', [CLAVE_DIRECCION])
+  try { return f[0] ? { ...DIRECCION_VACIA, ...JSON.parse(f[0].valor) } : null } catch { return null }
+}
+
+/** Crea o actualiza la sucursal de Mercado Pago con la dirección del local. Si la rechaza:
+ *  ErrorMP 'direccion_rechazada' con datos.campo ('localidad' | 'provincia') y datos.opciones. */
+export async function guardarSucursalMP(d: DireccionMP, nombreNegocio: string): Promise<void> {
+  const direccion = { calle: d.calle.trim(), numero: d.numero.trim(), localidad: d.localidad.trim(), provincia: d.provincia.trim() }
+  await mp('mp-sucursal', { direccion, nombre: nombreNegocio.trim() || 'Velora' })
+  const db = await getDb()
+  await db.execute(`INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor`, [CLAVE_DIRECCION, JSON.stringify(direccion)])
+  const s = useMPStore.getState()
+  const cuenta = { ...s.cuenta, sucursal: true }
+  await guardarCuentaLocal(cuenta)
+  useMPStore.setState({ cuenta })
 }
 
 /** Devolución por Mercado Pago de un cobro con QR (order_id) o de un pago (payment_id). */

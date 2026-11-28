@@ -3,7 +3,7 @@ import { exigirEditar, type ModuloPermiso } from '../permisos'
 import { registrarActividad } from '../registrarActividad'
 import { formatearPesos } from '../dinero'
 import { useSessionStore } from '../../store/sessionStore'
-import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, textoSql } from './sql'
+import { ejecutarScript, entero, enteroONull, fechaSql, sqlAjusteCobroMP, sqlMovimientoDeCobro, textoSql } from './sql'
 import { sqlEstadoPorCobrar, sqlEstadoPorPagar } from './deudasSql'
 
 // Cuentas por cobrar (clientes) y por pagar (proveedores).
@@ -105,8 +105,10 @@ export async function crearPorCobrar(d: {
   await registrarActividad({ modulo: 'Finanzas', accion: 'Dejó a cobrar', detalle: `${d.descripcion.trim()} · ${formatearPesos(d.monto)}` })
 }
 
-/** Cobra una deuda (total o parcial): crea el cobro del día en la caja. */
-export async function cobrarDeuda(porCobrarId: number, monto: number, formaPago: string): Promise<void> {
+/** Cobra una deuda (total o parcial): crea el cobro del día en la caja. `mp`: cobro verificado con
+ *  Mercado Pago (un cobro sin venta asignado a la deuda, desde 3.2.0). */
+export async function cobrarDeuda(porCobrarId: number, monto: number, formaPago: string,
+  mp?: { paymentId: string | null; orderId: string | null; comision: number | null }): Promise<void> {
   exigirEditar('caja-diaria')
   const deuda = (await listarPorCobrar({ todas: true })).find(p => p.id === porCobrarId)
   if (!deuda || deuda.estado === 'anulado' || deuda.estado === 'cobrado') throw new Error('Esta deuda ya no está para cobrar.')
@@ -118,11 +120,13 @@ export async function cobrarDeuda(porCobrarId: number, monto: number, formaPago:
   const concepto = `Cobro de deuda · ${deuda.clienteNombre}${deuda.descripcion ? ` · ${deuda.descripcion}` : ''}`.slice(0, 200)
   const ultimoCobro = '(SELECT MAX(id) FROM cobros_caja)'
   await ejecutarScript(db, [
-    `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, empleado_id, creado_en)
-       VALUES (${fechaSql(ahora)}, ${entero(monto, 'monto')}, ${textoSql(formaPago)}, ${textoSql(concepto)}, ${enteroONull(empleadoActual(), 'empleado')}, ${fechaSql(ahora)});`,
+    `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, empleado_id, creado_en, mp_payment_id, mp_order_id, mp_verificado)
+       VALUES (${fechaSql(ahora)}, ${entero(monto, 'monto')}, ${textoSql(formaPago)}, ${textoSql(concepto)}, ${enteroONull(empleadoActual(), 'empleado')}, ${fechaSql(ahora)},
+               ${textoSql(mp?.paymentId ?? null)}, ${textoSql(mp?.orderId ?? null)}, ${mp ? 1 : 'NULL'});`,
     `INSERT INTO cobros_deuda (por_cobrar_id, fecha, monto, forma_pago, cobro_caja_id)
        VALUES (${id}, ${fechaSql(ahora)}, ${monto}, ${textoSql(formaPago)}, ${ultimoCobro});`,
     sqlMovimientoDeCobro(ultimoCobro, ahora, { origen: 'cobro_deuda' }),
+    ...(mp ? sqlAjusteCobroMP(formaPago, mp.comision) : []),
     sqlEstadoPorCobrar(`id = ${id}`),
   ])
   await registrarActividad({ modulo: 'Finanzas', accion: 'Cobró una deuda', detalle: `${deuda.clienteNombre} · ${formatearPesos(monto)}` })

@@ -16,11 +16,11 @@ const CLAVE_PUBLICA_HEX = '20a90e4fd87dc10dbc80283a7c75ef54f7b9dd48bc896423aa082
 
 export type ErrorMP =
   | 'licencia_invalida' | 'sin_soporte' | 'mp_no_conectado' | 'mp_error' | 'ya_usado' | 'no_encontrado'
-  | 'no_cancelable' | 'datos_invalidos' | 'demasiados_intentos'
+  | 'no_cancelable' | 'datos_invalidos' | 'demasiados_intentos' | 'sin_sucursal' | 'direccion_rechazada'
 
 const ESTADO: Record<ErrorMP, number> = {
   licencia_invalida: 401, sin_soporte: 402, mp_no_conectado: 409, mp_error: 502, ya_usado: 409,
-  no_encontrado: 404, no_cancelable: 409, datos_invalidos: 400, demasiados_intentos: 429,
+  no_encontrado: 404, no_cancelable: 409, datos_invalidos: 400, demasiados_intentos: 429, sin_sucursal: 409, direccion_rechazada: 400,
 }
 
 export function errorMP(error: ErrorMP, extra: Record<string, unknown> = {}): Response {
@@ -188,10 +188,17 @@ export async function cuentaConToken(db: SupabaseClient, filtro: { licenciaId?: 
 export const aMonto = (centavos: number) => (centavos / 100).toFixed(2)
 export const aCentavosMP = (v: unknown) => Math.round(Number(v ?? 0) * 100)
 
-/** Nombre del pagador de un pago (si Mercado Pago lo informa). */
+/** Nombre del pagador de un pago (si Mercado Pago lo informa). Nunca el email: los datos de quien
+ *  paga son solo para conciliar (desde 3.2.0). */
 export function nombrePagador(p: any): string | null {
   const n = [p?.payer?.first_name, p?.payer?.last_name].filter(Boolean).join(' ').trim()
-  return n || p?.payer?.email || null
+  return n && !n.includes('@') ? n : null
+}
+
+/** CUIL/CUIT del pagador enmascarado (20-****5678-3), para conciliar sin guardarlo entero. */
+export function cuilEnmascarado(p: any): string | null {
+  const n = String(p?.payer?.identification?.number ?? '').replace(/\D/g, '')
+  return n.length === 11 ? `${n.slice(0, 2)}-****${n.slice(6, 10)}-${n.slice(10)}` : null
 }
 
 /** Comisión total del pago (fee_details), en centavos. */

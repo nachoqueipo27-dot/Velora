@@ -17,7 +17,14 @@ servir(async req => {
     if (!fila) return errorMP('no_encontrado')
     const cc = await cuentaConToken(db, { licenciaId: c.licenciaId })
     if (!cc) return errorMP('mp_no_conectado')
-    return responder({ ok: true, ...(await actualizarOrden(db, cc.token, orderId)) })
+    const estado = await actualizarOrden(db, cc.token, orderId)
+    // La PC que espera el QR registra la venta al ver el pago: el cobro queda tomado por una venta
+    // (si el pago entra sin nadie esperando, queda en «Cobros de Mercado Pago sin venta»).
+    if (estado.estado === 'processed') {
+      const { error: e2 } = await db.from('mp_cobros').update({ uso: 'venta' }).eq('order_id', orderId).is('uso', null)
+      if (e2) console.error('uso del cobro', e2)
+    }
+    return responder({ ok: true, ...estado })
   } catch (e) {
     if (e instanceof ErrorApiMP) {
       console.error('mercado pago', e.status, JSON.stringify(e.cuerpo))

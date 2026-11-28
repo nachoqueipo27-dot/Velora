@@ -13,6 +13,7 @@ import { Boton } from './ui'
 import { pedirApertura, useAperturaStore } from '../../lib/caja/apertura'
 import { formatearPesos } from '../../lib/dinero'
 import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
+import { AvisoSinVenta } from './components/CobrosSinVenta'
 
 // Caja (Caja.dc.html): encabezado con el estado del día y las acciones, el resumen del día y un
 // panel con pestañas: cobros (las ventas del POS se despliegan), gastos, cierres e historial.
@@ -72,6 +73,8 @@ const CajaDiaria = () => {
             : <Boton principal onClick={() => setSeccion('cierre')} disabled={diaYaCerrado}>Cerrar caja</Boton>}
         </div>
       </header>
+
+      <AvisoSinVenta />
 
       {resumenHoy && ve && <ResumenDia resumen={resumenHoy} />}
       {resumenHoy && ve === false && (

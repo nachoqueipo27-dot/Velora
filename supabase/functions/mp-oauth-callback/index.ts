@@ -3,7 +3,7 @@
 // (store/POS) para los QR. Responde una página simple: "Listo, volvé a Velora".
 import { clienteServicio } from '../_shared/licencias.ts'
 import { ErrorApiMP, REDIRECCION, cifrar, cuentaConToken, mpFetch, pedirTokens, verificarEstado } from '../_shared/mp.ts'
-import { asegurarCaja } from '../_shared/mp-caja.ts'
+import { SinSucursal, asegurarCaja } from '../_shared/mp-caja.ts'
 
 const pagina = (titulo: string, texto: string, ok: boolean) => new Response(
   `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titulo}</title></head>
@@ -35,12 +35,12 @@ Deno.serve(async req => {
     const { error } = await db.from('mp_cuentas').upsert(fila, { onConflict: 'licencia_id' })
     if (error) throw error
 
-    // Sucursal y caja para los QR (se reusan si ya existen). Si falla, la cuenta queda conectada y
-    // se vuelve a intentar al consultarla o al crear el primer QR.
+    // Sucursal y caja para los QR: si ya existen (reconexión) se reusan. Si no, la sucursal se crea
+    // desde Velora con la dirección del local (mp-sucursal), que acá no se conoce.
     try {
       const cc = await cuentaConToken(db, { licenciaId })
       if (cc) await asegurarCaja(db, cc.cuenta, cc.token)
-    } catch (e) { console.error('sucursal y caja', e instanceof ErrorApiMP ? JSON.stringify(e.cuerpo) : e) }
+    } catch (e) { if (!(e instanceof SinSucursal)) console.error('sucursal y caja', e instanceof ErrorApiMP ? JSON.stringify(e.cuerpo) : e) }
     return pagina('Mercado Pago conectado', `Listo${yo?.nickname ? `, ${yo.nickname}` : ''}. Ya podés cerrar esta ventana y volver a Velora.`, true)
   } catch (e) {
     console.error('oauth', e instanceof ErrorApiMP ? JSON.stringify(e.cuerpo) : e)

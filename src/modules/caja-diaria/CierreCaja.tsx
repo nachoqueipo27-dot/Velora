@@ -17,6 +17,8 @@ import { imprimirCierre } from '../../lib/ticket/imprimir'
 import type { MedioCierre } from '../../lib/ticket/contenido'
 import { Boton, Pastilla, campo, etiqueta } from './ui'
 import { descartarVenta, ventasEnEspera, type VentaEnEspera } from '../../lib/ventasEnEspera'
+import { useSinVentaStore } from '../../lib/caja/cobrosSinVenta'
+import { ListaSinVenta } from './components/CobrosSinVenta'
 
 // Cierre de caja ciego (desde 2.9.0): primero se cuenta sin ver lo esperado; recién al confirmar
 // aparecen esperado, contado y diferencia por medio (a quien tiene el permiso "Ver diferencias del
@@ -60,7 +62,9 @@ export const CierreCaja = () => {
   const [cerrando, setCerrando] = useState(false)
   const [enEspera, setEnEspera] = useState<VentaEnEspera[]>([])
   const cargarEspera = () => { ventasEnEspera().then(setEnEspera).catch(() => setEnEspera([])) }
-  useEffect(() => { cargarEspera() }, [])
+  // Asignar un cobro de Mercado Pago sin venta puede cobrar una venta en espera.
+  const sinVenta = useSinVentaStore(s => s.cobros.length)
+  useEffect(() => { cargarEspera() }, [sinVenta])
 
   useEffect(() => { cargarHistorialCierres() }, [cargarHistorialCierres])
   useEffect(() => { cargarApertura().catch(() => {}) }, [cargarApertura])
@@ -159,6 +163,8 @@ export const CierreCaja = () => {
             <Boton className="h-8 px-3" {...ed} onClick={() => void Promise.all(enEspera.map(v => descartarVenta(v.id, 'al cerrar la caja'))).then(() => { cargarEspera(); toast.success('Ventas en espera descartadas') })}>Descartarlas</Boton>
           </div>
         )}
+
+        <ListaSinVenta />
 
         <div className="flex flex-col gap-2 rounded-tarjeta border border-borde p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,12 +1,90 @@
-// Sucursal y caja (store/POS) de Mercado Pago para los QR del comercio. Se crean una vez (o se
-// reusan si ya existen) al conectar; si en ese momento fallaron, se vuelve a intentar al consultar
-// la cuenta o al crear un QR.
+// Sucursal y caja (store/POS) de Mercado Pago para los QR del comercio.
+//  - Desde 3.2.0 la sucursal se crea con la dirección real del local (Configuración → Datos del
+//    negocio, o la que se carga en el conector). Sin dirección no se inventa ninguna: SinSucursal.
+//  - Si la sucursal ya existe (también las creadas antes con la dirección de referencia), se
+//    actualiza con PUT. Si Mercado Pago rechaza la dirección, DireccionRechazada trae la lista de
+//    valores que acepta (Mercado Pago la manda en el mensaje del error).
+//  - La caja se crea una vez (o se reusa si ya existe).
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { ErrorApiMP, mpFetch, type CuentaMP } from './mp.ts'
 
-/** Deja la cuenta con sucursal y caja. Devuelve el external_id de la caja (para las órdenes QR). */
-export async function asegurarCaja(db: SupabaseClient, cuenta: CuentaMP, token: string): Promise<string> {
-  if (cuenta.external_pos_id && cuenta.pos_id) return cuenta.external_pos_id
+export interface Ubicacion { calle: string; numero: string; localidad: string; provincia: string }
+
+/** La cuenta todavía no tiene sucursal y no se mandó la dirección del local. */
+export class SinSucursal extends Error { constructor() { super('Falta la dirección del local') } }
+
+/** Mercado Pago no aceptó la dirección. `opciones`: los valores válidos del campo, si los informó. */
+export class DireccionRechazada extends Error {
+  constructor(public campo: 'localidad' | 'provincia' | null, public opciones: string[], mensaje: string) { super(mensaje) }
+}
+
+// Centro de cada provincia (respaldo si no se encuentra la localidad). Nombres como los acepta
+// Mercado Pago (state_name); `georef`: el nombre en la API de georreferenciación del Estado.
+const PROVINCIAS: Record<string, { georef: string; lat: number; lon: number }> = {
+  'Capital Federal':     { georef: 'Ciudad Autónoma de Buenos Aires', lat: -34.614, lon: -58.446 },
+  'Buenos Aires':        { georef: 'Buenos Aires', lat: -36.677, lon: -60.558 },
+  'Catamarca':           { georef: 'Catamarca', lat: -27.336, lon: -66.948 },
+  'Chaco':               { georef: 'Chaco', lat: -26.387, lon: -60.765 },
+  'Chubut':              { georef: 'Chubut', lat: -43.789, lon: -68.527 },
+  'Córdoba':             { georef: 'Córdoba', lat: -32.145, lon: -63.802 },
+  'Corrientes':          { georef: 'Corrientes', lat: -28.774, lon: -57.801 },
+  'Entre Ríos':          { georef: 'Entre Ríos', lat: -32.059, lon: -59.201 },
+  'Formosa':             { georef: 'Formosa', lat: -24.895, lon: -59.932 },
+  'Jujuy':               { georef: 'Jujuy', lat: -23.320, lon: -65.764 },
+  'La Pampa':            { georef: 'La Pampa', lat: -37.135, lon: -65.448 },
+  'La Rioja':            { georef: 'La Rioja', lat: -29.685, lon: -67.182 },
+  'Mendoza':             { georef: 'Mendoza', lat: -34.630, lon: -68.583 },
+  'Misiones':            { georef: 'Misiones', lat: -26.875, lon: -54.652 },
+  'Neuquén':             { georef: 'Neuquén', lat: -38.642, lon: -70.120 },
+  'Río Negro':           { georef: 'Río Negro', lat: -40.405, lon: -67.230 },
+  'Salta':               { georef: 'Salta', lat: -24.299, lon: -64.814 },
+  'San Juan':            { georef: 'San Juan', lat: -30.866, lon: -68.888 },
+  'San Luis':            { georef: 'San Luis', lat: -33.761, lon: -66.025 },
+  'Santa Cruz':          { georef: 'Santa Cruz', lat: -48.816, lon: -69.956 },
+  'Santa Fe':            { georef: 'Santa Fe', lat: -30.709, lon: -60.951 },
+  'Santiago del Estero': { georef: 'Santiago del Estero', lat: -27.783, lon: -63.253 },
+  'Tierra del Fuego':    { georef: 'Tierra del Fuego, Antártida e Islas del Atlántico Sur', lat: -54.807, lon: -68.307 },
+  'Tucumán':             { georef: 'Tucumán', lat: -26.948, lon: -65.365 },
+}
+
+/** Latitud y longitud de la localidad (Mercado Pago las usa para los impuestos). Se pide solo la
+ *  localidad, nunca la calle, a la API pública de georreferenciación; si no responde, el centro
+ *  de la provincia. */
+async function coordenadas(u: Ubicacion): Promise<{ latitude: number; longitude: number }> {
+  const prov = PROVINCIAS[u.provincia]
+  try {
+    const q = new URLSearchParams({ nombre: u.localidad, campos: 'centroide', max: '1', ...(prov ? { provincia: prov.georef } : {}) })
+    const r = await fetch(`https://apis.datos.gob.ar/georef/api/localidades?${q}`, { signal: AbortSignal.timeout(4000) })
+    const c = r.ok ? (await r.json())?.localidades?.[0]?.centroide : null
+    if (c && Number.isFinite(c.lat) && Number.isFinite(c.lon)) return { latitude: +c.lat.toFixed(5), longitude: +c.lon.toFixed(5) }
+  } catch (e) { console.error('georef', e) }
+  return { latitude: prov?.lat ?? -34.614, longitude: prov?.lon ?? -58.446 }
+}
+
+/** Todos los textos de un cuerpo de error (message, cause[].description, …). */
+function textos(v: unknown, out: string[] = []): string[] {
+  if (typeof v === 'string') out.push(v)
+  else if (Array.isArray(v)) v.forEach(x => textos(x, out))
+  else if (v && typeof v === 'object') Object.values(v).forEach(x => textos(x, out))
+  return out
+}
+
+/** Un 400 de Mercado Pago con la dirección → DireccionRechazada (con los valores válidos). */
+function comoRechazo(e: unknown): unknown {
+  if (!(e instanceof ErrorApiMP) || e.status !== 400) return e
+  const todo = textos(e.cuerpo).join(' | ')
+  const m = /location\.(city_name|state_name)[^|]*?valid values are:\s*([^|]+)/i.exec(todo)
+  const campo = m ? (m[1] === 'state_name' ? 'provincia' : 'localidad') : /city_name/.test(todo) ? 'localidad' : /state_name/.test(todo) ? 'provincia' : null
+  const opciones = m ? m[2].split(',').map(s => s.trim().replace(/\.$/, '')).filter(Boolean).slice(0, 500) : []
+  return new DireccionRechazada(campo, opciones, todo.slice(0, 400))
+}
+
+/**
+ * Deja la cuenta con sucursal y caja y devuelve el external_id de la caja (para las órdenes QR).
+ * Con `ubicacion`, crea la sucursal con esa dirección o actualiza la que ya existe.
+ */
+export async function asegurarCaja(db: SupabaseClient, cuenta: CuentaMP, token: string, op?: { ubicacion: Ubicacion; nombre: string }): Promise<string> {
+  if (!op && cuenta.external_pos_id && cuenta.pos_id) return cuenta.external_pos_id
   const uid = cuenta.mp_user_id
   const externo = `VELORA${cuenta.licencia_id}`
   let storeId: string | null = cuenta.store_id
@@ -19,20 +97,24 @@ export async function asegurarCaja(db: SupabaseClient, cuenta: CuentaMP, token: 
       if (!(e instanceof ErrorApiMP) || e.status !== 404) throw e
     }
   }
-  if (!storeId) {
-    const nueva = await mpFetch<any>(token, `/users/${uid}/stores`, {
-      method: 'POST',
-      body: JSON.stringify({
-        name: 'Velora', external_id: externo,
-        // Dirección de referencia (Mercado Pago exige un barrio válido): el dueño la puede corregir
-        // en Mercado Pago → Tu negocio → Sucursales.
-        location: {
-          street_number: '1', street_name: 'Sin dirección', city_name: 'San Nicolás', state_name: 'Capital Federal',
-          latitude: -34.6037, longitude: -58.3816, reference: 'Cargada por Velora',
-        },
-      }),
-    })
-    storeId = String(nueva.id)
+  if (!storeId && !op) throw new SinSucursal()
+  if (op) {
+    const { latitude, longitude } = await coordenadas(op.ubicacion)
+    const location = {
+      street_name: op.ubicacion.calle, street_number: op.ubicacion.numero,
+      city_name: op.ubicacion.localidad, state_name: op.ubicacion.provincia, latitude, longitude,
+    }
+    try {
+      if (storeId) {
+        await mpFetch<any>(token, `/users/${uid}/stores/${storeId}`, { method: 'PUT', body: JSON.stringify({ name: op.nombre, external_id: externo, location }) })
+      } else {
+        const nueva = await mpFetch<any>(token, `/users/${uid}/stores`, { method: 'POST', body: JSON.stringify({ name: op.nombre, external_id: externo, location }) })
+        storeId = String(nueva.id)
+      }
+    } catch (e) { throw comoRechazo(e) }
+    const { error } = await db.from('mp_cuentas').update({ store_id: storeId, actualizado_en: new Date().toISOString() }).eq('id', cuenta.id)
+    if (error) throw error
+    if (cuenta.external_pos_id && cuenta.pos_id) return cuenta.external_pos_id
   }
   const externoPos = `${externo}CAJA1`
   let posId: string | null = null

@@ -9,7 +9,7 @@ import { useInventarioStore } from '../../store/inventarioStore'
 import { useTicketStore } from '../../lib/ticket/config'
 import { CobroQR } from './CobroQR'
 import { CobroTransferencia } from './CobroTransferencia'
-import { useMPStore } from '../../lib/mercadopago'
+import { transferenciaMPLista, useMPStore } from '../../lib/mercadopago'
 import type { PagoVenta } from '../../types/pos'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
@@ -35,8 +35,9 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const [destino, setDestino] = useState<DestinoExcedente | null>(null)
   // Con Mercado Pago (QR): primero se cobra en su ventana; la venta se registra cuando entra el pago.
   const [cobroMP, setCobroMP] = useState<'qr' | 'transferencia' | null>(null)
-  // Con Mercado Pago conectado, la transferencia se verifica (entra al alias); si no, es a mano como antes.
-  const mpConectado = useMPStore(s => s.cuenta.conectada)
+  // Con Mercado Pago conectado y el alias cargado, la transferencia se verifica (entra al alias); si no,
+  // es a mano como antes (sin alias la pantalla de espera no tiene qué mostrarle al cliente).
+  const mpConectado = useMPStore(s => transferenciaMPLista(s.cuenta))
 
   // Garantía impresa: el número de serie de los productos con trazabilidad por serie.
   const garantia = useTicketStore(s => s.config.garantia)

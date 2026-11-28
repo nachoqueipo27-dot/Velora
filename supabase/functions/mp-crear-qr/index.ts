@@ -3,7 +3,7 @@
 import { clienteServicio, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
 import { ErrorApiMP, cuentaConToken, errorMP, verificarComercio } from '../_shared/mp.ts'
 import { aMonto, mpFetch } from '../_shared/mp.ts'
-import { asegurarCaja } from '../_shared/mp-caja.ts'
+import { SinSucursal, asegurarCaja } from '../_shared/mp-caja.ts'
 
 servir(async req => {
   const db = clienteServicio()
@@ -33,6 +33,7 @@ servir(async req => {
     if (error) throw error
     return responder({ ok: true, order_id: o.id, qr_data: qr, vence })
   } catch (e) {
+    if (e instanceof SinSucursal) return errorMP('sin_sucursal')
     if (e instanceof ErrorApiMP) {
       console.error('mercado pago', e.status, JSON.stringify(e.cuerpo))
       return errorMP('mp_error', { status: e.status, detalle: e.cuerpo })
