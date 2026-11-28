@@ -24,12 +24,13 @@ import { Licencia } from './Licencia'
 import { ConfigEmpleados } from './ConfigEmpleados'
 import { ConfigTicket } from './ConfigTicket'
 import { ConfigConectores } from './ConfigConectores'
+import { ConfigPantallaExterna } from './ConfigPantallaExterna'
 import { useNavigationStore } from '../../store/navigationStore'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -43,7 +44,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
   { titulo: 'Punto de venta', items: [
     { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
     { id: 'motivos', titulo: 'Motivos de cancelación', ayuda: 'Las razones que se eligen al cancelar una venta u orden.' },
-    { id: null, titulo: 'Pantalla externa', ayuda: 'Un monitor para mostrarle la venta al cliente o pasar videos.', proximamente: true },
+    { id: 'pantalla', titulo: 'Pantalla externa', ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.' },
     { id: 'conectores', titulo: 'Conectores', ayuda: 'Mercado Pago (QR y transferencias verificadas). Tiendanube, Mercado Libre y Excel, próximamente.' },
   ]},
   { titulo: 'Inventario', items: [
@@ -113,6 +114,7 @@ const Configuracion = () => {
       case 'empleados': return <ConfigEmpleados />
       case 'ticket': return <ConfigTicket />
       case 'conectores': return <ConfigConectores />
+      case 'pantalla': return <ConfigPantallaExterna />
     }
   }
 
