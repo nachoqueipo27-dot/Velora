@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda · semana</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.ag-hatch{background-image:repeating-linear-gradient(135deg,#ECE9E3 0 6px,#F6F4F0 6px 12px)}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Agenda" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Agenda</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Semana del 23 al 29 de noviembre · {{total}} turnos · ocupación 81 %</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+        <button type="button" aria-label="Semana anterior" style="width: 40px; height: 40px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button type="button" style="height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Hoy</button>
+        <button type="button" aria-label="Semana siguiente" style="width: 40px; height: 40px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Vista
+          <select aria-label="Vista" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915"><option>Semana</option><option>Día por profesional</option><option>Línea de tiempo</option><option>Mes</option><option>Lista</option></select>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Profesional
+          <select aria-label="Profesional" value="{{pro}}" onChange="{{cambiarPro}}" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915; cursor: pointer"><option value="todos">Todos</option><option value="L">Lucía</option><option value="M">Martín</option><option value="S">Sofía</option></select>
+        </label>
+        <button type="button" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Nuevo turno</button>
+      </div>
+    </header>
+
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: #55524B; padding: 0 4px">
+      <sc-for list="{{leyenda}}" as="l" hint-placeholder-count="3">
+        <span style="display: flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: {{l.bg}}; border: 1px solid {{l.bd}}"></span>{{l.n}}</span>
+      </sc-for>
+    </div>
+
+    <section aria-label="Semana" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 0 0 12px; overflow-x: auto">
+      <div style="display: grid; grid-template-columns: 52px repeat(7, minmax(110px, 1fr)); min-width: 860px">
+        <div style="border-bottom: 1px solid #ECE9E3"></div>
+        <sc-for list="{{dias}}" as="d" hint-placeholder-count="7">
+          <div style="padding: 10px 8px; text-align: center; border-bottom: 1px solid #ECE9E3; border-left: 1px solid #F1EEE9">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">{{d.n}}</div>
+            <div style="margin: 2px auto 0; width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; background: {{d.hoyBg}}; color: {{d.hoyC}}">{{d.num}}</div>
+            <div style="font-size: 11.5px; color: #6B6860; margin-top: 4px">{{d.sub}}</div>
+            <div style="height: 4px; border-radius: 2px; background: #F2EFEA; margin: 6px 8px 0; overflow: hidden"><div style="height: 100%; width: {{d.ocu}}; background: {{d.ocuC}}"></div></div>
+          </div>
+        </sc-for>
+        <div style="position: relative; height: 600px">
+          <sc-for list="{{horas}}" as="h" hint-placeholder-count="10">
+            <div style="position: absolute; right: 8px; top: {{h.top}}; font-family: 'Geist Mono', monospace; font-size: 11px; color: #6E6A62; transform: translateY(-6px)">{{h.t}}</div>
+          </sc-for>
+        </div>
+        <sc-for list="{{dias}}" as="d" hint-placeholder-count="7">
+          <div style="position: relative; height: 600px; border-left: 1px solid #F1EEE9; background: {{d.bg}}; background-image: repeating-linear-gradient(to bottom, #EFECE6 0 1px, transparent 1px 60px)">
+            <sc-if value="{{d.cerrado}}" hint-placeholder-val="{{false}}">
+              <div class="ag-hatch" style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #6E6A62">Cerrado</div>
+            </sc-if>
+            <sc-for list="{{d.ev}}" as="e" hint-placeholder-count="5">
+              <button type="button" title="{{e.tip}}" style="{{e.style}}">
+                <span style="font-family: 'Geist Mono', monospace; font-size: 10px; color: #55524B">{{e.h}}</span>
+                <span style="font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.cli}}</span>
+              </button>
+            </sc-for>
+            <sc-if value="{{d.hoy}}" hint-placeholder-val="{{false}}">
+              <div style="position: absolute; left: 0; right: 0; top: {{ahora}}; border-top: 2px solid #D9572B"></div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pro: 'todos' }; }
+  renderVals() {
+    const H = 60;
+    const P = { L: { n: 'Lucía', bg: '#FBEAE3', bd: '#F1C9B8' }, M: { n: 'Martín', bg: '#EAF0F8', bd: '#C9D7EC' }, S: { n: 'Sofía', bg: '#E5F2EA', bd: '#C3E0CE' } };
+    const lane = { L: 0, M: 1, S: 2 };
+    const rnd = (i) => { const x = Math.sin(i * 7.31 + 1.7) * 9871.3; return x - Math.floor(x); };
+    const NOM = ['Ana', 'Marta', 'Julián', 'Romina', 'Pedro', 'Sol', 'Tomás', 'Iván', 'Nico', 'Fede', 'Carla', 'Laura', 'Vane', 'Belén', 'Paula', 'Hugo'];
+    const hh = (t) => Math.floor(t) + ':' + String(Math.round((t % 1) * 60)).padStart(2, '0');
+    const filtro = this.state.pro;
+    let total = 0;
+    const dias = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'].map((n, di) => {
+      const cerrado = di === 6, hoy = di === 5;
+      const ev = [];
+      if (!cerrado) ['L', 'M', 'S'].forEach(p => {
+        let t = p === 'S' ? 10 : 9;
+        let i = 0;
+        while (t < (p === 'S' ? 18 : 18.5)) {
+          const r = rnd(di * 31 + lane[p] * 7 + i);
+          const d = r < 0.45 ? 0.5 : r < 0.75 ? 1 : r < 0.9 ? 1.5 : 0.75;
+          if (t >= 13 && t < 14) { t = 14; continue; }
+          if (r > 0.12 + (di === 1 ? 0.3 : 0)) {
+            if (filtro === 'todos' || filtro === p) {
+              const w = filtro === 'todos' ? 33.33 : 100, l = filtro === 'todos' ? lane[p] * 33.33 : 0;
+              const cli = NOM[(di * 5 + i * 3 + lane[p]) % NOM.length];
+              ev.push({ h: hh(t), cli, tip: hh(t) + ' · ' + cli + ' con ' + P[p].n,
+                style: 'position: absolute; top: ' + ((t - 9) * H + 1) + 'px; height: ' + (d * H - 3) + 'px; left: calc(' + l + '% + 2px); width: calc(' + w + '% - 4px); box-sizing: border-box; border-radius: 6px; padding: 3px 5px; display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; font: inherit; color: #1A1915; text-align: left; cursor: pointer; background: ' + P[p].bg + '; border: 1px solid ' + P[p].bd });
+            }
+            total++;
+          }
+          t += d; i++;
+        }
+      });
+      const ocu = cerrado ? 0 : Math.min(98, 62 + Math.round(rnd(di + 3) * 30) - (di === 1 ? 25 : 0));
+      return { n, num: 23 + di, ev, cerrado, hoy, sub: cerrado ? 'Cerrado' : ev.length + ' turnos', bg: hoy ? '#FBFAF7' : '#FFFFFF',
+        hoyBg: hoy ? '#D9572B' : 'transparent', hoyC: hoy ? '#FFFFFF' : '#1A1915', ocu: ocu + '%', ocuC: ocu > 85 ? '#D9572B' : '#1A1915' };
+    });
+    return {
+      pro: filtro, cambiarPro: (e) => this.setState({ pro: e.target.value }),
+      total, dias, ahora: ((15 + 20 / 60 - 9) * H) + 'px',
+      horas: Array.from({ length: 10 }, (_, i) => ({ t: (9 + i) + ':00', top: (i * H) + 'px' })),
+      leyenda: ['L', 'M', 'S'].map(k => ({ n: P[k].n, bg: P[k].bg, bd: P[k].bd }))
+    };
+  }
+}
+</script>
+</body>
+</html>

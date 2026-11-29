@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda · línea de tiempo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.ag-hatch{background-image:repeating-linear-gradient(135deg,#ECE9E3 0 6px,#F6F4F0 6px 12px)}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Agenda" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Agenda</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Sábado 29 de noviembre · profesionales y recursos en filas, horas a lo ancho</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+        <button type="button" style="height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Hoy</button>
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Vista
+          <select aria-label="Vista" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915"><option>Línea de tiempo</option><option>Día por profesional</option><option>Semana</option><option>Mes</option><option>Lista</option></select>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Mostrar
+          <select aria-label="Mostrar" value="{{mostrar}}" onChange="{{cambiarMostrar}}" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915; cursor: pointer"><option value="ambos">Profesionales y recursos</option><option value="pros">Solo profesionales</option><option value="rec">Solo recursos</option></select>
+        </label>
+        <button type="button" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Nuevo turno</button>
+      </div>
+    </header>
+
+    <section aria-label="Línea de tiempo" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow-x: auto">
+      <div style="min-width: 1060px">
+        <div style="display: grid; grid-template-columns: 200px 1fr; border-bottom: 1px solid #ECE9E3">
+          <div style="padding: 12px 16px; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #6E6A62">{{cabecera}}</div>
+          <div style="position: relative; height: 40px">
+            <sc-for list="{{horas}}" as="h" hint-placeholder-count="10">
+              <span style="position: absolute; left: {{h.left}}; top: 12px; font-family: 'Geist Mono', monospace; font-size: 11px; color: #6E6A62; transform: translateX(-50%)">{{h.t}}</span>
+            </sc-for>
+          </div>
+        </div>
+        <sc-for list="{{filas}}" as="f" hint-placeholder-count="6">
+          <sc-if value="{{f.titulo}}" hint-placeholder-val="{{false}}">
+            <div style="padding: 10px 16px 6px; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62; background: #FBFAF7; border-bottom: 1px solid #F1EEE9">{{f.n}}</div>
+          </sc-if>
+          <sc-if value="{{f.fila}}" hint-placeholder-val="{{true}}">
+            <div style="display: grid; grid-template-columns: 200px 1fr; border-bottom: 1px solid #F1EEE9">
+              <div style="padding: 12px 16px; display: flex; align-items: center; gap: 10px">
+                <span style="width: 30px; height: 30px; border-radius: {{f.rad}}; background: {{f.bg}}; color: {{f.fg}}; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex-shrink: 0">{{f.ini}}</span>
+                <div style="min-width: 0"><div style="font-size: 13.5px; font-weight: 600">{{f.n}}</div><div style="font-size: 11.5px; color: #6B6860">{{f.sub}}</div></div>
+              </div>
+              <div style="position: relative; height: 62px; background-image: repeating-linear-gradient(to right, #EFECE6 0 1px, transparent 1px 10%)">
+                <sc-for list="{{f.bloq}}" as="b" hint-placeholder-count="1">
+                  <div class="ag-hatch" style="position: absolute; top: 0; bottom: 0; left: {{b.left}}; width: {{b.w}}; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #6E6A62">{{b.t}}</div>
+                </sc-for>
+                <sc-for list="{{f.ev}}" as="e" hint-placeholder-count="4">
+                  <button type="button" title="{{e.tip}}" style="{{e.style}}">
+                    <span style="font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.cli}}</span>
+                    <span style="font-size: 11px; color: #55524B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.srv}}</span>
+                  </button>
+                </sc-for>
+                <div style="position: absolute; top: 0; bottom: 0; left: {{ahora}}; border-left: 2px solid #D9572B"></div>
+              </div>
+            </div>
+          </sc-if>
+        </sc-for>
+      </div>
+    </section>
+    <p style="margin: 0 4px; font-size: 12.5px; color: #6B6860">Útil con muchos profesionales o cuando los recursos (camilla, sillón de lavado, equipo láser) son el cuello de botella: se ve de un vistazo qué está libre a cada hora.</p>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mostrar: 'ambos' }; }
+  renderVals() {
+    const x = (t) => ((t - 9) * 10) + '%';
+    const w = (d) => 'calc(' + (d * 10) + '% - 4px)';
+    const SV = { corte: ['#EAF0F8', '#C9D7EC'], color: ['#FBEAE3', '#F1C9B8'], barba: ['#EEF0F3', '#D3D8E0'], peinado: ['#F1EAF7', '#DCCBEA'], facial: ['#E5F2EA', '#C3E0CE'], mani: ['#F8F0E0', '#E8D4A8'], laser: ['#F7E8EE', '#E9C6D3'] };
+    const ev = (s, d, cli, srv, k, faded) => ({ cli, srv, tip: cli + ' · ' + srv,
+      style: 'position: absolute; top: 6px; bottom: 6px; left: calc(' + x(s) + ' + 2px); width: ' + w(d) + '; box-sizing: border-box; border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; font: inherit; color: #1A1915; text-align: left; cursor: pointer; background: ' + (faded ? '#F7F6F3' : SV[k][0]) + '; border: 1px solid ' + (faded ? '#E6E2DA' : SV[k][1]) + (faded ? '; opacity: .75' : '') });
+    const b = (s, e, t) => ({ left: x(s), w: ((e - s) * 10) + '%', t });
+    const pros = [
+      { n: 'Lucía Fernández', sub: '6 turnos · 86 % ocupada', ini: 'LF', bg: '#FBEAE3', fg: '#A8401C', rad: '50%', bloq: [b(13, 14, 'Descanso')], ev: [ev(9, 0.5, 'Ana', 'Corte', 'corte', 1), ev(9.5, 2, 'Marta', 'Color + corte', 'color', 1), ev(11.5, 0.5, 'Julián', 'Corte', 'corte', 1), ev(14, 1.5, 'Romina', 'Color', 'color'), ev(15.75, 0.5, 'Pedro', 'Corte', 'corte'), ev(16.5, 1, 'Sol', 'Peinado', 'peinado')] },
+      { n: 'Martín Ruiz', sub: '6 turnos · 78 % ocupado', ini: 'MR', bg: '#EAF0F8', fg: '#2D5590', rad: '50%', bloq: [b(12, 12.5, 'Trámite'), b(13.5, 14.5, 'Descanso')], ev: [ev(9.5, 0.5, 'Tomás', 'Corte', 'corte', 1), ev(10, 0.5, 'Iván', 'Barba', 'barba', 1), ev(11, 0.5, 'Nicolás', 'No vino', 'corte', 1), ev(15, 0.75, 'Federico', 'Corte + barba', 'corte'), ev(16, 0.5, 'Gonzalo', 'Corte', 'corte'), ev(17, 0.5, 'Lautaro', 'Corte', 'corte')] },
+      { n: 'Sofía Herrera', sub: '4 turnos · 69 % ocupada', ini: 'SH', bg: '#E5F2EA', fg: '#1F5E39', rad: '50%', bloq: [b(9, 10, 'Entra 10:00'), b(13, 14, 'Descanso'), b(18, 19, 'Fuera de horario')], ev: [ev(10, 1, 'Carla', 'Limpieza facial', 'facial', 1), ev(11.5, 0.75, 'Laura', 'Manicura', 'mani', 1), ev(14.5, 1, 'Vanesa', 'Depilación láser', 'laser'), ev(16, 1, 'Belén', 'Limpieza facial', 'facial')] }
+    ];
+    const rec = [
+      { n: 'Sillón de lavado', sub: 'Lo usan color y lavado', ini: 'SL', bg: '#F2EFEA', fg: '#55524B', rad: '8px', bloq: [], ev: [ev(9.5, 0.5, 'Marta', 'Lavado', 'color', 1), ev(11, 0.25, 'Marta', 'Enjuague', 'color', 1), ev(15.25, 0.25, 'Romina', 'Enjuague', 'color')] },
+      { n: 'Camilla', sub: 'Faciales y depilación', ini: 'CA', bg: '#F2EFEA', fg: '#55524B', rad: '8px', bloq: [], ev: [ev(10, 1, 'Carla', 'Limpieza facial', 'facial', 1), ev(14.5, 1, 'Vanesa', 'Depilación láser', 'laser'), ev(16, 1, 'Belén', 'Limpieza facial', 'facial')] },
+      { n: 'Equipo láser', sub: 'Uno solo · no se superpone', ini: 'EL', bg: '#F2EFEA', fg: '#55524B', rad: '8px', bloq: [b(18, 19, 'Mantenimiento')], ev: [ev(14.5, 1, 'Vanesa', 'Depilación láser', 'laser')] }
+    ];
+    const m = this.state.mostrar;
+    const filas = [];
+    if (m !== 'rec') { filas.push({ titulo: true, fila: false, n: 'PROFESIONALES' }); pros.forEach(p => filas.push({ ...p, titulo: false, fila: true })); }
+    if (m !== 'pros') { filas.push({ titulo: true, fila: false, n: 'RECURSOS' }); rec.forEach(p => filas.push({ ...p, titulo: false, fila: true })); }
+    return {
+      mostrar: m, cambiarMostrar: (e) => this.setState({ mostrar: e.target.value }),
+      cabecera: m === 'rec' ? 'RECURSO' : 'PROFESIONAL',
+      horas: Array.from({ length: 10 }, (_, i) => ({ t: (9 + i) + ':00', left: (i * 10 + (i === 0 ? 2 : 0)) + '%' })),
+      filas, ahora: x(15 + 20 / 60)
+    };
+  }
+}
+</script>
+</body>
+</html>

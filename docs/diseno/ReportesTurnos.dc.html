@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reportes · Turnos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1700px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Reportes" hint-size="240px,1700px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Reportes</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Turnos · {{rangoTxt}}</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Exportar Excel</button>
+        <button type="button" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Descargar PDF</button>
+      </div>
+    </header>
+
+    <nav aria-label="Secciones de reportes" style="display: flex; gap: 4px; border-bottom: 1px solid #DDD9D1; padding: 0 4px; overflow-x: auto">
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none; white-space: nowrap">Ventas</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none; white-space: nowrap">Caja y finanzas</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none; white-space: nowrap">Clientes</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none; white-space: nowrap">Inventario</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none; white-space: nowrap">OT y presupuestos</a>
+      <a href="#" aria-current="page" style="padding: 10px 12px; font-size: 14px; color: #1A1915; font-weight: 600; text-decoration: none; border-bottom: 2px solid #D9572B; margin-bottom: -1px; white-space: nowrap">Turnos</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none; white-space: nowrap">Recursos humanos</a>
+    </nav>
+
+    <section aria-label="Filtros" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 14px 16px">
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Período
+        <select value="{{rango}}" onChange="{{cambiarRango}}" style="height: 40px; min-width: 190px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+          <option value="semana">Esta semana</option>
+          <option value="mes">Este mes</option>
+          <option value="30">Últimos 30 días</option>
+          <option value="90">Últimos 3 meses</option>
+          <option value="custom">Elegir fechas…</option>
+        </select>
+      </label>
+      <sc-if value="{{custom}}" hint-placeholder-val="{{false}}">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Desde
+          <input type="date" value="2026-11-03" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; color: #1A1915">
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Hasta
+          <input type="date" value="2026-11-29" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; color: #1A1915">
+        </label>
+      </sc-if>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Ver por
+        <select value="{{agrupar}}" onChange="{{cambiarAgrupar}}" style="height: 40px; min-width: 130px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+          <option value="dia">Día</option>
+          <option value="semana">Semana</option>
+        </select>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Profesional
+        <select value="{{pro}}" onChange="{{cambiarPro}}" style="height: 40px; min-width: 170px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+          <option value="todos">Todos</option>
+          <option value="L">Lucía Fernández</option>
+          <option value="M">Martín Ruiz</option>
+          <option value="S">Sofía Herrera</option>
+        </select>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Servicio
+        <select style="height: 40px; min-width: 160px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+          <option>Todos</option><option>Corte</option><option>Color</option><option>Barba</option><option>Limpieza facial</option><option>Manicura</option><option>Depilación láser</option>
+        </select>
+      </label>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Local
+        <select style="height: 40px; min-width: 150px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+          <option>Local Centro</option><option>Todos los locales</option>
+        </select>
+      </label>
+      <span style="margin-left: auto; font-size: 12.5px; color: #6B6860">Comparado con {{compTxt}}</span>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{kpis}}" as="k" hint-placeholder-count="8">
+        <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 13px; color: #55524B">{{k.t}}</span>
+          <span style="font-size: 26px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{k.v}}</span>
+          <span style="font-size: 12.5px; color: {{k.dc}}">{{k.d}}</span>
+        </div>
+      </sc-for>
+    </div>
+
+    <section aria-label="Asistencia" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+        <div>
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Asistencia {{porTxt}}</h2>
+          <p style="margin: 2px 0 0; font-size: 13px; color: #6B6860">Cuántos vinieron, cuántos no vinieron y cuántos cancelaron.</p>
+        </div>
+        <div style="display: flex; gap: 14px; font-size: 12.5px; color: #55524B">
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #2F7D4F"></span>Vinieron</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #D9572B"></span>No vinieron</span>
+          <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #CFCAC0"></span>Cancelaron</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: flex-end; gap: {{barGap}}; height: 220px; border-bottom: 1px solid #E3E0D9; padding: 0 2px">
+        <sc-for list="{{barras}}" as="b" hint-placeholder-count="7">
+          <div title="{{b.tip}}" style="flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 2px">
+            <span style="font-size: 11px; color: #55524B; text-align: center; font-variant-numeric: tabular-nums">{{b.total}}</span>
+            <span style="height: {{b.hc}}; background: #CFCAC0; border-radius: 3px 3px 0 0"></span>
+            <span style="height: {{b.hn}}; background: #D9572B"></span>
+            <span style="height: {{b.hv}}; background: #2F7D4F"></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; gap: {{barGap}}; padding: 0 2px">
+        <sc-for list="{{barras}}" as="b" hint-placeholder-count="7">
+          <span style="flex: 1; min-width: 0; text-align: center; font-family: 'Geist Mono', monospace; font-size: 10.5px; color: #6E6A62; overflow: hidden; white-space: nowrap">{{b.l}}</span>
+        </sc-for>
+      </div>
+      <div style="background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 12px; padding: 10px 14px; font-size: 13px; color: #33312C">{{alertaAusencia}}</div>
+    </section>
+
+    <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: stretch">
+      <section aria-label="Servicios más pedidos" style="flex: 1 1 420px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Servicios más pedidos</h2>
+        <sc-for list="{{servicios}}" as="s" hint-placeholder-count="6">
+          <div style="display: flex; flex-direction: column; gap: 5px">
+            <div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px">
+              <span style="display: flex; align-items: center; gap: 8px"><span style="width: 9px; height: 9px; border-radius: 50%; background: {{s.dot}}"></span><strong style="font-weight: 600">{{s.n}}</strong><span style="color: #6B6860">{{s.c}} turnos</span></span>
+              <span style="font-family: 'Geist Mono', monospace; font-size: 13px">{{s.f}}</span>
+            </div>
+            <div style="height: 8px; background: #F2EFEA; border-radius: 4px; overflow: hidden"><div style="height: 100%; width: {{s.w}}; background: {{s.dot}}; border-radius: 4px"></div></div>
+            <span style="font-size: 12px; color: #6B6860">{{s.extra}}</span>
+          </div>
+        </sc-for>
+      </section>
+
+      <section aria-label="Horarios más pedidos" style="flex: 1 1 460px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <div>
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Ocupación por día y hora</h2>
+          <p style="margin: 2px 0 0; font-size: 13px; color: #6B6860">Más oscuro, más lleno. Sirve para decidir horarios y promociones.</p>
+        </div>
+        <div style="display: grid; grid-template-columns: 38px repeat(10, minmax(0, 1fr)); gap: 3px; font-size: 10.5px">
+          <span></span>
+          <sc-for list="{{horasMapa}}" as="h" hint-placeholder-count="10"><span style="text-align: center; font-family: 'Geist Mono', monospace; color: #6E6A62">{{h}}</span></sc-for>
+          <sc-for list="{{mapa}}" as="c" hint-placeholder-count="66">
+            <span title="{{c.tip}}" style="{{c.style}}">{{c.t}}</span>
+          </sc-for>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #55524B">
+          Vacío <span style="display: flex; gap: 2px"><span style="width: 18px; height: 10px; border-radius: 2px; background: #F4F2EE"></span><span style="width: 18px; height: 10px; border-radius: 2px; background: #F6D9CC"></span><span style="width: 18px; height: 10px; border-radius: 2px; background: #EBA585"></span><span style="width: 18px; height: 10px; border-radius: 2px; background: #D9572B"></span><span style="width: 18px; height: 10px; border-radius: 2px; background: #8E3417"></span></span> Lleno
+          <span style="margin-left: auto">Pico: <strong style="color: #1A1915; font-weight: 600">sábado de 10 a 13</strong> · Más vacío: <strong style="color: #1A1915; font-weight: 600">martes 9 a 11</strong></span>
+        </div>
+      </section>
+    </div>
+
+    <section aria-label="Por profesional" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 0 6px; overflow-x: auto">
+      <h2 style="margin: 0 20px 10px; font-size: 16px; font-weight: 600">Por profesional</h2>
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 820px">
+        <thead>
+          <tr style="text-align: right; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.05em; color: #6E6A62">
+            <th scope="col" style="text-align: left; padding: 10px 20px; font-weight: 500">PROFESIONAL</th>
+            <th scope="col" style="padding: 10px 8px; font-weight: 500">TURNOS</th>
+            <th scope="col" style="padding: 10px 8px; font-weight: 500">OCUPACIÓN</th>
+            <th scope="col" style="padding: 10px 8px; font-weight: 500">NO VINIERON</th>
+            <th scope="col" style="padding: 10px 8px; font-weight: 500">PUNTUALIDAD</th>
+            <th scope="col" style="padding: 10px 8px; font-weight: 500">FACTURÓ</th>
+            <th scope="col" style="padding: 10px 8px; font-weight: 500">TICKET PROM.</th>
+            <th scope="col" style="padding: 10px 8px; font-weight: 500">VUELVEN</th>
+            <th scope="col" style="padding: 10px 20px 10px 8px; font-weight: 500">COMISIÓN</th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{pros}}" as="p" hint-placeholder-count="3">
+            <tr style="border-top: 1px solid #F1EEE9; text-align: right; font-variant-numeric: tabular-nums">
+              <th scope="row" style="text-align: left; padding: 12px 20px; font-weight: 400">
+                <span style="display: flex; align-items: center; gap: 10px"><span style="width: 30px; height: 30px; border-radius: 50%; background: {{p.bg}}; color: {{p.fg}}; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 600">{{p.ini}}</span><span style="font-weight: 600">{{p.n}}</span></span>
+              </th>
+              <td style="padding: 12px 8px">{{p.turnos}}</td>
+              <td style="padding: 12px 8px"><span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 60px; height: 6px; background: #F2EFEA; border-radius: 3px; overflow: hidden; display: inline-block"><span style="display: block; height: 100%; width: {{p.ocu}}; background: #1A1915"></span></span>{{p.ocu}}</span></td>
+              <td style="padding: 12px 8px; color: {{p.nvc}}">{{p.nv}}</td>
+              <td style="padding: 12px 8px">{{p.punt}}</td>
+              <td style="padding: 12px 8px; font-family: 'Geist Mono', monospace">{{p.fact}}</td>
+              <td style="padding: 12px 8px; font-family: 'Geist Mono', monospace">{{p.tick}}</td>
+              <td style="padding: 12px 8px">{{p.vuelven}}</td>
+              <td style="padding: 12px 20px 12px 8px; font-family: 'Geist Mono', monospace">{{p.com}}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+      <section aria-label="Clientes" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Clientes</h2>
+        <div style="display: flex; height: 10px; border-radius: 5px; overflow: hidden"><span style="width: {{nuevosW}}; background: #3E6FB0"></span><span style="flex: 1; background: #1A1915"></span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="color: #2D5590">{{nuevos}} nuevos</span><span>{{recurrentes}} recurrentes</span></div>
+        <dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; font-size: 13.5px">
+          <dt style="color: #55524B">Vuelven antes de 60 días</dt><dd style="margin: 0; font-weight: 600">{{retorno}}</dd>
+          <dt style="color: #55524B">Cada cuánto vuelven</dt><dd style="margin: 0; font-weight: 600">cada 5 semanas</dd>
+          <dt style="color: #55524B">Faltaron 2 veces o más</dt><dd style="margin: 0; font-weight: 600">{{faltadores}} clientes</dd>
+        </dl>
+        <div style="background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.45">
+          <strong style="font-weight: 600">{{riesgo}} clientes no vuelven hace más de 45 días.</strong>
+          <button type="button" style="display: block; margin-top: 8px; height: 32px; padding: 0 12px; border-radius: 999px; border: 0; background: #D9572B; color: #FFFFFF; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer">Mandarles un aviso por WhatsApp</button>
+        </div>
+      </section>
+
+      <section aria-label="Cómo reservan" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Cómo reservan</h2>
+        <sc-for list="{{origen}}" as="o" hint-placeholder-count="3">
+          <div style="display: flex; flex-direction: column; gap: 5px">
+            <div style="display: flex; justify-content: space-between; font-size: 13.5px"><span>{{o.n}}</span><strong style="font-weight: 600">{{o.v}}</strong></div>
+            <div style="height: 6px; background: #F2EFEA; border-radius: 3px; overflow: hidden"><div style="height: 100%; width: {{o.v}}; background: {{o.c}}"></div></div>
+          </div>
+        </sc-for>
+        <dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; font-size: 13.5px; border-top: 1px solid #F1EEE9; padding-top: 10px">
+          <dt style="color: #55524B">Reservan con anticipación</dt><dd style="margin: 0; font-weight: 600">4,2 días</dd>
+          <dt style="color: #55524B">Lista de espera que consiguió turno</dt><dd style="margin: 0; font-weight: 600">{{espera}}</dd>
+          <dt style="color: #55524B">Turnos repetidos activos</dt><dd style="margin: 0; font-weight: 600">{{repetidos}}</dd>
+        </dl>
+      </section>
+
+      <section aria-label="Plata" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600">Plata de los turnos</h2>
+        <dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 9px 12px; font-size: 13.5px">
+          <dt style="color: #55524B">Facturado por turnos</dt><dd style="margin: 0; font-weight: 600; font-family: 'Geist Mono', monospace">{{facturado}}</dd>
+          <dt style="color: #55524B">Productos vendidos en el turno</dt><dd style="margin: 0; font-weight: 600; font-family: 'Geist Mono', monospace">{{productos}}</dd>
+          <dt style="color: #55524B">Señas cobradas</dt><dd style="margin: 0; font-weight: 600; font-family: 'Geist Mono', monospace">{{senas}}</dd>
+          <dt style="color: #55524B">Señas que quedaron por ausencias</dt><dd style="margin: 0; font-weight: 600; font-family: 'Geist Mono', monospace">{{senasRet}}</dd>
+          <dt style="color: #9E1F3C">Se perdió por ausencias</dt><dd style="margin: 0; font-weight: 600; font-family: 'Geist Mono', monospace; color: #9E1F3C">{{perdido}}</dd>
+          <dt style="color: #55524B">Insumos usados (costo)</dt><dd style="margin: 0; font-weight: 600; font-family: 'Geist Mono', monospace">{{insumos}}</dd>
+          <dt style="color: #55524B">Comisiones a pagar</dt><dd style="margin: 0; font-weight: 600; font-family: 'Geist Mono', monospace">{{comisiones}}</dd>
+        </dl>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { rango: 'mes', agrupar: 'dia', pro: 'todos' }; }
+  renderVals() {
+    const $ = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
+    const pct = (x) => Math.round(x * 100) + ' %';
+    const R = this.state.rango, G = this.state.agrupar, P = this.state.pro;
+    const dias = { semana: 6, mes: 25, '30': 26, '90': 77, custom: 23 }[R];
+    const fp = P === 'todos' ? 1 : { L: 0.42, M: 0.36, S: 0.22 }[P];
+    const rnd = (i) => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
+    const DN = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    const porDia = Array.from({ length: dias }, (_, i) => {
+      const dow = i % 6, base = [12, 9, 13, 14, 17, 22][dow] * fp;
+      const total = Math.max(1, Math.round(base * (0.85 + rnd(i) * 0.3)));
+      const nv = Math.round(total * (0.04 + rnd(i + 50) * 0.09));
+      const ca = Math.round(total * (0.03 + rnd(i + 90) * 0.06));
+      return { dow, total, nv, ca, v: total - nv - ca, l: DN[dow] + ' ' + (((i + 3) % 28) + 1) };
+    });
+    let grupos = porDia;
+    if (G === 'semana') {
+      grupos = [];
+      for (let i = 0; i < porDia.length; i += 6) {
+        const s = porDia.slice(i, i + 6);
+        grupos.push({ total: s.reduce((a, x) => a + x.total, 0), nv: s.reduce((a, x) => a + x.nv, 0), ca: s.reduce((a, x) => a + x.ca, 0), v: s.reduce((a, x) => a + x.v, 0), l: 'sem ' + (grupos.length + 1) });
+      }
+    }
+    const max = Math.max(...grupos.map(g => g.total));
+    const T = porDia.reduce((a, x) => a + x.total, 0), NV = porDia.reduce((a, x) => a + x.nv, 0), CA = porDia.reduce((a, x) => a + x.ca, 0), V = T - NV - CA;
+    const ticket = 18400, fact = V * ticket;
+    const peor = porDia.reduce((a, x) => (x.nv / x.total > a.nv / a.total ? x : a), porDia[0]);
+    const SV = [
+      ['Corte', 0.38, 12000, '#3E6FB0', 'Dura 32 min en promedio (planificado 30)'],
+      ['Color', 0.16, 26000, '#D9572B', '62 % lo combina con corte'],
+      ['Barba', 0.14, 7000, '#5B6676', 'Casi siempre junto con corte'],
+      ['Limpieza facial', 0.12, 22000, '#2F7D4F', 'El que más vuelve: cada 4 semanas'],
+      ['Manicura', 0.11, 11000, '#A8781F', 'Más pedido los viernes'],
+      ['Depilación láser', 0.09, 30000, '#B0446B', 'Paquetes de 6 sesiones: 8 activos']
+    ];
+    const horas = ['9', '10', '11', '12', '13', '14', '15', '16', '17', '18'];
+    const mapa = [];
+    ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].forEach((d, di) => {
+      mapa.push({ t: d, tip: '', style: 'font-size: 11px; color: #55524B; display: flex; align-items: center' });
+      horas.forEach((h, hi) => {
+        let o = [0.55, 0.35, 0.6, 0.65, 0.75, 0.95][di] * (hi === 4 ? 0.45 : hi >= 8 ? 0.7 : 1) * (0.75 + rnd(di * 10 + hi) * 0.4);
+        if (di === 1 && hi < 2) o = 0.18;
+        o = Math.min(1, o);
+        const c = o < 0.25 ? '#F4F2EE' : o < 0.5 ? '#F6D9CC' : o < 0.7 ? '#EBA585' : o < 0.9 ? '#D9572B' : '#8E3417';
+        mapa.push({ t: '', tip: d + ' ' + h + ':00 · ' + Math.round(o * 100) + ' % ocupado', style: 'height: 26px; border-radius: 4px; background: ' + c });
+      });
+    });
+    const PR = [
+      { k: 'L', n: 'Lucía Fernández', ini: 'LF', bg: '#FBEAE3', fg: '#A8401C', s: 0.42, ocu: 0.86, nv: 0.05, punt: '94 %', tick: 21800, vuelven: '71 %', com: 0.4 },
+      { k: 'M', n: 'Martín Ruiz', ini: 'MR', bg: '#EAF0F8', fg: '#2D5590', s: 0.36, ocu: 0.78, nv: 0.11, punt: '88 %', tick: 13900, vuelven: '64 %', com: 0.35 },
+      { k: 'S', n: 'Sofía Herrera', ini: 'SH', bg: '#E5F2EA', fg: '#1F5E39', s: 0.22, ocu: 0.69, nv: 0.07, punt: '97 %', tick: 23600, vuelven: '78 %', com: 0.3 }
+    ].filter(p => P === 'todos' || p.k === P);
+    const totPros = Math.round(T / fp);
+    const k = (t, v, d, bueno) => ({ t, v, d, dc: bueno ? '#1F5E39' : '#9E1F3C' });
+    return {
+      rango: R, agrupar: G, pro: P, custom: R === 'custom',
+      cambiarRango: (e) => this.setState({ rango: e.target.value, agrupar: e.target.value === '90' ? 'semana' : this.state.agrupar }),
+      cambiarAgrupar: (e) => this.setState({ agrupar: e.target.value }),
+      cambiarPro: (e) => this.setState({ pro: e.target.value }),
+      rangoTxt: { semana: 'esta semana', mes: 'noviembre 2026', '30': 'últimos 30 días', '90': 'últimos 3 meses', custom: 'del 3 al 29 de noviembre' }[R] + (P === 'todos' ? ' · todos los profesionales' : ' · ' + PR[0].n),
+      compTxt: { semana: 'la semana anterior', mes: 'octubre', '30': 'los 30 días anteriores', '90': 'los 3 meses anteriores', custom: 'el período anterior' }[R],
+      porTxt: G === 'semana' ? 'por semana' : 'por día',
+      kpis: [
+        k('Turnos agendados', T, '▲ 8 % contra el período anterior', true),
+        k('Vinieron', V + ' · ' + pct(V / T), '▲ 2 puntos', true),
+        k('No vinieron', NV + ' · ' + pct(NV / T), NV / T > 0.08 ? '▲ 1 punto · ojo' : '▼ 1 punto', NV / T <= 0.08),
+        k('Cancelaron', CA + ' · ' + pct(CA / T), '68 % con más de 24 h de aviso', true),
+        k('Ocupación', pct(0.79 * (P === 'todos' ? 1 : PR[0].ocu / 0.79)), 'De las horas disponibles de los profesionales', true),
+        k('Facturado por turnos', $(fact), '▲ 11 %', true),
+        k('Ticket promedio', $(ticket), 'Servicios + productos del turno', true),
+        k('Se perdió por ausencias', $(NV * ticket), 'Señas retenidas: ' + $(NV * ticket * 0.12), false)
+      ],
+      barGap: grupos.length > 20 ? '3px' : '10px',
+      barras: grupos.map(g => ({ total: g.total, l: g.l, hv: (g.v / max * 180) + 'px', hn: (g.nv / max * 180) + 'px', hc: (g.ca / max * 180) + 'px', tip: g.l + ': ' + g.v + ' vinieron, ' + g.nv + ' no vinieron, ' + g.ca + ' cancelaron' })),
+      alertaAusencia: 'El día con más ausencias fue ' + peor.l + ' (' + peor.nv + ' de ' + peor.total + '). Los turnos sin seña faltan 3 veces más que los que tienen seña.',
+      servicios: SV.map(([n, s, p, dot, extra]) => { const c = Math.round(T * s); return { n, c, f: $(c * p), dot, extra, w: (s / 0.38 * 100) + '%' }; }),
+      horasMapa: horas,
+      mapa,
+      pros: PR.map(p => { const t = P === 'todos' ? Math.round(totPros * p.s) : T; const f = t * (1 - p.nv) * p.tick;
+        return { ...p, turnos: t, ocu: pct(p.ocu), nv: pct(p.nv), nvc: p.nv > 0.08 ? '#9E1F3C' : '#1A1915', fact: $(f), tick: $(p.tick), com: $(f * p.com) }; }),
+      nuevos: Math.round(V * 0.22), recurrentes: V - Math.round(V * 0.22), nuevosW: '22%',
+      retorno: '68 %', faltadores: Math.max(1, Math.round(NV / 6)), riesgo: Math.round(V * 0.09),
+      origen: [{ n: 'En el mostrador', v: '41%', c: '#1A1915' }, { n: 'Por WhatsApp', v: '37%', c: '#2F7D4F' }, { n: 'Reserva online', v: '22%', c: '#D9572B' }],
+      espera: Math.max(1, Math.round(T * 0.02)) + ' de ' + Math.max(2, Math.round(T * 0.03)),
+      repetidos: Math.round(T * 0.08),
+      facturado: $(fact), productos: $(fact * 0.09), senas: $(fact * 0.14), senasRet: $(NV * ticket * 0.12), perdido: $(NV * ticket),
+      insumos: $(fact * 0.06), comisiones: $(fact * 0.36)
+    };
+  }
+}
+</script>
+</body>
+</html>

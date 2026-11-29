@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inventario · Servicios</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.sv-row:hover{background:#FBFAF7}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Inventario" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Inventario</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Los servicios se venden en el punto de venta y se agendan en la Agenda. No llevan stock.</p>
+      </div>
+      <button type="button" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Nuevo servicio</button>
+    </header>
+
+    <nav aria-label="Secciones de inventario" style="display: flex; gap: 4px; border-bottom: 1px solid #DDD9D1; padding: 0 4px">
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none">Productos</a>
+      <a href="#" aria-current="page" style="padding: 10px 12px; font-size: 14px; color: #1A1915; font-weight: 600; text-decoration: none; border-bottom: 2px solid #D9572B; margin-bottom: -1px">Servicios</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none">Todos los locales</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none">Qué pedir</a>
+      <a href="#" style="padding: 10px 12px; font-size: 14px; color: #55524B; text-decoration: none">Movimientos</a>
+    </nav>
+
+    <div style="display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap">
+      <section aria-label="Servicios" style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 620px">
+          <thead>
+            <tr style="text-align: left; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #6E6A62">
+              <th scope="col" style="padding: 14px 16px; font-weight: 500">SERVICIO</th>
+              <th scope="col" style="padding: 14px 8px; font-weight: 500">DURACIÓN</th>
+              <th scope="col" style="padding: 14px 8px; font-weight: 500">PRECIO</th>
+              <th scope="col" style="padding: 14px 8px; font-weight: 500">SEÑA</th>
+              <th scope="col" style="padding: 14px 8px; font-weight: 500">QUIÉN LO HACE</th>
+              <th scope="col" style="padding: 14px 16px 14px 8px; font-weight: 500; text-align: right">ESTE MES</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{filas}}" as="f" hint-placeholder-count="8">
+              <tr class="sv-row" onClick="{{f.pick}}" style="{{f.style}}">
+                <td style="padding: 12px 16px">
+                  <button type="button" onClick="{{f.pick}}" style="display: flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; color: #1A1915; padding: 0; cursor: pointer; text-align: left">
+                    <span style="width: 10px; height: 10px; border-radius: 50%; background: {{f.dot}}; flex-shrink: 0"></span>
+                    <span><span style="font-weight: 600">{{f.n}}</span><span style="display: block; font-size: 12px; color: #6B6860">{{f.cat}}</span></span>
+                  </button>
+                </td>
+                <td style="padding: 12px 8px; color: #33312C">{{f.dur}}<span style="display: block; font-size: 12px; color: #6B6860">{{f.prep}}</span></td>
+                <td style="padding: 12px 8px; font-family: 'Geist Mono', monospace">{{f.p}}</td>
+                <td style="padding: 12px 8px; color: #33312C">{{f.sena}}</td>
+                <td style="padding: 12px 8px">
+                  <div style="display: flex">
+                    <sc-for list="{{f.pros}}" as="p" hint-placeholder-count="2">
+                      <span title="{{p.n}}" style="width: 26px; height: 26px; border-radius: 50%; border: 2px solid #FFFFFF; margin-right: -6px; background: {{p.bg}}; color: {{p.fg}}; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 600">{{p.ini}}</span>
+                    </sc-for>
+                  </div>
+                </td>
+                <td style="padding: 12px 16px 12px 8px; text-align: right; color: #33312C">{{f.mes}}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+
+      <aside aria-label="Editar servicio" style="flex: 1 1 340px; max-width: 420px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <span style="width: 40px; height: 40px; border-radius: 12px; background: {{e.bg}}; display: flex; align-items: center; justify-content: center"><span style="width: 14px; height: 14px; border-radius: 50%; background: {{e.dot}}"></span></span>
+          <div>
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">EDITAR SERVICIO</div>
+            <div style="font-size: 19px; font-weight: 600">{{e.n}}</div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="sv-precio" style="font-size: 13px; font-weight: 500">Precio</label>
+            <input id="sv-precio" value="{{e.p}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-family: 'Geist Mono', monospace; font-size: 14px; color: #1A1915">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="sv-prep" style="font-size: 13px; font-weight: 500">Limpieza después</label>
+            <input id="sv-prep" value="{{e.prep}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; color: #1A1915">
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <label for="sv-dur" style="font-size: 13px; font-weight: 500">Duración</label>
+          <select id="sv-dur" value="{{durSel}}" onChange="{{cambiarDur}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+            <sc-for list="{{duraciones}}" as="d" hint-placeholder-count="8">
+              <option value="{{d.v}}">{{d.t}}</option>
+            </sc-for>
+          </select>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; font-weight: 500">Quién lo hace y su comisión</span>
+          <sc-for list="{{e.quien}}" as="q" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 10px; border: 1px solid {{q.bd}}; border-radius: 12px; padding: 8px 10px; background: {{q.bgRow}}">
+              <span style="width: 30px; height: 30px; border-radius: 50%; background: {{q.bg}}; color: {{q.fg}}; display: flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 600; flex-shrink: 0">{{q.ini}}</span>
+              <span style="flex: 1; font-size: 14px; color: {{q.c}}">{{q.n}}</span>
+              <span style="font-size: 13px; color: #55524B; font-family: 'Geist Mono', monospace">{{q.com}}</span>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline">
+            <span style="font-size: 13px; font-weight: 500">Insumos que descuenta</span>
+            <button type="button" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #A8401C; cursor: pointer; padding: 0">Agregar</button>
+          </div>
+          <sc-for list="{{e.insumos}}" as="i" hint-placeholder-count="2">
+            <div style="display: flex; justify-content: space-between; font-size: 13.5px; background: #F7F5F1; border-radius: 10px; padding: 9px 12px">
+              <span>{{i.n}}</span><span style="color: #55524B">{{i.c}} · quedan {{i.q}}</span>
+            </div>
+          </sc-for>
+          <sc-if value="{{e.sinInsumos}}" hint-placeholder-val="{{false}}">
+            <div style="font-size: 13px; color: #6B6860">No descuenta nada del stock.</div>
+          </sc-if>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13.5px">
+          <span style="font-size: 13px; font-weight: 500">Seña al reservar</span>
+          <span style="color: #33312C">{{e.sena}}</span>
+          <span style="font-size: 12.5px; color: #6B6860">Con reserva online se paga con Mercado Pago al elegir el horario.</span>
+        </div>
+
+        <div style="display: flex; gap: 8px">
+          <button type="button" style="flex: 1; height: 44px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Guardar cambios</button>
+          <button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915; cursor: pointer">Duplicar</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 'color', dur: {} }; }
+  renderVals() {
+    const $ = (n) => '$ ' + n.toLocaleString('es-AR');
+    const P = { L: { n: 'Lucía Fernández', ini: 'LF', bg: '#FBEAE3', fg: '#A8401C', com: '40 %' }, M: { n: 'Martín Ruiz', ini: 'MR', bg: '#EAF0F8', fg: '#2D5590', com: '35 %' }, S: { n: 'Sofía Herrera', ini: 'SH', bg: '#E5F2EA', fg: '#1F5E39', com: '$ 6.000' } };
+    const S = [
+      { k: 'corte', n: 'Corte', cat: 'Peluquería', dur: 30, prep: 0, p: 12000, sena: 0, pros: ['L', 'M'], mes: '86 · ' + $(1032000), dot: '#3E6FB0', bg: '#EAF0F8' },
+      { k: 'color', n: 'Color', cat: 'Peluquería', dur: 90, prep: 10, p: 26000, sena: 30, pros: ['L'], mes: '24 · ' + $(624000), dot: '#D9572B', bg: '#FBEAE3', ins: [['Tintura 6.1', '60 ml', '1.240 ml'], ['Oxidante 20 vol', '60 ml', '3,1 l']] },
+      { k: 'cc', n: 'Corte + color', cat: 'Combo · suma Corte y Color', dur: 120, prep: 10, p: 34000, sena: 30, pros: ['L'], mes: '17 · ' + $(578000), dot: '#D9572B', bg: '#FBEAE3', ins: [['Tintura 6.1', '60 ml', '1.240 ml'], ['Oxidante 20 vol', '60 ml', '3,1 l']] },
+      { k: 'barba', n: 'Barba', cat: 'Barbería', dur: 30, prep: 0, p: 7000, sena: 0, pros: ['M'], mes: '41 · ' + $(287000), dot: '#5B6676', bg: '#EEF0F3' },
+      { k: 'peinado', n: 'Peinado', cat: 'Peluquería', dur: 60, prep: 0, p: 15000, sena: 0, pros: ['L'], mes: '9 · ' + $(135000), dot: '#8A5CB8', bg: '#F1EAF7' },
+      { k: 'facial', n: 'Limpieza facial', cat: 'Estética', dur: 60, prep: 15, p: 22000, sena: 30, pros: ['S'], mes: '19 · ' + $(418000), dot: '#2F7D4F', bg: '#E5F2EA', ins: [['Gel limpiador', '15 ml', '420 ml']] },
+      { k: 'mani', n: 'Manicura', cat: 'Estética', dur: 45, prep: 5, p: 11000, sena: 0, pros: ['S'], mes: '28 · ' + $(308000), dot: '#A8781F', bg: '#F8F0E0' },
+      { k: 'laser', n: 'Depilación láser', cat: 'Estética · usa el Equipo láser', dur: 60, prep: 10, p: 30000, sena: 30, pros: ['S'], mes: '12 · ' + $(360000), dot: '#B0446B', bg: '#F7E8EE' }
+    ];
+    const fmt = (m) => (m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) : '') : m + ' min');
+    const s = S.find(x => x.k === this.state.sel) || S[1];
+    const dur = this.state.dur[s.k] || s.dur;
+    return {
+      filas: S.map(x => ({
+        n: x.n, cat: x.cat, dot: x.dot, dur: fmt(this.state.dur[x.k] || x.dur), prep: x.prep ? '+ ' + x.prep + ' min de limpieza' : '', p: $(x.p),
+        sena: x.sena ? x.sena + ' %' : '—', mes: x.mes,
+        pros: x.pros.map(k => P[k]),
+        pick: () => this.setState({ sel: x.k }),
+        style: 'border-top: 1px solid #F1EEE9; cursor: pointer; ' + (x.k === s.k ? 'background: #FFF8F5; box-shadow: inset 3px 0 0 #D9572B' : '')
+      })),
+      duraciones: [15, 20, 30, 45, 60, 75, 90, 120, 150, 180].map(m => ({ v: String(m), t: fmt(m) })),
+      durSel: String(dur),
+      cambiarDur: (e) => this.setState({ dur: { ...this.state.dur, [s.k]: Number(e.target.value) } }),
+      e: {
+        n: s.n, dot: s.dot, bg: s.bg, p: $(s.p), prep: s.prep ? s.prep + ' min' : 'Sin limpieza',
+        quien: ['L', 'M', 'S'].map(k => {
+          const on = s.pros.includes(k);
+          return { ...P[k], com: on ? P[k].com : 'No lo hace', c: on ? '#1A1915' : '#6B6860', bd: on ? '#E3E0D9' : '#EFECE6', bgRow: on ? '#FFFFFF' : '#FBFAF7' };
+        }),
+        insumos: (s.ins || []).map(([n, c, q]) => ({ n, c, q })),
+        sinInsumos: !(s.ins && s.ins.length),
+        sena: s.sena ? s.sena + ' % del precio · ' + $(Math.round(s.p * s.sena / 100)) : 'No pide seña'
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda · nuevo turno</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Agenda" hint-size="240px,1000px"></dc-import>
+  <main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 28px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <div style="height: 30px; width: 180px; border-radius: 8px; background: #E3E0D9"></div>
+    <div style="flex: 1; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px"></div>
+  </main>
+
+  <div style="position: absolute; inset: 0; background: rgba(26,25,21,.38); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
+    <div role="dialog" aria-modal="true" aria-labelledby="tn-tit" style="width: 100%; max-width: 980px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 24px 60px rgba(26,25,21,.22); display: flex; flex-direction: column; overflow: hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #ECE9E3">
+        <div>
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">AGENDA · LOCAL CENTRO</div>
+          <h2 id="tn-tit" style="margin: 4px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Nuevo turno</h2>
+        </div>
+        <button type="button" aria-label="Cerrar" style="width: 40px; height: 40px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap">
+        <div style="flex: 1 1 460px; padding: 22px 24px; display: flex; flex-direction: column; gap: 20px; border-right: 1px solid #ECE9E3">
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <label for="tn-cli" style="font-size: 13px; font-weight: 500">Cliente</label>
+            <div style="display: flex; align-items: center; gap: 12px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 10px 12px">
+              <span style="width: 36px; height: 36px; border-radius: 50%; background: #FBEAE3; color: #A8401C; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0">RS</span>
+              <div style="flex: 1; min-width: 0">
+                <input id="tn-cli" value="Romina Sosa" style="border: 0; outline: 0; font: inherit; font-size: 15px; font-weight: 500; width: 100%; padding: 0; color: #1A1915">
+                <div style="font-size: 12.5px; color: #6B6860">11 5245-4256 · Última visita hace 5 semanas · Color 6.1</div>
+              </div>
+              <button type="button" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Cambiar</button>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <label for="tn-srv" style="font-size: 13px; font-weight: 500">Servicios</label>
+            <div style="display: flex; flex-direction: column; gap: 6px">
+              <sc-for list="{{elegidos}}" as="s" hint-placeholder-count="2">
+                <div style="display: flex; align-items: center; gap: 10px; border: 1px solid #E3E0D9; border-radius: 12px; padding: 8px 8px 8px 12px">
+                  <span style="width: 9px; height: 9px; border-radius: 50%; background: {{s.dot}}; flex-shrink: 0"></span>
+                  <span style="flex: 1; font-size: 14px">{{s.n}} <span style="color: #6B6860; font-size: 12.5px">· {{s.dur}}</span></span>
+                  <span style="font-family: 'Geist Mono', monospace; font-size: 13px">{{s.p}}</span>
+                  <button type="button" onClick="{{s.quitar}}" aria-label="{{s.quitarTxt}}" style="width: 32px; height: 32px; border-radius: 999px; border: 0; background: #F2EFEA; color: #55524B; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+              </sc-for>
+              <select id="tn-srv" value="" onChange="{{agregarServicio}}" style="height: 44px; border: 1px dashed #C9C4BA; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 13.5px; background: #FFFFFF; color: #55524B; cursor: pointer">
+                <option value="">+ Agregar otro servicio…</option>
+                <sc-for list="{{disponibles}}" as="o" hint-placeholder-count="4">
+                  <option value="{{o.k}}">{{o.t}}</option>
+                </sc-for>
+              </select>
+            </div>
+            <div style="display: flex; gap: 18px; flex-wrap: wrap; background: #F7F5F1; border-radius: 12px; padding: 10px 14px; font-size: 13px; color: #55524B">
+              <span>Duración <strong style="color: #1A1915; font-weight: 600">{{duracion}}</strong></span>
+              <span>Limpieza <strong style="color: #1A1915; font-weight: 600">{{limpieza}}</strong></span>
+              <span>Precio <strong style="color: #1A1915; font-weight: 600; font-family: 'Geist Mono', monospace">{{precio}}</strong></span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <label for="tn-pro" style="font-size: 13px; font-weight: 500">Profesional</label>
+            <select id="tn-pro" value="{{proSel}}" onChange="{{cambiarPro}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 13.5px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+              <sc-for list="{{pros}}" as="p" hint-placeholder-count="4">
+                <option value="{{p.k}}" disabled="{{p.off}}">{{p.t}}</option>
+              </sc-for>
+            </select>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px; border: 1px solid #E3E0D9; border-radius: 14px; padding: 14px">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Seña
+                <select value="{{senaTipo}}" onChange="{{cambiarSenaTipo}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 13.5px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                  <option value="no">Sin seña</option>
+                  <option value="30">30 % del precio · {{sena30}}</option>
+                  <option value="50">50 % del precio · {{sena50}}</option>
+                  <option value="fijo">Monto fijo · $ 5.000</option>
+                  <option value="total">Pagar todo por adelantado · {{precio}}</option>
+                </select>
+              </label>
+              <sc-if value="{{conSena}}" hint-placeholder-val="{{true}}">
+                <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cómo la paga
+                  <select value="{{medio}}" onChange="{{cambiarMedio}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 13.5px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                    <option value="link">Link de pago por WhatsApp</option>
+                    <option value="qr">QR de Mercado Pago</option>
+                    <option value="transf">Transferencia al alias</option>
+                    <option value="efectivo">Efectivo</option>
+                    <option value="tarjeta">Tarjeta (posnet)</option>
+                  </select>
+                </label>
+              </sc-if>
+            </div>
+            <sc-if value="{{conSena}}" hint-placeholder-val="{{true}}">
+              <div style="{{senaCaja}}">
+                <span style="{{senaIcono}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{senaPath}}"/></svg></span>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font-size: 13.5px; font-weight: 600">{{senaTitulo}}</div>
+                  <div style="font-size: 12.5px; color: #55524B; margin-top: 2px; line-height: 1.4">{{senaDetalle}}</div>
+                </div>
+                <sc-if value="{{senaBoton}}" hint-placeholder-val="{{true}}">
+                  <button type="button" onClick="{{senaAccion}}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: #D9572B; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{senaBotonTxt}}</button>
+                </sc-if>
+              </div>
+            </sc-if>
+          </div>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <label for="tn-rep" style="font-size: 13px; font-weight: 500">Repetir</label>
+              <select id="tn-rep" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 13.5px; background: #FFFFFF; color: #1A1915">
+                <option>No se repite</option>
+                <option>Cada 3 semanas, 4 veces</option>
+                <option>Cada 4 semanas, hasta fin de año</option>
+              </select>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <label for="tn-notas" style="font-size: 13px; font-weight: 500">Nota para el profesional</label>
+            <textarea id="tn-notas" rows="2" style="border: 1px solid #D8D4CC; border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 13.5px; resize: none; color: #1A1915">Quiere ir un tono más claro que la última vez.</textarea>
+          </div>
+        </div>
+
+        <div style="flex: 1 1 340px; padding: 22px 24px; background: #FBFAF7; display: flex; flex-direction: column; gap: 14px">
+          <div>
+            <div style="font-size: 15px; font-weight: 600">Primeros huecos libres</div>
+            <div style="font-size: 12.5px; color: #6B6860; margin-top: 2px">Para {{duracionCorta}} con {{proTxt}}. Ya respetan horarios, descansos y la limpieza.</div>
+          </div>
+          <label for="tn-hueco" style="font-size: 13px; font-weight: 500">Día y horario</label>
+          <select id="tn-hueco" value="{{huecoSel}}" onChange="{{cambiarHueco}}" style="height: 48px; border: 2px solid #D9572B; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 500; background: #FFF8F5; color: #1A1915; cursor: pointer">
+            <sc-for list="{{huecos}}" as="h" hint-placeholder-count="5">
+              <option value="{{h.i}}">{{h.t}}</option>
+            </sc-for>
+          </select>
+          <div style="display: flex; flex-direction: column; gap: 6px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 12px; padding: 12px 14px">
+            <span style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #6E6A62">ESE DÍA CON {{proHueco}}</span>
+            <sc-for list="{{diaPro}}" as="d" hint-placeholder-count="4">
+              <div style="display: flex; gap: 10px; align-items: center; font-size: 13px">
+                <span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #6E6A62; width: 42px">{{d.h}}</span>
+                <span style="{{d.style}}">{{d.t}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <button type="button" style="height: 38px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Ver más días</button>
+          <div style="margin-top: auto; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: #55524B">
+            <strong style="color: #1A1915; font-weight: 600">Elegido:</strong> {{resumen}}
+          </div>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 24px; border-top: 1px solid #ECE9E3">
+        <span style="font-size: 12.5px; color: #6B6860">El cliente recibe el recordatorio por WhatsApp el día anterior.</span>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915; cursor: pointer">Guardar</button>
+          <button type="button" style="height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Guardar y avisar por WhatsApp</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sv: ['color', 'corte'], pro: 'any', hueco: 0, senaTipo: '30', medio: 'link', senaEst: 'pendiente' }; }
+  sena(precio, $) {
+    const t = this.state.senaTipo, m = this.state.medio, est = this.state.senaEst;
+    const monto = t === '30' ? Math.round(precio * 0.3 / 100) * 100 : t === '50' ? Math.round(precio * 0.5 / 100) * 100 : t === 'fijo' ? 5000 : t === 'total' ? precio : 0;
+    const M = {
+      link: { pend: ['Link de pago de ' + $(monto), 'Le llega por WhatsApp. Paga con Mercado Pago, tarjeta o dinero en cuenta. El turno queda reservado 2 h esperando el pago.'], boton: 'Enviar link', esp: ['Esperando el pago del link', 'Enviado a Romina por WhatsApp a las 15:41. Se confirma solo cuando paga; si no paga en 2 h, el horario se libera.'] },
+      qr: { pend: ['QR de ' + $(monto), 'Se muestra en la pantalla del cliente para escanearlo con Mercado Pago o la app de su banco.'], boton: 'Mostrar QR', esp: ['Esperando que escanee el QR…', 'El QR está en la pantalla del cliente. Se confirma solo apenas paga.'] },
+      transf: { pend: ['Transferencia de ' + $(monto) + ' al alias', 'ignacioqueipo2000 · Velora la verifica sola en Mercado Pago, como en el cobro.'], boton: 'Esperar transferencia', esp: ['Esperando la transferencia…', 'Revisando la cuenta de Mercado Pago cada 3 segundos.'] },
+      efectivo: { pend: ['Efectivo · ' + $(monto), 'Entra a la caja abierta y se descuenta al cobrar el turno.'], boton: 'Registrar seña', esp: null },
+      tarjeta: { pend: ['Tarjeta · ' + $(monto), 'Cobrala en el posnet y registrala acá con el número de cupón.'], boton: 'Registrar seña', esp: null }
+    }[m];
+    const ok = est === 'pagada', esp = est === 'esperando';
+    const titulo = ok ? 'Seña pagada · ' + $(monto) : esp ? M.esp[0] : M.pend[0];
+    const detalle = ok ? ({ link: 'Pagó con el link de Mercado Pago', qr: 'Pagó con QR de Mercado Pago', transf: 'Transferencia verificada en Mercado Pago', efectivo: 'Efectivo, en la caja de hoy', tarjeta: 'Tarjeta, cupón 004213' }[m]) + ' · Se descuenta al cobrar el turno. Saldo: ' + $(precio - monto) : esp ? M.esp[1] : M.pend[1];
+    const color = ok ? ['#E5F2EA', '#C3E0CE', '#2F7D4F'] : esp ? ['#FFF8F5', '#F1C9B8', '#D9572B'] : ['#F7F5F1', '#EAE6DF', '#55524B'];
+    return {
+      senaTipo: t, medio: m, conSena: t !== 'no',
+      sena30: $(Math.round(precio * 0.3 / 100) * 100), sena50: $(Math.round(precio * 0.5 / 100) * 100),
+      cambiarSenaTipo: (e) => this.setState({ senaTipo: e.target.value, senaEst: 'pendiente' }),
+      cambiarMedio: (e) => this.setState({ medio: e.target.value, senaEst: 'pendiente' }),
+      senaTitulo: titulo, senaDetalle: detalle,
+      senaCaja: 'display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 12px 14px; background: ' + color[0] + '; border: 1px solid ' + color[1],
+      senaIcono: 'width: 32px; height: 32px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; background: ' + color[2],
+      senaPath: ok ? 'M5 12l5 5L20 7' : esp ? 'M12 6v6l4 2' : 'M12 5v14M5 12h14',
+      senaBoton: !ok,
+      senaBotonTxt: esp ? 'Simular que pagó' : M.boton,
+      senaAccion: () => this.setState({ senaEst: esp || !M.esp ? 'pagada' : 'esperando' })
+    };
+  }
+  renderVals() {
+    const $ = (n) => '$ ' + n.toLocaleString('es-AR');
+    const SV = {
+      corte:   { n: 'Corte', dur: 30, p: 12000, dot: '#3E6FB0', pros: ['L', 'M'] },
+      color:   { n: 'Color', dur: 90, p: 26000, dot: '#D9572B', prep: 10, pros: ['L'] },
+      barba:   { n: 'Barba', dur: 30, p: 7000, dot: '#5B6676', pros: ['M'] },
+      peinado: { n: 'Peinado', dur: 60, p: 15000, dot: '#8A5CB8', pros: ['L'] },
+      facial:  { n: 'Limpieza facial', dur: 60, p: 22000, dot: '#2F7D4F', pros: ['S'] },
+      mani:    { n: 'Manicura', dur: 45, p: 11000, dot: '#A8781F', pros: ['S'] }
+    };
+    const sel = this.state.sv;
+    const dur = sel.reduce((a, k) => a + SV[k].dur, 0);
+    const prep = Math.max(0, ...sel.map(k => SV[k].prep || 0));
+    const precio = sel.reduce((a, k) => a + SV[k].p, 0) - (sel.length > 1 ? 4000 : 0);
+    const fmt = (m) => (m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '') : m + ' min');
+    const pueden = ['L', 'M', 'S'].filter(p => sel.every(k => SV[k].pros.includes(p)));
+    const NOM = { L: 'Lucía', M: 'Martín', S: 'Sofía' };
+    const pro = this.state.pro !== 'any' && !pueden.includes(this.state.pro) ? 'any' : this.state.pro;
+    const chip = (on) => 'display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13.5px; cursor: pointer; ' + (on ? 'border: 1.5px solid #1A1915; background: #1A1915; color: #FFFFFF' : 'border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915');
+    const base = [
+      { dia: 'Hoy, sábado 28', h: '16:40', p: 'L' },
+      { dia: 'Martes 1 de diciembre', h: '10:00', p: 'L' },
+      { dia: 'Martes 1 de diciembre', h: '15:30', p: 'M' },
+      { dia: 'Miércoles 2', h: '9:00', p: 'L' },
+      { dia: 'Miércoles 2', h: '11:00', p: 'S' },
+      { dia: 'Jueves 3', h: '14:00', p: 'L' },
+      { dia: 'Jueves 3', h: '17:15', p: 'M' }
+    ];
+    const lista = base.filter(h => (pro === 'any' ? pueden.includes(h.p) : h.p === pro)).slice(0, 5);
+    const hi = Math.min(this.state.hueco, Math.max(0, lista.length - 1));
+    const elegido = lista[hi];
+    const sena = Math.round(precio * 0.3 / 100) * 100;
+    return {
+      elegidos: sel.map(k => ({ n: SV[k].n, dur: fmt(SV[k].dur), p: $(SV[k].p), dot: SV[k].dot, quitarTxt: 'Quitar ' + SV[k].n,
+        quitar: () => { if (sel.length > 1) this.setState({ sv: sel.filter(x => x !== k), hueco: 0 }); } })),
+      disponibles: Object.keys(SV).filter(k => !sel.includes(k)).map(k => ({ k, t: SV[k].n + ' · ' + fmt(SV[k].dur) + ' · ' + $(SV[k].p) })),
+      agregarServicio: (e) => { const k = e.target.value; if (k && SV[k]) this.setState({ sv: sel.concat(k), hueco: 0 }); },
+      duracion: fmt(dur), duracionCorta: fmt(dur), limpieza: prep ? prep + ' min' : 'Sin limpieza', precio: $(precio),
+      pros: [{ k: 'any', t: 'Cualquiera (' + pueden.length + ' pueden)', off: false }].concat(['L', 'M', 'S'].map(k => {
+        const off = !pueden.includes(k);
+        return { k, off, t: NOM[k] + (off ? ' · no hace ' + sel.filter(s => !SV[s].pros.includes(k)).map(s => SV[s].n.toLowerCase()).join(' ni ') : '') };
+      })),
+      proSel: pro,
+      cambiarPro: (e) => this.setState({ pro: e.target.value, hueco: 0 }),
+      proTxt: pro === 'any' ? 'cualquier profesional' : NOM[pro],
+      huecos: lista.map((h, i) => ({ i: String(i), t: h.dia + ' · ' + h.h + ' · con ' + NOM[h.p] })),
+      huecoSel: String(hi),
+      cambiarHueco: (e) => this.setState({ hueco: Number(e.target.value) }),
+      proHueco: elegido ? NOM[elegido.p].toUpperCase() : '',
+      diaPro: elegido ? [
+        { h: 'antes', t: 'Turno de otro cliente', style: 'color: #6B6860' },
+        { h: elegido.h, t: sel.map(k => SV[k].n).join(' + ') + ' · Romina Sosa', style: 'background: #FBEAE3; color: #A8401C; font-weight: 600; border-radius: 6px; padding: 3px 8px' },
+        { h: '+' + fmt(dur), t: prep ? 'Limpieza ' + prep + ' min' : 'Termina', style: 'color: #55524B' },
+        { h: 'después', t: 'Libre', style: 'color: #2F7D4F' }
+      ] : [],
+      resumen: elegido ? elegido.dia + ' a las ' + elegido.h + ' con ' + NOM[elegido.p] + ' · ' + sel.map(k => SV[k].n).join(' + ') + ' · ' + fmt(dur) : 'No hay huecos con esta combinación',
+      ...this.sena(precio, $)
+    };
+  }
+}
+</script>
+</body>
+</html>

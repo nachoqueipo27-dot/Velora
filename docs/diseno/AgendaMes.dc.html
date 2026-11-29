@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda · mes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Agenda" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Agenda</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Noviembre 2026 · tocá un día para ver sus turnos</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+        <button type="button" aria-label="Mes anterior" style="width: 40px; height: 40px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <button type="button" aria-label="Mes siguiente" style="width: 40px; height: 40px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Vista
+          <select aria-label="Vista" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915"><option>Mes</option><option>Día por profesional</option><option>Semana</option><option>Línea de tiempo</option><option>Lista</option></select>
+        </label>
+        <button type="button" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Nuevo turno</button>
+      </div>
+    </header>
+
+    <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start">
+      <section aria-label="Mes" style="flex: 999 1 640px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow: hidden">
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid #ECE9E3">
+          <sc-for list="{{semana}}" as="s" hint-placeholder-count="7"><div style="padding: 10px; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">{{s}}</div></sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+          <sc-for list="{{celdas}}" as="c" hint-placeholder-count="42">
+            <button type="button" onClick="{{c.pick}}" aria-label="{{c.aria}}" style="{{c.style}}">
+              <div style="display: flex; justify-content: space-between; align-items: center">
+                <span style="{{c.numStyle}}">{{c.num}}</span>
+                <span style="font-size: 11px; color: #6B6860">{{c.cant}}</span>
+              </div>
+              <div style="height: 4px; border-radius: 2px; background: #F2EFEA; overflow: hidden"><div style="height: 100%; width: {{c.ocu}}; background: {{c.ocuC}}"></div></div>
+              <sc-for list="{{c.chips}}" as="h" hint-placeholder-count="2">
+                <span style="font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 4px"><span style="width: 6px; height: 6px; border-radius: 50%; background: {{h.dot}}; flex-shrink: 0"></span>{{h.t}}</span>
+              </sc-for>
+              <span style="font-size: 11px; color: #A8401C">{{c.mas}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </section>
+
+      <aside aria-label="Día elegido" style="flex: 1 1 300px; max-width: 360px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+        <div>
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">DÍA ELEGIDO</div>
+          <div style="font-size: 19px; font-weight: 600; margin-top: 4px">{{dia.titulo}}</div>
+          <div style="font-size: 13px; color: #55524B; margin-top: 2px">{{dia.sub}}</div>
+        </div>
+        <sc-for list="{{dia.lista}}" as="t" hint-placeholder-count="6">
+          <div style="display: flex; gap: 10px; align-items: center; font-size: 13.5px; border-top: 1px solid #F1EEE9; padding-top: 10px">
+            <span style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #55524B; width: 40px">{{t.h}}</span>
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: {{t.dot}}; flex-shrink: 0"></span>
+            <span style="flex: 1; min-width: 0"><strong style="font-weight: 600">{{t.cli}}</strong> <span style="color: #6B6860">· {{t.srv}}</span></span>
+            <span style="font-size: 12px; color: #6B6860">{{t.pro}}</span>
+          </div>
+        </sc-for>
+        <button type="button" style="height: 40px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Abrir el día por profesional</button>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 28 }; }
+  renderVals() {
+    const rnd = (i) => { const x = Math.sin(i * 3.17 + 2.3) * 7919.7; return x - Math.floor(x); };
+    const SV = [['Corte', '#3E6FB0'], ['Color', '#D9572B'], ['Barba', '#5B6676'], ['Facial', '#2F7D4F'], ['Manicura', '#A8781F'], ['Láser', '#B0446B']];
+    const NOM = ['Ana', 'Marta', 'Julián', 'Romina', 'Pedro', 'Sol', 'Tomás', 'Iván', 'Carla', 'Laura', 'Belén', 'Paula'];
+    const PRO = ['Lucía', 'Martín', 'Sofía'];
+    const turnos = (d) => {
+      const dow = (d + 5) % 7;
+      if (dow === 6) return [];
+      const n = Math.round([12, 8, 13, 14, 17, 21][dow] * (0.8 + rnd(d) * 0.35));
+      return Array.from({ length: n }, (_, i) => { const s = SV[Math.floor(rnd(d * 13 + i) * SV.length)]; const h = 9 + Math.floor(i * 9.5 / n * 2) / 2;
+        return { h: Math.floor(h) + ':' + (h % 1 ? '30' : '00'), cli: NOM[(d + i * 5) % NOM.length], srv: s[0], dot: s[1], pro: PRO[i % 3] }; });
+    };
+    const celdas = [];
+    for (let i = 0; i < 42; i++) {
+      const d = i - 5;
+      const fuera = d < 1 || d > 30;
+      const num = d < 1 ? 31 + d : d > 30 ? d - 30 : d;
+      const ts = fuera ? [] : turnos(d);
+      const dow = i % 7;
+      const hoy = d === 28, sel = d === this.state.sel;
+      const ocu = ts.length ? Math.min(100, Math.round(ts.length / 22 * 100)) : 0;
+      celdas.push({
+        num, cant: ts.length ? ts.length + ' turnos' : dow === 6 && !fuera ? 'Cerrado' : '',
+        ocu: ocu + '%', ocuC: ocu > 85 ? '#D9572B' : '#1A1915',
+        chips: ts.slice(0, 2).map(t => ({ t: t.h + ' ' + t.cli, dot: t.dot })),
+        mas: ts.length > 2 ? '+' + (ts.length - 2) + ' más' : '',
+        aria: num + ' de noviembre, ' + ts.length + ' turnos',
+        pick: () => { if (!fuera) this.setState({ sel: d }); },
+        style: 'min-height: 128px; box-sizing: border-box; padding: 8px; display: flex; flex-direction: column; gap: 5px; text-align: left; font: inherit; color: ' + (fuera ? '#B8B3A9' : '#1A1915') + '; border: 0; border-right: 1px solid #F1EEE9; border-bottom: 1px solid #F1EEE9; cursor: pointer; background: ' + (sel ? '#FFF8F5' : dow === 6 ? '#FBFAF7' : '#FFFFFF') + (sel ? '; box-shadow: inset 0 0 0 2px #D9572B' : ''),
+        numStyle: 'width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; ' + (hoy ? 'background: #D9572B; color: #FFFFFF' : '')
+      });
+    }
+    const ts = turnos(this.state.sel);
+    const dn = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'][(this.state.sel + 5) % 7];
+    return {
+      semana: ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'],
+      celdas,
+      dia: { titulo: dn.charAt(0).toUpperCase() + dn.slice(1) + ' ' + this.state.sel + ' de noviembre', sub: ts.length ? ts.length + ' turnos · ' + Math.min(100, Math.round(ts.length / 22 * 100)) + ' % ocupado' : 'Cerrado', lista: ts.slice(0, 8) }
+    };
+  }
+}
+</script>
+</body>
+</html>

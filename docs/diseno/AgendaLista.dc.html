@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Agenda · lista</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Agenda" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Agenda</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Próximos turnos, en orden · ideal para la recepción</p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Vista
+          <select aria-label="Vista" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915"><option>Lista</option><option>Día por profesional</option><option>Semana</option><option>Línea de tiempo</option><option>Mes</option></select>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Mostrar
+          <select aria-label="Filtrar por estado" value="{{filtro}}" onChange="{{cambiarFiltro}}" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915; cursor: pointer">
+            <option value="todos">Todos los próximos</option>
+            <option value="sin">Sin confirmar</option>
+            <option value="sena">Con seña pendiente</option>
+            <option value="hoy">Solo hoy</option>
+          </select>
+        </label>
+        <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Profesional
+          <select aria-label="Profesional" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915"><option>Todos</option><option>Lucía</option><option>Martín</option><option>Sofía</option></select>
+        </label>
+        <button type="button" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Nuevo turno</button>
+      </div>
+    </header>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 999px; padding: 7px 14px; font-size: 13px"><strong style="font-weight: 600">{{nSin}}</strong> <span style="color: #55524B">sin confirmar</span></div>
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 999px; padding: 7px 14px; font-size: 13px"><strong style="font-weight: 600">{{nSena}}</strong> <span style="color: #55524B">con seña pendiente</span></div>
+      <button type="button" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: #D9572B; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Pedir confirmación a los de mañana por WhatsApp</button>
+    </div>
+
+    <section aria-label="Turnos" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow: hidden">
+      <sc-for list="{{grupos}}" as="g" hint-placeholder-count="3">
+        <div style="padding: 12px 18px; background: #FBFAF7; border-bottom: 1px solid #F1EEE9; display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-size: 14px; font-weight: 600">{{g.dia}}</span>
+          <span style="font-size: 12.5px; color: #6B6860">{{g.sub}}</span>
+        </div>
+        <sc-for list="{{g.items}}" as="t" hint-placeholder-count="4">
+          <div style="display: grid; grid-template-columns: 64px minmax(0, 1.4fr) minmax(0, 1fr) 120px 150px 190px; gap: 12px; align-items: center; padding: 12px 18px; border-bottom: 1px solid #F1EEE9; font-size: 13.5px">
+            <span style="font-family: 'Geist Mono', monospace; font-size: 14px; font-weight: 500">{{t.h}}</span>
+            <span style="min-width: 0"><strong style="font-weight: 600">{{t.cli}}</strong><span style="display: block; font-size: 12px; color: #6B6860">{{t.tel}}</span></span>
+            <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{t.dot}}; flex-shrink: 0"></span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.srv}}</span></span>
+            <span style="color: #55524B">{{t.pro}}</span>
+            <span style="{{t.chip}}">{{t.est}}</span>
+            <span style="display: flex; gap: 6px; justify-content: flex-end">
+              <button type="button" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">{{t.acc}}</button>
+              <button type="button" aria-label="Escribir por WhatsApp" style="width: 32px; height: 32px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #2F7D4F; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg></button>
+            </span>
+          </div>
+        </sc-for>
+      </sc-for>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { filtro: 'todos' }; }
+  renderVals() {
+    const C = { corte: '#3E6FB0', color: '#D9572B', barba: '#5B6676', peinado: '#8A5CB8', facial: '#2F7D4F', mani: '#A8781F', laser: '#B0446B' };
+    const chip = (bg, c) => 'justify-self: start; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; white-space: nowrap; background: ' + bg + '; color: ' + c;
+    const E = {
+      llego: ['Llegó · en espera', chip('#E5F2EA', '#1F5E39'), 'Pasar a atención'],
+      conf: ['Confirmado', chip('#EAF0F8', '#2D5590'), 'Marcar llegó'],
+      sin: ['Sin confirmar', chip('#F2EFEA', '#55524B'), 'Confirmar'],
+      sena: ['Seña pendiente', chip('#FBEAE3', '#A8401C'), 'Cobrar seña'],
+      pagada: ['Confirmado · seña pagada', chip('#EAF0F8', '#2D5590'), 'Marcar llegó']
+    };
+    const T = [
+      ['hoy', '15:00', 'Federico Luna', 'Corte + barba', 'corte', 'Martín', 'llego'],
+      ['hoy', '15:45', 'Pedro Gaitán', 'Corte', 'corte', 'Lucía', 'conf'],
+      ['hoy', '16:00', 'Belén Quiroga', 'Limpieza facial', 'facial', 'Sofía', 'pagada'],
+      ['hoy', '16:00', 'Gonzalo Ibarra', 'Corte', 'corte', 'Martín', 'sin'],
+      ['hoy', '16:30', 'Sol Medina', 'Peinado', 'peinado', 'Lucía', 'sena'],
+      ['hoy', '17:00', 'Lautaro Gil', 'Corte', 'corte', 'Martín', 'conf'],
+      ['mar', '9:00', 'Paula Ríos', 'Color', 'color', 'Lucía', 'sena'],
+      ['mar', '10:00', 'Hugo Benítez', 'Corte', 'corte', 'Martín', 'sin'],
+      ['mar', '11:00', 'Camila Soto', 'Manicura', 'mani', 'Sofía', 'conf'],
+      ['mar', '14:30', 'Vanesa Ortiz', 'Depilación láser · sesión 3 de 6', 'laser', 'Sofía', 'pagada'],
+      ['mie', '9:30', 'Marta Díaz', 'Color + corte', 'color', 'Lucía', 'sin'],
+      ['mie', '12:00', 'Ana Pérez', 'Corte', 'corte', 'Lucía', 'conf']
+    ];
+    const f = this.state.filtro;
+    const ok = (t) => f === 'todos' || (f === 'sin' && t[6] === 'sin') || (f === 'sena' && t[6] === 'sena') || (f === 'hoy' && t[0] === 'hoy');
+    const D = [['hoy', 'Hoy · sábado 28'], ['mar', 'Martes 1 de diciembre'], ['mie', 'Miércoles 2']];
+    return {
+      filtro: f, cambiarFiltro: (e) => this.setState({ filtro: e.target.value }),
+      nSin: T.filter(t => t[6] === 'sin').length, nSena: T.filter(t => t[6] === 'sena').length,
+      grupos: D.map(([k, dia]) => {
+        const items = T.filter(t => t[0] === k && ok(t)).map(t => ({ h: t[1], cli: t[2], srv: t[3], dot: C[t[4]], pro: t[5], est: E[t[6]][0], chip: E[t[6]][1], acc: E[t[6]][2], tel: '11 5' + (2100 + t[2].length * 41) + '-' + (3300 + t[2].length * 17) }));
+        return { dia, items, sub: items.length + ' turnos' };
+      }).filter(g => g.items.length)
+    };
+  }
+}
+</script>
+</body>
+</html>
