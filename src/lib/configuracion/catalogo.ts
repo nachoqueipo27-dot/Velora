@@ -11,6 +11,7 @@ import { etiquetaCasa, type Casa } from '../finanzas/conversion'
 import type { ConfigBalanza } from '../balanza'
 import type { OpcionesMonitor } from '../pantalla/tipos'
 import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
+import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
 
 // Catálogo de la configuración (38b): la ÚNICA fuente de verdad de qué se copia de una PC a otra
 // (Configuración → Dispositivos → "Copiar su configuración a esta PC").
@@ -33,7 +34,7 @@ import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/p
 export type Destino = 'copiar' | 'adaptar' | 'nunca'
 
 export type GrupoConfig =
-  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups' | 'avisos'
+  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups' | 'avisos' | 'agenda'
 
 export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'apariencia', nombre: 'Apariencia' },
@@ -46,6 +47,7 @@ export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'impresoras', nombre: 'Impresoras' },
   { id: 'backups', nombre: 'Backups' },
   { id: 'avisos', nombre: 'Avisos por WhatsApp' },
+  { id: 'agenda', nombre: 'Agenda' },
 ]
 
 export type Fuente = 'configuracion' | 'configuracion_pdf' | 'configuracion_ticket' | 'localStorage'
@@ -323,6 +325,23 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['textos', 'Textos de los avisos', v => { const n = Object.keys((v ?? {}) as object).length; return n ? `${n} cambiado${n === 1 ? '' : 's'}` : 'Los de fábrica' }],
       ['activos', 'Avisos activos', v => { const a = (v ?? {}) as Record<string, boolean>; return `${AVISOS.filter(x => a[x.id] ?? x.activo).length} de ${AVISOS.length}` }],
       ['diasSaldo', 'Avisar saldos de más de', conUnidad('día')],
+    ]),
+  },
+
+  // ── Agenda de turnos (39b) ─────────────────────────────────────────────────
+  {
+    fuente: 'configuracion', clave: CLAVE_AGENDA, destino: 'copiar', formato: 'json', porDefecto: CONFIG_AGENDA_FABRICA,
+    nota: 'Agenda: vista, franja, horario visible, sobreturnos, tolerancia de No vino y las reglas de la seña.',
+    ajustes: campos(CLAVE_AGENDA, 'agenda', [
+      ['vista', 'Vista por defecto', v => ({ dia: 'Día por profesional', semana: 'Semana', linea: 'Línea de tiempo', mes: 'Mes', lista: 'Lista' } as Record<string, string>)[String(v)] ?? String(v)],
+      ['franja', 'Tamaño de la franja', conUnidad('minuto')],
+      ['desde', 'Horario visible desde', v => `${v}:00`],
+      ['hasta', 'Horario visible hasta', v => `${v}:00`],
+      ['primerDia', 'Primer día de la semana', v => (Number(v) === 0 ? 'Domingo' : 'Lunes')],
+      ['sobreturnos', 'Sobreturnos', v => (v ? 'Con autorización' : 'No')],
+      ['toleranciaNoVino', 'Tolerancia para «No vino»', conUnidad('minuto')],
+      ['venceLinkHoras', 'Vencimiento del link de seña', conUnidad('hora')],
+      ['reglaCancelacion', 'Seña cuando cancelan', v => (v === 'saldo_24h' ? 'Saldo a favor con 24 h' : 'Devolverla con 24 h')],
     ]),
   },
 

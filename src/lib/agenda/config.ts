@@ -30,7 +30,8 @@ export const CONFIG_AGENDA_FABRICA: ConfigAgenda = {
   toleranciaNoVino: 15, venceLinkHoras: 2, reglaCancelacion: 'preguntar',
 }
 
-const CLAVE = 'agenda_turnos'
+export const CLAVE_AGENDA = 'agenda_turnos'
+const CLAVE = CLAVE_AGENDA
 
 export async function leerConfigAgenda(): Promise<ConfigAgenda> {
   const db = await getDb()
