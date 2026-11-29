@@ -26,6 +26,10 @@ import { DeudasCliente } from '../../components/finanzas/DeudasCliente'
 import { SaldoFavorCliente } from '../../components/finanzas/SaldoFavorCliente'
 import { TelefonoInvalido } from '../../components/whatsapp/TelefonoInvalido'
 import { CamaraFoto } from '../../components/ui/CamaraFoto'
+import { DialogoAviso } from '../../components/whatsapp/DialogoAviso'
+import { mensajeDeSaldo } from '../../lib/whatsapp/mensajes'
+import { useAvisoActivo } from '../../lib/whatsapp/plantillas'
+import { alRegistrar, ultimoEnvio } from '../../lib/whatsapp/registro'
 import { Boton, Dialogo, Pastilla, campo, etiqueta, panel } from '../../components/ui/kit'
 import { PaquetesDelCliente } from '../inventario/paquetes/PaquetesDelCliente'
 import { iniciales } from './ListadoClientes'
@@ -234,6 +238,7 @@ export const FichaCompleta = ({ cliente: c, onVolver, onEditar, onEliminado, onI
             <div className="flex flex-col gap-2 [&>section]:mb-0">
               <DeudasCliente key={`d${recargar}`} clienteId={c.id} />
               <SaldoFavorCliente clienteId={c.id} recargar={recargar} />
+              <RecordarSaldo clienteId={c.id} recargar={recargar} />
             </div>
           </section>
           <section className={cn(panel, 'flex flex-col gap-2 px-5 py-4')}>
@@ -356,6 +361,27 @@ const DialogoConsentimiento = ({ clienteId, onCerrar }: { clienteId: number; onC
         <span className="text-[12px] text-texto-3">El archivo queda guardado en esta PC (entra en el backup). La fecha se ve en todas las PCs. Si un servicio pide consentimiento, el turno avisa cuando el cliente no lo tiene.</span>
       </div>
     </Dialogo>
+  )
+}
+
+/** Recordar el saldo de la cuenta corriente por WhatsApp (39): solo el total, nunca el detalle. */
+const RecordarSaldo = ({ clienteId, recargar }: { clienteId: number; recargar: number }) => {
+  const avisoSaldo = useAvisoActivo('saldo')
+  const [debe, setDebe] = useState<string | null>(null)
+  const [avisado, setAvisado] = useState<string | null>(null)
+  const [abierto, setAbierto] = useState(false)
+  const leer = useCallback(() => {
+    mensajeDeSaldo(clienteId).then(m => setDebe(m?.valores.saldo ?? null)).catch(() => setDebe(null))
+    ultimoEnvio('saldo', clienteId).then(setAvisado).catch(() => setAvisado(null))
+  }, [clienteId])
+  useEffect(() => { leer(); return alRegistrar(leer) }, [leer, recargar])
+  if (!debe || !avisoSaldo) return null
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[12px] text-texto-2">
+      <Boton className="h-8 px-3 text-[12px]" onClick={() => setAbierto(true)}><MessageCircle size={13} />Recordar el saldo por WhatsApp</Boton>
+      {avisado && <span>Avisado el {format(new Date(avisado), 'dd/MM/yy')}</span>}
+      <DialogoAviso abierto={abierto} cargar={() => mensajeDeSaldo(clienteId)} onCerrar={() => setAbierto(false)} onEnviado={leer} />
+    </div>
   )
 }
 
