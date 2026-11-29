@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { aplicarPorcentaje, porCantidad } from '../lib/dinero'
 import { getDb } from '../db'
+import { LOCAL_ORIGEN } from '../lib/miCaja'
 import { useSessionStore } from './sessionStore'
 import { registrarActividad } from '../lib/registrarActividad'
 import { ESTADOS_TERMINALES, type Presupuesto, type ItemPresupuesto, type EstadoPresupuesto } from '../types/presupuestos'
@@ -156,8 +157,8 @@ export const usePresupuestosStore = create<PresupuestosStore>((set, get) => ({
     const { subtotal, totalFinal } = calcularTotales(data.items, data.descuento, data.tipoDescuento)
     const res = await db.execute(
       `INSERT INTO presupuestos
-       (numero, cliente_id, estado, descripcion, descuento, tipo_descuento, subtotal, total_final, vigencia_dias, fecha_vigencia, creado_por, creado_en, actualizado_en)
-       VALUES (?, ?, 'borrador', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (numero, cliente_id, estado, descripcion, descuento, tipo_descuento, subtotal, total_final, vigencia_dias, fecha_vigencia, creado_por, creado_en, actualizado_en, local_origen)
+       VALUES (?, ?, 'borrador', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
       [numero, data.clienteId, data.descripcion, data.descuento, data.tipoDescuento, subtotal, totalFinal, data.vigenciaDias, fechaVigencia, usuarioActual(), now, now]
     )
     await guardarItems(db, Number(res.lastInsertId), data.items)

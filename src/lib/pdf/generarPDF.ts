@@ -1,7 +1,7 @@
 import { pdf } from '@react-pdf/renderer'
 import { save } from '@tauri-apps/plugin-dialog'
 import { writeFile, mkdir, exists } from '@tauri-apps/plugin-fs'
-import { appDataDir, join } from '@tauri-apps/api/path'
+import { appDataDir, downloadDir, join } from '@tauri-apps/api/path'
 import { openPath } from '@tauri-apps/plugin-opener'
 import type { ReactElement } from 'react'
 
@@ -28,6 +28,23 @@ export async function generarYDescargarPDF(
   } catch (e) {
     console.error('Error al generar PDF:', e)
     return false
+  }
+}
+
+/**
+ * Genera el PDF y lo deja en la carpeta Descargas, sin preguntar (39: para arrastrarlo al chat de
+ * WhatsApp, que no deja adjuntar por link). Devuelve la ruta, o null si no se pudo.
+ */
+export async function guardarPDFEnDescargas(documento: ReactElement, nombreArchivo: string): Promise<string | null> {
+  try {
+    const blob = await pdf(documento as any).toBlob()
+    const bytes = new Uint8Array(await blob.arrayBuffer())
+    const ruta = await join(await downloadDir(), nombreArchivo)
+    await writeFile(ruta, bytes)
+    return ruta
+  } catch (e) {
+    console.error('Error al guardar el PDF en Descargas:', e)
+    return null
   }
 }
 

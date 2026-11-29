@@ -11,6 +11,12 @@ export const MI_CAJA = '(SELECT dispositivo_uid FROM _sync_estado WHERE id = 1)'
 /** local_id de esta PC (subconsulta SQL). */
 export const MI_LOCAL = '(SELECT local_id FROM _sync_estado WHERE id = 1)'
 
+/**
+ * Para las filas de la licencia que recuerdan dónde se cargaron (39: OT, presupuestos y citas, por
+ * los avisos de cada local): el local de esta PC, o NULL con 1 PC (subconsulta SQL).
+ */
+export const LOCAL_ORIGEN = `(SELECT NULLIF(local_id, '${ESTA_PC}') FROM _sync_estado WHERE id = 1)`
+
 /** Condición SQL "es de esta caja" (alias opcional de la tabla). */
 export const deMiCaja = (alias = '') => `${alias ? `${alias}.` : ''}dispositivo_uid = ${MI_CAJA}`
 

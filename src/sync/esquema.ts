@@ -120,6 +120,18 @@ export const ESQUEMA: Record<string, DefTabla> = {
   ot_notas: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo' } },
   garantias: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo', cliente_id: 'clientes', producto_id: 'productos' } },
   citas: { alcance: 'licencia', fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo' } },
+  // Avisos por WhatsApp (39): lo enviado en una caja sale de la bandeja de las demás. Si dos PCs
+  // mandan el mismo aviso (mismo tipo, referencia y período), queda uno.
+  avisos_whatsapp: {
+    alcance: 'licencia', natural: ['tipo', 'ref_id', 'periodo'],
+    fks: {
+      cliente_id: 'clientes', proveedor_id: 'proveedores',
+      ref_id: { segun: 'tipo', mapa: {
+        ot_lista: 'ordenes_trabajo', ot_estado: 'ordenes_trabajo', presupuesto: 'presupuestos', presupuesto_vence: 'presupuestos',
+        turno: 'citas', saldo: 'clientes', garantia: 'garantias', pedido_proveedor: 'ordenes_compra',
+      } },
+    },
+  },
 
   // ── Lo que genera cada caja ────────────────────────────────────────────────
   ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones' } },

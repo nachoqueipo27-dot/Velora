@@ -16,6 +16,10 @@ import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { abrirWhatsApp, linkWhatsApp } from '../../lib/whatsapp'
 import { TelefonoInvalido } from '../../components/whatsapp/TelefonoInvalido'
+import { DialogoAviso } from '../../components/whatsapp/DialogoAviso'
+import { mensajeDeSaldo } from '../../lib/whatsapp/mensajes'
+import { useAvisoActivo } from '../../lib/whatsapp/plantillas'
+import { alRegistrar, ultimoEnvio } from '../../lib/whatsapp/registro'
 import { fichaCliente, haceCuanto, type EntradaHistorial, type ResumenFicha, type TipoEntrada } from '../../lib/clientes/resumen'
 import { DeudasCliente } from '../../components/finanzas/DeudasCliente'
 import { SaldoFavorCliente } from '../../components/finanzas/SaldoFavorCliente'
@@ -57,6 +61,19 @@ export const FichaCliente = ({ cliente: c, onCambio, onEditar, onEliminado, onIr
   const [confirmarBorrar, setConfirmarBorrar] = useState(false)
   const [devolverVenta, setDevolverVenta] = useState<number | null>(null)
   const [recargar, setRecargar] = useState(0)
+  // Saldo en cuenta corriente por WhatsApp (39): solo el total, nunca el detalle.
+  const avisoSaldo = useAvisoActivo('saldo')
+  const [debe, setDebe] = useState<string | null>(null)
+  const [saldoAvisado, setSaldoAvisado] = useState<string | null>(null)
+  const [avisarSaldo, setAvisarSaldo] = useState(false)
+  useEffect(() => {
+    const leer = () => {
+      mensajeDeSaldo(c.id).then(m => setDebe(m?.valores.saldo ?? null)).catch(() => setDebe(null))
+      ultimoEnvio('saldo', c.id).then(setSaldoAvisado).catch(() => setSaldoAvisado(null))
+    }
+    leer()
+    return alRegistrar(leer)
+  }, [c.id, recargar])
 
   const cargar = useCallback(() => {
     fichaCliente(c.id).then(f => { setResumen(f.resumen); setHistorial(f.historial) })
@@ -135,6 +152,12 @@ export const FichaCliente = ({ cliente: c, onCambio, onEditar, onEliminado, onIr
       <div className="flex flex-col gap-2 [&>section]:mb-0">
         <DeudasCliente key={`d${recargar}`} clienteId={c.id} />
         <SaldoFavorCliente clienteId={c.id} recargar={recargar} />
+        {debe && avisoSaldo && (
+          <div className="flex flex-wrap items-center gap-2 text-[12px] text-texto-2">
+            <Boton className="h-8 px-3 text-[12px]" onClick={() => setAvisarSaldo(true)}><MessageCircle size={13} />Recordar el saldo por WhatsApp</Boton>
+            {saldoAvisado && <span>Avisado el {format(new Date(saldoAvisado), 'dd/MM/yy')}</span>}
+          </div>
+        )}
       </div>
 
       <label className="flex flex-col gap-1.5 text-[12px] text-texto-2">Notas
@@ -186,6 +209,7 @@ export const FichaCliente = ({ cliente: c, onCambio, onEditar, onEliminado, onIr
         )}
       </div>
 
+      <DialogoAviso abierto={avisarSaldo} cargar={() => mensajeDeSaldo(c.id)} onCerrar={() => setAvisarSaldo(false)} onEnviado={cargar} />
       <ModalDevolucion open={devolverVenta != null} ventaNumeroInicial={devolverVenta ?? undefined}
         onClose={() => { setDevolverVenta(null); cargar(); setRecargar(r => r + 1); onCambio() }} />
     </aside>

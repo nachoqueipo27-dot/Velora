@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { create } from 'zustand'
 import { getDb } from '../../db'
 import { formatearPesos } from '../dinero'
 import { leerInfoCajas } from '../miCaja'
@@ -135,6 +137,19 @@ export async function leerConfigAvisos(): Promise<ConfigAvisos> {
   } catch { return AVISOS_POR_DEFECTO }
 }
 
+/** La configuración leída (para saber en cada pantalla si un aviso está activo). */
+export const useConfigAvisosStore = create<{ cfg: ConfigAvisos; listo: boolean; cargar: () => Promise<ConfigAvisos> }>(set => ({
+  cfg: AVISOS_POR_DEFECTO, listo: false,
+  cargar: async () => { const cfg = await leerConfigAvisos(); set({ cfg, listo: true }); return cfg },
+}))
+
+/** ¿Ese aviso está prendido en Configuración? (para mostrar o no su botón) */
+export function useAvisoActivo(tipo: TipoAviso): boolean {
+  const { cfg, listo, cargar } = useConfigAvisosStore()
+  useEffect(() => { if (!listo) cargar().catch(e => console.error('avisos: config', e)) }, [listo, cargar])
+  return estaActivo(cfg, tipo)
+}
+
 /** ¿Quien usa Velora puede editar las plantillas? El dueño, un Admin o un Encargado. */
 export async function puedeEditarPlantillas(): Promise<boolean> {
   const u = useAuthGlobalStore.getState().usuario
@@ -158,6 +173,7 @@ export async function guardarConfigAvisos(c: ConfigAvisos): Promise<void> {
   const db = await getDb()
   await db.execute('INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor',
     [CLAVE_AVISOS_WHATSAPP, JSON.stringify(limpio)])
+  useConfigAvisosStore.setState({ cfg: limpio, listo: true })
 }
 
 // ── Completar el texto ──────────────────────────────────────────────────────

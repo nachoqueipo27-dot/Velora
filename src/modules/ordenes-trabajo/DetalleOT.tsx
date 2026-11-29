@@ -1,6 +1,6 @@
 import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
-import { ArrowLeft, Banknote, Check, Copy, Download, PackageCheck, Play, RotateCcw, ShieldCheck, X } from 'lucide-react'
+import { ArrowLeft, Banknote, Check, Copy, Download, MessageCircle, PackageCheck, Play, RotateCcw, ShieldCheck, X } from 'lucide-react'
 import { useOTStore } from '../../store/otStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { toast } from '../../store/toastStore'
@@ -23,6 +23,10 @@ import { EstadoBadgeOT, TONO_ESTADO_OT } from './components/EstadoBadgeOT'
 import { EtiquetaChip } from './components/EtiquetaChip'
 import { ModalCancelacion } from './ModalCancelacion'
 import { COLOR_TONO, entregaDe, historialEstadosOT, numeroOT, type PasoEstadoOT } from './comun'
+import { DialogoAviso } from '../../components/whatsapp/DialogoAviso'
+import { mensajeDeOT } from '../../lib/whatsapp/mensajes'
+import { useAvisoActivo } from '../../lib/whatsapp/plantillas'
+import { alRegistrar, ultimoEnvio } from '../../lib/whatsapp/registro'
 
 interface DetalleOTProps { onVolver: () => void }
 
@@ -48,6 +52,18 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
   const [presNumero, setPresNumero] = useState<number | null>(null)
   const [cobro, setCobro] = useState<EstadoCobroOT | null>(null)
   const [cobrar, setCobrar] = useState(false)
+  // Avisos por WhatsApp (39): OT lista al finalizarla; si no, cómo va.
+  const [aviso, setAviso] = useState<'ot_lista' | 'ot_estado' | null>(null)
+  const [avisada, setAvisada] = useState<string | null>(null)
+  const avisoLista = useAvisoActivo('ot_lista')
+  const avisoEstado = useAvisoActivo('ot_estado')
+  const otId = o?.id
+  useEffect(() => {
+    if (!otId) return
+    const leer = () => { ultimoEnvio('ot_lista', otId).then(setAvisada).catch(() => setAvisada(null)) }
+    leer()
+    return alRegistrar(leer)
+  }, [otId])
 
   useEffect(() => {
     if (!o) return
@@ -80,6 +96,8 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
       await cambiarEstado(o.id, estado)
       // Al entregarla, se ofrece cobrarla en el momento.
       if (estado === 'entregado' && puedeCobrar && o.totalFinal > 0) setCobrar(true)
+      // Al terminarla, se ofrece avisarle al cliente que está lista.
+      if (estado === 'finalizado' && avisoLista) setAviso('ot_lista')
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cambiar el estado') }
   }
   const entrega = entregaDe(o)
@@ -102,6 +120,9 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
         <div className="flex flex-wrap items-center gap-2">
           <Boton onClick={() => void descargarPDF()} disabled={generando}><Download size={14} />{generando ? 'Generando…' : 'PDF'}</Boton>
           <Boton onClick={() => void duplicarOT(o.id).then(() => toast.success('OT duplicada'))} {...ed}><Copy size={14} />Duplicar</Boton>
+          {o.estado === 'finalizado' && avisada && <Pastilla tono="ok">Avisada el {new Date(avisada).toLocaleDateString('es-AR')}</Pastilla>}
+          {o.estado === 'finalizado' && avisoLista && <Boton onClick={() => setAviso('ot_lista')}><MessageCircle size={14} />{avisada ? 'Avisar de nuevo' : 'Avisar por WhatsApp'}</Boton>}
+          {(o.estado === 'recepcion' || o.estado === 'en_proceso') && avisoEstado && <Boton onClick={() => setAviso('ot_estado')}><MessageCircle size={14} />Avisar por WhatsApp</Boton>}
           {o.cobradaEn && <Pastilla tono="ok">Cobrada el {new Date(o.cobradaEn).toLocaleDateString('es-AR')}</Pastilla>}
           {puedeCobrar && <Boton onClick={() => setCobrar(true)} {...ed}><Banknote size={14} />Cobrar</Boton>}
           {o.estado === 'entregado' && !o.cobradaEn && (
@@ -250,6 +271,7 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
 
       <ModalCancelacion open={cancelar} ot={o} onClose={() => setCancelar(false)} />
       <DialogoCobrarOT ot={cobrar ? o : null} onCerrar={() => setCobrar(false)} />
+      <DialogoAviso abierto={aviso !== null} cargar={() => mensajeDeOT(o.id, aviso ?? 'ot_estado')} onCerrar={() => setAviso(null)} />
       <ModalDevolucion open={devolucion} onClose={() => setDevolucion(false)} otNumeroInicial={o.numero} onDevolucion={onDevolucion} />
     </div>
   )

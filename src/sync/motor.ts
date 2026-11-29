@@ -244,6 +244,8 @@ async function inicializar(db: BaseSync, estado: Estado): Promise<boolean> {
 }
 
 let totalInicial = 0
+/** Los disparadores ya se reinstalaron en esta sesión (con las tablas y columnas de esta versión). */
+let disparadoresAlDia = false
 
 // ── El ciclo ─────────────────────────────────────────────────────────────────
 
@@ -254,7 +256,12 @@ async function unCiclo(): Promise<void> {
     if (!(await inicializar(db, estado))) return
     estado = await leerEstado(db)
   }
-  if (estado.inicializado === 1 && (await hayDisparadores(db)) === 0) await instalarDisparadores(db)
+  // Una vez por sesión se reinstalan: después de actualizar Velora puede haber tablas o columnas
+  // nuevas (39: avisos_whatsapp, acepta_avisos…) que los disparadores viejos no anotan.
+  if (estado.inicializado === 1 && (!disparadoresAlDia || (await hayDisparadores(db)) === 0)) {
+    await instalarDisparadores(db)
+    disparadoresAlDia = true
+  }
 
   const bajandoTodo = estado.inicializado === 2
   let usuarios = bajandoTodo ? null : await usuariosCambiados(db, estado)

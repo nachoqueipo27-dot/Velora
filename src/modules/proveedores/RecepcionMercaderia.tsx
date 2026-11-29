@@ -1,6 +1,6 @@
 import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, PackageCheck, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react'
+import { ArrowLeft, MessageCircle, PackageCheck, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
 import { useProveedoresStore } from '../../store/proveedoresStore'
@@ -11,6 +11,9 @@ import { useEdicion, usePermiso } from '../../lib/permisos'
 import { Boton, BotonIcono, cabeceraTabla, campo, panel } from '../../components/ui/kit'
 import { PastillaOrden } from './comun'
 import { ModalOrdenCompra } from './ModalOrdenCompra'
+import { DialogoAviso } from '../../components/whatsapp/DialogoAviso'
+import { mensajeDePedido } from '../../lib/whatsapp/mensajes'
+import { useAvisoActivo } from '../../lib/whatsapp/plantillas'
 
 interface RecepcionMercaderiaProps {
   onVolver: () => void
@@ -32,6 +35,9 @@ export const RecepcionMercaderia = ({ onVolver, onRecibir }: RecepcionMercaderia
   // "come" el punto de un decimal mientras se escribe).
   const [edits, setEdits] = useState<Record<number, string>>({})
   const [editar, setEditar] = useState(false)
+  // Pedido al proveedor por WhatsApp (39): el detalle en texto; si era borrador, queda enviada.
+  const avisoPedido = useAvisoActivo('pedido_proveedor')
+  const [pedido, setPedido] = useState(false)
 
   const o = ordenSeleccionada
 
@@ -90,6 +96,9 @@ export const RecepcionMercaderia = ({ onVolver, onRecibir }: RecepcionMercaderia
         </div>
         <div className="flex flex-wrap gap-2">
           {esBorrador && <Boton onClick={() => setEditar(true)} {...ed}><Pencil size={14} />Editar</Boton>}
+          {(esBorrador || o.estado === 'enviada') && avisoPedido && items.length > 0 && (
+            <Boton onClick={() => setPedido(true)} {...ed}><MessageCircle size={14} />{esBorrador ? 'Enviar por WhatsApp' : 'Mandar de nuevo por WhatsApp'}</Boton>
+          )}
           {esBorrador && <Boton onClick={() => void actualizarEstadoOrden(o.id, 'enviada')} {...ed}><Send size={14} />Marcar como enviada</Boton>}
           {o.estado === 'parcial' && <Boton onClick={() => void pasarPendiente()} {...ed}>Pasar lo pendiente a una orden nueva</Boton>}
           {(o.estado === 'enviada' || o.estado === 'parcial') && <Boton principal onClick={onRecibir} {...ed}><PackageCheck size={14} />Recibir</Boton>}
@@ -164,6 +173,8 @@ export const RecepcionMercaderia = ({ onVolver, onRecibir }: RecepcionMercaderia
       </section>
 
       {o.notas && <p className="px-1 text-[13px] text-texto-2"><span className="text-texto-3">Notas: </span>{o.notas}</p>}
+      <DialogoAviso abierto={pedido} cargar={() => mensajeDePedido(o.id)} onCerrar={() => setPedido(false)}
+        onEnviado={() => { if (esBorrador) void actualizarEstadoOrden(o.id, 'enviada').catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo marcar como enviada')) }} />
       {editar && <ModalOrdenCompra open orden={o} onClose={() => setEditar(false)} />}
     </div>
   )

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { getDb } from '../db'
+import { LOCAL_ORIGEN } from '../lib/miCaja'
 import { useSessionStore } from './sessionStore'
 import { inicioDia, finDia, inicioSemana, finSemana, inicioMes, finMes } from '../lib/fecha'
 import type { Cita, VistaAgenda } from '../types/agenda'
@@ -104,8 +105,8 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
-      `INSERT INTO citas (titulo, cliente_id, empleado_id, ot_id, fecha_inicio, fecha_fin, descripcion, color, creado_por, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO citas (titulo, cliente_id, empleado_id, ot_id, fecha_inicio, fecha_fin, descripcion, color, creado_por, creado_en, actualizado_en, local_origen)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
       [data.titulo, data.clienteId, data.empleadoId, data.otId, data.fechaInicio, data.fechaFin, data.descripcion, data.color, usuarioActual(), now, now]
     )
     await get().recargarRango()

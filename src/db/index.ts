@@ -1079,6 +1079,31 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_importaciones_items ON importaciones_items(importacion_id)`)
 
+  // Avisos por WhatsApp (39): cada aviso que se mandó ('enviado') o que se sacó de la bandeja
+  // ('descartado'). Los pendientes se calculan (no se guardan): así no aparecen dos veces ni se
+  // repiten entre PCs. tipo + ref_id + periodo dicen qué aviso es (ref_id apunta a la OT, el
+  // presupuesto, la cita, el cliente del saldo, la garantía o la orden de compra según el tipo;
+  // periodo: el día del turno, el día del aviso de saldo…). local_aviso: el local de la PC que lo
+  // mandó (NULL con 1 PC). Viaja a todas las PCs: lo enviado en una caja sale de la bandeja de las demás.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS avisos_whatsapp (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      tipo         TEXT NOT NULL,
+      ref_id       INTEGER,
+      periodo      TEXT NOT NULL DEFAULT '',
+      cliente_id   INTEGER,
+      proveedor_id INTEGER,
+      estado       TEXT NOT NULL,
+      texto        TEXT,
+      local_aviso  TEXT,
+      responsable  TEXT NOT NULL,
+      fecha        TEXT NOT NULL,
+      FOREIGN KEY (cliente_id)   REFERENCES clientes(id),
+      FOREIGN KEY (proveedor_id) REFERENCES proveedores(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_avisos_whatsapp_ref ON avisos_whatsapp(tipo, ref_id)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1235,6 +1260,11 @@ async function initSchema(database: Db) {
     // 39 (avisos por WhatsApp): si el cliente acepta avisos. NULL = según tenga teléfono (los de
     // antes y los importados); 0/1 = lo que se marcó en su ficha.
     `ALTER TABLE clientes ADD COLUMN acepta_avisos INTEGER`,
+    // 39: el local donde se cargó la OT, el presupuesto o la cita (multi-local: cada local ve los
+    // avisos de los suyos). NULL = con 1 PC o de antes: lo ven todos.
+    `ALTER TABLE ordenes_trabajo ADD COLUMN local_origen TEXT`,
+    `ALTER TABLE presupuestos ADD COLUMN local_origen TEXT`,
+    `ALTER TABLE citas ADD COLUMN local_origen TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

@@ -386,6 +386,8 @@ export const presupuestos = sqliteTable('presupuestos', {
   creadoPor:     text('creado_por').notNull(),
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
+  // 39: local donde se cargó (NULL con 1 PC o de antes).
+  localOrigen:   text('local_origen'),
 })
 
 export const itemsPresupuesto = sqliteTable('items_presupuesto', {
@@ -446,6 +448,8 @@ export const ordenesTrabajo = sqliteTable('ordenes_trabajo', {
   creadoPor:         text('creado_por').notNull(),
   creadoEn:          text('creado_en').notNull(),
   actualizadoEn:     text('actualizado_en').notNull(),
+  // 39: local donde se cargó (NULL con 1 PC o de antes).
+  localOrigen:       text('local_origen'),
 })
 
 export const otEtiquetas = sqliteTable('ot_etiquetas', {
@@ -488,6 +492,24 @@ export const citas = sqliteTable('citas', {
   creadoPor:     text('creado_por').notNull(),
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
+  // 39: local donde se cargó (NULL con 1 PC o de antes).
+  localOrigen:   text('local_origen'),
+})
+
+// Avisos por WhatsApp (39): los que se mandaron o se sacaron de la bandeja (los pendientes se
+// calculan). ref_id según el tipo (OT, presupuesto, cita, cliente, garantía u orden de compra).
+export const avisosWhatsapp = sqliteTable('avisos_whatsapp', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  tipo:        text('tipo').notNull(), // 'ot_lista' | 'ot_estado' | 'presupuesto' | 'presupuesto_vence' | 'turno' | 'saldo' | 'pedido_proveedor' | 'garantia'
+  refId:       integer('ref_id'),
+  periodo:     text('periodo').notNull().default(''),
+  clienteId:   integer('cliente_id'),
+  proveedorId: integer('proveedor_id'),
+  estado:      text('estado').notNull(), // 'enviado' | 'descartado'
+  texto:       text('texto'),
+  localAviso:  text('local_aviso'),
+  responsable: text('responsable').notNull(),
+  fecha:       text('fecha').notNull(),
 })
 
 // ─── Punto de venta ────────────────────────────────────────────

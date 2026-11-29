@@ -1,6 +1,6 @@
 import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { MessageCircle, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { useAgendaStore } from '../../store/agendaStore'
 import { useEmpleadosStore } from '../../store/empleadosStore'
@@ -12,6 +12,9 @@ import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, campo, etiqueta } from '../../components/ui/kit'
 import { ElegirCliente, type ClienteElegido } from '../../components/ui/ElegirCliente'
 import { AlertaSuperposicion } from './components/AlertaSuperposicion'
+import { DialogoAviso } from '../../components/whatsapp/DialogoAviso'
+import { mensajeDeCita } from '../../lib/whatsapp/mensajes'
+import { useAvisoActivo } from '../../lib/whatsapp/plantillas'
 
 interface ModalCitaProps {
   open: boolean
@@ -44,6 +47,9 @@ export const ModalCita = ({ open, onClose, cita, fechaInicial }: ModalCitaProps)
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
   const [borrar, setBorrar] = useState(false)
+  // Recordatorio del turno por WhatsApp (39).
+  const avisoTurno = useAvisoActivo('turno')
+  const [aviso, setAviso] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -102,8 +108,8 @@ export const ModalCita = ({ open, onClose, cita, fechaInicial }: ModalCitaProps)
     await persistir()
   }
 
-  return (
-    <Dialogo abierto={open} titulo={esEdicion ? 'Editar cita' : 'Nueva cita'} onCerrar={onClose} ancho="w-[560px]"
+  return (<>
+    <Dialogo abierto={open && !aviso} titulo={esEdicion ? 'Editar cita' : 'Nueva cita'} onCerrar={onClose} ancho="w-[560px]"
       acciones={<>
         {esEdicion && cita && (borrar ? (
           <span className="mr-auto flex items-center gap-2">
@@ -114,6 +120,9 @@ export const ModalCita = ({ open, onClose, cita, fechaInicial }: ModalCitaProps)
         ) : (
           <Boton className="mr-auto" onClick={() => setBorrar(true)} {...ed}><Trash2 size={14} />Eliminar</Boton>
         ))}
+        {esEdicion && cita?.clienteId && avisoTurno && !borrar && (
+          <Boton onClick={() => setAviso(true)} title="Abre WhatsApp con el recordatorio del turno"><MessageCircle size={14} />Recordar por WhatsApp</Boton>
+        )}
         <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
         <Boton principal onClick={() => void guardar()} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
       </>}>
@@ -183,5 +192,6 @@ export const ModalCita = ({ open, onClose, cita, fechaInicial }: ModalCitaProps)
         )}
       </div>
     </Dialogo>
-  )
+    {cita && <DialogoAviso abierto={open && aviso} cargar={() => mensajeDeCita(cita.id)} onCerrar={() => setAviso(false)} />}
+  </>)
 }

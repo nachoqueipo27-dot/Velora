@@ -2,6 +2,7 @@ import { conCaja } from '../lib/numeracion'
 import { create } from 'zustand'
 import { aplicarPorcentaje } from '../lib/dinero'
 import { getDb } from '../db'
+import { LOCAL_ORIGEN } from '../lib/miCaja'
 import { useSessionStore } from './sessionStore'
 import { registrarActividad } from '../lib/registrarActividad'
 import { exigirEditar, puede } from '../lib/permisos'
@@ -219,8 +220,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
       `INSERT INTO ordenes_trabajo
        (numero, cliente_id, empleado_id, producto_id, tipo_item, producto_nombre, descripcion, estado,
         descuento, tipo_descuento, precio, total_final, presupuesto_id, es_recurrente, frecuencia, proxima_fecha,
-        garantia_dias, creado_por, creado_en, actualizado_en, fecha_entrega)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        garantia_dias, creado_por, creado_en, actualizado_en, fecha_entrega, local_origen)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
       [numero, data.clienteId, data.empleadoId, data.productoId, data.tipoItem, data.productoNombre, data.descripcion,
        data.descuento, data.tipoDescuento, data.precio, totalFinal, data.presupuestoId ?? null,
        data.esRecurrente ? 1 : 0, data.frecuencia, data.proximaFecha, data.garantiaDias, usuarioActual(), now, now,
@@ -252,8 +253,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
     const numero = await proximoNumero(db, 'ordenes_trabajo')
     const res = await db.execute(
       `INSERT INTO ordenes_trabajo
-       (numero, cliente_id, producto_id, tipo_item, producto_nombre, descripcion, estado, precio, total_final, presupuesto_id, creado_por, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?)`,
+       (numero, cliente_id, producto_id, tipo_item, producto_nombre, descripcion, estado, precio, total_final, presupuesto_id, creado_por, creado_en, actualizado_en, local_origen)
+       VALUES (?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
       [numero, pres.cliente_id, item.producto_id, item.tipo_item, item.nombre, pres.descripcion ?? null, pres.total_final, pres.total_final, presupuestoId, usuarioActual(), now, now]
     )
     const otId = Number(res.lastInsertId)
@@ -272,8 +273,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
     const numero = await proximoNumero(db, 'ordenes_trabajo')
     const res = await db.execute(
       `INSERT INTO ordenes_trabajo
-       (numero, cliente_id, producto_id, tipo_item, producto_nombre, descripcion, estado, descuento, tipo_descuento, precio, total_final, garantia_dias, creado_por, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (numero, cliente_id, producto_id, tipo_item, producto_nombre, descripcion, estado, descuento, tipo_descuento, precio, total_final, garantia_dias, creado_por, creado_en, actualizado_en, local_origen)
+       VALUES (?, ?, ?, ?, ?, ?, 'recepcion', ?, ?, ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
       [numero, o.clienteId, o.productoId, o.tipoItem, o.productoNombre, o.descripcion, o.descuento, o.tipoDescuento, o.precio, o.totalFinal, o.garantiaDias, usuarioActual(), now, now]
     )
     await descontarStock(db, o.productoId, o.tipoItem, numero, now)
