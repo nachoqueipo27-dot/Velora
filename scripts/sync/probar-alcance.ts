@@ -5,7 +5,8 @@ import { prepararBase } from '../../src/db/index'
 import { ejecutar } from '../../src/sync/disparadores'
 import { columnasQueViajan } from '../../src/sync/disparadores'
 import { resumenFinanzas } from '../../src/lib/finanzas/resumen'
-import { alcanceEfectivo, filtroAlcance, useAlcanceStore } from '../../src/lib/alcance'
+import { alcanceEfectivo, alcanceParaEncabezado, filtroAlcance, useAlcanceStore } from '../../src/lib/alcance'
+import { cierresDeTodas, efectivoPorCaja, paraMirar } from '../../src/lib/finanzas/locales'
 import { useAuthGlobalStore } from '../../src/store/authGlobalStore'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
@@ -59,5 +60,65 @@ useAlcanceStore.getState().elegir('reportes', { tipo: 'local', localId: 'centro'
 ok((await filtroAlcance('reportes')) === "local_id = 'norte'", 'un Cajero de C pide el Centro y la consulta igual trae solo el Norte')
 const forzado = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM movimientos_fin WHERE local_id = 'centro' AND ${await filtroAlcance('reportes')}`)
 ok(forzado[0].n === 0, 'una consulta forzada al Centro no trae datos del Centro')
+// ── Prueba 2: cierres de A, B y C, con diferencia en B; vistos desde D (el dueño, en Casa) ──
+await ejecutar(db, ["UPDATE _sync_estado SET dispositivo_uid = 'caja-d', local_id = 'casa' WHERE id = 1;"])
+await useAlcanceStore.getState().cargar()
+useAuthGlobalStore.setState({ usuario: { esAdminGeneral: true } as any })
+await ejecutar(db, ['BEGIN;',
+  ...[['caja-a', 'centro', 1000000, 1000000], ['caja-b', 'centro', 500000, 480000], ['caja-c', 'norte', 800000, 800000]].map(([d, l, esp, cont]) =>
+    `INSERT INTO cierres_caja (fecha, total_efectivo, cerrado_por, creado_en, efectivo_esperado, efectivo_contado, diferencia_efectivo, dispositivo_uid, local_id)
+     VALUES ('${hoy}', ${esp}, 'Cajero ${String(d).slice(-1).toUpperCase()}', '${f}', ${esp}, ${cont}, ${Number(cont) - Number(esp)}, '${d}', '${l}');`),
+  'COMMIT;'])
+const mes = hoy.slice(0, 7)
+const cierres = await cierresDeTodas(mes, { tipo: 'todos' })
+ok(cierres.length === 3 && cierres.every(c => c.local && c.caja), `los 3 cierres aparecen en D con su local y su caja (${cierres.map(c => `${c.local} · ${c.caja}`).join(', ')})`)
+const cb = cierres.find(c => c.caja === 'Caja 2')!
+ok(cb.diferencia === -20000 && cb.local === 'Local Centro', 'el cierre de B tiene −200 de diferencia')
+const avisos = await paraMirar({ tipo: 'todos' })
+ok(avisos.some(a => a.clave === `dif-${cb.id}`), `la diferencia de B aparece en «Para mirar»: ${avisos.find(a => a.clave === `dif-${cb.id}`)?.texto}`)
+
+// ── Prueba 3: el efectivo de cada caja y el total ──
+const ef = await efectivoPorCaja({ tipo: 'todos' })
+const de = (n: string) => ef.cajas.find(c => c.nombre === n)?.saldo
+ok(de('Caja 1') === 770000 && de('Caja 2') === 500000 && de('Caja 3') === 630000 && de('Caja 4') === -300000,
+  `efectivo por caja (neto de comisiones): Caja 1 7.700 · Caja 2 5.000 · Caja 3 6.300 · Caja 4 −3.000 (el general) → ${ef.cajas.map(c => `${c.nombre} ${c.saldo / 100}`).join(' · ')}`)
+ok(ef.total === 1600000, `total en efectivo 16.000 = la suma de las cajas → ${ef.total / 100}`)
+const efCentro = await efectivoPorCaja({ tipo: 'local', localId: 'centro' })
+ok(efCentro.total === 1270000 && efCentro.cajas.length === 2, 'con "Local Centro": solo sus 2 cajas (12.700)')
+
+// ── Prueba 5: mercadería "En camino" con la fecha atrasada 3 días ──
+const hace3 = new Date(Date.now() - 3 * 86400000).toISOString()
+await db.execute(`INSERT INTO productos (id, nombre, tipo, precio, creado_en, actualizado_en) VALUES (50, 'Yerba', 'simple', 100, 'x', 'x')`)
+await db.execute(`INSERT INTO traspasos_stock (producto_id, cantidad, local_origen, local_destino, estado, creado_en) VALUES (50, 5, 'centro', 'norte', 'en_camino', ?)`, [hace3])
+const conCamino = await paraMirar({ tipo: 'todos' })
+ok(conCamino.some(a => a.clave === 'camino-norte'), `aparece en «Para mirar»: ${conCamino.find(a => a.clave === 'camino-norte')?.texto}`)
+await db.execute(`INSERT INTO traspasos_stock (producto_id, cantidad, local_origen, local_destino, estado, creado_en) VALUES (50, 1, 'norte', 'centro', 'en_camino', ?)`, [new Date().toISOString()])
+ok(!(await paraMirar({ tipo: 'todos' })).some(a => a.clave === 'camino-centro'), 'uno enviado hoy todavía no es aviso')
+
+// ── Prueba 6: el encabezado del PDF dice el alcance, y los números son los de la pantalla ──
+useAlcanceStore.getState().elegir('finanzas', { tipo: 'todos' })
+ok(alcanceParaEncabezado('finanzas') === 'Todos los locales', 'PDF de Finanzas con "Todos": «Todos los locales»')
+useAlcanceStore.getState().elegir('finanzas', { tipo: 'local', localId: 'norte' })
+ok(alcanceParaEncabezado('finanzas') === 'Local Norte', 'PDF de Finanzas con un local: «Local Norte»')
+const pdfNorte = await resumenFinanzas(hoy, hoy, undefined, alcanceEfectivo('finanzas'))
+ok(pdfNorte.resultado === norte.resultado && pdfNorte.ventas === 800000, 'el PDF y la pantalla usan el mismo resumen (Norte: ventas 8.000)')
+useAlcanceStore.getState().elegir('reportes', { tipo: 'caja', dispositivoUid: 'caja-b', localId: 'centro' })
+ok(alcanceParaEncabezado('reportes') === 'Local Centro · Caja 2', 'reporte con una caja: «Local Centro · Caja 2»')
 db.cerrar()
+
+// ── Prueba 7: licencia de 1 PC — mismo filtro y mismos números que antes ──
+const uno = abrirBase(':memory:')
+;(globalThis as any).__baseVelora = uno
+await prepararBase(uno as any)
+await ejecutar(uno, ['BEGIN;',
+  `INSERT INTO movimientos_fin (fecha, cuenta_id, tipo, monto, comision, origen, categoria, creado_en) VALUES ('${f}', (SELECT id FROM cuentas WHERE tipo = 'efectivo' LIMIT 1), 'ingreso', 700000, 0, 'cobro', 'Ventas', '${f}');`,
+  `INSERT INTO gastos_operativos (id, fecha, monto, categoria, creado_en) VALUES (1, '${f}', 100000, 'Luz', '${f}');`,
+  `INSERT INTO movimientos_fin (fecha, cuenta_id, tipo, monto, comision, origen, origen_id, categoria, creado_en) VALUES ('${f}', (SELECT id FROM cuentas WHERE tipo = 'efectivo' LIMIT 1), 'egreso', 100000, 0, 'gasto', 1, 'Gastos', '${f}');`,
+  'COMMIT;'])
+await useAlcanceStore.getState().cargar()
+ok(alcanceEfectivo('finanzas').tipo === 'todos' && (await filtroAlcance('reportes')) === '1' && alcanceParaEncabezado('finanzas') === null,
+  '1 PC: alcance "todos", filtro "1" y sin línea de alcance en el PDF')
+const r1 = await resumenFinanzas(hoy, hoy)
+ok(r1.ventas === 700000 && r1.gastos === 100000 && r1.resultado === 600000 && r1.gastosGenerales === 0, '1 PC: los números de Finanzas, como antes')
+uno.cerrar()
 console.log('✓ Alcance: todo bien')
