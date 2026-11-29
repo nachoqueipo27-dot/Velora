@@ -1,11 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, Film, Image as ImagenIcono, Info, MonitorUp, Trash2, Volume2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Film, Image as ImagenIcono, Info, MonitorUp, Speaker, Trash2, TriangleAlert, Volume2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
 import { useEdicion } from '../../lib/permisos'
 import {
-  agregarArchivos, carpetaPantalla, identificarPantallas, moverArchivo, numerar, probarPantalla, quitarArchivo, urlArchivo, usePantallaStore,
+  agregarArchivos, carpetaPantalla, identificarPantallas, moverArchivo, numerar, probarPantalla, probarSonidoPantalla, quitarArchivo, urlArchivo, usePantallaStore,
 } from '../../lib/pantalla/monitores'
+import { salidaSugerida } from '../../lib/pantalla/audio'
 import { useClienteStore } from '../../lib/pantalla/cliente'
 import { sonarDingDing } from '../../lib/pantalla/sonido'
 import { OPCIONES_POR_DEFECTO, ejemploCliente, type MonitorInfo, type Momento, type OpcionesMonitor, type UsoMonitor } from '../../lib/pantalla/tipos'
@@ -18,7 +19,7 @@ import { Boton, Segmentado, campo, panel } from '../../components/ui/kit'
 type Monitor = MonitorInfo & { numero: number }
 
 const USOS: { id: UsoMonitor; label: string }[] = [{ id: 'pagos', label: 'Pagos' }, { id: 'videos', label: 'Videos' }, { id: 'off', label: 'Sin usar' }]
-const nombreSistema = (m: MonitorInfo) => m.nombre.replace(/^\\\\\.\\/, '') || 'Pantalla'
+const nombreSistema = (m: MonitorInfo) => m.modelo || m.nombre.replace(/^\\\\\.\\/, '') || 'Pantalla'
 const resolucion = (m: MonitorInfo) => `${m.ancho} × ${m.alto}`
 const duracion = (s: number | null) => (s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`)
 
@@ -51,6 +52,83 @@ const Uso = ({ m, op, cambiar, disabled }: { m: Monitor; op: OpcionesMonitor; ca
     <Segmentado etiqueta={`Uso de la pantalla ${m.numero}`} chico valor={op.uso} onCambiar={uso => cambiar({ uso })} opciones={USOS} />
   </div>
 )
+
+const Aviso = ({ children }: { children: ReactNode }) => (
+  <p className="mt-1 flex items-start gap-2 rounded-control border border-alerta/30 bg-alerta-suave px-3 py-2 text-[12.5px]">
+    <TriangleAlert size={14} className="mt-0.5 shrink-0 text-alerta" aria-hidden="true" /><span>{children}</span>
+  </p>
+)
+
+const PREDETERMINADA = ''
+const FALTA = '__falta'
+
+/**
+ * Sonido de una pantalla (38c): con o sin sonido (Videos), por qué parlante sale, el volumen de
+ * los videos y "Probar sonido". La lista la manda la ventana de esa pantalla (con sus propios ids).
+ */
+const BloqueSonido = ({ m, op, cambiar, disabled, videos, volumenCobro }: {
+  m: Monitor; op: OpcionesMonitor; cambiar: (c: Partial<OpcionesMonitor>) => void; disabled: boolean; videos: boolean; volumenCobro: number
+}) => {
+  const estado = usePantallaStore(s => s.audio[m.clave])
+  const salidas = estado?.salidas ?? []
+  const elegida = op.salidaAudio
+  const actual = !elegida ? PREDETERMINADA : (salidas.find(x => x.id === elegida.id) ?? salidas.find(x => x.nombre === elegida.nombre))?.id ?? FALTA
+  const sugerida = salidaSugerida(salidas, m.modelo)
+  const vol = op.volumen ?? volumenCobro
+  const [volumen, setVolumen] = useState(vol)
+  useEffect(() => setVolumen(vol), [vol])
+  const mudo = videos && op.sinSonido
+  return (
+    <div className="mt-3 flex flex-col gap-2 border-t border-borde pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-[14px] font-medium"><Speaker size={15} className="text-texto-3" aria-hidden="true" />Sonido</span>
+        {videos && (
+          <div className={cn(disabled && 'pointer-events-none opacity-60')}>
+            <Segmentado etiqueta={`Sonido de los videos de la pantalla ${m.numero}`} chico valor={op.sinSonido ? 'sin' : 'con'}
+              onCambiar={v => cambiar({ sinSonido: v === 'sin' })} opciones={[{ id: 'con', label: 'Con sonido' }, { id: 'sin', label: 'Sin sonido' }]} />
+          </div>
+        )}
+      </div>
+      {videos && <span className="text-[12.5px] text-texto-2">Sin sonido, los videos se pasan mudos (recomendado si la pantalla está cerca de la caja). Con sonido, salen por el parlante de abajo.</span>}
+      <label className={cn('flex flex-col gap-1.5 pt-1 text-[13px] text-texto-2', mudo && 'opacity-60')}>Salida de audio
+        <select value={actual} disabled={disabled || mudo} className={campo}
+          onChange={e => {
+            const v = e.target.value
+            if (v === FALTA) return
+            const s = salidas.find(x => x.id === v)
+            cambiar({ salidaAudio: s ? { id: s.id, nombre: s.nombre } : null })
+          }}>
+          <option value={PREDETERMINADA}>La salida predeterminada de Windows</option>
+          {salidas.map(x => <option key={x.id} value={x.id}>{x.nombre}{x.id === sugerida ? ' · Sugerida: parece el parlante de esta pantalla' : ''}</option>)}
+          {actual === FALTA && elegida && <option value={FALTA}>{elegida.nombre} (no está conectado)</option>}
+        </select>
+        <span className="text-[12.5px]">
+          {videos ? 'Por dónde salen los videos y el «ding» del cobro de esta pantalla.' : 'Por dónde sale el «ding» del cobro en esta pantalla.'} Si es una tele por HDMI, elegí la de la tele para que no suene en los parlantes del cajero.
+        </span>
+      </label>
+      {!estado && <span className="text-[12.5px] text-texto-3">Esperando a la pantalla para leer sus parlantes…</span>}
+      {estado && !estado.conNombres && salidas.length > 0 && <Aviso>Windows no dio los nombres de los parlantes: aparecen como «Salida 1, Salida 2…». Elegí una y tocá «Probar sonido» para ver cuál es.</Aviso>}
+      {estado?.elegidaNoEsta && <Aviso>El parlante elegido no está conectado: suena por la salida predeterminada de Windows. Vuelve solo cuando se conecte.</Aviso>}
+      {videos && !op.sinSonido && estado?.bloqueado && <Aviso>Windows bloqueó el sonido de los videos: {estado.bloqueado}. Los videos siguen pasando, sin sonido.</Aviso>}
+      {videos && (
+        <div className={cn('flex flex-col gap-1 pt-1', mudo && 'opacity-60')}>
+          <div className="flex items-center gap-3">
+            <Volume2 size={16} className="text-texto-3" aria-hidden="true" />
+            <input type="range" min={0} max={100} step={5} value={volumen} disabled={disabled || mudo} aria-label={`Volumen de los videos de la pantalla ${m.numero}`}
+              onChange={e => setVolumen(Number(e.target.value))}
+              onPointerUp={() => cambiar({ volumen })} onKeyUp={() => cambiar({ volumen })} className="flex-1 accent-texto" />
+            <span className="w-10 text-right font-mono text-[13px]">{volumen}</span>
+          </div>
+          <span className="text-[12.5px] text-texto-2">Volumen de los videos de esta pantalla. Mientras muestra el cobro, baja solo y después vuelve.</span>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <Boton className="h-9" onClick={() => void probarSonidoPantalla(m.clave).catch(() => {})} disabled={!estado}>Probar sonido</Boton>
+        <span className="text-[12px] text-texto-3">Un tono corto por la salida elegida, para confirmar que es la correcta.</span>
+      </div>
+    </div>
+  )
+}
 
 const Cabecera = ({ m, op, cambiar, disabled, detalle }: { m: Monitor; op: OpcionesMonitor; cambiar: (c: Partial<OpcionesMonitor>) => void; disabled: boolean; detalle: string }) => (
   <div className="flex flex-wrap items-center gap-3 py-3">
@@ -166,6 +244,7 @@ export const ConfigPantallaExterna = () => {
                 <Opcion titulo="Mostrar cupón y QR de reseña al terminar" ayuda="En el «Gracias»: el descuento para la próxima compra y el QR para dejar una reseña en Google (si están activados en Configuración → Ticket)." activo={o.cuponResena} onCambiar={v => c({ cuponResena: v })} disabled={bloq} />
                 <Opcion titulo="Letra grande (pantalla lejos del mostrador)" ayuda="Agranda todo para que se lea desde más lejos." activo={o.letraGrande} onCambiar={v => c({ letraGrande: v })} disabled={bloq} />
                 <Orientacion op={o} cambiar={c} disabled={bloq} />
+                <BloqueSonido m={m} op={o} cambiar={c} disabled={bloq} videos={false} volumenCobro={config.volumen} />
                 <div className="flex flex-wrap items-center gap-2 pt-3.5">
                   <Boton className="h-9" onClick={() => void probarPantalla(m.clave)}>Probar con una venta de ejemplo</Boton>
                   <span className="text-[12px] text-texto-3">Muestra unos segundos cada momento (productos, QR, transferencia, gracias) en esa pantalla.</span>
@@ -188,9 +267,9 @@ export const ConfigPantallaExterna = () => {
                 <Cabecera m={m} op={o} cambiar={c} disabled={bloq} detalle={`${config.archivos.length} archivo${config.archivos.length === 1 ? '' : 's'}`} />
                 <div className="border-t border-borde" />
                 <Opcion titulo="Repetir en bucle" ayuda="Al terminar la lista vuelve a empezar. Apagado, se queda en negro al final." activo={o.bucle} onCambiar={v => c({ bucle: v })} disabled={bloq} />
-                <Opcion titulo="Sin sonido" ayuda="Los videos se pasan mudos (recomendado en el local). Con sonido usan el volumen de abajo." activo={o.sinSonido} onCambiar={v => c({ sinSonido: v })} disabled={bloq} />
-                <Opcion titulo="Pasar a Pagos durante el cobro" ayuda="Mientras se cobra muestra el QR o el alias con el total, y después vuelve a los videos." activo={o.pasarAPagos} onCambiar={v => c({ pasarAPagos: v })} disabled={bloq} />
+                <Opcion titulo="Pasar a Pagos durante el cobro" ayuda="Mientras se cobra muestra el QR o el alias con el total; el video sigue atrás con el volumen bajo y después vuelve." activo={o.pasarAPagos} onCambiar={v => c({ pasarAPagos: v })} disabled={bloq} />
                 <Orientacion op={o} cambiar={c} disabled={bloq} />
+                <BloqueSonido m={m} op={o} cambiar={c} disabled={bloq} videos volumenCobro={config.volumen} />
               </article>
             )
           })}
@@ -266,7 +345,7 @@ export const ConfigPantallaExterna = () => {
           <Opcion titulo="Silenciar" ayuda="Sin el «ding-ding» de «Gracias» y «Recibimos tu transferencia»." activo={config.silencio} onCambiar={v => void cambiar(c => ({ ...c, silencio: v }))} disabled={bloq} />
           <div className="flex items-center gap-2 pt-1">
             <Boton className="h-9" onClick={() => sonarDingDing(config.silencio ? 0 : config.volumen)}>Probar sonido</Boton>
-            <span className="text-[12px] text-texto-3">Suena acá; en el local sale por los parlantes de la PC.</span>
+            <span className="text-[12px] text-texto-3">Suena en esta ventana. Para el parlante de cada pantalla, usá «Probar sonido» en su tarjeta.</span>
           </div>
           <Ayuda>Dos notas cortas que genera Velora (sin archivos) cuando entra el pago. Respeta «reducir animaciones» de Windows para las animaciones, no para el sonido.</Ayuda>
         </section>

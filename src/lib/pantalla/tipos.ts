@@ -61,11 +61,34 @@ export interface OpcionesMonitor {
   pasarAPagos: boolean
   bucle: boolean
   sinSonido: boolean
+  /** Por qué parlante suena esta pantalla (38c): los videos y el ding del cobro. null = la
+   *  predeterminada de Windows. Se guarda el nombre además del id: el id de Chromium puede cambiar. */
+  salidaAudio: SalidaAudio | null
+  /** Volumen de los videos de esta pantalla (0 a 100). null = el del sonido del cobro. */
+  volumen: number | null
+}
+
+/** Un parlante de la PC, como lo ve la ventana de la pantalla externa. */
+export interface SalidaAudio { id: string; nombre: string }
+
+/** Lo que la ventana de una pantalla le cuenta a la del cajero sobre su sonido (38c). */
+export interface EstadoAudio {
+  clave: string
+  /** Los parlantes que ve esa ventana (sin "predeterminado" ni "comunicaciones"). */
+  salidas: SalidaAudio[]
+  /** Windows dio los nombres (si no, son "Salida 1, Salida 2…"). */
+  conNombres: boolean
+  /** id de la salida que está usando ('' = la predeterminada de Windows). */
+  usada: string
+  /** Se eligió un parlante que no está conectado (suena por la predeterminada). */
+  elegidaNoEsta: boolean
+  /** Windows no dejó reproducir con sonido sin un clic: la causa (los videos siguen, mudos). */
+  bloqueado: string | null
 }
 
 export const OPCIONES_POR_DEFECTO: OpcionesMonitor = {
   uso: 'off', duplicar: true, orientacion: 'horizontal', letraGrande: false, qrGrande: true, cuponResena: true,
-  pasarAPagos: true, bucle: true, sinSonido: true,
+  pasarAPagos: true, bucle: true, sinSonido: true, salidaAudio: null, volumen: null,
 }
 
 export interface ArchivoPantalla {
@@ -107,6 +130,8 @@ export interface MonitorInfo {
   y: number
   escala: number
   principal: boolean
+  /** Modelo que informa el monitor ("LG TV"), si Windows lo sabe (38c). */
+  modelo?: string | null
 }
 
 /** Etiqueta de la ventana de un monitor (Tauri admite letras, números y guiones). */
@@ -119,6 +144,12 @@ export const EV_PEDIR = 'pantalla:pedir'
 export const EV_DEMO = 'pantalla:demo'
 export const EV_ERROR_ARCHIVO = 'pantalla:error-archivo'
 export const EV_DESCONECTADA = 'pantalla:desconectada'
+/** 38c: la ventana externa cuenta sus parlantes y cuál usa (EstadoAudio). */
+export const EV_AUDIO = 'pantalla:audio'
+/** 38c: la del cajero pide que todas vuelvan a contar su sonido. */
+export const EV_PEDIR_AUDIO = 'pantalla:pedir-audio'
+/** 38c: "Probar sonido": un tono corto por la salida de esa pantalla ({ clave }). */
+export const EV_PROBAR_SONIDO = 'pantalla:probar-sonido'
 
 /** Momentos en que una pantalla de Videos con "Pasar a Pagos durante el cobro" muestra el cobro. */
 export const MOMENTOS_DE_COBRO: Momento[] = ['cobrando', 'transferencia', 'transferencia-recibida', 'procesando', 'rechazado']

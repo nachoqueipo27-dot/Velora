@@ -9,8 +9,8 @@ import { copyFile, exists, mkdir, remove } from '@tauri-apps/plugin-fs'
 import { getDb } from '../../db'
 import { exigirEditar } from '../permisos'
 import {
-  CARPETA_PANTALLA, CONFIG_POR_DEFECTO, EV_CONFIG, EV_DEMO, EV_DESCONECTADA, EV_ERROR_ARCHIVO, EV_PEDIR, OPCIONES_POR_DEFECTO, etiquetaVentana,
-  type ArchivoPantalla, type ConfigPantalla, type MonitorInfo, type OpcionesMonitor,
+  CARPETA_PANTALLA, CONFIG_POR_DEFECTO, EV_AUDIO, EV_CONFIG, EV_DEMO, EV_DESCONECTADA, EV_ERROR_ARCHIVO, EV_PEDIR, EV_PEDIR_AUDIO, EV_PROBAR_SONIDO,
+  OPCIONES_POR_DEFECTO, etiquetaVentana, type ArchivoPantalla, type ConfigPantalla, type EstadoAudio, type MonitorInfo, type OpcionesMonitor,
 } from './tipos'
 
 // Pantalla externa (desde 3.3.0), del lado de la ventana del cajero:
@@ -91,6 +91,8 @@ interface PantallaStore {
   /** "Se conectó una pantalla. ¿Configurarla?" */
   nueva: MonitorInfo | null
   descartadas: string[]
+  /** Lo que cuenta cada ventana externa de su sonido (38c), por clave del monitor. */
+  audio: Record<string, EstadoAudio>
   cargar: () => Promise<void>
   /** Lee los monitores y abre/cierra las ventanas. */
   refrescar: () => Promise<void>
@@ -105,6 +107,7 @@ export const usePantallaStore = create<PantallaStore>((set, get) => ({
   monitores: [],
   nueva: null,
   descartadas: [],
+  audio: {},
   cargar: async () => {
     const config = await leerConfig()
     set({ config, cargada: true })
@@ -149,6 +152,8 @@ export function usePantallasExternas(activo: boolean) {
       // Una ventana externa que recién abre pide la configuración (el estado lo manda el emisor).
       listen(EV_PEDIR, () => { void emitirConfig(usePantallaStore.getState().config) }),
       listen(EV_DESCONECTADA, revisar),
+      // 38c: los parlantes que ve cada pantalla y cuál usa (para Configuración → Pantalla externa).
+      listen<EstadoAudio>(EV_AUDIO, e => usePantallaStore.setState(s => ({ audio: { ...s.audio, [e.payload.clave]: e.payload } }))),
       // Un archivo que no se pudo reproducir: se marca para avisarlo en la configuración.
       listen<{ archivo: string }>(EV_ERROR_ARCHIVO, e => {
         const { config } = usePantallaStore.getState()
@@ -159,9 +164,14 @@ export function usePantallasExternas(activo: boolean) {
         void guardarConfig(nuevo).then(() => emitirConfig(nuevo))
       }),
     ]
+    // Si la del cajero se recargó, las externas vuelven a contar su sonido.
+    void Promise.all(quitar).then(() => emit(EV_PEDIR_AUDIO)).catch(() => {})
     return () => { clearInterval(t); quitar.forEach(p => void p.then(f => f())) }
   }, [activo])
 }
+
+/** "Probar sonido" (38c): un tono corto en esa pantalla, por la salida que tiene elegida. */
+export const probarSonidoPantalla = (clave: string) => emit(EV_PROBAR_SONIDO, { clave })
 
 // ── Acciones de la configuración ────────────────────────────────────────────
 

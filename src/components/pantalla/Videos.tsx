@@ -2,20 +2,30 @@ import { useEffect, useRef, useState } from 'react'
 import { emit } from '@tauri-apps/api/event'
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { EV_ERROR_ARCHIVO, type ArchivoPantalla } from '../../lib/pantalla/tipos'
+import { usarSalida } from '../../lib/pantalla/audio'
 
 // Pantalla de Videos (PantallaVideo.dc.html): videos e imágenes copiados a la PC, en el orden
 // elegido, sin internet. Las imágenes duran N segundos. Un archivo que no se puede reproducir se
 // saltea y se avisa a la ventana del cajero (queda marcado en la configuración).
+// 38c: suena por la salida elegida (salidaId, '' = la predeterminada); mientras la pantalla muestra
+// el cobro, sigue pasando atrás con el volumen bajo (atenuado). Si Windows no deja reproducir con
+// sonido sin un clic, sigue mudo (nunca se frena) y avisa con onBloqueado.
 
 const url = (carpeta: string, archivo: string) => convertFileSrc(`${carpeta}${carpeta.includes('\\') ? '\\' : '/'}${archivo}`)
 
-export const Videos = ({ carpeta, archivos, segundosImagen, bucle, sinSonido, volumen }: {
+/** Mientras se muestra el cobro, el video baja a esta parte de su volumen. */
+const ATENUADO = 0.15
+
+export const Videos = ({ carpeta, archivos, segundosImagen, bucle, sinSonido, volumen, salidaId = '', atenuado = false, onBloqueado }: {
   carpeta: string
   archivos: ArchivoPantalla[]
   segundosImagen: number
   bucle: boolean
   sinSonido: boolean
   volumen: number
+  salidaId?: string
+  atenuado?: boolean
+  onBloqueado?: (causa: string | null) => void
 }) => {
   const lista = archivos.filter(a => !a.error)
   const [i, setI] = useState(0)
@@ -43,7 +53,26 @@ export const Videos = ({ carpeta, archivos, segundosImagen, bucle, sinSonido, vo
     return () => clearTimeout(t)
   }, [actual, fin, segundosImagen, i]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { if (video.current) video.current.volume = Math.max(0, Math.min(1, volumen / 100)) }, [volumen, actual])
+  useEffect(() => {
+    if (video.current) video.current.volume = Math.max(0, Math.min(1, (volumen / 100) * (atenuado ? ATENUADO : 1)))
+  }, [volumen, atenuado, actual, i])
+
+  // La salida de audio: en cada video nuevo y cuando cambia (sin cortar lo que se está pasando).
+  useEffect(() => { if (video.current) void usarSalida(video.current, salidaId) }, [salidaId, actual, i])
+
+  // Con sonido: si Windows bloquea reproducir sin un clic, sigue mudo y se avisa.
+  const avisar = useRef(onBloqueado)
+  avisar.current = onBloqueado
+  useEffect(() => {
+    const v = video.current
+    if (!v || sinSonido) return
+    v.play().then(() => avisar.current?.(null)).catch(e => {
+      if ((e as DOMException)?.name !== 'NotAllowedError') return
+      v.muted = true
+      void v.play().catch(() => {})
+      avisar.current?.('la reproducción automática con sonido está bloqueada en esta ventana (política de autoplay de WebView2)')
+    })
+  }, [actual, i, sinSonido])
 
   if (!actual || fin) return <div className="h-full w-full bg-texto" />
   return (

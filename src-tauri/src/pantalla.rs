@@ -9,6 +9,10 @@
 //   revisa cada segundo y la cierra antes. Al volver a enchufarlo, la app la abre de nuevo.
 // - Las ventanas externas usan otra carpeta de datos de WebView2 para poder reproducir sonido y
 //   video sin que nadie toque la pantalla (autoplay sin gesto del usuario).
+// - Salida de audio (38c): Chromium oculta los nombres de los parlantes hasta tener permiso de
+//   micrófono, y en la pantalla externa nadie puede tocar "Permitir". Solo en estas ventanas se
+//   concede el micrófono (nunca se graba: se abre y se cierra una vez para leer los nombres).
+//   La ventana del cajero sigue con el permiso de siempre (lo pregunta WebView2).
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -17,6 +21,7 @@ use tauri::{
     AppHandle, Emitter, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
 };
+use tauri::webview::{PermissionKind, PermissionResponse};
 
 #[derive(Serialize, Clone)]
 pub struct MonitorInfo {
@@ -29,6 +34,8 @@ pub struct MonitorInfo {
     y: i32,
     escala: f64,
     principal: bool,
+    /// Modelo que informa el monitor ("LG TV", "DELL P2219H"), si Windows lo sabe (38c).
+    modelo: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -70,6 +77,11 @@ fn ventana<R: Runtime>(
         .visible(false)
         .disable_drag_drop_handler()
         .data_directory(datos)
+        // Solo el micrófono (para leer los nombres de los parlantes); lo demás, como siempre.
+        .on_permission_request(|_, kind| match kind {
+            PermissionKind::Microphone => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        })
         .additional_browser_args(
             "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required",
         )
@@ -93,10 +105,59 @@ fn ventana<R: Runtime>(
     Ok(w)
 }
 
+/// Nombre GDI del monitor (el que da Tauri, `\\.\DISPLAY2`) → modelo del monitor ("LG TV"), según Windows. Vacío si no se puede.
+#[cfg(windows)]
+fn modelos() -> HashMap<String, String> {
+    use windows::Win32::Devices::Display::{
+        DisplayConfigGetDeviceInfo, GetDisplayConfigBufferSizes, QueryDisplayConfig, DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,
+        DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_SOURCE_DEVICE_NAME,
+        DISPLAYCONFIG_TARGET_DEVICE_NAME, QDC_ONLY_ACTIVE_PATHS,
+    };
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    let texto = |b: &[u16]| String::from_utf16_lossy(b).trim_end_matches(char::from(0)).trim().to_string();
+    let mut res = HashMap::new();
+    unsafe {
+        let (mut np, mut nm) = (0u32, 0u32);
+        if GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut np, &mut nm) != ERROR_SUCCESS {
+            return res;
+        }
+        let mut paths = vec![DISPLAYCONFIG_PATH_INFO::default(); np as usize];
+        let mut modos = vec![DISPLAYCONFIG_MODE_INFO::default(); nm as usize];
+        if QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, &mut np, paths.as_mut_ptr(), &mut nm, modos.as_mut_ptr(), None) != ERROR_SUCCESS {
+            return res;
+        }
+        for p in paths.iter().take(np as usize) {
+            let mut origen = DISPLAYCONFIG_SOURCE_DEVICE_NAME::default();
+            origen.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME;
+            origen.header.size = std::mem::size_of::<DISPLAYCONFIG_SOURCE_DEVICE_NAME>() as u32;
+            origen.header.adapterId = p.sourceInfo.adapterId;
+            origen.header.id = p.sourceInfo.id;
+            let mut destino = DISPLAYCONFIG_TARGET_DEVICE_NAME::default();
+            destino.header.r#type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME;
+            destino.header.size = std::mem::size_of::<DISPLAYCONFIG_TARGET_DEVICE_NAME>() as u32;
+            destino.header.adapterId = p.targetInfo.adapterId;
+            destino.header.id = p.targetInfo.id;
+            if DisplayConfigGetDeviceInfo(&mut origen.header) == 0 && DisplayConfigGetDeviceInfo(&mut destino.header) == 0 {
+                let modelo = texto(&destino.monitorFriendlyDeviceName);
+                if !modelo.is_empty() {
+                    res.insert(texto(&origen.viewGdiDeviceName), modelo);
+                }
+            }
+        }
+    }
+    res
+}
+
+#[cfg(not(windows))]
+fn modelos() -> HashMap<String, String> {
+    HashMap::new()
+}
+
 #[tauri::command]
 pub fn listar_monitores(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
     let principal = app.primary_monitor().ok().flatten().map(|m| clave(&m));
     let lista = app.available_monitors().map_err(|e| e.to_string())?;
+    let modelos = modelos();
     Ok(lista
         .iter()
         .map(|m| MonitorInfo {
@@ -108,6 +169,7 @@ pub fn listar_monitores(app: AppHandle) -> Result<Vec<MonitorInfo>, String> {
             y: m.position().y,
             escala: m.scale_factor(),
             principal: principal.as_deref() == Some(clave(m).as_str()),
+            modelo: m.name().and_then(|n| modelos.get(n).cloned()),
         })
         .collect())
 }
