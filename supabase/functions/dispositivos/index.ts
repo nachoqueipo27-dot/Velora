@@ -3,15 +3,16 @@
 //   listar                              → { ok, licencia, locales, dispositivos }
 //   este_equipo  { local_id | local: { nombre, direccion }, alias }  → la PC que pide elige su local
 //   renombrar    { id, alias }
-//   cambiar_local { id, local_id }
-//   desvincular  { id }                 (no la PC que pide: para esa está el desvincular de siempre)
+//   cambiar_local { id, local_id, dni, pin }
+//   desvincular  { id, dni, pin }       (no la PC que pide: para esa está el desvincular de siempre)
 //   crear_local  { nombre, direccion }  → { ok, local }
 //   renombrar_local { local_id, nombre, direccion }
-//   archivar_local  { local_id }        (solo sin PCs)
+//   archivar_local  { local_id, dni, pin }  (solo sin PCs)
+// Desde 3.7.0, desvincular, cambiar de local y archivar piden DNI y PIN del dueño (los verifica el servidor).
 // Cada acción queda en eventos_licencia.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { clienteServicio, ipDe, leerCuerpo, registrarEvento, responder, servir, texto } from '../_shared/licencias.ts'
-import { errorEquipo, verificarEquipo, type Equipo } from '../_shared/equipo.ts'
+import { errorEquipo, verificarEquipo, verificarPinDueno, type Equipo } from '../_shared/equipo.ts'
 
 const EN_LINEA_MS = 2 * 60_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -40,7 +41,7 @@ async function crearLocal(db: SupabaseClient, e: Equipo, nombre: string, direcci
 async function listar(db: SupabaseClient, e: Equipo) {
   const [{ data: locales, error: e1 }, { data: equipos, error: e2 }] = await Promise.all([
     db.from('locales').select('id, nombre, direccion, creado_en').eq('licencia_id', e.licenciaId).is('archivado_en', null).order('creado_en'),
-    db.from('dispositivos').select('id, id_equipo, nombre_equipo, alias, sistema, version_app, activado_en, ultimo_contacto, local_id, usuario_actual, rol_actual, sesion_desde, ultimo_usuario, ultimo_rol, ultima_actividad, ventas_hoy, total_hoy_centavos')
+    db.from('dispositivos').select('id, id_equipo, nombre_equipo, alias, sistema, version_app, activado_en, ultimo_contacto, ultima_sync, local_id, usuario_actual, rol_actual, sesion_desde, ultimo_usuario, ultimo_rol, ultima_actividad, ventas_hoy, total_hoy_centavos')
       .eq('licencia_id', e.licenciaId).is('desvinculado_en', null).order('activado_en'),
   ])
   if (e1) throw e1
@@ -66,6 +67,10 @@ servir(async req => {
   if (e instanceof Response) return e
   if (!e.multilocal) return errorEquipo('no_multilocal')
   const accion = texto(cuerpo?.accion, 30)
+  if (accion === 'desvincular' || accion === 'cambiar_local' || accion === 'archivar_local') {
+    const rechazo = await verificarPinDueno(db, e, cuerpo?.dni, cuerpo?.pin, ip)
+    if (rechazo) return rechazo
+  }
   const evento = (tipo: string, detalle: Record<string, unknown>) =>
     registrarEvento(db, { licencia_id: e.licenciaId, tipo: `dispositivos_${tipo}`, ip, detalle: { desde: e.idEquipo.slice(0, 8), ...detalle } })
 
