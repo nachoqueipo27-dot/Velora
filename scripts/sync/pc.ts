@@ -8,6 +8,9 @@
 //   recibir <cantidad> · devolver <numeroVenta> <cantidad> · estado
 // Multi-local (38): vender <producto> <cantidad> [forma] · gasto <pesos> [general|<local>] · cerrar <diferencia en pesos>
 //   finanzas <todos|<local>|caja <n>> · mirar · cajero <local pedido> · pdf <todos|<local>>
+// Copiar la configuración (38b): dispositivos · publicar [extra=<monitor>] · deshacer
+//   copiar <alias de la otra PC> [impresoras=a,b] [extra=<monitor>] [impresora=<elegida>|dejar] [pin=<PIN>]
+//   (<monitor> = "NOMBRE|1920x1080"; el PIN se compara con VELORA_PIN, por defecto 1234)
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -25,6 +28,7 @@ import { resumenFinanzas } from '../../src/lib/finanzas/resumen'
 import { cierresDeTodas, efectivoPorCaja, paraMirar } from '../../src/lib/finanzas/locales'
 import { alcanceEfectivo, alcanceParaEncabezado, filtroAlcance, useAlcanceStore, type Alcance } from '../../src/lib/alcance'
 import { useAuthGlobalStore } from '../../src/store/authGlobalStore'
+import { aplicarCopia, cambiosDe, deshacerCopia, leerFoto, prepararCopia, type MonitorFoto } from '../../src/lib/configuracion/copiar'
 
 /** "todos", "Local Centro" o "caja 2" → alcance, con lo que esta PC sabe de las cajas. */
 async function alcanceDe(texto: string): Promise<Alcance> {
@@ -271,6 +275,46 @@ switch (comando) {
     console.log(JSON.stringify({ encabezado_pdf: alcanceParaEncabezado('finanzas'), resultado: $(r.resultado), ventas: $(r.ventas) }))
     break
   }
+  case 'dispositivos': {
+    const c = conf()
+    const l = await post('dispositivos', { accion: 'listar', token: c.token, id_equipo: c.id })
+    if (!l.ok) { console.log('error', l.error); break }
+    for (const d of l.dispositivos) console.log(JSON.stringify({ alias: d.alias, local: l.locales.find((x: any) => x.id === d.local_id)?.nombre, es_esta: d.es_esta, config_en: d.config_en }))
+    break
+  }
+  case 'publicar':
+  case 'copiar': {
+    const c = conf()
+    const op = Object.fromEntries(args.filter(a => a.includes('=')).map(a => [a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]))
+    const monitores: MonitorFoto[] = [{ clave: 'PRINCIPAL|1366x768', x: 0, y: 0, ancho: 1366, alto: 768, principal: true }]
+    if (op.extra) { const [w, h] = (op.extra.split('|')[1] ?? '1920x1080').split('x').map(Number); monitores.push({ clave: op.extra, x: 1366, y: 0, ancho: w, alto: h, principal: false }) }
+    const l = await post('dispositivos', { accion: 'listar', token: c.token, id_equipo: c.id })
+    if (!l.ok) { console.log('error', l.error); break }
+    const yo = l.dispositivos.find((d: any) => d.es_esta)
+    if (comando === 'publicar') {
+      const foto = await leerFoto(db, { version: '3.9.1', localId: yo?.local_id ?? null, monitores })
+      const r = await post('dispositivos', { accion: 'subir_config', datos: foto, version_app: foto.version, token: c.token, id_equipo: c.id })
+      console.log('publicar', r.ok ? 'ok' : r.error, '·', Object.keys(foto.valores).length, 'ajustes')
+      break
+    }
+    const origen = l.dispositivos.find((d: any) => d.alias === args[0])
+    if (!origen) { console.log('no encontré la PC', args[0]); break }
+    const r = await post('dispositivos', { accion: 'leer_config', id: origen.id, token: c.token, id_equipo: c.id })
+    if (!r.ok) { console.log('leer_config', r.error); break }
+    const prep = await prepararCopia(db, r.datos, {
+      localId: yo?.local_id ?? null, locales: l.locales, impresoras: (op.impresoras ?? '').split(',').filter(Boolean), monitores,
+      existeCarpeta: async () => false,
+    })
+    const cambios = cambiosDe(prep, op.impresora ? { impresora: op.impresora } : {})
+    console.log(JSON.stringify({ origen: args[0], subida: r.actualizado_en, desconocidos: prep.desconocidos.length, elecciones: prep.elecciones.map(e => `${e.titulo}: ${e.opciones.map(o => o.texto).join(' / ')}`), resueltas: prep.resueltas, avisos: prep.avisos }))
+    console.log('cambios', JSON.stringify(cambios.map(x => `${x.ajuste.nombre}: ${JSON.stringify(x.antes)} → ${JSON.stringify(x.despues)}`)))
+    try {
+      await aplicarCopia(db, cambios, { origen: `${args[0]} · ${l.locales.find((x: any) => x.id === origen.local_id)?.nombre ?? ''}`, dni: c.dni, pin: op.pin ?? '', verificar: async (_d, pin) => pin === (process.env.VELORA_PIN ?? '1234') })
+      console.log('aplicado', cambios.length)
+    } catch (e) { console.log('no se aplicó:', (e as Error).message) }
+    break
+  }
+  case 'deshacer': { console.log('deshacer', await deshacerCopia(db)); break }
   case 'estado': { console.log(JSON.stringify(await db.select('SELECT dispositivo_uid, local_id, nro_caja, stock_inicial, inicializado FROM _sync_estado'))); break }
   case 'sql': { await db.execute(args[0]); console.log('ok'); break }
   case 'json': { console.log(JSON.stringify(await db.select(args[0]))); break }
