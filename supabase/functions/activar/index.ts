@@ -1,4 +1,5 @@
-// POST { clave, id_equipo, nombre_equipo, sistema, version_app } → { ok, token, config }
+// POST { clave, id_equipo, nombre_equipo, sistema, version_app } → { ok, token, config, multilocal, locales?, local_id? }
+// Multi-local (desde 3.6.0): la respuesta trae los locales para elegir en qué local está esta PC.
 // Vincula esta PC a la licencia (o reutiliza el vínculo si ya estaba) y devuelve un token firmado.
 import {
   buscarLicencia, clienteServicio, configPublica, demasiadosIntentos, firmarToken, ipDe, leerCuerpo,
@@ -48,7 +49,7 @@ servir(async req => {
     if (e) throw e
   } else {
     if ((vinculados ?? []).length >= (lic.max_equipos ?? 1)) {
-      return fallo('limite_equipos', lic.id, { equipo_actual: vinculados?.[0]?.nombre_equipo || 'otra PC' })
+      return fallo('limite_equipos', lic.id, { equipo_actual: vinculados?.[0]?.nombre_equipo || 'otra PC', multilocal: lic.tipo === 'multilocal', max_equipos: lic.max_equipos ?? 1 })
     }
     const { error: e } = await db.from('dispositivos').insert({
       licencia_id: lic.id, id_equipo: idEquipo, nombre_equipo: nombreEquipo, sistema,
@@ -60,5 +61,17 @@ servir(async req => {
   await registrarEvento(db, { licencia_id: lic.id, tipo: propio ? 'reactivacion' : 'activacion', ip,
     detalle: { id_equipo: idEquipo, nombre_equipo: nombreEquipo, sistema, version_app: versionApp } })
 
-  return responder({ ok: true, token: await firmarToken(lic, idEquipo), config: await configPublica(db) })
+  const multilocal = lic.tipo === 'multilocal'
+  let extra: Record<string, unknown> = { multilocal }
+  if (multilocal) {
+    const [{ data: locales, error: e1 }, { data: propia, error: e2 }] = await Promise.all([
+      db.from('locales').select('id, nombre, direccion').eq('licencia_id', lic.id).is('archivado_en', null).order('creado_en'),
+      db.from('dispositivos').select('local_id, alias').eq('licencia_id', lic.id).eq('id_equipo', idEquipo).is('desvinculado_en', null).maybeSingle(),
+    ])
+    if (e1) throw e1
+    if (e2) throw e2
+    extra = { multilocal, locales: locales ?? [], local_id: propia?.local_id ?? null, alias: propia?.alias ?? null }
+  }
+
+  return responder({ ok: true, token: await firmarToken(lic, idEquipo), config: await configPublica(db), ...extra })
 })

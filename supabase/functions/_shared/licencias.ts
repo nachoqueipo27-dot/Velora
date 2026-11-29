@@ -117,6 +117,8 @@ export interface Licencia {
   id: number
   clave: string
   estado: 'activa' | 'suspendida' | 'revocada'
+  /** 'completa' | 'fundador' | 'multilocal' (desde 3.6.0: hasta 4 PCs y locales). */
+  tipo: string | null
   max_equipos: number | null
   soporte_hasta: string | null
   clientes: { nombre_comercio: string } | null
@@ -125,7 +127,7 @@ export interface Licencia {
 export async function buscarLicencia(db: SupabaseClient, clave: string): Promise<Licencia | null> {
   const { data, error } = await db
     .from('licencias')
-    .select('id, clave, estado, max_equipos, soporte_hasta, clientes(nombre_comercio)')
+    .select('id, clave, estado, tipo, max_equipos, soporte_hasta, clientes(nombre_comercio)')
     .eq('clave', clave)
     .maybeSingle()
   if (error) throw error
@@ -167,6 +169,10 @@ export async function firmarToken(lic: Licencia, idEquipo: string): Promise<stri
     comercio: lic.clientes?.nombre_comercio ?? '',
     id_equipo: idEquipo,
     soporte_hasta: lic.soporte_hasta,
+    // Plan (desde 3.6.0): la app sabe si es multi-local sin preguntar. No se llama `tipo`: ese campo
+    // marca los tokens de desbloqueo.
+    plan: lic.tipo === 'multilocal' ? 'multilocal' : 'una_pc',
+    max_equipos: lic.max_equipos ?? 1,
     emitido: new Date().toISOString(),
   }
   return firmarDatos(contenido)

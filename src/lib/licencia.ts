@@ -49,8 +49,20 @@ export interface ContenidoToken {
   id_equipo: string
   /** 'YYYY-MM-DD' o null. */
   soporte_hasta: string | null
+  /** Plan (desde 3.6.0). Los tokens anteriores no lo traen: una PC. */
+  plan?: 'multilocal' | 'una_pc'
+  max_equipos?: number
   emitido: string
 }
+
+/** Un local de una licencia multi-local (desde 3.6.0). */
+export interface LocalLicencia { id: string; nombre: string; direccion: string | null }
+
+/** Resultado de activar: con multi-local, falta elegir el local antes de entrar. */
+export type ResultadoActivar =
+  | { ok: true; multilocal: false }
+  | { ok: true; multilocal: true; locales: LocalLicencia[]; localId: string | null; alias: string | null }
+  | { ok: false; mensaje: string }
 
 export interface ConfigPublica {
   alias_pago: string
@@ -310,15 +322,18 @@ async function estadoDeGracia(): Promise<EstadoLicencia> {
 
 type Respuesta = Record<string, unknown> & { ok?: boolean; error?: string }
 
-async function llamar(funcion: string, cuerpo: Record<string, unknown>): Promise<Respuesta> {
+interface OpcionesLlamada { esperaMs?: number; keepalive?: boolean }
+
+async function llamar(funcion: string, cuerpo: Record<string, unknown>, op: OpcionesLlamada = {}): Promise<Respuesta> {
   const control = new AbortController()
-  const espera = setTimeout(() => control.abort(), ESPERA_RED_MS)
+  const espera = setTimeout(() => control.abort(), op.esperaMs ?? ESPERA_RED_MS)
   try {
     const r = await fetch(`${URL_FUNCIONES}/${funcion}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(cuerpo),
       signal: control.signal,
+      keepalive: op.keepalive,
     })
     try {
       return await r.json() as Respuesta
@@ -342,6 +357,7 @@ export function traducirError(codigo: string | undefined, extra: Respuesta = {})
     case 'licencia_suspendida':
       return 'Esta licencia está suspendida. Escribinos por WhatsApp para reactivarla.'
     case 'limite_equipos':
+      if (extra.multilocal) return `Esta licencia ya está en ${Number(extra.max_equipos) || 4} computadoras. Desvinculá una desde Configuración → Dispositivos en otra PC.`
       return `Esta clave ya está activada en otra PC (${String(extra.equipo_actual || 'otra PC')}). Para usarla acá, primero pasala desde esa PC en Configuración → Licencia, o escribinos.`
     case 'demasiados_intentos':
       return 'Hubo demasiados intentos con errores. Esperá una hora y probá de nuevo.'
@@ -358,7 +374,7 @@ export async function actualizarConfigPublica(): Promise<void> {
   if (r.ok) await guardarConfigPublica(r.config)
 }
 
-export async function activarLicencia(claveEscrita: string): Promise<{ ok: true } | { ok: false; mensaje: string }> {
+export async function activarLicencia(claveEscrita: string): Promise<ResultadoActivar> {
   const clave = formatearClave(claveEscrita)
   if (!claveCompleta(clave)) return { ok: false, mensaje: 'Completá la clave: VLRA y 12 letras y números.' }
   let idEquipo: string
@@ -381,8 +397,30 @@ export async function activarLicencia(claveEscrita: string): Promise<{ ok: true 
   if (!datos) return { ok: false, mensaje: traducirError('error_interno') }
   await guardarLicencia({ clave, token: r.token })
   await escribirConfig({ [K.ultimaValidacion]: new Date().toISOString(), [K.bloqueo]: '' })
+  // Multi-local: la pantalla pregunta en qué local está esta PC y después llama a terminarActivacion.
+  if (datos.plan === 'multilocal' || r.multilocal === true) {
+    activacionPendiente = datos
+    return {
+      ok: true, multilocal: true, locales: Array.isArray(r.locales) ? r.locales as LocalLicencia[] : [],
+      localId: typeof r.local_id === 'string' ? r.local_id : null, alias: typeof r.alias === 'string' ? r.alias : null,
+    }
+  }
   setEstado({ tipo: 'activa', datos })
-  return { ok: true }
+  return { ok: true, multilocal: false }
+}
+
+let activacionPendiente: ContenidoToken | null = null
+
+/** Después del paso "¿En qué local está esta computadora?" (o si se saltea): entra a Velora. */
+export function terminarActivacion(): void {
+  if (activacionPendiente) setEstado({ tipo: 'activa', datos: activacionPendiente })
+  activacionPendiente = null
+}
+
+/** Supabase dice que esta PC ya no está vinculada (la desvincularon desde otra PC): vuelve a Activación. Los datos no se tocan. */
+export async function marcarDesvinculada(): Promise<void> {
+  await borrarLicencia()
+  setEstado({ tipo: 'activar', motivo: 'desvinculada' })
 }
 
 export type ResultadoValidacion = 'activa' | 'bloqueada' | 'desvinculada' | 'sin_conexion' | 'omitida' | 'error'
@@ -463,6 +501,11 @@ export function soporteVigente(): boolean {
   return e?.tipo === 'activa' && !!e.datos.soporte_hasta && e.datos.soporte_hasta >= hoyIso()
 }
 
+/** ¿Licencia multi-local (hasta 4 PCs)? Lo dice el token. */
+export function esMultilocal(): boolean {
+  return datosLicencia()?.plan === 'multilocal'
+}
+
 /** Datos de la licencia activa, o null. */
 export function datosLicencia(): ContenidoToken | null {
   const e = useLicenciaStore.getState().estado
@@ -509,10 +552,19 @@ export async function canjearCodigoDesbloqueo(codigo: string, solicitud: string)
  * Llama a una Edge Function con el token de licencia firmado y el id de esta PC (así Supabase
  * sabe de qué comercio es). Sin licencia activa responde { ok: false, error: 'licencia_invalida' }.
  */
-export async function llamarConLicencia(funcion: string, cuerpo: Record<string, unknown> = {}): Promise<Respuesta> {
+/** Token y id de esta PC (para un envío que no puede esperar, como al cerrar Velora). */
+export async function credencialesLicencia(): Promise<{ token: string; id_equipo: string } | null> {
+  try {
+    const idEquipo = await obtenerIdEquipo()
+    const valido = await guardadoValido(idEquipo)
+    return valido ? { token: valido.g.token, id_equipo: idEquipo } : null
+  } catch { return null }
+}
+
+export async function llamarConLicencia(funcion: string, cuerpo: Record<string, unknown> = {}, op: OpcionesLlamada = {}): Promise<Respuesta> {
   let idEquipo: string
   try { idEquipo = await obtenerIdEquipo() } catch { return { ok: false, error: 'licencia_invalida' } }
   const valido = await guardadoValido(idEquipo)
   if (!valido) return { ok: false, error: 'licencia_invalida' }
-  return llamar(funcion, { ...cuerpo, token: valido.g.token, id_equipo: idEquipo })
+  return llamar(funcion, { ...cuerpo, token: valido.g.token, id_equipo: idEquipo }, op)
 }

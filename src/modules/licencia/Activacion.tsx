@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import {
   activarLicencia, actualizarConfigPublica, claveCompleta, codigoVisible, formatearClave, obtenerIdEquipo,
-  type MotivoActivar,
+  type LocalLicencia, type MotivoActivar,
 } from '../../lib/licencia'
+import { ElegirLocal } from './ElegirLocal'
 import { BackupDelDueno } from './BackupDelDueno'
 import { LinkWhatsApp, NotaLicencia, PantallaLicencia } from './PantallaLicencia'
 
@@ -29,6 +30,8 @@ export const Activacion = ({ motivo, hayDatos, onVolver }: Props) => {
   const [copiado, setCopiado] = useState(false)
   const [activando, setActivando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Multi-local: después de activar se elige el local de esta PC.
+  const [elegirLocal, setElegirLocal] = useState<{ locales: LocalLicencia[]; localId: string | null; alias: string | null } | null>(null)
 
   useEffect(() => {
     obtenerIdEquipo().then(id => setCodigoPC(codigoVisible(id))).catch(() => setCodigoPC(null))
@@ -53,9 +56,12 @@ export const Activacion = ({ motivo, hayDatos, onVolver }: Props) => {
     setActivando(true)
     setError(null)
     const r = await activarLicencia(clave)
-    // Si salió bien, App pasa sola a la pantalla siguiente.
+    // Si salió bien, App pasa sola a la pantalla siguiente (multi-local: antes, el local).
     if (!r.ok) { setError(r.mensaje); setActivando(false) }
+    else if (r.multilocal) setElegirLocal({ locales: r.locales, localId: r.localId, alias: r.alias })
   }
+
+  if (elegirLocal) return <ElegirLocal {...elegirLocal} />
 
   return (
     <PantallaLicencia>

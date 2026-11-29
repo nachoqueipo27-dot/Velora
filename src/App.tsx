@@ -14,6 +14,7 @@ import { CambiarClave } from './modules/login-global/CambiarClave'
 import { DevPanel } from './components/dev/DevPanel'
 import { Logo } from './components/marca/Logo'
 import { evaluarLicencia, iniciarValidacionPeriodica, useLicenciaStore } from './lib/licencia'
+import { usePresencia } from './lib/dispositivos'
 import { enviar as enviarAportesPendientes } from './lib/codigosCompartidos'
 import { Activacion } from './modules/licencia/Activacion'
 import { LicenciaBloqueada } from './modules/licencia/LicenciaBloqueada'
@@ -75,6 +76,8 @@ function App() {
   // Con la licencia activa: validación en segundo plano (como mucho una vez cada 7 días).
   const licenciaActiva = licencia?.tipo === 'activa'
   useEffect(() => (licenciaActiva ? iniciarValidacionPeriodica() : undefined), [licenciaActiva])
+  // Multi-local (3.6.0): latido de presencia para Configuración → Dispositivos. Con 1 PC no manda nada.
+  usePresencia(licencia?.tipo === 'activa' && licencia.datos.plan === 'multilocal')
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return
