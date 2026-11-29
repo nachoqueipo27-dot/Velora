@@ -19,6 +19,7 @@ import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
 import { CobroSena, type PedidoSena } from './CobroSena'
 import { EstadoChip, hora, nombreCorto, serviciosDe } from './comun'
 import type { CambioTurno } from './VistaDia'
+import { aplicarFaltaPaquete, sesionDisponible } from '../../../lib/agenda/paquetes'
 import { faltaConsentimiento, guardarNotaTecnica, notaParaPrecargar, puedoVerFichas } from '../../../lib/clientes/fichaTurnos'
 
 // Panel del turno elegido (AgendaDia.dc.html): cliente, avance del turno, servicios con la seña
@@ -49,6 +50,8 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
   const [nota, setNota] = useState<{ texto: string; cobrar: boolean } | null>(null)
   const [verFichas, setVerFichas] = useState(false)
   const [sinConsentimiento, setSinConsentimiento] = useState<string[]>([])
+  // 39c: servicios que salen de un paquete del cliente (se cobran $ 0).
+  const [sesiones, setSesiones] = useState<{ servicioId: number; nombre: string; restan: number; sesiones: number; vence: string | null }[]>([])
   const t = turno
   const propio = !!t.empleadoId && t.empleadoId === miEmpleadoId()
   const puede = gestiona || propio
@@ -67,12 +70,17 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
   }, [t.id, t.inicio]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     puedoVerFichas().then(setVerFichas).catch(() => setVerFichas(false))
+    void Promise.all(t.servicios.filter(s => s.servicioId).map(async s => {
+      const d = await sesionDisponible(t.clienteId, s.servicioId!, t.inicio.slice(0, 10))
+      return d ? { servicioId: s.servicioId!, nombre: d.paquete.nombre, restan: d.restan, sesiones: d.paquete.sesiones, vence: d.paquete.venceEn } : null
+    })).then(l => setSesiones(l.filter((x): x is NonNullable<typeof x> => !!x))).catch(() => setSesiones([]))
     faltaConsentimiento(t.clienteId, t.servicios.map(s => s.servicioId).filter(Boolean) as number[]).then(setSinConsentimiento).catch(() => setSinConsentimiento([]))
   }, [t.id, t.clienteId]) // eslint-disable-line react-hooks/exhaustive-deps
   const abrirNota = async (cobrarDespues: boolean) => setNota({ texto: await notaParaPrecargar(t.clienteId, t.id).catch(() => ''), cobrar: cobrarDespues })
 
   const sena = senaACuenta(t)
-  const aCobrar = Math.max(0, t.precio - sena)
+  const porPaquete = t.servicios.filter(s => sesiones.some(x => x.servicioId === s.servicioId)).reduce((a, s) => a + s.precio, 0)
+  const aCobrar = Math.max(0, t.precio - porPaquete - sena)
   const idx = PASOS.indexOf(t.estado)
   const senaPendiente = !!t.sena && ['pendiente', 'esperando', 'vencida'].includes(t.sena.estado)
 
@@ -151,6 +159,11 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
             <span className="font-mono">{formatearPesos(s.precio)}</span>
           </div>
         ))}
+        {sesiones.map(x => (
+          <div key={x.servicioId} className="rounded-control bg-ok-suave px-2.5 py-1.5 text-[12px] text-ok">
+            Usa una sesión de su paquete: le quedan {x.restan} de {x.sesiones}{x.vence ? ` · vence ${x.vence.split('-').reverse().join('/')}` : ''}
+          </div>
+        ))}
         <div className="mt-1 flex justify-between border-t border-borde pt-1.5 text-[12.5px] text-texto-2">
           <span>Seña pagada</span><span className="font-mono">{sena ? `− ${formatearPesos(sena)}` : '—'}</span>
         </div>
@@ -191,7 +204,12 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
         <Boton onClick={() => setAviso(true)} disabled={!t.clienteId}>Recordar por WhatsApp</Boton>
         {puede && ['reservado', 'confirmado'].includes(t.estado) && (
           <Boton disabled={!tolerancia || ocupado} title={tolerancia ? undefined : `Se puede marcar a los ${config.toleranciaNoVino} min de la hora del turno`}
-            onClick={() => void hacer(() => marcarNoVino(t), 'Marcado: no vino')}>No vino</Boton>
+            onClick={() => void hacer(async () => {
+              await marcarNoVino(t)
+              // 39c: si el servicio sale de un paquete, la regla del paquete para las faltas.
+              const r = await aplicarFaltaPaquete(t)
+              if (r.pregunta && window.confirm(`${t.clienteNombre ?? 'El cliente'} tiene este servicio en un paquete. ¿Le descontamos la sesión por faltar sin avisar?`)) await aplicarFaltaPaquete(t, true)
+            }, 'Marcado: no vino')}>No vino</Boton>
         )}
         {gestiona && !['cobrado', 'cancelado', 'no_vino'].includes(t.estado) && <Boton peligro onClick={() => setCancelar(true)}>Cancelar turno</Boton>}
       </div>

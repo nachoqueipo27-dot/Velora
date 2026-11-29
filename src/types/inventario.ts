@@ -7,7 +7,7 @@ export interface Producto {
   id: number
   nombre: string
   /** 'servicio' (39b): no lleva stock; se agenda y se vende en el punto de venta. */
-  tipo: 'simple' | 'conjunto' | 'servicio'
+  tipo: 'simple' | 'conjunto' | 'servicio' | 'paquete'
   descripcion: string
   categoriaId: number | null
   categoriaNombre: string

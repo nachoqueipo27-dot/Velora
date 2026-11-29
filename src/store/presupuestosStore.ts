@@ -10,7 +10,7 @@ import { proximoNumero } from '../lib/numeracion'
 
 export interface ItemPresupuestoInput {
   productoId: number
-  tipoItem: 'simple' | 'conjunto' | 'servicio'
+  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'paquete'
   nombre: string
   cantidad: number
   precioUnitario: number

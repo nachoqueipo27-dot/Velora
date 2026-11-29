@@ -1,5 +1,6 @@
 import { hayProfesionales } from '../../lib/agenda/profesionales'
 import { resumenTurnosHoy } from '../../lib/agenda/turnos'
+import { procesarVencimientos } from '../../lib/agenda/paquetes'
 import { senasPendientes } from '../../lib/agenda/senas'
 import { conCaja } from '../../lib/numeracion'
 import { contarParaPedir } from '../../lib/quePedir'
@@ -141,7 +142,8 @@ export const VistaGeneral = () => {
   const avisos = useBandejaStore(s => s.pendientes.length)
   const calcularAvisos = useBandejaStore(s => s.calcular)
   const [bandeja, setBandeja] = useState(false)
-  useEffect(() => { void calcularAvisos() }, [calcularAvisos])
+  // 39c: el vencimiento de los paquetes (una vez por día) antes de calcular los avisos.
+  useEffect(() => { void procesarVencimientos().catch(e => console.error('paquetes: vencimientos', e)).finally(() => void calcularAvisos()) }, [calcularAvisos])
 
   if (!data) return <div className="p-2 text-[13px] text-texto-3">Cargando…</div>
 

@@ -22,6 +22,7 @@ import { sqlMovimientoStock } from '../sync/stock'
 import { proximoNumero } from '../lib/numeracion'
 import { insumosDeServicio } from '../lib/agenda/servicios'
 import { toast } from './toastStore'
+import { condicionesDeVenta, diferidoPorUnidad, sesionDisponible, sqlSesion, sqlVentaPaquetes } from '../lib/agenda/paquetes'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -54,6 +55,12 @@ interface PosStore {
   setProfesionalItem: (productoId: number, empleadoId: number | null) => void
   /** Seña del turno que se descuenta (hasta lo que queda después del crédito). */
   calcularSena: () => number
+  /** 39c: usar (o no) la sesión del paquete del cliente para ese servicio. */
+  setUsarSesion: (productoId: number, usar: boolean) => void
+  /** 39c: busca si el cliente tiene en un paquete los servicios del carrito. */
+  ofrecerSesiones: () => Promise<void>
+  /** 39c: lo que queda en la cuenta corriente por paquetes en mitad y mitad o a cuenta. */
+  calcularDiferido: () => number
 
   agregarProducto: (productoId: number, tipoItem: Producto['tipo']) => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
@@ -117,6 +124,8 @@ const subtotalItem = (
   it: { precioUnitario: number; cantidad: number; descuentoItem: number; promo?: { ahorro: number } | null; importeFijo?: number | null },
   tipo: 'porcentaje' | 'monto',
 ) => {
+  // 39c: el servicio que sale de una sesión del paquete no se cobra.
+  if ((it as { sesion?: { usar: boolean } | null }).sesion?.usar) return 0
   const bruto = it.importeFijo ?? porCantidad(it.precioUnitario, it.cantidad)
   return Math.max(0, bruto - descuentoEnCentavos(bruto, it.descuentoItem, tipo) - (it.promo?.ahorro ?? 0))
 }
@@ -143,6 +152,8 @@ const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCar
 async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId: number, tipoItem: string, cantidad: number, numero: number, now: string) {
   // Servicio (39b): no tiene stock; descuenta sus insumos ("Consumo de servicio"), en el local de
   // esta PC. Si falta, avisa pero no frena el cobro.
+  // Paquete (39c): no lleva stock (las sesiones se usan en los turnos).
+  if (tipoItem === 'paquete') return
   if (tipoItem === 'servicio') { await consumirInsumos(db, productoId, cantidad, `Consumo de servicio · Venta POS #${conCaja(numero, 3)}`, now); return }
   const motivo = `Venta POS #${conCaja(numero, 3)}`
   const salidas: { id: number; cantidad: number }[] = tipoItem === 'conjunto'
@@ -169,9 +180,11 @@ async function comisionesDe(carrito: ItemCarrito[]): Promise<Map<number, number>
     const [sp] = await db.select<{ comision_tipo: string; comision_valor: number }[]>(
       'SELECT comision_tipo, comision_valor FROM servicio_profesionales WHERE servicio_id = ? AND empleado_id = ?', [it.productoId, it.empleadoId])
     const [e] = await db.select<{ comision_pct: number | null }[]>('SELECT comision_pct FROM empleados WHERE id = ?', [it.empleadoId])
+    // 39c: con una sesión de paquete, sobre el valor de la sesión (el del paquete, ese día).
+    const base = it.sesion?.usar ? it.sesion.valorSesion * it.cantidad : it.subtotal
     const c = sp?.comision_tipo === 'fijo' ? Math.round(sp.comision_valor * it.cantidad)
-      : sp?.comision_tipo === 'pct' ? Math.round((it.subtotal * sp.comision_valor) / 100)
-      : e?.comision_pct ? Math.round((it.subtotal * e.comision_pct) / 100) : 0
+      : sp?.comision_tipo === 'pct' ? Math.round((base * sp.comision_valor) / 100)
+      : e?.comision_pct ? Math.round((base * e.comision_pct) / 100) : 0
     res.set(it.productoId, Math.max(0, c))
   }
   return res
@@ -216,7 +229,23 @@ export const usePosStore = create<PosStore>((set, get) => ({
     set({ carrito: recomputar(items, get().tipoDescuentoGlobal), descuentoGlobal: 0, cupon: null, saldoUsado: 0,
       turno: { citaId: t.id, titulo: t.clienteNombre ?? t.titulo, senaId: pagada ? t.sena!.id : null, sena: pagada ? t.sena!.monto : 0 } })
     if (t.clienteId && t.clienteNombre) await get().setCliente({ id: t.clienteId, nombre: t.clienteNombre })
+    await get().ofrecerSesiones()
   },
+  setUsarSesion: (productoId, usar) => set({ carrito: recomputar(get().carrito.map(i => (i.productoId === productoId && i.sesion ? { ...i, sesion: { ...i.sesion, usar } } : i)), get().tipoDescuentoGlobal) }),
+  ofrecerSesiones: async () => {
+    const cli = get().cliente
+    const nuevos: ItemCarrito[] = []
+    for (const i of get().carrito) {
+      if (i.tipoItem !== 'servicio') { nuevos.push(i); continue }
+      const d = cli ? await sesionDisponible(cli.id, i.productoId).catch(() => null) : null
+      nuevos.push({ ...i, sesion: d ? { paqueteClienteId: d.paquete.id, nombre: d.paquete.nombre, restan: d.restan, valorSesion: d.paquete.valorSesion, usar: i.sesion?.paqueteClienteId === d.paquete.id ? i.sesion.usar : true } : null })
+    }
+    if (get().cliente?.id === cli?.id) set({ carrito: recomputar(nuevos, get().tipoDescuentoGlobal) })
+  },
+  calcularDiferido: () => Math.min(
+    get().carrito.filter(i => i.tipoItem === 'paquete' && i.formaPaquete && i.formaPaquete !== 'todo')
+      .reduce((a, i) => a + diferidoPorUnidad(i.formaPaquete!, Math.round(i.subtotal / Math.max(1, i.cantidad))) * Math.round(i.cantidad), 0),
+    Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena() - get().calcularSaldo())),
   quitarTurno: () => set({ turno: null }),
   setProfesionalItem: (productoId, empleadoId) => set({ carrito: get().carrito.map(i => (i.productoId === productoId ? { ...i, empleadoId } : i)) }),
 
@@ -243,7 +272,10 @@ export const usePosStore = create<PosStore>((set, get) => ({
         cantidad: 1, descuentoItem: 0, subtotal: prod.precio, imagen: prod.imagen,
         unidadMedida: prod.unidadMedida,
       }
+      // 39c: un paquete trae cómo se paga; un servicio busca si el cliente lo tiene en un paquete.
+      if (tipoItem === 'paquete') nuevo.formaPaquete = (await condicionesDeVenta([prod.id]).catch(() => new Map())).get(prod.id)?.formaPago ?? 'todo'
       set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
+      if (tipoItem === 'servicio' && get().cliente) await get().ofrecerSesiones()
     }
   },
 
@@ -339,6 +371,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
   setCliente: async (cliente) => {
     set({ cliente, saldoCliente: 0, saldoUsado: 0 })
+    void get().ofrecerSesiones()
     if (!cliente) return
     try {
       const saldo = await saldoDeCliente(cliente.id)
@@ -362,7 +395,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
   calcularCredito: () => Math.min(get().credito?.monto ?? 0, get().calcularTotal()),
   calcularSena: () => Math.min(get().turno?.sena ?? 0, Math.max(0, get().calcularTotal() - get().calcularCredito())),
   calcularSaldo: () => Math.min(get().saldoUsado, get().saldoCliente, Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena())),
-  calcularACobrar: () => Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena() - get().calcularSaldo()),
+  calcularACobrar: () => Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena() - get().calcularSaldo() - get().calcularDiferido()),
   calcularExcedente: () => Math.max(0, (get().credito?.monto ?? 0) - get().calcularTotal()),
 
   confirmarVenta: async (opciones = {}) => {
@@ -386,6 +419,11 @@ export const usePosStore = create<PosStore>((set, get) => ({
       if (opciones.excedente === 'dinero') exigirEditar('caja-diaria')
       if (opciones.excedente === 'saldo' && !cliente) throw new Error('Para dejar la diferencia como saldo a favor, elegí el cliente.')
     }
+    // 39c: un paquete queda a nombre del cliente (y lo que queda a cuenta, en su cuenta corriente).
+    const paquetesVendidos = carrito.filter(i => i.tipoItem === 'paquete')
+    if (paquetesVendidos.length && !cliente) throw new Error('Elegí el cliente: el paquete queda a su nombre.')
+    const condiciones = await condicionesDeVenta(paquetesVendidos.map(i => i.productoId))
+    const diferido = get().calcularDiferido()
     const saldo = get().calcularSaldo()
     if (saldo > 0) {
       if (!cliente) throw new Error('Elegí el cliente para usar su saldo a favor.')
@@ -489,6 +527,20 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
       // El crédito del cambio queda usado por esta venta.
       if (credito) script.push(sqlUsarCambio(credito.cambioId))
+      // 39c: paquetes vendidos (con la copia de sus condiciones) y sesiones usadas de los del cliente.
+      if (paquetesVendidos.length && cliente) {
+        script.push(...sqlVentaPaquetes({
+          ventaId, clienteId: cliente.id, ahora: now,
+          items: paquetesVendidos.filter(i => condiciones.has(i.productoId)).map(i => ({ paquete: condiciones.get(i.productoId)!, cantidad: Math.max(1, Math.round(i.cantidad)), precioUnidad: Math.round(i.subtotal / Math.max(1, i.cantidad)) })),
+        }))
+      }
+      for (const it of carrito.filter(i => i.tipoItem === 'servicio' && i.sesion?.usar)) {
+        for (let k = 0; k < Math.max(1, Math.round(it.cantidad)); k++) {
+          script.push(...sqlSesion({ paqueteClienteId: it.sesion!.paqueteClienteId, servicioId: it.productoId, citaId: turno?.citaId ?? null, ventaIdSql: String(entero(ventaId, 'venta')),
+            empleadoId: it.empleadoId ?? null, motivo: 'usada', fecha: now, valor: it.sesion!.valorSesion, ahora: now }))
+        }
+      }
+      void diferido
       // 39b: el turno queda Cobrado (con su venta) y la seña, descontada.
       if (turno) {
         script.push(`UPDATE citas SET estado = 'cobrado', venta_pos_id = ${entero(ventaId, 'venta')}, actualizado_en = ${fechaSql(now)} WHERE id = ${entero(turno.citaId, 'turno')};`)

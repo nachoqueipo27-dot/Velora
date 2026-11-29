@@ -28,6 +28,7 @@ import { useEtiquetasStore, type DestinoEtiquetas, type PedidoItem } from '../..
 import { Plus, PackagePlus, Tags, ClipboardList, FileDown, FileUp } from 'lucide-react'
 import { TodosLosLocales } from './TodosLosLocales'
 import { Servicios } from './Servicios'
+import { Paquetes } from './paquetes/Paquetes'
 import { leerInfoCajas } from '../../lib/miCaja'
 
 // Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
@@ -36,12 +37,13 @@ const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 // Inventario (Inventario.dc.html): cabecera con el resumen y las acciones (Agregar stock,
 // Imprimir etiquetas, Hoja de mostrador, Nuevo producto) y las pestañas de la sección.
 
-type Seccion = 'productos' | 'conjuntos' | 'servicios' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad' | 'locales'
+type Seccion = 'productos' | 'conjuntos' | 'servicios' | 'paquetes' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad' | 'locales'
 
 const PESTANAS: { id: Seccion; label: string }[] = [
   { id: 'productos',    label: 'Productos' },
   { id: 'conjuntos',    label: 'Conjuntos' },
   { id: 'servicios',    label: 'Servicios' },
+  { id: 'paquetes',     label: 'Paquetes' },
   { id: 'que-pedir',    label: 'Qué pedir' },
   { id: 'ingresos',     label: 'Ingresos' },
   { id: 'etiquetas',    label: 'Etiquetas' },
@@ -62,6 +64,8 @@ const Inventario = () => {
   const [nuevo, setNuevo] = useState(false)
   // Servicios (39b): "Nuevo servicio" abre el editor de la pestaña.
   const [nuevoServicio, setNuevoServicio] = useState(false)
+  // Paquetes (39c): "Nuevo paquete" abre su modal.
+  const [nuevoPaquete, setNuevoPaquete] = useState(false)
   const [importar, setImportar] = useState(false)
   // Pedido del onboarding («¿Ya tenés tus productos en un Excel?»): se abre cuando los permisos están listos.
   const [pedidoImportar, setPedidoImportar] = useState(false)
@@ -177,6 +181,7 @@ const Inventario = () => {
         onImprimirEtiquetas={ids => irAImprimir(ids.map(productoId => ({ productoId })))} />
       case 'conjuntos':    return <ListadoProductos tipo="conjunto" onVer={verFicha} verCostos={verCostos} />
       case 'servicios':    return <Servicios nuevo={nuevoServicio} onNuevoAbierto={() => setNuevoServicio(false)} />
+      case 'paquetes':     return <Paquetes nuevo={nuevoPaquete} onNuevoAbierto={() => setNuevoPaquete(false)} />
       case 'que-pedir':    return <QuePedir />
       case 'ingresos':     return <HistorialIngresos />
       case 'etiquetas':    return <ImprimirEtiquetas key={claveLista} inicial={listaInicial} />
@@ -192,7 +197,7 @@ const Inventario = () => {
 
   const enFicha = (seccion === 'productos' || seccion === 'conjuntos') && productoSeleccionado
   const resumen = useMemo(() => {
-    const visibles = productos.filter(p => !p.borrador && p.tipo !== 'servicio')
+    const visibles = productos.filter(p => !p.borrador && p.tipo !== 'servicio' && p.tipo !== 'paquete')
     const valor = visibles.reduce((s, p) => s + (p.tipo === 'simple' && p.stock > 0 ? Math.round(p.stock * p.precioCosto) : 0), 0)
     return { cantidad: visibles.length, valor }
   }, [productos])
@@ -203,7 +208,8 @@ const Inventario = () => {
         <>
           <header className="flex flex-wrap items-end justify-between gap-4 px-1">
             <p className="text-seccion text-texto-2">
-              {seccion === 'servicios' ? 'Los servicios se venden en el punto de venta y se agendan en la Agenda. No llevan stock.' : <>
+              {seccion === 'servicios' ? 'Los servicios se venden en el punto de venta y se agendan en la Agenda. No llevan stock.'
+                : seccion === 'paquetes' ? 'Un paquete se vende una vez y el cliente usa las sesiones en sus turnos.' : <>
               {resumen.cantidad} producto{resumen.cantidad === 1 ? '' : 's'}
               {verCostos && <> · valor del stock a costo <span className="font-mono">{formatearPesos(resumen.valor)}</span></>}
               </>}
@@ -216,6 +222,7 @@ const Inventario = () => {
               <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>
               {seccion === 'servicios'
                 ? <Boton principal onClick={() => setNuevoServicio(true)} {...ed}><Plus size={14} />Nuevo servicio</Boton>
+                : seccion === 'paquetes' ? <Boton principal onClick={() => setNuevoPaquete(true)} {...ed}><Plus size={14} />Nuevo paquete</Boton>
                 : <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>}
             </div>
           </header>

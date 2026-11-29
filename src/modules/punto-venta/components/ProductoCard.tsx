@@ -15,8 +15,10 @@ export const ProductoCard = ({ producto, onAgregar }: ProductoCardProps) => {
   const esConjunto = producto.tipo === 'conjunto'
   // Servicio (39b): no lleva stock.
   const esServicio = producto.tipo === 'servicio'
-  const sinStock = !esConjunto && !esServicio && producto.stock === 0
-  const bajo = !esConjunto && !esServicio && !sinStock && producto.stock <= producto.stockMinimo
+  // Paquete de sesiones (39c): tampoco lleva stock.
+  const esPaquete = producto.tipo === 'paquete'
+  const sinStock = !esConjunto && !esServicio && !esPaquete && producto.stock === 0
+  const bajo = !esConjunto && !esServicio && !esPaquete && !sinStock && producto.stock <= producto.stockMinimo
   const unidad = UNIDAD_ABREVIADA[producto.unidadMedida] ?? ''
 
   const handle = () => {
@@ -39,7 +41,7 @@ export const ProductoCard = ({ producto, onAgregar }: ProductoCardProps) => {
       <span className="mt-auto flex items-baseline justify-between gap-2">
         <span className="font-mono text-[16px] font-semibold tabular-nums">{formatearPesos(producto.precio)}</span>
         <span className={cn('shrink-0 font-mono text-[11px]', sinStock ? 'text-error' : bajo ? 'text-alerta' : 'text-texto-3')}>
-          {esServicio ? `Servicio${producto.duracionMin ? ` · ${textoDuracion(producto.duracionMin)}` : ''}` : esConjunto ? 'Conjunto' : sinStock ? 'Sin stock' : `${bajo ? 'Bajo · ' : ''}${producto.stock} ${unidad}`.trim()}
+          {esPaquete ? 'Paquete' : esServicio ? `Servicio${producto.duracionMin ? ` · ${textoDuracion(producto.duracionMin)}` : ''}` : esConjunto ? 'Conjunto' : sinStock ? 'Sin stock' : `${bajo ? 'Bajo · ' : ''}${producto.stock} ${unidad}`.trim()}
         </span>
       </span>
     </button>

@@ -43,6 +43,75 @@ export const fichasTecnicas = sqliteTable('fichas_tecnicas', {
   creadoEn:      text('creado_en').notNull(),
 })
 
+// Paquetes de sesiones (39c): la definición (producto tipo 'paquete') y sus líneas.
+export const paquetes = sqliteTable('paquetes', {
+  id:                integer('id').primaryKey({ autoIncrement: true }),
+  productoId:        integer('producto_id').notNull(),
+  modoPrecio:        text('modo_precio').notNull().default('pct'), // 'pct' | 'fijo'
+  descuentoPct:      real('descuento_pct').notNull().default(0),
+  formaPago:         text('forma_pago').notNull().default('todo'), // 'todo' | 'mitad' | 'cuenta'
+  venceMeses:        integer('vence_meses'),                       // NULL = no vence
+  frecuenciaSemanas: integer('frecuencia_semanas'),                // NULL = libre
+  reglaFalta:        text('regla_falta').notNull().default('descontar'), // 'descontar' | 'no' | 'preguntar'
+  compartible:       integer('compartible').notNull().default(0),
+  alVencer:          text('al_vencer').notNull().default('perder'), // 'perder' | 'saldo' | 'extender'
+  locales:           text('locales'),                                // JSON (NULL = todos)
+  creadoEn:          text('creado_en').notNull(),
+  actualizadoEn:     text('actualizado_en').notNull(),
+})
+
+export const paqueteLineas = sqliteTable('paquete_lineas', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  paqueteId:  integer('paquete_id').notNull(),
+  servicioId: integer('servicio_id').notNull(),
+  cantidad:   integer('cantidad').notNull(),
+})
+
+// Lo que compró cada cliente, con la copia de las condiciones de ese momento.
+export const paquetesCliente = sqliteTable('paquetes_cliente', {
+  id:                integer('id').primaryKey({ autoIncrement: true }),
+  clienteId:         integer('cliente_id').notNull(),
+  paqueteId:         integer('paquete_id'),
+  productoId:        integer('producto_id'),
+  nombre:            text('nombre').notNull(),
+  precio:            integer('precio').notNull(),
+  sesiones:          integer('sesiones').notNull(),
+  valorSesion:       integer('valor_sesion').notNull(),
+  formaPago:         text('forma_pago').notNull(),
+  reglaFalta:        text('regla_falta').notNull(),
+  compartible:       integer('compartible').notNull().default(0),
+  alVencer:          text('al_vencer').notNull(),
+  frecuenciaSemanas: integer('frecuencia_semanas'),
+  compradoEn:        text('comprado_en').notNull(),
+  venceEn:           text('vence_en'),
+  extendido:         integer('extendido').notNull().default(0),
+  estado:            text('estado').notNull().default('activo'), // 'activo' | 'terminado' | 'vencido'
+  ventaPosId:        integer('venta_pos_id'),
+  porCobrarId:       integer('por_cobrar_id'),
+  localOrigen:       text('local_origen'),
+})
+
+export const paquetesClienteLineas = sqliteTable('paquetes_cliente_lineas', {
+  id:               integer('id').primaryKey({ autoIncrement: true }),
+  paqueteClienteId: integer('paquete_cliente_id').notNull(),
+  servicioId:       integer('servicio_id'),
+  nombre:           text('nombre').notNull(),
+  cantidad:         integer('cantidad').notNull(),
+})
+
+export const paquetesSesiones = sqliteTable('paquetes_sesiones', {
+  id:               integer('id').primaryKey({ autoIncrement: true }),
+  paqueteClienteId: integer('paquete_cliente_id').notNull(),
+  servicioId:       integer('servicio_id'),
+  citaId:           integer('cita_id'),
+  ventaPosId:       integer('venta_pos_id'),
+  empleadoId:       integer('empleado_id'),
+  fecha:            text('fecha').notNull(),
+  valor:            integer('valor').notNull().default(0),
+  motivo:           text('motivo').notNull(), // 'usada' | 'no_vino' | 'vencida'
+  creadoEn:         text('creado_en').notNull(),
+})
+
 // Consentimientos firmados (39c): el archivo queda en la PC (adjuntos 'consentimiento').
 export const consentimientos = sqliteTable('consentimientos', {
   id:        integer('id').primaryKey({ autoIncrement: true }),

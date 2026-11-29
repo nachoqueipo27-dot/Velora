@@ -38,6 +38,8 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   // 39b: la seña del turno que se cobra (pago ya hecho).
   const sena = calcularSena()
   const saldo = calcularSaldo()
+  // 39c: lo que queda en la cuenta corriente por un paquete en mitad y mitad o a cuenta.
+  const diferido = usePosStore.getState().calcularDiferido()
   const aCobrar = calcularACobrar()
   const excedente = calcularExcedente()
   const vacio = carrito.length === 0
@@ -143,6 +145,13 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
             <button type="button" onClick={quitarTurno} aria-label="Sacar el turno de la venta" title="El turno no queda cobrado y la seña sigue pagada"
               className="rounded-control p-0.5 text-texto-3 hover:text-texto"><X size={13} /></button>
           </span>
+        </div>
+      )}
+
+      {diferido > 0 && (
+        <div className="flex justify-between text-seccion text-texto-2">
+          <span>Queda en la cuenta corriente <span className="text-[12px]">(paquete)</span></span>
+          <span className="font-mono tabular-nums text-texto">− {formatearPesos(diferido)}</span>
         </div>
       )}
 

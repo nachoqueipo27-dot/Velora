@@ -43,7 +43,7 @@ export type DestinoExcedente = 'dinero' | 'saldo'
 export interface ItemCarrito {
   /** En 'libre' (Producto X) es negativo y único dentro del carrito; se guarda como 0. */
   productoId: number
-  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'libre'
+  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'paquete' | 'libre'
   /** Código escaneado (solo 'libre': un producto que no está en el inventario). */
   codigo?: string
   nombre: string
@@ -63,6 +63,10 @@ export interface ItemCarrito {
   importeFijo?: number | null
   /** Servicio (39b): el profesional que lo hizo (para su comisión). Opcional. */
   empleadoId?: number | null
+  /** 39c: servicio que el cliente tiene en un paquete: si `usar`, va a $ 0 y se descuenta la sesión. */
+  sesion?: { paqueteClienteId: number; nombre: string; restan: number; valorSesion: number; usar: boolean } | null
+  /** 39c: venta de un paquete: cómo se paga (mitad y mitad o a cuenta: una parte va a la cuenta corriente). */
+  formaPaquete?: 'todo' | 'mitad' | 'cuenta'
 }
 
 /** El turno que se cobra (39b): su seña pagada se descuenta como pago ya hecho. */
@@ -73,7 +77,7 @@ export interface ItemVentaPOS {
   ventaId: number
   /** 0 en 'libre' (Producto X). */
   productoId: number
-  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'libre'
+  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'paquete' | 'libre'
   codigo?: string | null
   nombre: string
   cantidad: number

@@ -1247,6 +1247,96 @@ async function initSchema(database: Db) {
     )
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_fichas_tecnicas ON fichas_tecnicas(cliente_id, creado_en)`)
+  // Paquetes de sesiones (39c). La definición es un producto de tipo 'paquete' (se vende en el POS
+  // a productos.precio) con sus condiciones acá y sus líneas (servicio y cantidad de sesiones).
+  // forma_pago: 'todo' | 'mitad' (la segunda mitad a la cuenta corriente) | 'cuenta'. vence_meses
+  // NULL = no vence. regla_falta: 'descontar' | 'no' | 'preguntar'. al_vencer: 'perder' | 'saldo' |
+  // 'extender' (1 mes, una vez). locales: JSON con ids (NULL = todos).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS paquetes (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      producto_id        INTEGER NOT NULL,
+      modo_precio        TEXT NOT NULL DEFAULT 'pct',
+      descuento_pct      REAL NOT NULL DEFAULT 0,
+      forma_pago         TEXT NOT NULL DEFAULT 'todo',
+      vence_meses        INTEGER,
+      frecuencia_semanas INTEGER,
+      regla_falta        TEXT NOT NULL DEFAULT 'descontar',
+      compartible        INTEGER NOT NULL DEFAULT 0,
+      al_vencer          TEXT NOT NULL DEFAULT 'perder',
+      locales            TEXT,
+      creado_en          TEXT NOT NULL,
+      actualizado_en     TEXT NOT NULL,
+      FOREIGN KEY (producto_id) REFERENCES productos(id)
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS paquete_lineas (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      paquete_id  INTEGER NOT NULL,
+      servicio_id INTEGER NOT NULL,
+      cantidad    INTEGER NOT NULL,
+      FOREIGN KEY (paquete_id) REFERENCES paquetes(id),
+      FOREIGN KEY (servicio_id) REFERENCES productos(id)
+    )
+  `)
+  // Lo que compró cada cliente: una copia de las condiciones al comprarlo (los cambios del paquete
+  // después no lo afectan). estado: 'activo' | 'terminado' | 'vencido'.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS paquetes_cliente (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id         INTEGER NOT NULL,
+      paquete_id         INTEGER,
+      producto_id        INTEGER,
+      nombre             TEXT NOT NULL,
+      precio             INTEGER NOT NULL,
+      sesiones           INTEGER NOT NULL,
+      valor_sesion       INTEGER NOT NULL,
+      forma_pago         TEXT NOT NULL,
+      regla_falta        TEXT NOT NULL,
+      compartible        INTEGER NOT NULL DEFAULT 0,
+      al_vencer          TEXT NOT NULL,
+      frecuencia_semanas INTEGER,
+      comprado_en        TEXT NOT NULL,
+      vence_en           TEXT,
+      extendido          INTEGER NOT NULL DEFAULT 0,
+      estado             TEXT NOT NULL DEFAULT 'activo',
+      venta_pos_id       INTEGER,
+      por_cobrar_id      INTEGER,
+      local_origen       TEXT,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS paquetes_cliente_lineas (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      paquete_cliente_id INTEGER NOT NULL,
+      servicio_id        INTEGER,
+      nombre             TEXT NOT NULL,
+      cantidad           INTEGER NOT NULL,
+      FOREIGN KEY (paquete_cliente_id) REFERENCES paquetes_cliente(id)
+    )
+  `)
+  // Cada sesión usada o perdida: motivo 'usada' | 'no_vino' | 'vencida', con su valor (el de la
+  // sesión del paquete) para la comisión y el pasivo.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS paquetes_sesiones (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      paquete_cliente_id INTEGER NOT NULL,
+      servicio_id        INTEGER,
+      cita_id            INTEGER,
+      venta_pos_id       INTEGER,
+      empleado_id        INTEGER,
+      fecha              TEXT NOT NULL,
+      valor              INTEGER NOT NULL DEFAULT 0,
+      motivo             TEXT NOT NULL,
+      creado_en          TEXT NOT NULL,
+      FOREIGN KEY (paquete_cliente_id) REFERENCES paquetes_cliente(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_paquetes_cliente ON paquetes_cliente(cliente_id, estado)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_paquetes_sesiones ON paquetes_sesiones(paquete_cliente_id)`)
+
   // Consentimientos firmados (39c): la fecha viaja a todas las PCs; el PDF o la foto queda en la
   // PC donde se cargó (adjuntos, entidad 'consentimiento').
   await database.execute(`

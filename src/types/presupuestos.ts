@@ -32,7 +32,7 @@ export interface ItemPresupuesto {
   id: number
   presupuestoId: number
   productoId: number
-  tipoItem: 'simple' | 'conjunto' | 'servicio'
+  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'paquete'
   nombre: string
   cantidad: number
   unidadMedida: UnidadMedida

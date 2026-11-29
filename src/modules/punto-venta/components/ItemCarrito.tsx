@@ -61,6 +61,19 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
             {formatearPesos(item.precioUnitario)}{permite ? `/${abrev}` : ' c/u'}
           </button>
           {item.tipoItem === 'servicio' && <ProfesionalDelServicio item={item} />}
+          {/* 39c: el servicio sale de una sesión del paquete del cliente (va a $ 0). */}
+          {item.sesion && (
+            <label className={cn('flex items-center gap-1.5 rounded-pastilla px-2 py-px text-[11px]', item.sesion.usar ? 'bg-ok-suave text-ok' : 'border border-borde text-texto-2')}
+              title={`Paquete ${item.sesion.nombre}`}>
+              <input type="checkbox" className="accent-acento" checked={item.sesion.usar} onChange={e => usePosStore.getState().setUsarSesion(item.productoId, e.target.checked)} />
+              Usa una sesión de su paquete: le quedan {item.sesion.restan}
+            </label>
+          )}
+          {item.tipoItem === 'paquete' && item.formaPaquete && item.formaPaquete !== 'todo' && (
+            <span className="rounded-pastilla bg-alerta-suave px-2 py-px text-[11px] text-alerta">
+              {item.formaPaquete === 'mitad' ? 'La mitad queda en la cuenta corriente' : 'Queda en la cuenta corriente'}
+            </span>
+          )}
           {item.promo && (
             <span className="rounded-pastilla bg-acento-suave px-2 py-px text-[11px] font-medium text-acento-texto" title={item.promo.nombre}>
               {item.promo.etiqueta} · −{formatearPesos(item.promo.ahorro, { sinCentavosSiCero: true })}

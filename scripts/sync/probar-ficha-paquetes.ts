@@ -8,6 +8,11 @@ import { useSessionStore } from '../../src/store/sessionStore'
 import { ESQUEMA } from '../../src/sync/esquema'
 import { calcularNumeros, etiquetasDe, guardarFichaTecnica, guardarNotaTecnica, historialFichaTecnica, leerFichaCliente, notaParaPrecargar, faltaConsentimiento, diasAlCumple } from '../../src/lib/clientes/fichaTurnos'
 import { nivelesDeFabrica } from '../../src/lib/autorizacion'
+import { usePosStore } from '../../src/store/posStore'
+import { aplicarFaltaPaquete, guardarPaquete, listarPaquetes, paquetesDeCliente, procesarVencimientos, sesionesPendientes } from '../../src/lib/agenda/paquetes'
+import { datosDe } from '../../src/modules/inventario/paquetes/ModalPaquete'
+import { cargarTurno } from '../../src/lib/agenda/turnos'
+import { saldoDeCliente } from '../../src/lib/saldoClientes'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 const $ = (c: number) => (c / 100).toLocaleString('es-AR')
@@ -94,3 +99,106 @@ ok(ESQUEMA.adjuntos.alcance === 'local_solo', 'las fotos (adjuntos) no viajan a 
 ok(ESQUEMA.fichas_tecnicas.alcance === 'licencia' && ESQUEMA.consentimientos.alcance === 'licencia', 'la ficha técnica y la fecha del consentimiento sí viajan')
 
 console.log('Ficha del cliente: ok')
+
+// ── 3 a 6. Paquetes de sesiones ─────────────────────────────────────────────
+await db.execute('UPDATE empleados SET comision_pct = 40 WHERE id = ?', [lucia])
+const facial = await id(`INSERT INTO productos (nombre, tipo, precio, creado_en, actualizado_en, duracion_min) VALUES ('Limpieza facial', 'servicio', 2200000, ?, ?, 60)`, [ya, ya])
+await db.execute(`UPDATE productos SET precio = 3000000 WHERE id = ?`, [laser])
+await db.execute('INSERT INTO servicio_profesionales (servicio_id, empleado_id, comision_tipo, comision_valor) VALUES (?, ?, ?, 0), (?, ?, ?, 0)', [laser, lucia, 'general', facial, lucia, 'general'])
+const pq = await guardarPaquete({ nombre: 'Plan piel', lineas: [{ servicioId: laser, cantidad: 6 }, { servicioId: facial, cantidad: 2 }], modoPrecio: 'pct', descuentoPct: 15, precioFijo: 0,
+  formaPago: 'todo', venceMeses: 6, frecuenciaSemanas: 4, reglaFalta: 'descontar', compartible: false, alVencer: 'perder', locales: null, activo: true })
+const def = (await listarPaquetes()).find(p => p.id === pq)!
+// A mano: suelto 6 × 30.000 + 2 × 22.000 = 224.000; con 15 %: 190.400; 8 sesiones → 23.800 cada una.
+ok(def.suelto === 22400000 && def.precio === 19040000 && def.sesiones === 8 && def.valorSesion === 2380000,
+  `paquete combinado: suelto $ ${$(def.suelto)}, con 15 % $ ${$(def.precio)}, 8 sesiones de $ ${$(def.valorSesion)}`)
+const pos = usePosStore.getState()
+await pos.setCliente({ id: romina, nombre: 'Romina Sosa' })
+await pos.agregarProducto(def.productoId, 'paquete')
+let sinCliente = ''
+const v1 = await usePosStore.getState().confirmarVenta({ pagos: [{ forma: 'efectivo', monto: 19040000 }] })
+const pcs = await paquetesDeCliente(romina)
+ok(pcs.length === 1 && pcs[0].sesiones === 8 && pcs[0].lineas.map(l => `${l.nombre}:${l.cantidad}`).join() === 'Depilación láser:6,Limpieza facial:2' && pcs[0].venceEn !== null,
+  'al venderlo se crean las sesiones del cliente (6 de láser y 2 de facial) con su vencimiento')
+ok((await db.select<any[]>('SELECT COUNT(*) AS n FROM movimientos_stock WHERE producto_id = ?', [def.productoId]))[0].n === 0, 'el paquete no mueve stock')
+// Sin cliente no se vende.
+await usePosStore.getState().setCliente(null)
+await usePosStore.getState().agregarProducto(def.productoId, 'paquete')
+try { await usePosStore.getState().confirmarVenta() } catch (e) { sinCliente = e instanceof Error ? e.message : '' }
+ok(sinCliente.includes('cliente'), 'sin cliente elegido no se vende un paquete (queda a su nombre)')
+usePosStore.getState().limpiarCarrito()
+
+// En el turno usa una sesión: el láser va a $ 0 y la comisión sale sobre el valor de la sesión.
+const tl = await id(`INSERT INTO citas (titulo, cliente_id, empleado_id, fecha_inicio, fecha_fin, color, creado_por, creado_en, actualizado_en, estado, precio, local_origen)
+  VALUES ('Depilación láser', ?, ?, '2026-11-29T23:00:00', '2026-11-29T23:59:00', 'rosa', 'Lucía', ?, ?, 'en_atencion', 3000000, NULL)`, [romina, lucia, ya, ya])
+await db.execute(`INSERT INTO cita_servicios (cita_id, servicio_id, empleado_id, nombre, duracion_min, precio) VALUES (?, ?, ?, 'Depilación láser', 60, 3000000)`, [tl, laser, lucia])
+await usePosStore.getState().cargarTurno((await cargarTurno(tl))!)
+const it = usePosStore.getState().carrito[0]
+ok(!!it.sesion?.usar && it.sesion.restan === 6 && usePosStore.getState().calcularACobrar() === 0, `«Usa una sesión de su paquete: le quedan 6» y el cobro es $ 0`)
+const v2 = await usePosStore.getState().confirmarVenta({ pagos: [] })
+const ses = await db.select<any[]>('SELECT * FROM paquetes_sesiones WHERE cita_id = ?', [tl])
+const item = (await db.select<any[]>('SELECT subtotal, comision FROM items_venta_pos WHERE venta_id = ?', [v2!.id]))[0]
+ok(ses.length === 1 && ses[0].motivo === 'usada' && ses[0].valor === 2380000, 'se registra la sesión usada, con su valor')
+// 40 % de 23.800 = 9.520.
+ok(item.subtotal === 0 && item.comision === 952000, `comisión sobre el valor por sesión: 40 % de $ 23.800 = $ ${$(item.comision)}`)
+ok((await paquetesDeCliente(romina))[0].usadas === 1, 'le quedan 7 sesiones')
+void v1
+
+// 4. Mitad y mitad: la segunda mitad queda en la cuenta corriente.
+const pm = await guardarPaquete({ nombre: 'Abono facial', lineas: [{ servicioId: facial, cantidad: 4 }], modoPrecio: 'pct', descuentoPct: 0, precioFijo: 0,
+  formaPago: 'mitad', venceMeses: 3, frecuenciaSemanas: 2, reglaFalta: 'preguntar', compartible: false, alVencer: 'saldo', locales: null, activo: true })
+const dm = (await listarPaquetes()).find(p => p.id === pm)!
+await usePosStore.getState().setCliente({ id: romina, nombre: 'Romina Sosa' })
+await usePosStore.getState().agregarProducto(dm.productoId, 'paquete')
+const pm1 = usePosStore.getState()
+ok(pm1.calcularTotal() === 8800000 && pm1.calcularDiferido() === 4400000 && pm1.calcularACobrar() === 4400000, `mitad y mitad: total $ 88.000, se cobra $ ${$(pm1.calcularACobrar())} y $ ${$(pm1.calcularDiferido())} a la cuenta corriente`)
+const vm = await usePosStore.getState().confirmarVenta({ pagos: [{ forma: 'efectivo', monto: 4400000 }] })
+const deuda = (await db.select<any[]>(`SELECT monto, estado, vencimiento FROM por_cobrar WHERE origen = 'venta' AND origen_id = ?`, [vm!.id]))
+ok(deuda.length === 1 && deuda[0].monto === 4400000 && deuda[0].estado === 'pendiente', 'la segunda mitad ($ 44.000) queda en la cuenta corriente del cliente')
+
+// 5. Editar un paquete vendido: quien lo compró conserva sus condiciones.
+await guardarPaquete({ ...datosDe(def), descuentoPct: 30, lineas: [{ servicioId: laser, cantidad: 10 }] }, pq)
+const despues = (await paquetesDeCliente(romina)).find(p => p.nombre === 'Plan piel')!
+const def2 = (await listarPaquetes()).find(p => p.id === pq)!
+ok(def2.sesiones === 10 && def2.precio === 21000000 && despues.sesiones === 8 && despues.valorSesion === 2380000,
+  `el paquete ahora es de 10 sesiones a $ ${$(def2.precio)}, pero Romina sigue con sus 8 de $ 23.800`)
+
+// Falta sin avisar con "Preguntar cada vez".
+const tf = await id(`INSERT INTO citas (titulo, cliente_id, empleado_id, fecha_inicio, fecha_fin, color, creado_por, creado_en, actualizado_en, estado, precio) VALUES ('Facial', ?, ?, '2026-11-29T09:00:00', '2026-11-29T10:00:00', 'verde', 'Lucía', ?, ?, 'no_vino', 2200000)`, [romina, lucia, ya, ya])
+const turnoF = { id: tf, clienteId: romina, empleadoId: lucia, inicio: '2026-11-29T09:00:00', servicios: [{ servicioId: facial }] }
+// La sesión sale del paquete que vence antes: el «Abono facial» (Preguntar cada vez).
+const antesP = (await paquetesDeCliente(romina)).find(p => p.nombre === 'Abono facial')!.usadas
+const r1 = await aplicarFaltaPaquete(turnoF)
+ok(r1.pregunta && r1.descontadas === 0, 'faltó con «Preguntar cada vez»: primero pregunta')
+await aplicarFaltaPaquete(turnoF, true)
+ok((await paquetesDeCliente(romina)).find(p => p.nombre === 'Abono facial')!.usadas === antesP + 1, 'si dicen que sí, se descuenta la sesión')
+// Sin el abono, sale del «Plan piel» (Se descuenta la sesión): se descuenta sin preguntar.
+await db.execute('UPDATE paquetes_cliente SET estado = ? WHERE nombre = ?', ['terminado', 'Abono facial'])
+const antesPiel = (await paquetesDeCliente(romina)).find(p => p.nombre === 'Plan piel')!.usadas
+const r2 = await aplicarFaltaPaquete(turnoF)
+ok(!r2.pregunta && r2.descontadas === 1 && (await paquetesDeCliente(romina)).find(p => p.nombre === 'Plan piel')!.usadas === antesPiel + 1, 'con «Se descuenta la sesión» la falta descuenta la sesión')
+await db.execute('UPDATE paquetes_cliente SET estado = ? WHERE nombre = ?', ['activo', 'Abono facial'])
+
+// 6. Vencimiento simulado con las 3 reglas.
+const nuevoPc = async (nombre: string, regla: string, vence: string) => {
+  const pid = await id(`INSERT INTO paquetes_cliente (cliente_id, nombre, precio, sesiones, valor_sesion, forma_pago, regla_falta, al_vencer, comprado_en, vence_en, estado)
+    VALUES (?, ?, 6000000, 3, 2000000, 'todo', 'descontar', ?, '2026-05-01T10:00:00', ?, 'activo')`, [romina, nombre, regla, vence])
+  await db.execute(`INSERT INTO paquetes_cliente_lineas (paquete_cliente_id, servicio_id, nombre, cantidad) VALUES (?, ?, 'Limpieza facial', 3)`, [pid, facial])
+  await db.execute(`INSERT INTO paquetes_sesiones (paquete_cliente_id, servicio_id, fecha, valor, motivo, creado_en) VALUES (?, ?, '2026-06-01T10:00:00', 2000000, 'usada', ?)`, [pid, facial, ya])
+  return pid
+}
+const perder = await nuevoPc('Vence perder', 'perder', '2026-11-28')
+const saldo = await nuevoPc('Vence saldo', 'saldo', '2026-11-28')
+const extender = await nuevoPc('Vence extender', 'extender', '2026-11-28')
+const saldoAntes = await saldoDeCliente(romina)
+await procesarVencimientos(HOY, true)
+const est = async (pid: number) => (await db.select<any[]>('SELECT estado, vence_en, extendido, (SELECT COUNT(*) FROM paquetes_sesiones s WHERE s.paquete_cliente_id = pc.id AND motivo = \'vencida\') AS vencidas FROM paquetes_cliente pc WHERE id = ?', [pid]))[0]
+ok((await est(perder)).estado === 'vencido' && (await est(perder)).vencidas === 2, 'regla «se pierden»: queda vencido y las 2 sesiones que quedaban, como vencidas')
+ok((await est(saldo)).estado === 'vencido' && (await saldoDeCliente(romina)) - saldoAntes === 4000000, `regla «saldo a favor»: 2 sesiones × $ 20.000 = $ ${$((await saldoDeCliente(romina)) - saldoAntes)} a favor`)
+const ext = await est(extender)
+ok(ext.estado === 'activo' && ext.vence_en === '2026-12-28' && ext.extendido === 1 && ext.vencidas === 0, 'regla «extender 1 mes»: ahora vence el 28/12 (una sola vez)')
+await procesarVencimientos(new Date('2027-01-05T12:00:00'), true)
+ok((await est(extender)).estado === 'vencido', 'vencido de nuevo, ya extendido: se pierden')
+const pend = await sesionesPendientes()
+ok(pend.sesiones > 0 && pend.monto > 0, `Finanzas: sesiones vendidas pendientes de usar → ${pend.sesiones} ($ ${$(pend.monto)})`)
+
+console.log('Paquetes: ok')

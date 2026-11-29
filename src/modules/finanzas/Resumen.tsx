@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { sesionesPendientes } from '../../lib/agenda/paquetes'
 import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
 import { vencida, type PorCobrar, type PorPagar } from '../../lib/finanzas/deudas'
@@ -39,6 +40,20 @@ function lineasDelAjuste(cv: Conversor, d: DatosConversion | null, mes: string, 
 }
 
 /** Pestaña Resumen: las 4 tarjetas, "Por qué este número", cuentas y por cobrar / por pagar. */
+/** 39c, dato informativo: sesiones de paquetes ya cobradas que el cliente todavía no usó (un pasivo). */
+const SesionesPendientes = () => {
+  const [d, setD] = useState<{ sesiones: number; monto: number } | null>(null)
+  useEffect(() => { sesionesPendientes().then(setD).catch(() => setD(null)) }, [])
+  if (!d || !d.sesiones) return null
+  return (
+    <div className={cn(panel, 'flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-[13px]')}>
+      <span><strong className="font-semibold">Sesiones vendidas pendientes de usar:</strong> {d.sesiones} sesión{d.sesiones === 1 ? '' : 'es'} de paquetes</span>
+      <span className="font-mono font-semibold">{formatearPesos(d.monto)}</span>
+      <span className="w-full text-[12px] text-texto-3">Ya se cobraron y el cliente todavía no las usó (según el valor de cada sesión). Es informativo: no cambia el resultado.</span>
+    </div>
+  )
+}
+
 export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onCambio }: {
   datos: DatosFinanzas; conversor: Conversor; datosConv: DatosConversion | null; mes: string; puedeEditar: boolean; onCambio: () => void
 }) => {
@@ -93,6 +108,7 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
       <div className="flex flex-wrap items-start gap-4">
         <div className="flex min-w-0 flex-[999_1_540px] flex-col gap-4">
           <PronosticoCaja p={datos.pronostico} elegida={quincena} onElegir={setQuincena} />
+          <SesionesPendientes />
           <AlertaReposicion alertas={datos.alertas} onCambio={onCambio} />
 
           {/* Por cobrar / Por pagar */}

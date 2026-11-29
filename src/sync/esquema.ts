@@ -87,7 +87,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   log_comunicaciones: { alcance: 'licencia', fks: { cliente_id: 'clientes' } },
   saldo_clientes: {
     alcance: 'licencia',
-    fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, origen_id: { segun: 'origen', mapa: { devolucion: 'devoluciones', venta: 'ventas_pos', ot: 'ordenes_trabajo' } } },
+    fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, origen_id: { segun: 'origen', mapa: { devolucion: 'devoluciones', venta: 'ventas_pos', ot: 'ordenes_trabajo', sena: 'senas_turno', paquete: 'paquetes_cliente' } } },
   },
   por_cobrar: {
     alcance: 'licencia',
@@ -131,6 +131,13 @@ export const ESQUEMA: Record<string, DefTabla> = {
   // de los consentimientos están en adjuntos (solo en la PC).
   fichas_tecnicas: { alcance: 'licencia', fks: { cliente_id: 'clientes' } },
   consentimientos: { alcance: 'licencia', fks: { cliente_id: 'clientes' } },
+  // Paquetes de sesiones (39c): la definición, lo que compró cada cliente y cada sesión usada (viajan
+  // a todas las PCs; el turno de la sesión, solo a las de su local).
+  paquetes: { alcance: 'licencia', fks: { producto_id: 'productos' } },
+  paquete_lineas: { alcance: 'licencia', fks: { paquete_id: 'paquetes', servicio_id: 'productos' } },
+  paquetes_cliente: { alcance: 'licencia', fks: { cliente_id: 'clientes', paquete_id: 'paquetes', producto_id: 'productos', venta_pos_id: 'ventas_pos', por_cobrar_id: 'por_cobrar' } },
+  paquetes_cliente_lineas: { alcance: 'licencia', fks: { paquete_cliente_id: 'paquetes_cliente', servicio_id: 'productos' } },
+  paquetes_sesiones: { alcance: 'licencia', fks: { paquete_cliente_id: 'paquetes_cliente', servicio_id: 'productos', cita_id: 'citas', venta_pos_id: 'ventas_pos', empleado_id: EMPLEADO } },
   // Agenda de turnos (39b): servicios (productos), recursos y quién hace cada servicio.
   recursos_agenda: { alcance: 'licencia' },
   servicio_insumos: { alcance: 'licencia', fks: { servicio_id: 'productos', producto_id: 'productos' } },
