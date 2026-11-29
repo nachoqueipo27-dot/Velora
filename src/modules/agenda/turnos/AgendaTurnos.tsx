@@ -8,7 +8,8 @@ import { useAgendaTurnos, diasDeVista, ocupacionDia } from '../../../store/agend
 import { useAgendaStore } from '../../../store/agendaStore'
 import { usePosStore } from '../../../store/posStore'
 import { useNavigationStore } from '../../../store/navigationStore'
-import { leerInfoCajas } from '../../../lib/miCaja'
+import { SelectorAlcance, useAlcance } from '../../../components/ui/SelectorAlcance'
+import { localVisto } from '../../../lib/agenda/localTurnos'
 import { autorizar } from '../../../lib/autorizacion'
 import { useEdicion } from '../../../lib/permisos'
 import { cargarTurno as cargarTurnoPorId, cambiarEstado, cargarTurnos, conflictosDe, contextoDelDia, duracion, local, moverTurno, ocupa, type EstadoTurno, type Turno } from '../../../lib/agenda/turnos'
@@ -31,6 +32,8 @@ import { hora, nombreCorto } from './comun'
 
 // Agenda de turnos (39b): desplegable "Vista" con 5 opciones (Día por profesional, Semana, Línea
 // de tiempo, Mes y Lista). La vista elegida se recuerda por PC; la de fábrica es Día.
+// 39d: con multi-local, el dueño (o una PC de "Casa") elige "Todos los locales / Local Centro / …";
+// los demás ven su local fijo.
 
 const VISTAS: { id: VistaTurnos; t: string }[] = [
   { id: 'dia', t: 'Día por profesional' }, { id: 'semana', t: 'Semana' }, { id: 'linea', t: 'Línea de tiempo' }, { id: 'mes', t: 'Mes' }, { id: 'lista', t: 'Lista' },
@@ -43,7 +46,7 @@ export const AgendaTurnos = () => {
   const st = useAgendaTurnos()
   const { vista, fecha, turnos, pros, config, jornadas, seleccionado, seleccionar, iniciar, recargar, setVista, mover, irA, gestiona, filtroPro, setFiltroPro } = st
   const ed = useEdicion('agenda')
-  const [local_, setLocal] = useState('')
+  const alc = useAlcance('agenda')
   const [modal, setModal] = useState<InicialTurno | null>(null)
   const [mostrar, setMostrar] = useState<Mostrar>('ambos')
   const [pregunta, setPregunta] = useState<{ t: Turno; c: CambioTurno; sobreturno: boolean } | null>(null)
@@ -54,11 +57,11 @@ export const AgendaTurnos = () => {
   const [editarCita, setEditarCita] = useState<Cita | null>(null)
 
   useEffect(() => {
-    void iniciar()
-    void leerInfoCajas().then(i => { if (i.yo !== 'local') setLocal(i.locales.find(l => l.id === i.localId)?.nombre ?? '') }).catch(() => {})
     const t = setInterval(() => void useAgendaTurnos.getState().recargar(), 60000)
     return () => clearInterval(t)
-  }, [iniciar])
+  }, [])
+  // Al cambiar de local se vuelven a leer los profesionales, los recursos y los turnos.
+  useEffect(() => { void iniciar() }, [iniciar, alc.clave])
 
   // 39c: la ficha del cliente pide "Darle un turno" (con el cliente cargado) o "Ver en la agenda".
   const pedidoNav = useNavigationStore(s => s.pedido)
@@ -96,7 +99,7 @@ export const AgendaTurnos = () => {
   const subtitulo = vista === 'semana' && semana ? `${titulo} · ${semana.n} turnos${semana.pct !== null ? ` · ocupación ${semana.pct} %` : ''}`
     : vista === 'mes' ? `${titulo} · tocá un día para ver sus turnos`
     : vista === 'lista' ? `${titulo} · ideal para la recepción`
-    : `${titulo}${local_ ? ` · ${local_}` : ''}`
+    : `${titulo}${alc.multi ? ` · ${alc.etiqueta}` : ''}`
 
   /** Mover (arrastre o diálogo): si choca, sobreturno con autorización; en una serie, "solo este / este y los siguientes". */
   const intentarMover = async (t: Turno, c: CambioTurno) => {
@@ -159,6 +162,7 @@ export const AgendaTurnos = () => {
           <p className="text-seccion text-texto-2">{subtitulo}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
+          <SelectorAlcance pantalla="agenda" sinCajas />
           {vista !== 'lista' && (
             <div className="flex items-center gap-1">
               <Boton aria-label="Anterior" onClick={() => mover(-1)} className="h-10 w-10 px-0"><ChevronLeft size={16} /></Boton>
@@ -253,7 +257,7 @@ const DialogoManana = ({ onCerrar }: { onCerrar: () => void }) => {
   useEffect(() => {
     const m = new Date(); m.setDate(m.getDate() + 1)
     const f = local(m).slice(0, 10)
-    void cargarTurnos(f, f).then(ts => setLista(ts.filter(t => ocupa(t) && t.clienteId)))
+    void localVisto('agenda').then(l => cargarTurnos(f, f, l)).then(ts => setLista(ts.filter(t => ocupa(t) && t.clienteId)))
   }, [])
   return (
     <Dialogo abierto titulo="Pedir confirmación a los de mañana" onCerrar={onCerrar} ancho="w-[560px]" acciones={<Boton onClick={onCerrar}>Listo</Boton>}>

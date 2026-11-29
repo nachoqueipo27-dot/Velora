@@ -53,7 +53,26 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_roles_pin', sql: sqlRolesPin },
   { id: '2026_12_sync', sql: sqlSync },
   { id: '2026_12_cajas', sql: sqlCajas },
+  { id: '2026_12_turnos_locales', sql: sqlTurnosLocales },
 ]
+
+// ─── 2026_12_turnos_locales ──────────────────────────────────────────────────
+// 39d: los turnos viajan a todas las PCs (en 39b llegaban solo a las de su local).
+//  - Si ya sincroniza, en el próximo ciclo vuelve a bajar SOLO los turnos (citas, sus servicios,
+//    señas, lista de espera y bloqueos) de los otros locales, que antes no se aplicaban.
+//  - Las fotos de la ficha que ya había: su registro (fotos_cliente, lo crea initSchema), para que
+//    las otras PCs sepan que existen. El archivo sigue en esta PC.
+function sqlTurnosLocales(ahora: string): string {
+  return [
+    'BEGIN;',
+    `UPDATE _sync_estado SET rebajar = 'turnos' WHERE id = 1 AND inicializado = 1;`,
+    `INSERT INTO fotos_cliente (cliente_id, cita_id, adjunto_id, etiqueta, creado_en, local_origen)
+       SELECT a.entidad_id, a.cita_id, a.id, a.etiqueta, a.creado_en, (SELECT NULLIF(local_id, 'local') FROM _sync_estado WHERE id = 1)
+         FROM adjuntos a WHERE a.entidad = 'cliente' AND a.tipo = 'imagen' AND NOT EXISTS (SELECT 1 FROM fotos_cliente f WHERE f.adjunto_id = a.id);`,
+    `INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_turnos_locales', '${ahora}');`,
+    'COMMIT;',
+  ].join('\n')
+}
 
 // ─── 2026_12_cajas ───────────────────────────────────────────────────────────
 // Multi-local (3.8.0): cada caja es suya. initSchema ya agregó dispositivo_uid y local_id (con

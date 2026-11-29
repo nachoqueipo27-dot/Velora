@@ -4,9 +4,11 @@ import { jornadas, listarBloqueos, listarProfesionales, listarRecursosAgenda, ty
 import { listarServicios, type Servicio } from '../lib/agenda/servicios'
 import { cargarTurnos, gestionaAgenda, listaDeEspera, local, ocupa, type EnEspera, type Turno } from '../lib/agenda/turnos'
 import { revisarLinkSena } from '../lib/agenda/senas'
+import { localVisto } from '../lib/agenda/localTurnos'
 
 // Agenda de turnos (39b): lo que se ve en las 5 vistas (Día por profesional, Semana, Línea de
 // tiempo, Mes y Lista). La vista elegida se recuerda por PC (Configuración → Agenda).
+// 39d: lo de qué local (el alcance de la Agenda: el dueño o una PC de "Casa" eligen; los demás, el suyo).
 
 const fechaDe = (d: Date) => local(d).slice(0, 10)
 
@@ -39,6 +41,8 @@ interface Estado {
   /** fecha 'YYYY-MM-DD' → jornada de cada profesional. */
   jornadas: Record<string, Map<number, Jornada>>
   espera: EnEspera[]
+  /** El local que se mira (null = todos, o 1 PC). */
+  local: string | null
   gestiona: boolean
   seleccionado: number | null
   /** Filtro de profesional (Semana y Lista). */
@@ -54,23 +58,24 @@ interface Estado {
 
 export const useAgendaTurnos = create<Estado>((set, get) => ({
   listo: false, cargando: false, config: CONFIG_AGENDA_FABRICA, vista: 'dia', fecha: new Date(),
-  pros: [], recursos: [], servicios: [], turnos: [], bloqueos: [], jornadas: {}, espera: [], gestiona: false,
+  pros: [], recursos: [], servicios: [], turnos: [], bloqueos: [], jornadas: {}, espera: [], local: null, gestiona: false,
   seleccionado: null, filtroPro: 'todos',
 
   iniciar: async () => {
     const config = await leerConfigAgenda()
-    const [pros, recursos, servicios, gestiona] = await Promise.all([listarProfesionales(), listarRecursosAgenda(), listarServicios(), gestionaAgenda()])
-    set({ config, vista: get().listo ? get().vista : config.vista, pros, recursos, servicios: servicios.filter(s => s.activo), gestiona, listo: true })
+    const local = await localVisto('agenda')
+    const [pros, recursos, servicios, gestiona] = await Promise.all([listarProfesionales({ local }), listarRecursosAgenda({ local }), listarServicios(), gestionaAgenda()])
+    set({ config, vista: get().listo ? get().vista : config.vista, pros, recursos, servicios: servicios.filter(s => s.activo), gestiona, local, listo: true })
     await get().recargar()
   },
 
   recargar: async () => {
-    const { vista, fecha, config, pros } = get()
+    const { vista, fecha, config, pros, local } = get()
     const dias = diasDeVista(vista, fecha, config.primerDia)
     const desde = fechaDe(dias[0]), hasta = fechaDe(dias[dias.length - 1])
     set({ cargando: true })
     try {
-      const [turnos, bloqueos, espera] = await Promise.all([cargarTurnos(desde, hasta), listarBloqueos(desde, hasta), listaDeEspera()])
+      const [turnos, bloqueos, espera] = await Promise.all([cargarTurnos(desde, hasta, local), listarBloqueos(desde, hasta), listaDeEspera(local)])
       const visible = { desde: config.desde * 60, hasta: config.hasta * 60 }
       const js: Record<string, Map<number, Jornada>> = {}
       // El mes calcula la ocupación de sus días (sin los de los meses de al lado).

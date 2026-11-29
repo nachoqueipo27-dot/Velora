@@ -2,7 +2,9 @@ import { getDb } from '../../db'
 import { exigirEditar } from '../permisos'
 import { nivelActual } from '../autorizacion'
 import { registrarActividad } from '../registrarActividad'
-import { CARPETA_ADJUNTOS, adjuntarA, guardarFoto, listarAdjuntos, type Adjunto } from '../adjuntos'
+import { CARPETA_ADJUNTOS, adjuntarA, guardarFoto, listarAdjuntos, quitarAdjunto, type Adjunto } from '../adjuntos'
+import { LOCAL_ORIGEN, leerInfoCajas, nombreLocal } from '../miCaja'
+import { esMultilocal } from '../alcance'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useSessionStore } from '../../store/sessionStore'
 
@@ -10,6 +12,8 @@ import { useSessionStore } from '../../store/sessionStore'
 // automáticas, el profesional y la franja que prefiere, el próximo turno, el historial unificado
 // de turnos y compras, la ficha técnica (con historial), las fotos de antes y después (solo en
 // esta PC) y los consentimientos firmados.
+// 39d: con multi-local el historial trae los turnos y las compras de todos los locales, con el local
+// en cada fila; de las fotos de otra PC se ve que existen ("Foto guardada en Local Centro").
 
 const DIA = 86400000
 const usuario = () => useSessionStore.getState().usuario?.nombre ?? useAuthGlobalStore.getState().usuario?.nombre ?? 'Administrador'
@@ -155,6 +159,8 @@ export interface EntradaFicha {
   /** La venta (para reimprimir, WhatsApp o devolución). */
   ventaId?: number | null
   ventaNumero?: number | null
+  /** 39d: "Local Norte" (solo con multi-local). */
+  local?: string | null
 }
 
 export interface FichaClienteTurnos {
@@ -172,7 +178,7 @@ export async function leerFichaCliente(clienteId: number, ahora = new Date()): P
   const [cli] = await db.select<{ fecha_nacimiento: string | null }[]>('SELECT fecha_nacimiento FROM clientes WHERE id = ?', [clienteId])
   const ct = await db.select<any[]>(
     `SELECT c.id, c.fecha_inicio, COALESCE(c.estado, 'reservado') AS estado, c.titulo, c.empleado_id, e.nombre AS empleado_nombre, c.nota_tecnica,
-            c.venta_pos_id, COALESCE(c.precio, 0) AS precio, c.motivo_cancelacion, c.cancelado_en, c.color
+            c.venta_pos_id, COALESCE(c.precio, 0) AS precio, c.motivo_cancelacion, c.cancelado_en, c.color, c.local_origen
        FROM citas c LEFT JOIN empleados e ON e.id = c.empleado_id WHERE c.cliente_id = ? ORDER BY c.fecha_inicio DESC`, [clienteId])
   const ids = ct.map(t => Number(t.id)).filter(Number.isInteger)
   const serv = ids.length ? await db.select<{ cita_id: number; nombre: string }[]>(`SELECT cita_id, nombre FROM cita_servicios WHERE cita_id IN (${ids.join(',')}) ORDER BY orden, id`) : []
@@ -182,7 +188,7 @@ export async function leerFichaCliente(clienteId: number, ahora = new Date()): P
     notaTecnica: t.nota_tecnica ?? null, ventaPosId: t.venta_pos_id ?? null, precio: t.precio, servicios: serv.filter(s => s.cita_id === t.id).map(s => s.nombre),
   }))
   const vs = await db.select<any[]>(
-    `SELECT v.id, v.numero, v.fecha, v.total_final, v.cita_id, v.forma_pago FROM ventas_pos v WHERE v.cliente_id = ? ORDER BY v.fecha DESC`, [clienteId])
+    `SELECT v.id, v.numero, v.fecha, v.total_final, v.cita_id, v.forma_pago, v.local_id FROM ventas_pos v WHERE v.cliente_id = ? ORDER BY v.fecha DESC`, [clienteId])
   const vIds = vs.map(v => Number(v.id)).filter(Number.isInteger)
   const items = vIds.length ? await db.select<{ venta_id: number; nombre: string; tipo_item: string }[]>(`SELECT venta_id, nombre, tipo_item FROM items_venta_pos WHERE venta_id IN (${vIds.join(',')}) ORDER BY id`) : []
   const compras: CompraDelCliente[] = vs.map(v => ({ id: v.id, numero: v.numero, fecha: v.fecha, total: v.total_final, citaId: v.cita_id ?? null, formaPago: v.forma_pago, productos: items.filter(i => i.venta_id === v.id).map(i => i.nombre) }))
@@ -193,6 +199,8 @@ export async function leerFichaCliente(clienteId: number, ahora = new Date()): P
   const dias = [...new Set([...turnos.filter(t => vinoAlTurno(t, ahora)).map(t => diaDe(t.inicio)), ...compras.map(c => diaDe(c.fecha))])]
 
   const ventaDe = new Map(compras.map(c => [c.id, c]))
+  const info = await leerInfoCajas().catch(() => null)
+  const nombreDe = (id: string | null | undefined) => (info && esMultilocal(info) && id ? nombreLocal(info, id) : null)
   const historial: EntradaFicha[] = []
   for (const t of turnos) {
     const r = ct.find(x => x.id === t.id)
@@ -204,7 +212,7 @@ export async function leerFichaCliente(clienteId: number, ahora = new Date()): P
       clave: `t${t.id}`, tipo, fecha: t.inicio, que: t.servicios.join(' + ') || t.titulo, con: t.empleadoNombre?.split(' ')[0] ?? '—',
       monto: v ? v.total : null,
       estado: tipo === 'falta' ? 'No vino' : tipo === 'cancelado' ? 'Canceló' : futuro ? 'Reservado' : t.estado === 'cobrado' ? 'Vino' : 'Vino',
-      color: r?.color ?? null, nota: t.notaTecnica, citaId: t.id, ventaId: v?.id ?? null, ventaNumero: v?.numero ?? null,
+      color: r?.color ?? null, nota: t.notaTecnica, citaId: t.id, ventaId: v?.id ?? null, ventaNumero: v?.numero ?? null, local: nombreDe(r?.local_origen),
       extra: [
         otros.length ? `Compró además ${otros.join(', ')}.` : '',
         v ? `Venta #${v.numero}.` : '',
@@ -214,7 +222,7 @@ export async function leerFichaCliente(clienteId: number, ahora = new Date()): P
   }
   for (const c of compras) {
     if (c.citaId && turnos.some(t => t.id === c.citaId)) continue // ya está en su turno
-    historial.push({ clave: `v${c.id}`, tipo: 'compra', fecha: c.fecha, que: c.productos.slice(0, 3).join(', ') + (c.productos.length > 3 ? ` y ${c.productos.length - 3} más` : ''), con: 'Caja', monto: c.total, estado: 'Compra', color: null, nota: null, extra: `Venta #${c.numero}.`, citaId: null, ventaId: c.id, ventaNumero: c.numero })
+    historial.push({ clave: `v${c.id}`, tipo: 'compra', fecha: c.fecha, que: c.productos.slice(0, 3).join(', ') + (c.productos.length > 3 ? ` y ${c.productos.length - 3} más` : ''), con: 'Caja', monto: c.total, estado: 'Compra', color: null, nota: null, extra: `Venta #${c.numero}.`, citaId: null, ventaId: c.id, ventaNumero: c.numero, local: nombreDe(vs.find(v => v.id === c.id)?.local_id) })
   }
   historial.sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
 
@@ -274,16 +282,48 @@ export async function guardarNotaTecnica(citaId: number, nota: string): Promise<
 
 const carpetaCliente = (clienteId: number, sub: string) => `${CARPETA_ADJUNTOS}/clientes/${clienteId}/${sub}`
 
-export const fotosDeCliente = (clienteId: number) => listarAdjuntos('cliente', clienteId)
+/** Una foto de la ficha. `guardadaEn`: la foto está en otra PC ("Local Centro"): acá solo se sabe que existe. */
+export interface FotoCliente extends Adjunto { guardadaEn: string | null }
+
+export async function fotosDeCliente(clienteId: number): Promise<FotoCliente[]> {
+  const propias: FotoCliente[] = (await listarAdjuntos('cliente', clienteId)).map(a => ({ ...a, guardadaEn: null }))
+  const db = await getDb()
+  const otras = await db.select<{ id: number; cita_id: number | null; etiqueta: string | null; creado_en: string; local_origen: string | null }[]>(
+    'SELECT id, cita_id, etiqueta, creado_en, local_origen FROM fotos_cliente WHERE cliente_id = ? AND adjunto_id IS NULL ORDER BY creado_en', [clienteId])
+  const info = otras.length ? await leerInfoCajas().catch(() => null) : null
+  const deOtra: FotoCliente[] = otras.map(r => ({
+    id: -r.id, entidad: 'cliente', entidadId: clienteId, ruta: '', nombre: 'Foto', tipo: 'imagen', creadoEn: r.creado_en, citaId: r.cita_id, etiqueta: r.etiqueta,
+    guardadaEn: (info && r.local_origen ? nombreLocal(info, r.local_origen) : null) ?? 'otra PC',
+  }))
+  return [...propias, ...deOtra].sort((a, b) => (a.creadoEn < b.creadoEn ? -1 : 1))
+}
+
+/** El registro que viaja a las otras PCs (sin el archivo). */
+const sqlRegistroFoto = (clienteId: number, a: Adjunto) =>
+  `INSERT INTO fotos_cliente (cliente_id, cita_id, adjunto_id, etiqueta, creado_en, local_origen)
+   VALUES (${Number(clienteId)}, ${a.citaId ? Number(a.citaId) : 'NULL'}, ${Number(a.id)}, ${a.etiqueta ? `'${a.etiqueta.replace(/'/g, "''")}'` : 'NULL'}, '${a.creadoEn.replace(/'/g, "''")}', ${LOCAL_ORIGEN})`
 
 export async function agregarFotos(clienteId: number, rutas: string[], extra: { citaId?: number | null; etiqueta?: string | null } = {}) {
   exigirEditar('clientes')
-  return adjuntarA('cliente', clienteId, carpetaCliente(clienteId, 'fotos'), rutas, extra)
+  const r = await adjuntarA('cliente', clienteId, carpetaCliente(clienteId, 'fotos'), rutas, extra)
+  const db = await getDb()
+  for (const a of r.agregados) await db.execute(sqlRegistroFoto(clienteId, a))
+  return r
 }
 
 export async function agregarFotoCamara(clienteId: number, bytes: Uint8Array, extra: { citaId?: number | null; etiqueta?: string | null } = {}): Promise<Adjunto> {
   exigirEditar('clientes')
-  return guardarFoto('cliente', clienteId, carpetaCliente(clienteId, 'fotos'), bytes, extra)
+  const a = await guardarFoto('cliente', clienteId, carpetaCliente(clienteId, 'fotos'), bytes, extra)
+  await (await getDb()).execute(sqlRegistroFoto(clienteId, a))
+  return a
+}
+
+/** Borra la foto (archivo y registro). La de otra PC se borra desde esa PC. */
+export async function quitarFoto(f: FotoCliente): Promise<void> {
+  exigirEditar('clientes')
+  if (f.guardadaEn) throw new Error(`La foto está guardada en ${f.guardadaEn}: se borra desde ahí.`)
+  await (await getDb()).execute('DELETE FROM fotos_cliente WHERE adjunto_id = ?', [f.id])
+  await quitarAdjunto(f)
 }
 
 export interface Consentimiento { id: number; fecha: string; nota: string | null; archivos: Adjunto[] }

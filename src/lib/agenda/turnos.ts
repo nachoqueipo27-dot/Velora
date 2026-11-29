@@ -3,7 +3,7 @@ import { exigirEditar } from '../permisos'
 import { registrarActividad } from '../registrarActividad'
 import { nivelActual } from '../autorizacion'
 import { ejecutarScript, entero, enteroONull, textoSql } from '../finanzas/sql'
-import { LOCAL_ORIGEN } from '../miCaja'
+import { exigirLocalDelTurno, localParaTurnoNuevo, localVisto, sqlTurnosDelLocal } from './localTurnos'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { sincronizarPronto } from '../../sync/motor'
@@ -75,6 +75,8 @@ export interface Turno {
   sena: SenaTurno | null
   /** 39c: nota técnica (fórmula, tiempos), para la ficha del cliente. */
   notaTecnica: string | null
+  /** 39d: el local del turno (null: cargado con 1 PC, se ve en todos). */
+  localOrigen: string | null
   /** Sin servicios: una cita de las de antes (o una cita suelta, como la de una OT). */
   esCita: boolean
 }
@@ -95,13 +97,17 @@ export const ocupa = (t: Pick<Turno, 'estado'>) => t.estado !== 'cancelado' && t
 
 const usuario = () => useSessionStore.getState().usuario?.nombre ?? useAuthGlobalStore.getState().usuario?.nombre ?? 'Administrador'
 
-export async function cargarTurnos(desdeFecha: string, hastaFecha: string): Promise<Turno[]> {
+/**
+ * Turnos de esas fechas. `local` (39d): los de ese local; null o sin pasar, los de todos (para los
+ * choques: un profesional que atiende en dos locales no puede estar en los dos a la vez).
+ */
+export async function cargarTurnos(desdeFecha: string, hastaFecha: string, delLocal: string | null = null): Promise<Turno[]> {
   const db = await getDb()
   const filas = await db.select<any[]>(
     `SELECT c.*, cl.nombre AS cliente_nombre, cl.telefono AS cliente_telefono, e.nombre AS empleado_nombre, r.nombre AS recurso_nombre
        FROM citas c LEFT JOIN clientes cl ON cl.id = c.cliente_id LEFT JOIN empleados e ON e.id = c.empleado_id
        LEFT JOIN recursos_agenda r ON r.id = c.recurso_id
-      WHERE substr(c.fecha_inicio, 1, 10) BETWEEN ? AND ? ORDER BY c.fecha_inicio`, [desdeFecha, hastaFecha])
+      WHERE substr(c.fecha_inicio, 1, 10) BETWEEN ? AND ? AND ${sqlTurnosDelLocal(delLocal, 'c')} ORDER BY c.fecha_inicio`, [desdeFecha, hastaFecha])
   if (!filas.length) return []
   const ids = filas.map(f => entero(f.id, 'cita')).join(', ')
   const servicios = await db.select<any[]>(`SELECT * FROM cita_servicios WHERE cita_id IN (${ids}) ORDER BY orden, id`)
@@ -135,6 +141,7 @@ function mapTurno(f: any, servicios: any[], s: any | null): Turno {
     sena: s ? { id: s.id, monto: s.monto, forma: s.forma, estado: s.estado, link: s.link ?? null, venceEn: s.vence_en ?? null, referencia: s.referencia ?? null, pagadaEn: s.pagada_en ?? null } : null,
     esCita: servicios.length === 0,
     notaTecnica: f.nota_tecnica ?? null,
+    localOrigen: f.local_origen ?? null,
   }
 }
 
@@ -227,7 +234,8 @@ export async function gestionaAgenda(): Promise<boolean> {
 /** El empleado de la sesión (para "sus propios turnos"). */
 export const miEmpleadoId = () => useAuthGlobalStore.getState().usuario?.empleadoId ?? null
 
-async function exigirGestion(t?: { empleadoId: number | null } | null) {
+async function exigirGestion(t?: { empleadoId: number | null; localOrigen?: string | null } | null) {
+  if (t) await exigirLocalDelTurno(t) // 39d: un turno de otro local se cambia desde ese local
   exigirEditar('agenda')
   if (await gestionaAgenda()) return
   if (t && t.empleadoId && t.empleadoId === miEmpleadoId()) return
@@ -250,6 +258,8 @@ export interface DatosTurno {
   repetir?: Repetir | null
   sobreturno?: boolean
   otId?: number | null
+  /** 39d: el local del turno (sin pasar, el del selector de la Agenda; solo el dueño elige otro). */
+  local?: string | null
 }
 
 /** Las fechas de un turno repetido (la primera incluida; tope 52 veces). */
@@ -268,6 +278,8 @@ export function fechasRepetidas(inicio: string, r: Repetir | null | undefined): 
 
 /** Crea el turno (o la serie, si se repite). Devuelve el id del primero. */
 export async function crearTurno(d: DatosTurno): Promise<number> {
+  // 39d: primero de qué local (una caja solo da turnos en el suyo), después el permiso.
+  const lugar = textoSql(await localParaTurnoNuevo(d.local))
   await exigirGestion()
   const todos = await listarServicios()
   const servicios = d.servicioIds.map(id => todos.find(s => s.id === id)).filter((s): s is Servicio => !!s)
@@ -286,12 +298,12 @@ export async function crearTurno(d: DatosTurno): Promise<number> {
       `INSERT INTO citas (titulo, cliente_id, empleado_id, ot_id, fecha_inicio, fecha_fin, descripcion, color, creado_por, creado_en, actualizado_en, local_origen,
                           estado, origen, sobreturno, serie_id, nota_profesional, recurso_id, recurso_desde, recurso_hasta, preparacion_min, precio)
        VALUES (${textoSql(d.titulo?.trim() || plan.titulo)}, ${enteroONull(d.clienteId, 'cliente')}, ${enteroONull(d.empleadoId, 'profesional')}, ${enteroONull(d.otId ?? null, 'OT')},
-               ${textoSql(inicio)}, ${textoSql(fin)}, ${textoSql(d.descripcion?.trim() || null)}, ${textoSql(plan.color)}, ${textoSql(usuario())}, ${textoSql(ahora)}, ${textoSql(ahora)}, ${LOCAL_ORIGEN},
+               ${textoSql(inicio)}, ${textoSql(fin)}, ${textoSql(d.descripcion?.trim() || null)}, ${textoSql(plan.color)}, ${textoSql(usuario())}, ${textoSql(ahora)}, ${textoSql(ahora)}, ${lugar},
                'reservado', ${textoSql(d.origen ?? 'mostrador')}, ${d.sobreturno ? 1 : 0}, ${textoSql(serie)}, ${textoSql(d.notaProfesional?.trim() || null)},
                ${enteroONull(plan.recursoId, 'recurso')}, ${textoSql(rd)}, ${textoSql(rh)}, ${entero(plan.preparacionMin, 'limpieza')}, ${entero(plan.precio, 'precio')});`,
       ...plan.partes.map((p, i) => `INSERT INTO cita_servicios (cita_id, servicio_id, empleado_id, nombre, duracion_min, preparacion_min, precio, orden, local_origen)
         VALUES ((SELECT MAX(id) FROM citas), ${entero(p.servicioId, 'servicio')}, ${enteroONull(d.empleadoId, 'profesional')}, ${textoSql(p.nombre)}, ${entero(p.duracionMin, 'duración')},
-                ${entero(p.preparacionMin, 'limpieza')}, ${entero(p.precio, 'precio')}, ${i}, ${LOCAL_ORIGEN});`),
+                ${entero(p.preparacionMin, 'limpieza')}, ${entero(p.precio, 'precio')}, ${i}, ${lugar});`),
     ]
     await ejecutarScript(db, s)
     if (!primero) primero = (await db.select<{ id: number }[]>('SELECT MAX(id) AS id FROM citas'))[0].id
@@ -402,12 +414,13 @@ export interface EnEspera {
   franjaHasta: string | null
 }
 
-export async function listaDeEspera(): Promise<EnEspera[]> {
+/** La lista de espera del local que se mira (39d; null = todos). */
+export async function listaDeEspera(delLocal: string | null = null): Promise<EnEspera[]> {
   const db = await getDb()
   const f = await db.select<any[]>(
     `SELECT l.*, p.nombre AS servicio_nombre, e.nombre AS empleado_nombre FROM lista_espera l
        LEFT JOIN productos p ON p.id = l.servicio_id LEFT JOIN empleados e ON e.id = l.empleado_id
-      WHERE l.estado = 'esperando' AND (l.hasta_fecha IS NULL OR l.hasta_fecha >= ?) ORDER BY l.creado_en`, [local(new Date()).slice(0, 10)])
+      WHERE l.estado = 'esperando' AND (l.hasta_fecha IS NULL OR l.hasta_fecha >= ?) AND ${sqlTurnosDelLocal(delLocal, 'l')} ORDER BY l.creado_en`, [local(new Date()).slice(0, 10)])
   return f.map(x => ({
     id: x.id, clienteId: x.cliente_id ?? null, nombre: x.nombre, telefono: x.telefono ?? null, servicioId: x.servicio_id ?? null, servicioNombre: x.servicio_nombre ?? null,
     empleadoId: x.empleado_id ?? null, empleadoNombre: x.empleado_nombre ?? null, preferencia: x.preferencia ?? null,
@@ -418,10 +431,11 @@ export async function listaDeEspera(): Promise<EnEspera[]> {
 export async function sumarAEspera(e: Omit<EnEspera, 'id' | 'servicioNombre' | 'empleadoNombre'>): Promise<void> {
   exigirEditar('agenda')
   if (!e.nombre.trim()) throw new Error('Poné el nombre de quien espera.')
+  const lugar = textoSql(await localParaTurnoNuevo())
   const db = await getDb()
   await db.execute(
     `INSERT INTO lista_espera (cliente_id, nombre, telefono, servicio_id, empleado_id, preferencia, desde_fecha, hasta_fecha, franja_desde, franja_hasta, estado, creado_en, local_origen)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'esperando', ?, ${LOCAL_ORIGEN})`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'esperando', ?, ${lugar})`,
     [e.clienteId, e.nombre.trim(), e.telefono?.trim() || null, e.servicioId, e.empleadoId, e.preferencia?.trim() || null, e.desdeFecha, e.hastaFecha, e.franjaDesde, e.franjaHasta, new Date().toISOString()])
 }
 
@@ -446,7 +460,7 @@ export type { Bloqueo }
 export async function resumenTurnosHoy(): Promise<{ cantidad: number; proximo: { hora: string; cliente: string; servicio: string; profesional: string } | null }> {
   const ahora = local(new Date())
   const hoy = ahora.slice(0, 10)
-  const ts = (await cargarTurnos(hoy, hoy)).filter(t => ocupa(t) && !t.esCita)
+  const ts = (await cargarTurnos(hoy, hoy, await localVisto('inicio'))).filter(t => ocupa(t) && !t.esCita)
   const p = ts.find(t => t.inicio >= ahora && ['reservado', 'confirmado'].includes(t.estado))
   return {
     cantidad: ts.length,

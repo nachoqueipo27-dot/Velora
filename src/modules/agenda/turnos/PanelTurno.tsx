@@ -21,6 +21,7 @@ import { EstadoChip, hora, nombreCorto, serviciosDe } from './comun'
 import type { CambioTurno } from './VistaDia'
 import { aplicarFaltaPaquete, sesionDisponible } from '../../../lib/agenda/paquetes'
 import { faltaConsentimiento, guardarNotaTecnica, notaParaPrecargar, puedoVerFichas } from '../../../lib/clientes/fichaTurnos'
+import { miLocalTurnos, nombreDeLocal } from '../../../lib/agenda/localTurnos'
 
 // Panel del turno elegido (AgendaDia.dc.html): cliente, avance del turno, servicios con la seña
 // descontada, insumos, última visita, el botón principal que hace avanzar el turno y las acciones
@@ -52,7 +53,13 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
   const [sinConsentimiento, setSinConsentimiento] = useState<string[]>([])
   // 39c: servicios que salen de un paquete del cliente (se cobran $ 0).
   const [sesiones, setSesiones] = useState<{ servicioId: number; nombre: string; restan: number; sesiones: number; vence: string | null }[]>([])
+  // 39d: el turno es de otro local (se ve con "Todos los locales" o con el selector en otro local).
+  const [otroLocal, setOtroLocal] = useState<string | null>(null)
   const t = turno
+  useEffect(() => {
+    setOtroLocal(null)
+    void miLocalTurnos().then(async mio => { if (mio && t.localOrigen && t.localOrigen !== mio) setOtroLocal(await nombreDeLocal(t.localOrigen) ?? 'otro local') }).catch(() => {})
+  }, [t.id, t.localOrigen])
   const propio = !!t.empleadoId && t.empleadoId === miEmpleadoId()
   const puede = gestiona || propio
 
@@ -89,8 +96,10 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
     try { await f(); if (ok) toast.success(ok); await recargar() } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo hacer') } finally { setOcupado(false) }
   }
   const cobrar = async () => {
-    await usePosStore.getState().cargarTurno(t)
-    useNavigationStore.getState().setModule('punto-venta')
+    try {
+      await usePosStore.getState().cargarTurno(t)
+      useNavigationStore.getState().setModule('punto-venta')
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cobrar') }
   }
   const primario = async () => {
     if (t.estado === 'cobrado') { useNavigationStore.getState().setModule('caja-diaria'); return }
@@ -135,6 +144,7 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
         </div>
         <EstadoChip estado={t.estado} grande />
       </div>
+      {otroLocal && <span className="w-fit rounded-pastilla border border-borde px-2 py-0.5 text-[11px] font-medium text-texto-2">Turno de {otroLocal} · se cobra en ese local</span>}
       {sinConsentimiento.length > 0 && (
         <div className="rounded-control bg-alerta-suave px-3 py-2 text-[12.5px] text-alerta">
           {sinConsentimiento.join(' y ')} pide consentimiento firmado y {t.clienteNombre ?? 'el cliente'} no tiene uno cargado. Cargalo en su ficha.

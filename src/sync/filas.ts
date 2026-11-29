@@ -1,4 +1,4 @@
-import { ESQUEMA, ESTA_PC, ORDEN_SYNC, USUARIOS_MASTER, tablaDestino } from './esquema'
+import { ESQUEMA, ORDEN_SYNC, USUARIOS_MASTER, tablaDestino } from './esquema'
 import { columnasDe, columnasQueViajan, ejecutar, esIdLocal, type BaseSync } from './disparadores'
 import { uidDeDni } from './uid'
 
@@ -119,16 +119,8 @@ export interface ResultadoAplicar { aplicadas: number; enEspera: number; errores
 export async function aplicarLote(db: BaseSync, master: BaseSync | null, filasEntrada: FilaRemota[], cursor: number | null): Promise<ResultadoAplicar> {
   const usuarios = filasEntrada.filter(f => f.tabla === USUARIOS_MASTER.tabla)
   if (usuarios.length && master) await aplicarUsuarios(master, usuarios)
-  // 39b: las filas de otro local de las tablas "solo su local" (turnos) no se aplican acá.
-  const miLocal = (await db.select<{ local_id: string | null }[]>('SELECT local_id FROM _sync_estado WHERE id = 1'))[0]?.local_id ?? null
-  const deOtroLocal = (f: FilaRemota) => {
-    const col = ESQUEMA[f.tabla]?.soloSuLocal
-    if (!col || f.borrado) return false
-    const v = f.datos[col] ?? (col === 'local_id' ? f.local_id : undefined)
-    return typeof v === 'string' && v !== '' && v !== ESTA_PC && miLocal !== null && miLocal !== ESTA_PC && v !== miLocal
-  }
   const filas = filasEntrada
-    .filter(f => ESQUEMA[f.tabla] && ESQUEMA[f.tabla].alcance !== 'local_solo' && !deOtroLocal(f))
+    .filter(f => ESQUEMA[f.tabla] && ESQUEMA[f.tabla].alcance !== 'local_solo')
     .map((f, i) => ({ f, i }))
     .sort((a, b) => orden(a.f.tabla) - orden(b.f.tabla) || a.i - b.i)
     .map(x => x.f)

@@ -18,7 +18,7 @@ import { leerInfoCajas, type InfoCajas } from './miCaja'
 //  - Con licencia de 1 PC el alcance es siempre "todos" y el filtro es "1": nada cambia.
 
 export type Alcance = { tipo: 'todos' } | { tipo: 'local'; localId: string } | { tipo: 'caja'; dispositivoUid: string; localId: string }
-export type Pantalla = 'finanzas' | 'reportes' | 'caja' | 'inicio'
+export type Pantalla = 'finanzas' | 'reportes' | 'caja' | 'inicio' | 'agenda'
 
 const TODOS: Alcance = { tipo: 'todos' }
 const ID = /^[0-9a-z-]{4,80}$/i
@@ -36,6 +36,8 @@ interface EstadoAlcance {
 
 const esDueno = () => useAuthGlobalStore.getState().usuario?.esAdminGeneral ?? false
 export const esMultilocal = (info: InfoCajas | null) => !!info && info.yo !== 'local' && info.locales.length > 0
+/** 39d: la PC está en un local "Casa" (la del dueño, sin caja): en la Agenda elige el local cualquiera. */
+export const esPcDeCasa = (info: InfoCajas | null) => esMultilocal(info) && /\bcasa\b/i.test(info!.locales.find(l => l.id === info!.localId)?.nombre ?? '')
 
 export const useAlcanceStore = create<EstadoAlcance>((set, get) => ({
   info: null,
@@ -52,7 +54,7 @@ export const useAlcanceStore = create<EstadoAlcance>((set, get) => ({
       if (mio && !/\bcasa\b/i.test(mio.nombre) && ventas > 0) porDefecto = { tipo: 'local', localId: mio.id }
     }
     const elegido: Partial<Record<Pantalla, Alcance>> = {}
-    for (const p of ['finanzas', 'reportes', 'caja', 'inicio'] as Pantalla[]) {
+    for (const p of ['finanzas', 'reportes', 'caja', 'inicio', 'agenda'] as Pantalla[]) {
       try { const v = JSON.parse(localStorage.getItem(clave(p)) ?? 'null'); if (v && valido(v, info)) elegido[p] = v } catch { /* nada guardado */ }
     }
     set({ info, porDefecto, elegido })
@@ -78,14 +80,14 @@ export function alcanceEfectivo(p: Pantalla, s = useAlcanceStore.getState()): Al
   const info = s.info
   if (!esMultilocal(info)) return TODOS
   const pedido = s.elegido[p] ?? s.porDefecto
-  if (esDueno()) return pedido
+  if (esDueno() || (p === 'agenda' && esPcDeCasa(info))) return pedido
   const mio = info!.localId
   if (pedido.tipo === 'caja' && pedido.localId === mio) return pedido
   return { tipo: 'local', localId: mio }
 }
 
-/** ¿Puede elegir el alcance? Solo el dueño, con multi-local. */
-export const puedeElegirAlcance = (s = useAlcanceStore.getState()) => esMultilocal(s.info) && esDueno()
+/** ¿Puede elegir el alcance? Solo el dueño, con multi-local (en la Agenda, también una PC de "Casa"). */
+export const puedeElegirAlcance = (s = useAlcanceStore.getState(), p?: Pantalla) => esMultilocal(s.info) && (esDueno() || (p === 'agenda' && esPcDeCasa(s.info)))
 
 /** Condición SQL de un alcance sobre una tabla de alcance 'dispositivo' (alias opcional). */
 export function sqlAlcance(a: Alcance, alias = ''): string {

@@ -243,6 +243,29 @@ async function inicializar(db: BaseSync, estado: Estado): Promise<boolean> {
   return true
 }
 
+/**
+ * 39d: hasta el 39c los turnos de otro local no se aplicaban (y el cursor ya pasó). Una vez, después
+ * de actualizar, se vuelven a bajar desde el principio SOLO esas tablas (lo demás no se toca).
+ */
+export const TABLAS_TURNOS = ['citas', 'cita_servicios', 'agenda_bloqueos', 'lista_espera', 'senas_turno']
+async function rebajarTurnos(db: BaseSync): Promise<void> {
+  const [f] = await db.select<{ rebajar: string | null }[]>('SELECT rebajar FROM _sync_estado WHERE id = 1')
+  if (f?.rebajar !== 'turnos') return
+  let cursor = 0
+  for (let vuelta = 0; vuelta < 400; vuelta++) {
+    const r = await llamarSync({ subir: [], cursor })
+    const filas = ((r.filas as FilaRemota[]) ?? []).filter(x => TABLAS_TURNOS.includes(x.tabla))
+    if (filas.length) {
+      const res = await aplicarLote(db, null, filas, null)
+      if (res.errores.length) console.error('sync: turnos con error al volver a bajarlos', res.errores)
+    }
+    const nuevo = Number(r.cursor_nuevo) || cursor
+    if (!r.hay_mas || nuevo === cursor) break
+    cursor = nuevo
+  }
+  await db.execute('UPDATE _sync_estado SET rebajar = NULL WHERE id = 1')
+}
+
 let totalInicial = 0
 /** Los disparadores ya se reinstalaron en esta sesión (con las tablas y columnas de esta versión). */
 let disparadoresAlDia = false
@@ -291,12 +314,14 @@ async function unCiclo(): Promise<void> {
     else set({ pendientes: pend })
     if (!lote.quedan && !r.hay_mas) break
   }
+  if (!bajandoTodo) await rebajarTurnos(db)
   await resolverPendientes(db, await D().master())
   if (bajandoTodo) {
     // Terminó de bajar lo compartido: desde ahora anota sus cambios.
     await db.execute('UPDATE _sync_estado SET inicializado = 1 WHERE id = 1')
     // Se sumó (lo suyo se vació): su stock sale de los movimientos de su local, sin respaldar nada.
     await empezarStockPorMovimientos(db)
+    await db.execute('UPDATE _sync_estado SET rebajar = NULL WHERE id = 1') // ya bajó todo
     await instalarDisparadores(db)
     const m = await usuariosCambiados(db, await leerEstado(db))
     await guardarHuellaUsuarios(db, {}) // sus usuarios propios suben en el próximo ciclo

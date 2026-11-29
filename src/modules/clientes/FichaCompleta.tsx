@@ -14,9 +14,9 @@ import { aceptaAvisos, type Cliente } from '../../types/clientes'
 import { fichaCliente, type EntradaHistorial } from '../../lib/clientes/resumen'
 import { saldoDeCliente } from '../../lib/saldoClientes'
 import { listarPorCobrar } from '../../lib/finanzas/deudas'
-import { abrirConVisor, elegirArchivos, quitarAdjunto, urlDeImagen, type Adjunto } from '../../lib/adjuntos'
+import { abrirConVisor, elegirArchivos, urlDeImagen } from '../../lib/adjuntos'
 import {
-  ETIQUETA_TEXTO, agregarFotoCamara, agregarFotos, cargarConsentimiento, consentimientosDe, diasAlCumple, fotosDeCliente, guardarFichaTecnica,
+  ETIQUETA_TEXTO, agregarFotoCamara, agregarFotos, cargarConsentimiento, consentimientosDe, diasAlCumple, fotosDeCliente, quitarFoto, type FotoCliente, guardarFichaTecnica,
   historialFichaTecnica, leerFichaCliente, puedoVerFichas, type Consentimiento, type EntradaFicha, type FichaClienteTurnos, type FichaTecnica,
 } from '../../lib/clientes/fichaTurnos'
 import { tokens } from '../../lib/tokens'
@@ -194,7 +194,7 @@ export const FichaCompleta = ({ cliente: c, onVolver, onEditar, onEliminado, onI
                   <button type="button" onClick={() => setAbierta(ab ? null : h.clave)} aria-expanded={ab}
                     className="grid w-full grid-cols-[84px_minmax(0,1fr)_70px_90px_auto_16px] items-center gap-3 py-2.5 text-left text-[13px]">
                     <span className="font-mono text-[12px] text-texto-3">{dia(h.fecha)}</span>
-                    <span className="flex min-w-0 items-center gap-2">{punto && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: punto }} />}<span className="truncate">{h.que}</span></span>
+                    <span className="flex min-w-0 items-center gap-2">{punto && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: punto }} />}<span className="truncate">{h.que}</span>{h.local && <span className="shrink-0 text-[11.5px] text-texto-3">· {h.local}</span>}</span>
                     <span className="truncate text-texto-2">{h.con}</span>
                     <span className="text-right font-mono tabular-nums">{h.monto !== null ? $(h.monto) : '—'}</span>
                     <span className="justify-self-start rounded-pastilla px-2.5 py-0.5 text-[12px] font-medium" style={{ background: chip.fondo, color: chip.texto }}>{h.estado}</span>
@@ -363,15 +363,15 @@ const DialogoConsentimiento = ({ clienteId, onCerrar }: { clienteId: number; onC
 
 const Fotos = ({ clienteId, turnos }: { clienteId: number; turnos: EntradaFicha[] }) => {
   const ed = useEdicion('clientes')
-  const [fotos, setFotos] = useState<(Adjunto & { url: string })[]>([])
+  const [fotos, setFotos] = useState<(FotoCliente & { url: string })[]>([])
   const [agregar, setAgregar] = useState(false)
   const [camara, setCamara] = useState(false)
   const [citaId, setCitaId] = useState<number | null>(null)
   const [tag, setTag] = useState<'antes' | 'despues' | ''>('antes')
-  const [vista, setVista] = useState<(Adjunto & { url: string }) | null>(null)
+  const [vista, setVista] = useState<(FotoCliente & { url: string }) | null>(null)
   const leer = useCallback(() => {
     void fotosDeCliente(clienteId).then(async l => {
-      const conUrl = await Promise.all(l.filter(a => a.tipo === 'imagen').map(async a => ({ ...a, url: await urlDeImagen(a).catch(() => '') })))
+      const conUrl = await Promise.all(l.filter(a => a.tipo === 'imagen').map(async a => ({ ...a, url: a.guardadaEn ? '' : await urlDeImagen(a).catch(() => '') })))
       setFotos(prev => { prev.forEach(p => p.url && URL.revokeObjectURL(p.url)); return conUrl.reverse() })
     }).catch(() => setFotos([]))
   }, [clienteId])
@@ -398,7 +398,8 @@ const Fotos = ({ clienteId, turnos }: { clienteId: number; turnos: EntradaFicha[
             const t = deTurno(a.citaId)
             return (
               <figure key={a.id} className="m-0 flex flex-col gap-1">
-                <button type="button" onClick={() => setVista(a)} className="relative aspect-[3/4] overflow-hidden rounded-tarjeta bg-superficie-suave">
+                <button type="button" onClick={() => { if (!a.guardadaEn) setVista(a) }} disabled={!!a.guardadaEn} className="relative aspect-[3/4] overflow-hidden rounded-tarjeta bg-superficie-suave">
+                  {a.guardadaEn && <span className="absolute inset-0 flex items-center justify-center p-3 text-center text-[12px] text-texto-3">Foto guardada en {a.guardadaEn}</span>}
                   {a.url && <img src={a.url} alt={`Foto ${a.etiqueta ?? ''} ${t ? `de ${t.que}` : ''}`} className="h-full w-full object-cover" />}
                   {a.etiqueta && <span className="absolute left-2 top-2 rounded-pastilla bg-superficie/90 px-2 py-0.5 text-[11px] font-medium">{a.etiqueta === 'antes' ? 'Antes' : 'Después'}</span>}
                 </button>
@@ -408,7 +409,7 @@ const Fotos = ({ clienteId, turnos }: { clienteId: number; turnos: EntradaFicha[
           })}
         </div>
       )}
-      <p className="text-[12px] text-texto-3">Las fotos quedan guardadas en esta PC y entran en el backup. Se muestran solo con permiso para ver fichas.</p>
+      <p className="text-[12px] text-texto-3">Las fotos quedan guardadas en la PC donde se sacaron y entran en su backup; en las otras PCs se ve que existen. Se muestran solo con permiso para ver fichas.</p>
       {agregar && (
         <Dialogo abierto titulo="Agregar foto" onCerrar={() => setAgregar(false)}
           acciones={<><Boton onClick={() => setAgregar(false)}>Cancelar</Boton><Boton onClick={() => { setAgregar(false); setCamara(true) }}><Camera size={14} />Con la cámara</Boton><Boton principal onClick={() => void desdeArchivo()}><FileUp size={14} />Desde un archivo</Boton></>}>
@@ -431,7 +432,7 @@ const Fotos = ({ clienteId, turnos }: { clienteId: number; turnos: EntradaFicha[
         onFoto={async bytes => { await agregarFotoCamara(clienteId, bytes, { citaId, etiqueta: tag || null }); toast.success('Foto guardada'); leer() }} />
       {vista && (
         <Dialogo abierto titulo={vista.etiqueta === 'antes' ? 'Antes' : vista.etiqueta === 'despues' ? 'Después' : 'Foto'} onCerrar={() => setVista(null)} ancho="w-[640px]"
-          acciones={<><Boton peligro onClick={() => void quitarAdjunto(vista).then(() => { setVista(null); leer() }).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo borrar'))} {...ed}><Trash2 size={14} />Borrar</Boton><Boton onClick={() => setVista(null)}>Cerrar</Boton></>}>
+          acciones={<><Boton peligro onClick={() => void quitarFoto(vista).then(() => { setVista(null); leer() }).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo borrar'))} {...ed}><Trash2 size={14} />Borrar</Boton><Boton onClick={() => setVista(null)}>Cerrar</Boton></>}>
           <img src={vista.url} alt="" className="mb-2 w-full rounded-tarjeta" />
         </Dialogo>
       )}

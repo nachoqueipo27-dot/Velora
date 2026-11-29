@@ -4,6 +4,7 @@ import { formatearPesos } from '../dinero'
 import { formatMinutos } from '../time'
 import { crearConversor } from '../finanzas/conversion'
 import { leerDatosConversion } from '../finanzas/cotizaciones'
+import { localVisto, sqlTurnosDelLocal } from '../agenda/localTurnos'
 
 // El índice de Reportes (Reportes.dc.html): el número principal de cada reporte en el período
 // y las ventas de los últimos 12 meses en pesos de hoy (ajustadas por IPC si está guardado).
@@ -44,7 +45,8 @@ export async function numerosDelIndice(desde: string, hasta: string): Promise<Nu
   ])
   const [tu] = await db.select<{ n: number; nv: number | null }[]>(
     `SELECT COUNT(*) AS n, SUM(CASE WHEN estado = 'no_vino' THEN 1 ELSE 0 END) AS nv FROM citas c
-      WHERE substr(c.fecha_inicio, 1, 10) >= ? AND substr(c.fecha_inicio, 1, 10) <= ? AND EXISTS (SELECT 1 FROM cita_servicios s WHERE s.cita_id = c.id)`, p)
+      WHERE substr(c.fecha_inicio, 1, 10) >= ? AND substr(c.fecha_inicio, 1, 10) <= ? AND EXISTS (SELECT 1 FROM cita_servicios s WHERE s.cita_id = c.id)
+        AND ${sqlTurnosDelLocal(await localVisto('reportes'), 'c')}`, p)
   const resultado = (c?.t ?? 0) - (g?.t ?? 0)
   const tasa = pres?.enviados ? Math.round(((pres.aprobados ?? 0) / pres.enviados) * 100) : null
   return {

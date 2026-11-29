@@ -122,6 +122,17 @@ export const consentimientos = sqliteTable('consentimientos', {
   creadoEn:  text('creado_en').notNull(),
 })
 
+// Registro de las fotos de la ficha (39d): viaja; el archivo queda en la PC (adjuntos).
+export const fotosCliente = sqliteTable('fotos_cliente', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  clienteId:   integer('cliente_id').notNull(),
+  citaId:      integer('cita_id'),
+  adjuntoId:   integer('adjunto_id'),
+  etiqueta:    text('etiqueta'),
+  creadoEn:    text('creado_en').notNull(),
+  localOrigen: text('local_origen'),
+})
+
 export const logComunicaciones = sqliteTable('log_comunicaciones', {
   id:          integer('id').primaryKey({ autoIncrement: true }),
   clienteId:   integer('cliente_id').notNull(),

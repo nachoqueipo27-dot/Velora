@@ -1,6 +1,8 @@
 import { getDb } from '../../db'
 import { entero } from '../finanzas/sql'
 import { listarProfesionales, jornadas, listarBloqueos, type Profesional } from './profesionales'
+import { localVisto, sqlTurnosDelLocal } from './localTurnos'
+import { sqlAlcance } from '../alcance'
 
 // Reportes → Turnos (39c, ReportesTurnos.dc.html), con los datos reales de citas, ventas, señas y
 // paquetes. Definiciones (las mismas en la pantalla, el PDF, el Excel y los tests):
@@ -13,13 +15,18 @@ import { listarProfesionales, jornadas, listarBloqueos, type Profesional } from 
 //  - Facturado: lo que se cobró en las ventas de esos turnos (servicios y productos).
 //  - Puntualidad: atendidos dentro de los 10 min del horario (de los que pasaron a En atención).
 //  - Duración real: de "Llegó" al cobro, contra la planificada.
-// Las citas solo llegan a las PCs de su local (multi-local): el reporte es el del local de esta PC.
+// Multi-local (39d): los turnos de todos los locales están en cada PC; el reporte es el del alcance de
+// Reportes (el dueño elige "Todos los locales" o uno; los demás, el suyo).
 
 const DIA = 86400000
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const DIAS_CORTOS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb']
 
-export interface FiltroReporteTurnos { desde: string; hasta: string; empleadoId?: number | null; servicioId?: number | null; agrupar?: 'dia' | 'semana' }
+export interface FiltroReporteTurnos {
+  desde: string; hasta: string; empleadoId?: number | null; servicioId?: number | null; agrupar?: 'dia' | 'semana'
+  /** 39d: el local (null = todos). Sin pasar, el del alcance de Reportes. */
+  local?: string | null
+}
 
 interface TurnoR {
   id: number; inicio: string; fin: string; estado: string; empleadoId: number | null; clienteId: number | null; origen: string; creadoEn: string
@@ -61,7 +68,7 @@ const local = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padSta
 
 async function leerTurnos(desde: string, hasta: string, f: FiltroReporteTurnos): Promise<TurnoR[]> {
   const db = await getDb()
-  const cond: string[] = ['substr(c.fecha_inicio, 1, 10) BETWEEN ? AND ?', 'EXISTS (SELECT 1 FROM cita_servicios s WHERE s.cita_id = c.id)']
+  const cond: string[] = ['substr(c.fecha_inicio, 1, 10) BETWEEN ? AND ?', 'EXISTS (SELECT 1 FROM cita_servicios s WHERE s.cita_id = c.id)', sqlTurnosDelLocal(f.local ?? null, 'c')]
   const p: unknown[] = [desde, hasta]
   if (f.empleadoId) { cond.push('c.empleado_id = ?'); p.push(f.empleadoId) }
   if (f.servicioId) { cond.push('EXISTS (SELECT 1 FROM cita_servicios s WHERE s.cita_id = c.id AND s.servicio_id = ?)'); p.push(f.servicioId) }
@@ -109,7 +116,7 @@ async function numeros(f: FiltroReporteTurnos, ahora: Date) {
   const items = ventaIds.length ? await db.select<{ venta_id: number; tipo_item: string; subtotal: number; comision: number | null; empleado_id: number | null }[]>(
     `SELECT venta_id, tipo_item, subtotal, comision, empleado_id FROM items_venta_pos WHERE venta_id IN (${ventaIds.map(x => entero(x, 'venta')).join(',')})`) : []
   const ventaDe = new Map(ventas.map(v => [v.id, v]))
-  const pros = (await listarProfesionales()).filter(p => !f.empleadoId || p.id === f.empleadoId)
+  const pros = (await listarProfesionales({ local: f.local ?? null })).filter(p => !f.empleadoId || p.id === f.empleadoId)
   const disp = await disponibles(pros, f.desde, f.hasta)
   const minDisp = [...disp.porPro.values()].reduce((a, b) => a + b, 0)
   const minOcupados = ts.filter(ocupaR).reduce((a, t) => a + minutos(t.inicio, t.fin), 0)
@@ -122,7 +129,9 @@ async function numeros(f: FiltroReporteTurnos, ahora: Date) {
   return { ts, ventaDe, items, pros, disp, minDisp, minOcupados, pasados, vinieron, noVinieron, cancelaron, cobrados, facturado }
 }
 
-export async function reporteTurnos(f: FiltroReporteTurnos, ahora = new Date()): Promise<ReporteTurnos> {
+export async function reporteTurnos(filtro: FiltroReporteTurnos, ahora = new Date()): Promise<ReporteTurnos> {
+  const f = { ...filtro, local: filtro.local !== undefined ? filtro.local : await localVisto('reportes') }
+  const delLocal = (alias: string) => sqlTurnosDelLocal(f.local, alias)
   const n = await numeros(f, ahora)
   // El período anterior, del mismo largo.
   const largo = Math.round((Date.parse(`${f.hasta}T12:00:00`) - Date.parse(`${f.desde}T12:00:00`)) / DIA) + 1
@@ -249,7 +258,7 @@ export async function reporteTurnos(f: FiltroReporteTurnos, ahora = new Date()):
   const hace45 = local(new Date(ahora.getTime() - 45 * DIA))
   const riesgo = await db.select<{ id: number; nombre: string }[]>(
     `SELECT c.id, c.nombre FROM clientes c
-      WHERE (SELECT MAX(fecha_inicio) FROM citas ci WHERE ci.cliente_id = c.id AND COALESCE(ci.estado, 'reservado') NOT IN ('cancelado', 'no_vino') AND ci.fecha_inicio <= ?) < ?
+      WHERE (SELECT MAX(fecha_inicio) FROM citas ci WHERE ci.cliente_id = c.id AND COALESCE(ci.estado, 'reservado') NOT IN ('cancelado', 'no_vino') AND ci.fecha_inicio <= ? AND ${delLocal('ci')}) < ?
         AND NOT EXISTS (SELECT 1 FROM citas ci WHERE ci.cliente_id = c.id AND ci.fecha_inicio > ? AND COALESCE(ci.estado, 'reservado') NOT IN ('cancelado', 'no_vino'))
       ORDER BY c.nombre`, [local(ahora), hace45, local(ahora)])
 
@@ -258,9 +267,9 @@ export async function reporteTurnos(f: FiltroReporteTurnos, ahora = new Date()):
   const wsp = ts.filter(t => t.origen === 'whatsapp').length
   const antic = ts.filter(t => t.creadoEn).map(t => (new Date(t.inicio).getTime() - new Date(t.creadoEn).getTime()) / DIA).filter(x => x >= 0)
   const espera = await db.select<{ total: number; convertidos: number | null }[]>(
-    `SELECT COUNT(*) AS total, SUM(CASE WHEN estado = 'asignado' THEN 1 ELSE 0 END) AS convertidos FROM lista_espera WHERE substr(creado_en, 1, 10) BETWEEN ? AND ?`, [f.desde, f.hasta])
+    `SELECT COUNT(*) AS total, SUM(CASE WHEN estado = 'asignado' THEN 1 ELSE 0 END) AS convertidos FROM lista_espera l WHERE substr(l.creado_en, 1, 10) BETWEEN ? AND ? AND ${delLocal('l')}`, [f.desde, f.hasta])
   const series = await db.select<{ n: number }[]>(
-    `SELECT COUNT(DISTINCT serie_id) AS n FROM citas WHERE serie_id IS NOT NULL AND fecha_inicio > ? AND COALESCE(estado, 'reservado') IN ('reservado', 'confirmado')`, [local(ahora)])
+    `SELECT COUNT(DISTINCT c.serie_id) AS n FROM citas c WHERE c.serie_id IS NOT NULL AND c.fecha_inicio > ? AND COALESCE(c.estado, 'reservado') IN ('reservado', 'confirmado') AND ${delLocal('c')}`, [local(ahora)])
 
   // Plata.
   const productos = n.items.filter(i => i.tipo_item !== 'servicio').reduce((a, i) => a + i.subtotal, 0)
@@ -268,7 +277,7 @@ export async function reporteTurnos(f: FiltroReporteTurnos, ahora = new Date()):
   const senasRetenidas = ts.filter(t => t.sena?.estado === 'retenida').reduce((a, t) => a + t.sena!.monto, 0)
   const [ins] = await db.select<{ c: number | null }[]>(
     `SELECT SUM(m.cantidad * COALESCE(p.precio_costo, 0)) AS c FROM movimientos_stock m JOIN productos p ON p.id = m.producto_id
-      WHERE m.motivo LIKE 'Consumo de servicio%' AND substr(m.fecha, 1, 10) BETWEEN ? AND ?`, [f.desde, f.hasta])
+      WHERE m.motivo LIKE 'Consumo de servicio%' AND substr(m.fecha, 1, 10) BETWEEN ? AND ? AND ${f.local ? sqlAlcance({ tipo: 'local', localId: f.local }, 'm') : '1'}`, [f.desde, f.hasta])
   const comisiones = n.items.reduce((a, i) => a + (i.comision ?? 0), 0)
 
   return {

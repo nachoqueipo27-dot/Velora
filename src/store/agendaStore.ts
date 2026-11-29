@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { getDb } from '../db'
-import { LOCAL_ORIGEN } from '../lib/miCaja'
+import { localParaTurnoNuevo, localVisto, sqlTurnosDelLocal } from '../lib/agenda/localTurnos'
+import { textoSql } from '../lib/finanzas/sql'
 import { useSessionStore } from './sessionStore'
 import { inicioDia, finDia, inicioSemana, finSemana, inicioMes, finMes } from '../lib/fecha'
 import type { Cita, VistaAgenda } from '../types/agenda'
@@ -75,12 +76,14 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
     set({ loading: true })
     try {
       const db = await getDb()
+      // 39d: las citas de todos los locales están en cada PC; se ven las del local de la Agenda.
+      const delLocal = sqlTurnosDelLocal(await localVisto('agenda'), 'c')
       const rows = await db.select<any[]>(
         `SELECT c.*, cl.nombre as cliente_nombre, e.nombre as empleado_nombre
          FROM citas c
          LEFT JOIN clientes cl ON c.cliente_id = cl.id
          LEFT JOIN empleados e ON c.empleado_id = e.id
-         WHERE c.fecha_inicio >= ? AND c.fecha_inicio <= ?
+         WHERE c.fecha_inicio >= ? AND c.fecha_inicio <= ? AND ${delLocal}
          ORDER BY c.fecha_inicio ASC`,
         [desde.toISOString(), hasta.toISOString()]
       )
@@ -102,11 +105,12 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
 
   crearCita: async (data) => {
     exigirEditar('agenda')
+    const lugar = textoSql(await localParaTurnoNuevo())
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
       `INSERT INTO citas (titulo, cliente_id, empleado_id, ot_id, fecha_inicio, fecha_fin, descripcion, color, creado_por, creado_en, actualizado_en, local_origen)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${lugar})`,
       [data.titulo, data.clienteId, data.empleadoId, data.otId, data.fechaInicio, data.fechaFin, data.descripcion, data.color, usuarioActual(), now, now]
     )
     await get().recargarRango()

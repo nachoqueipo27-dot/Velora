@@ -1351,6 +1351,23 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // Registro de las fotos de la ficha (39d): viaja a todas las PCs para que se sepa que existe
+  // ("Foto guardada en Local Centro"); el archivo queda en la PC donde se sacó (adjuntos).
+  // adjunto_id es el adjunto de ESTA PC (no viaja: en las otras queda vacío).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS fotos_cliente (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id   INTEGER NOT NULL,
+      cita_id      INTEGER,
+      adjunto_id   INTEGER,
+      etiqueta     TEXT,
+      creado_en    TEXT NOT NULL,
+      local_origen TEXT,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_fotos_cliente ON fotos_cliente(cliente_id)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1604,6 +1621,8 @@ async function initSchema(database: Db) {
     `ALTER TABLE _sync_estado ADD COLUMN cajas TEXT`,
     `ALTER TABLE _sync_estado ADD COLUMN locales TEXT`,
     `ALTER TABLE _sync_estado ADD COLUMN stock_inicial INTEGER NOT NULL DEFAULT 0`,
+    // 39d: tablas para volver a bajar una vez (los turnos de otros locales que antes no se aplicaban).
+    `ALTER TABLE _sync_estado ADD COLUMN rebajar TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

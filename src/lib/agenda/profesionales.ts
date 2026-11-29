@@ -4,6 +4,7 @@ import { registrarActividad } from '../registrarActividad'
 import { ejecutarScript, entero, enteroONull, textoSql } from '../finanzas/sql'
 import { LOCAL_ORIGEN, leerInfoCajas } from '../miCaja'
 import { colorAgenda, type TipoComision } from './servicios'
+import { localVisto } from './localTurnos'
 
 // Profesionales y recursos de la agenda (39b). Un profesional es un empleado con la marca
 // "Atiende turnos": su horario y sus ausencias salen de Empleados (horarios fijos, turnos y
@@ -41,9 +42,9 @@ const leerLocales = (v: string | null): string[] | null => {
 
 /**
  * Los que atienden turnos (activos), en su orden. Con multi-local, solo los de este local
- * (o los que no tienen local asignado).
+ * (o los que no tienen local asignado). `local` (39d): los de ese local (null = de todos).
  */
-export async function listarProfesionales(o: { todosLosLocales?: boolean } = {}): Promise<Profesional[]> {
+export async function listarProfesionales(o: { todosLosLocales?: boolean; local?: string | null } = {}): Promise<Profesional[]> {
   const db = await getDb()
   const filas = await db.select<{ id: number; nombre: string; color_agenda: string | null; orden_agenda: number | null; comision_pct: number | null; locales_agenda: string | null }[]>(
     `SELECT id, nombre, color_agenda, orden_agenda, comision_pct, locales_agenda FROM empleados
@@ -51,8 +52,8 @@ export async function listarProfesionales(o: { todosLosLocales?: boolean } = {})
   if (!filas.length) return []
   const sp = await db.select<{ empleado_id: number; servicio_id: number }[]>(
     `SELECT sp.empleado_id, sp.servicio_id FROM servicio_profesionales sp JOIN productos p ON p.id = sp.servicio_id WHERE p.tipo = 'servicio' AND COALESCE(p.activo, 1) = 1`)
-  const info = o.todosLosLocales ? null : await leerInfoCajas().catch(() => null)
-  const miLocal = info && info.yo !== 'local' ? info.localId : null
+  const info = o.todosLosLocales || o.local !== undefined ? null : await leerInfoCajas().catch(() => null)
+  const miLocal = o.local !== undefined ? o.local : info && info.yo !== 'local' ? info.localId : null
   return filas
     .map((f, i) => ({
       id: f.id, nombre: f.nombre, color: colorAgenda(f.color_agenda ?? ['terracota', 'azul', 'verde', 'violeta', 'ocre', 'rosa', 'pizarra'][i % 7]).id,
@@ -64,7 +65,7 @@ export async function listarProfesionales(o: { todosLosLocales?: boolean } = {})
 
 /** ¿Hay alguien que atienda turnos? Sin profesionales, la agenda se ve como siempre (citas). */
 export async function hayProfesionales(): Promise<boolean> {
-  return (await listarProfesionales()).length > 0
+  return (await listarProfesionales({ local: await localVisto('agenda') })).length > 0
 }
 
 export interface DatosProfesional {
@@ -159,12 +160,12 @@ export async function borrarBloqueo(id: number): Promise<void> {
 
 export interface Recurso { id: number; nombre: string; tipo: string; local: string | null; activo: boolean; orden: number }
 
-export async function listarRecursosAgenda(o: { inactivos?: boolean; todosLosLocales?: boolean } = {}): Promise<Recurso[]> {
+export async function listarRecursosAgenda(o: { inactivos?: boolean; todosLosLocales?: boolean; local?: string | null } = {}): Promise<Recurso[]> {
   const db = await getDb()
   const f = await db.select<{ id: number; nombre: string; tipo: string | null; local_recurso: string | null; activo: number; orden: number }[]>(
     `SELECT id, nombre, tipo, local_recurso, activo, orden FROM recursos_agenda ${o.inactivos ? '' : 'WHERE activo = 1'} ORDER BY orden, nombre`)
-  const info = o.todosLosLocales ? null : await leerInfoCajas().catch(() => null)
-  const miLocal = info && info.yo !== 'local' ? info.localId : null
+  const info = o.todosLosLocales || o.local !== undefined ? null : await leerInfoCajas().catch(() => null)
+  const miLocal = o.local !== undefined ? o.local : info && info.yo !== 'local' ? info.localId : null
   return f.map(x => ({ id: x.id, nombre: x.nombre, tipo: x.tipo ?? '', local: x.local_recurso, activo: x.activo === 1, orden: x.orden }))
     .filter(r => !miLocal || !r.local || r.local === miLocal)
 }

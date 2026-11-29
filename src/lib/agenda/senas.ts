@@ -9,6 +9,7 @@ import { useSessionStore } from '../../store/sessionStore'
 import { sincronizarPronto } from '../../sync/motor'
 import type { FormaPago } from '../../types/pos'
 import { cambiarEstado, local, type SenaTurno, type Turno } from './turnos'
+import { localVisto, sqlTurnosDelLocal } from './localTurnos'
 
 // Señas de los turnos (39b). La seña es dinero cobrado por adelantado, del turno y del cliente:
 //  - al pagarla entra a la caja como un cobro (con su movimiento en Finanzas → "Señas" del medio
@@ -195,7 +196,8 @@ export async function senasPendientes(): Promise<{ pendientes: number; vencidas:
   const hoy = local(new Date()).slice(0, 10)
   const f = await db.select<{ estado: string; vence_en: string | null }[]>(
     `SELECT s.estado, s.vence_en FROM senas_turno s JOIN citas c ON c.id = s.cita_id
-      WHERE s.estado IN ('pendiente', 'esperando', 'vencida') AND substr(c.fecha_inicio, 1, 10) >= ? AND COALESCE(c.estado, 'reservado') NOT IN ('cancelado', 'no_vino', 'cobrado')`, [hoy])
+      WHERE s.estado IN ('pendiente', 'esperando', 'vencida') AND substr(c.fecha_inicio, 1, 10) >= ? AND COALESCE(c.estado, 'reservado') NOT IN ('cancelado', 'no_vino', 'cobrado')
+        AND ${sqlTurnosDelLocal(await localVisto('inicio'), 'c')}`, [hoy])
   const ahora = Date.now()
   const vencidas = f.filter(x => x.estado === 'vencida' || (x.estado === 'esperando' && x.vence_en && Date.parse(x.vence_en) < ahora)).length
   return { pendientes: f.length, vencidas }

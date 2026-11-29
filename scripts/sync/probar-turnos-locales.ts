@@ -1,0 +1,180 @@
+// 39d: arreglos de turnos y paquetes.
+//  1. Los turnos viajan a todas las PCs; cada una ve los de su local (el dueño, o una PC de
+//     "Casa", elige "Todos los locales"). Con 3 PCs simuladas: Centro, Norte y Casa.
+import { abrirBase } from './baseNode'
+import { prepararBase } from '../../src/db/index'
+import { prepararMaster } from '../../src/db/master'
+import { configurarSync, sincronizar } from '../../src/sync/motor'
+import { useAuthGlobalStore } from '../../src/store/authGlobalStore'
+import { usePermisosStore } from '../../src/lib/permisos'
+import { useSessionStore } from '../../src/store/sessionStore'
+import { useAlcanceStore } from '../../src/lib/alcance'
+import { instalarDisparadores } from '../../src/sync/disparadores'
+import { aplicarLote, serializar } from '../../src/sync/filas'
+import { cargarTurnos, crearTurno, moverTurno, cargarTurno } from '../../src/lib/agenda/turnos'
+import { localParaTurnoNuevo, localVisto } from '../../src/lib/agenda/localTurnos'
+import { reporteTurnos } from '../../src/lib/agenda/reporteTurnos'
+import { fotosDeCliente, leerFichaCliente } from '../../src/lib/clientes/fichaTurnos'
+
+const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
+type Base = ReturnType<typeof abrirBase>
+const usar = (b: Base) => { ;(globalThis as any).__baseVelora = b }
+const dueno = () => useAuthGlobalStore.setState({ usuario: { nombre: 'Ignacio', dni: '1', rol: 'admin_master', esAdminGeneral: true, empleadoId: null } as any })
+const cajero = () => useAuthGlobalStore.setState({ usuario: { nombre: 'Caja Centro', dni: '2', rol: 'cajero', esAdminGeneral: false, empleadoId: null } as any })
+
+const todos = Object.fromEntries(Object.keys(usePermisosStore.getState().niveles).map(k => [k, 'editar']))
+usePermisosStore.setState({ niveles: todos as any, listo: true })
+useSessionStore.setState({ usuario: { id: 1, nombre: 'Ignacio' } as any })
+dueno()
+
+const locales = '[{"id":"centro","nombre":"Local Centro"},{"id":"norte","nombre":"Local Norte"},{"id":"casa","nombre":"Casa"}]'
+const cajas = '[{"equipo":"caja-c","nro_caja":1,"local_id":"centro"},{"equipo":"caja-n","nro_caja":2,"local_id":"norte"},{"equipo":"caja-h","nro_caja":3,"local_id":"casa"}]'
+const C = abrirBase(':memory:'), N = abrirBase(':memory:'), H = abrirBase(':memory:')
+const pcs: [Base, string, string, number][] = [[C, 'caja-c', 'centro', 1], [N, 'caja-n', 'norte', 2], [H, 'caja-h', 'casa', 3]]
+for (const [b, e, l, n] of pcs) {
+  usar(b)
+  await prepararBase(b as any)
+  await b.execute(`UPDATE _sync_estado SET dispositivo_uid = ?, local_id = ?, nro_caja = ?, inicializado = 1, cajas = ?, locales = ? WHERE id = 1`, [e, l, n, cajas, locales])
+  await instalarDisparadores(b)
+}
+const equipoDe = (b: Base) => pcs.find(p => p[0] === b)!
+/** Lo que anotó `origen` para subir, a las demás (como haría el servidor). */
+async function viajar(origen: Base, destinos: Base[]) {
+  const [, equipo, local] = equipoDe(origen)
+  const salida = await origen.select<{ tabla: string; id_local: number }[]>('SELECT DISTINCT tabla, id_local FROM _sync_salida ORDER BY id')
+  const filas = []
+  for (const s of salida) { const f = await serializar(origen, s.tabla, s.id_local); if (f) filas.push({ ...f, equipo, local_id: local }) }
+  await origen.execute('DELETE FROM _sync_salida')
+  for (const d of destinos) {
+    const r = await aplicarLote(d, null, filas, null)
+    if (r.errores.length) { console.error(r.errores); process.exit(1) }
+  }
+}
+const ya = new Date().toISOString()
+const DIA = '2026-12-07' // lunes
+
+// Lo compartido (catálogo, profesionales y un cliente), cargado en el Centro.
+usar(C)
+// Los roles de fábrica (se adoptan por nombre en las otras PCs).
+await C.execute(`INSERT INTO _sync_salida (tabla, id_local, op) SELECT 'roles', rowid, 'guardar' FROM roles`)
+const ins = async (sql: string, p: unknown[] = []) => Number((await C.execute(sql, p)).lastInsertId)
+const ana = await ins(`INSERT INTO empleados (nombre, rol_id, password, activo, creado_en, actualizado_en, atiende_turnos, locales_agenda) VALUES ('Ana Ruiz', 1, 'x', 1, ?, ?, 1, '["centro"]')`, [ya, ya])
+const beto = await ins(`INSERT INTO empleados (nombre, rol_id, password, activo, creado_en, actualizado_en, atiende_turnos, locales_agenda) VALUES ('Beto Paz', 1, 'x', 1, ?, ?, 1, '["norte"]')`, [ya, ya])
+for (const e of [ana, beto]) for (let d = 1; d <= 6; d++) await C.execute(`INSERT INTO horarios_fijos (empleado_id, dia_semana, entrada, salida, laborable) VALUES (?, ?, '09:00', '13:00', 1)`, [e, d])
+const corte = await ins(`INSERT INTO productos (nombre, tipo, precio, creado_en, actualizado_en, duracion_min) VALUES ('Corte', 'servicio', 1000000, ?, ?, 60)`, [ya, ya])
+for (const e of [ana, beto]) await C.execute('INSERT INTO servicio_profesionales (servicio_id, empleado_id) VALUES (?, ?)', [corte, e])
+const pedro = await ins(`INSERT INTO clientes (nombre, telefono, categoria, creado_en, actualizado_en) VALUES ('Pedro Gómez', '1155552222', 'General', ?, ?)`, [ya, ya])
+await viajar(C, [N, H])
+const idEn = async (b: Base, tabla: string, cond: string) => (await b.select<{ id: number }[]>(`SELECT id FROM ${tabla} WHERE ${cond}`))[0].id
+
+// Un turno en el Centro (con Ana) y dos en el Norte (con Beto), cada uno dado en su local.
+await crearTurno({ clienteId: pedro, servicioIds: [corte], empleadoId: ana, inicio: `${DIA}T09:00:00` })
+await viajar(C, [N, H])
+usar(N)
+const pedroN = await idEn(N, 'clientes', "nombre = 'Pedro Gómez'"), corteN = await idEn(N, 'productos', "nombre = 'Corte'"), betoN = await idEn(N, 'empleados', "nombre = 'Beto Paz'")
+const tNorte = await crearTurno({ clienteId: pedroN, servicioIds: [corteN], empleadoId: betoN, inicio: `${DIA}T10:00:00` })
+await crearTurno({ clienteId: pedroN, servicioIds: [corteN], empleadoId: betoN, inicio: `${DIA}T11:00:00` })
+ok((await cargarTurno(tNorte))!.localOrigen === 'norte', 'el turno dado en el Norte queda del Local Norte')
+await viajar(N, [C, H])
+
+// Casa (el dueño): con "Todos los locales" ve los 3; con el Norte, los 2 del Norte.
+usar(H)
+useAlcanceStore.getState().elegir('agenda', { tipo: 'todos' })
+ok(await localVisto('agenda') === null, 'en Casa, el dueño elige «Todos los locales»')
+const enCasa = await cargarTurnos(DIA, DIA, await localVisto('agenda'))
+ok(enCasa.length === 3 && enCasa.some(t => t.inicio === `${DIA}T10:00:00` && t.localOrigen === 'norte'), `en Casa, con «Todos los locales», aparece el turno del Norte (${enCasa.length} turnos)`)
+useAlcanceStore.getState().elegir('agenda', { tipo: 'local', localId: 'norte' })
+ok((await cargarTurnos(DIA, DIA, await localVisto('agenda'))).length === 2, 'con el selector en «Local Norte», solo los 2 del Norte')
+// Una PC de Casa con «Todos los locales» no sabe dónde va un turno nuevo: pide elegir.
+useAlcanceStore.getState().elegir('agenda', { tipo: 'todos' })
+let sinLocal = ''
+try { await localParaTurnoNuevo() } catch (e) { sinLocal = e instanceof Error ? e.message : '' }
+ok(sinLocal.includes('Elegí'), 'en Casa con «Todos los locales», un turno nuevo pide elegir el local')
+
+// Centro (un cajero): ve solo los del Centro, aunque pida el Norte, y no puede dar ni mover turnos del Norte.
+usar(C)
+cajero()
+useAlcanceStore.getState().elegir('agenda', { tipo: 'local', localId: 'norte' })
+ok(await localVisto('agenda') === 'centro', 'un cajero del Centro pide el Norte y la consulta igual es del Centro')
+const enCentro = await cargarTurnos(DIA, DIA, await localVisto('agenda'))
+ok(enCentro.length === 1 && enCentro[0].inicio === `${DIA}T09:00:00`, 'en el Centro no aparece el turno del Norte (llegó, pero no se ve)')
+let noCrea = ''
+try { await crearTurno({ clienteId: pedro, servicioIds: [corte], empleadoId: ana, inicio: `${DIA}T12:00:00`, local: 'norte' }) } catch (e) { noCrea = e instanceof Error ? e.message : '' }
+ok(noCrea === 'Solo podés dar turnos en tu local.', `un cajero del Centro no puede crear turnos en el Norte («${noCrea}»)`)
+const tNorteEnC = (await cargarTurnos(DIA, DIA)).find(t => t.inicio === `${DIA}T10:00:00`)!
+let noMueve = ''
+try { await moverTurno(tNorteEnC, { inicio: `${DIA}T12:00:00`, empleadoId: tNorteEnC.empleadoId }) } catch (e) { noMueve = e instanceof Error ? e.message : '' }
+ok(noMueve.startsWith('Este turno es de Local Norte'), `ni moverlo: «${noMueve}»`)
+// El dueño sí, con el selector en el Norte.
+dueno()
+useAlcanceStore.getState().elegir('agenda', { tipo: 'local', localId: 'norte' })
+ok(await localParaTurnoNuevo() === 'norte', 'el dueño con el selector en el Norte carga el turno en el Norte')
+
+// Reporte de turnos con "Todos los locales": suma los dos.
+usar(H)
+const r = (local: string | null) => reporteTurnos({ desde: DIA, hasta: DIA, local }, new Date('2026-12-08T12:00:00'))
+const [rt, rc, rn] = [await r(null), await r('centro'), await r('norte')]
+ok(rc.kpis.agendados.valor === 1 && rn.kpis.agendados.valor === 2 && rt.kpis.agendados.valor === 3, `reporte: Centro 1 + Norte 2 = Todos 3 (${rc.kpis.agendados.valor} + ${rn.kpis.agendados.valor} = ${rt.kpis.agendados.valor})`)
+// Ocupación: Centro 60 de 240 min (Ana) = 25 %; Norte 120 de 240 (Beto) = 50 %; Todos 180 de 480 = 38 %.
+ok(rc.kpis.ocupacion.valor === 25 && rn.kpis.ocupacion.valor === 50 && rt.kpis.ocupacion.valor === 38, `ocupación: Centro 25 %, Norte 50 %, Todos 180 ÷ 480 = 38 % → ${rc.kpis.ocupacion.valor} / ${rn.kpis.ocupacion.valor} / ${rt.kpis.ocupacion.valor}`)
+
+// Ficha del cliente: el historial de todos los locales, con el local en cada fila.
+const pedroH = await idEn(H, 'clientes', "nombre = 'Pedro Gómez'")
+const f = await leerFichaCliente(pedroH, new Date('2026-12-01T12:00:00'))
+ok(f.historial.length === 3 && f.historial.filter(h => h.local === 'Local Norte').length === 2 && f.historial.filter(h => h.local === 'Local Centro').length === 1,
+  'la ficha muestra los turnos de los dos locales, con el local en cada fila')
+
+// Fotos: en el Centro se guarda una foto de Pedro; a Casa llega solo el registro.
+usar(C)
+const adj = await ins(`INSERT INTO adjuntos (entidad, entidad_id, ruta, nombre, tipo, creado_en, etiqueta) VALUES ('cliente', ?, 'adjuntos/clientes/1/fotos/a.jpg', 'a.jpg', 'imagen', ?, 'antes')`, [pedro, ya])
+await C.execute(`INSERT INTO fotos_cliente (cliente_id, adjunto_id, etiqueta, creado_en, local_origen) VALUES (?, ?, 'antes', ?, 'centro')`, [pedro, adj, ya])
+await viajar(C, [H])
+usar(H)
+const fotosH = await fotosDeCliente(pedroH)
+ok((await H.select<any[]>('SELECT COUNT(*) AS n FROM adjuntos'))[0].n === 0 && fotosH.length === 1 && fotosH[0].guardadaEn === 'Local Centro' && fotosH[0].etiqueta === 'antes',
+  'la foto no viaja: en Casa se ve «Foto guardada en Local Centro»')
+usar(C)
+const fotosC = await fotosDeCliente(pedro)
+ok(fotosC.length === 1 && fotosC[0].guardadaEn === null && fotosC[0].ruta.endsWith('a.jpg'), 'en el Centro la foto está (con su archivo) y no se repite')
+
+// Una caja del Centro que ya sincronizaba con 39c: los turnos del Norte no se habían aplicado.
+// Después de actualizar (migración: rebajar = 'turnos') los vuelve a bajar una vez, solo esas tablas.
+const X = abrirBase(':memory:'), M = abrirBase(':memory:')
+usar(X)
+await prepararBase(X as any)
+;(globalThis as any).__baseMaster = M
+await prepararMaster(M as any)
+await X.execute(`UPDATE _sync_estado SET dispositivo_uid = 'caja-x', local_id = 'centro', nro_caja = 4, inicializado = 1, cajas = ?, locales = ?, rebajar = 'turnos' WHERE id = 1`, [cajas, locales])
+await instalarDisparadores(X)
+const catalogo = []
+for (const t of ['roles', 'empleados', 'horarios_fijos', 'productos', 'servicio_profesionales', 'clientes']) {
+  for (const r of await C.select<{ r: number }[]>(`SELECT rowid AS r FROM ${t}`)) { const fl = await serializar(C, t, r.r); if (fl) catalogo.push({ ...fl, equipo: 'caja-c', local_id: 'centro' }) }
+}
+await aplicarLote(X, null, catalogo, null)
+const delServidor = []
+for (const t of ['citas', 'cita_servicios']) {
+  for (const r of await N.select<{ r: number }[]>(`SELECT rowid AS r FROM ${t}`)) { const fl = await serializar(N, t, r.r); if (fl) delServidor.push({ ...fl, equipo: 'caja-n', local_id: 'norte' }) }
+}
+// Un cambio viejo de otra tabla que también viene del principio: no se vuelve a aplicar.
+const pedroViejo = catalogo.find(fl => fl.tabla === 'clientes')!
+delServidor.push({ ...pedroViejo, datos: { ...pedroViejo.datos, nombre: 'Pedro (viejo)' }, equipo: 'caja-n', local_id: 'norte' })
+const pedidos: number[] = []
+configurarSync({
+  db: async () => X as any, master: async () => M as any,
+  llamar: async (_f, cuerpo) => {
+    const cursor = Number(cuerpo.cursor) || 0
+    pedidos.push(cursor)
+    return cursor === 0 && !(cuerpo.subir as unknown[])?.length && pedidos.length > 1
+      ? { ok: true, filas: delServidor, cursor_nuevo: 99, hay_mas: false }
+      : { ok: true, filas: [], cursor_nuevo: cursor, hay_mas: false }
+  },
+  backup: async () => true, alDesvincular: async () => {}, alCambiarPlan: async () => {},
+})
+await sincronizar()
+const enX = await X.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM citas WHERE local_origen = 'norte'`)
+ok(enX[0].n === 2 && (await X.select<any[]>(`SELECT rebajar FROM _sync_estado WHERE id = 1`))[0].rebajar === null,
+  `al actualizar, la caja del Centro vuelve a bajar una vez los turnos del Norte (${enX[0].n}) y no lo vuelve a hacer`)
+ok((await X.select<any[]>(`SELECT nombre FROM clientes`))[0].nombre === 'Pedro Gómez', 'lo demás que vuelve a llegar no se toca (solo las tablas de turnos)')
+ok((await X.select<any[]>(`SELECT COUNT(*) AS n FROM cita_servicios`))[0].n === 3, 'con sus servicios')
+
+console.log('Turnos de todos los locales: ok')

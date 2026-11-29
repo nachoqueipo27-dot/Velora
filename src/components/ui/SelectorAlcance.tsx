@@ -11,7 +11,7 @@ export function useAlcance(p: Pantalla): { alcance: Alcance; multi: boolean; pue
   useEffect(() => { if (!s.info) void s.cargar() }, [s.info]) // eslint-disable-line react-hooks/exhaustive-deps
   const alcance = alcanceEfectivo(p, s)
   return {
-    alcance, multi: esMultilocal(s.info), puedeElegir: puedeElegirAlcance(s), etiqueta: etiquetaAlcance(alcance, s.info),
+    alcance, multi: esMultilocal(s.info), puedeElegir: puedeElegirAlcance(s, p), etiqueta: etiquetaAlcance(alcance, s.info),
     clave: JSON.stringify(alcance) + (s.info ? '' : ':sin-info'),
   }
 }
@@ -19,15 +19,16 @@ export function useAlcance(p: Pantalla): { alcance: Alcance; multi: boolean; pue
 /**
  * "Todos los locales / Local Centro / Local Norte" y, dentro de un local, "Todas las cajas / Caja 1 /
  * Caja 2" (FinanzasLocales.dc.html). Solo lo ve el dueño con multi-local; los demás ven su local fijo.
+ * `sinCajas` (Agenda, 39d): solo los locales.
  */
-export const SelectorAlcance = ({ pantalla }: { pantalla: Pantalla }) => {
+export const SelectorAlcance = ({ pantalla, sinCajas = false }: { pantalla: Pantalla; sinCajas?: boolean }) => {
   const s = useAlcanceStore()
   const { alcance, multi, puedeElegir, etiqueta } = useAlcance(pantalla)
   if (!multi) return null
   if (!puedeElegir) return <span className="rounded-pastilla border border-borde px-3 py-1 text-[12px] text-texto-2">{etiqueta}</span>
   const info = s.info!
   const localId = alcance.tipo === 'todos' ? 'todos' : alcance.localId
-  const cajas = alcance.tipo === 'todos' ? [] : info.cajas.filter(c => c.localId === localId)
+  const cajas = alcance.tipo === 'todos' || sinCajas ? [] : info.cajas.filter(c => c.localId === localId)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Segmentado etiqueta="Local" valor={localId}

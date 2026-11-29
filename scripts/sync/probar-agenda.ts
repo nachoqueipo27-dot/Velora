@@ -199,7 +199,7 @@ await crearBloqueo({ empleadoId: martin, recursoId: null, inicio: `${fm}T17:00:0
 const js = await jornadas([martin], fm, await listarBloqueos(fm, fm), { desde: 8 * 60, hasta: 21 * 60 })
 ok(js.get(martin)!.no.some(n => n.tipo === 'bloqueo' && n.texto === 'Trámite') && js.get(martin)!.no.some(n => n.tipo === 'fuera' && n.texto === 'Entra a las 14:00'), 'el bloqueo «Trámite» y «Entra a las 14:00» se ven rayados')
 
-// ── 11. Multi-local: los turnos de un local llegan a la otra PC del mismo local y no a otro ──
+// ── 11. Multi-local: los turnos llegan a todas las PCs (39d); cada local ve los suyos ──
 const A = db
 const B = abrirBase(':memory:'); const C = abrirBase(':memory:')
 for (const x of [B, C]) { ;(globalThis as any).__baseVelora = x; await prepararBase(x as any) }
@@ -238,8 +238,10 @@ const deA = enB.find(t => t.inicio === `${fm}T19:00:00`)
 ok(rB.errores.length === 0 && !!deA && deA.servicios.length === 1, `el turno de A llega a B (mismo local) con su servicio (${enB.length} turnos ese día en B)`)
 ok(deA?.sena?.estado === 'pagada' && deA.sena.monto === 500000, 'la seña cobrada en la caja A aparece pagada en la caja B')
 ;(globalThis as any).__baseVelora = C
-const enC = await cargarTurnos(fm, fm)
-ok(rC.errores.length === 0 && enC.length === 0, 'al Local Norte no llega ningún turno del Centro')
+const enC = await cargarTurnos(fm, fm, 'norte')
+const todosEnC = await cargarTurnos(fm, fm)
+ok(rC.errores.length === 0 && enC.length === 0 && todosEnC.some(t => t.inicio === `${fm}T19:00:00` && t.localOrigen === 'centro'),
+  'el turno del Centro llega al Norte (39d), pero la agenda del Norte no lo muestra')
 ok((await C.select<any[]>(`SELECT COUNT(*) AS n FROM cobros_caja WHERE monto = 500000`))[0].n === 1, 'pero el cobro de la seña sí llega (la plata la ve el dueño desde cualquier local)')
 ok((await C.select<any[]>(`SELECT COUNT(*) AS n FROM _sync_pendientes_fk`))[0].n === 0, 'y en el Norte no queda nada esperando referencias')
 

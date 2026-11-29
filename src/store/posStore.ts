@@ -23,6 +23,7 @@ import { proximoNumero } from '../lib/numeracion'
 import { insumosDeServicio } from '../lib/agenda/servicios'
 import { toast } from './toastStore'
 import { condicionesDeVenta, diferidoPorUnidad, sesionDisponible, sqlSesion, sqlVentaPaquetes } from '../lib/agenda/paquetes'
+import { exigirCobrarAca } from '../lib/agenda/localTurnos'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -219,6 +220,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
   turno: null,
 
   cargarTurno: async (t) => {
+    // 39d: el turno de otro local se cobra en una caja de ese local (la venta es de esa caja).
+    await exigirCobrarAca(t)
     const items: ItemCarrito[] = t.servicios
       .filter(s => (s.servicioId ?? 0) > 0)
       .map(s => ({

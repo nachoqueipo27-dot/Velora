@@ -30,6 +30,7 @@ import { GraficoVentasHora } from './components/GraficoVentasHora'
 import { formatearPesos } from '../../lib/dinero'
 import { useBandejaStore } from '../../lib/whatsapp/bandeja'
 import { BandejaAvisos } from './BandejaAvisos'
+import { localVisto, sqlTurnosDelLocal } from '../../lib/agenda/localTurnos'
 
 // Inicio (Inicio.dc.html): el resumen del día y "Para hacer hoy", con lo que ya calcula el
 // dashboard (y, si el rol los ve, la caja, la agenda y Finanzas). Cada cosa lleva a su pantalla.
@@ -102,7 +103,7 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
           const db = await getDb()
           const [r] = await db.select<{ n: number; proxima: string | null }[]>(
             `SELECT COUNT(*) AS n, MIN(CASE WHEN fecha_inicio >= ? THEN fecha_inicio END) AS proxima
-             FROM citas WHERE fecha_inicio >= ? AND fecha_inicio <= ?`, [d.toISOString(), desde, hasta])
+             FROM citas WHERE fecha_inicio >= ? AND fecha_inicio <= ? AND ${sqlTurnosDelLocal(await localVisto('inicio'), 'citas')}`, [d.toISOString(), desde, hasta])
           nuevo.citasHoy = r?.n ?? 0
           nuevo.proximaCita = r?.proxima ?? null
           if (await hayProfesionales().catch(() => false)) {
