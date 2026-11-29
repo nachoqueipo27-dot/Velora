@@ -1,3 +1,4 @@
+import { esMultilocal, useAlcanceStore } from '../../../lib/alcance'
 import { useEffect, useState } from 'react'
 import { useCajaStore } from '../../../store/cajaStore'
 import { CATEGORIAS_GASTO, type GastoOperativo } from '../../../types/caja'
@@ -31,6 +32,11 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   const caja = cuentas.find(c => c.tipo === 'efectivo') ?? cuentas[0]
   const [cuentaId, setCuentaId] = useState<number | null>(null)
   const cuentaElegida = cuentaId ?? caja?.id ?? null
+  // Multi-local (3.9.0): de qué local es el gasto (por defecto, el de esta caja) o si es general.
+  const info = useAlcanceStore(s => s.info)
+  useEffect(() => { if (!info) void useAlcanceStore.getState().cargar() }, [info])
+  const multi = esMultilocal(info)
+  const [localGasto, setLocalGasto] = useState<string>('')
 
   useEffect(() => {
     if (!open) return
@@ -41,8 +47,9 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
       setFecha(gasto.fecha.split('T')[0])
       setComprobante(gasto.comprobante ?? '')
       setCuentaId(gasto.cuentaId)
+      setLocalGasto(gasto.localGasto ?? '')
     } else {
-      setCategoria(CATEGORIAS_GASTO[0]); setDescripcion(''); setMonto(''); setFecha(hoy()); setComprobante(''); setCuentaId(null)
+      setCategoria(CATEGORIAS_GASTO[0]); setDescripcion(''); setMonto(''); setFecha(hoy()); setComprobante(''); setCuentaId(null); setLocalGasto('')
     }
   }, [open, gasto])
 
@@ -52,7 +59,7 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   const guardar = async () => {
     if (!valido || guardando) return
     setGuardando(true)
-    const data = { monto: montoNum, categoria, descripcion, fecha, comprobante, cuentaId: cuentaElegida }
+    const data = { monto: montoNum, categoria, descripcion, fecha, comprobante, cuentaId: cuentaElegida, localGasto: localGasto || null }
     if (gasto) await editarGasto(gasto.id, data)
     else await agregarGasto(data)
     setGuardando(false)
@@ -93,6 +100,18 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
               </select>
             </label>
             <p className="text-[12px] text-texto-3">De qué cuenta salió la plata. Finanzas la descuenta de ese saldo.</p>
+          </div>
+        )}
+        {multi && info && (
+          <div className="flex flex-col gap-1">
+            <label className={etiqueta}>De qué local
+              <select value={localGasto} onChange={e => setLocalGasto(e.target.value)} className={campo}>
+                <option value="">Este local ({info.locales.find(l => l.id === info.localId)?.nombre ?? 'el de esta caja'})</option>
+                {info.locales.filter(l => l.id !== info.localId).map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+                <option value="general">General (de todo el negocio)</option>
+              </select>
+            </label>
+            <p className="text-[12px] text-texto-3">En Finanzas cuenta para el resultado de ese local. «General» (contador, sistema…) no se reparte: se ve aparte y suma en «Todos».</p>
           </div>
         )}
         <div className="flex flex-col gap-1.5">

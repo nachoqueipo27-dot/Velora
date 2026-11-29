@@ -10,6 +10,8 @@ import { rutaBase } from './carpetaPrueba'
 let dbPromise: Promise<Db> | null = null
 
 export function getDb(): Promise<Db> {
+  // Solo en desarrollo: las pruebas de scripts/sync usan su base de node:sqlite (en el build no existe).
+  if (import.meta.env.DEV && (globalThis as { __baseVelora?: Db }).__baseVelora) return Promise.resolve((globalThis as { __baseVelora?: Db }).__baseVelora!)
   if (!dbPromise) {
     dbPromise = (async () => {
       // Si cambió la versión instalada, copiar las bases antes de abrirlas y migrarlas.

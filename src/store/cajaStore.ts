@@ -14,6 +14,9 @@ import type {
   DatosComparativo, FormaPago, ItemVentaCaja,
 } from '../types/caja'
 
+/** local_gasto: NULL, 'general' o el id de un local (texto validado). */
+const localGastoValido = (v: string | null | undefined) => (v && /^[0-9a-z-]{4,80}$/i.test(v) ? v : null)
+
 const hoyISO = () => new Date().toISOString().split('T')[0] // YYYY-MM-DD (UTC, consistente con POS)
 const padMes = (anio: number, mes: number) => `${anio}-${String(mes).padStart(2, '0')}`
 
@@ -29,7 +32,7 @@ const mapCobro = (r: any): CobroCaja => ({
 const mapGasto = (r: any): GastoOperativo => ({
   id: r.id, fecha: r.fecha, monto: r.monto, categoria: r.categoria,
   descripcion: r.descripcion ?? null, comprobante: r.comprobante ?? null,
-  empleadoId: r.empleado_id ?? null, cuentaId: r.cuenta_id ?? null,
+  empleadoId: r.empleado_id ?? null, cuentaId: r.cuenta_id ?? null, localGasto: r.local_gasto ?? null,
 })
 
 export const mapCierre = (r: any): CierreCaja => ({
@@ -77,7 +80,8 @@ export async function itemsDeVentas(ventaIds: number[]): Promise<Record<number, 
 
 interface AgregarCobroData { monto: number; formaPago: FormaPago; concepto: string }
 /** cuentaId: "Pagado con" (null = Caja, la cuenta del efectivo). */
-interface GastoData { monto: number; categoria: string; descripcion?: string; fecha?: string; comprobante?: string; cuentaId?: number | null }
+/** localGasto (multi-local, 3.9.0): NULL = el local de esta caja, 'general' = gasto general, u otro local. */
+interface GastoData { monto: number; categoria: string; descripcion?: string; fecha?: string; comprobante?: string; cuentaId?: number | null; localGasto?: string | null }
 
 interface CajaStore {
   cobrosHoy: CobroCaja[]
@@ -223,9 +227,10 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     const usuario = useSessionStore.getState().usuario
     const fecha = data.fecha ? `${data.fecha}T00:00:00.000Z` : now
     await ejecutarScript(db, [
-      `INSERT INTO gastos_operativos (fecha, monto, categoria, descripcion, comprobante, empleado_id, cuenta_id, creado_en)
+      `INSERT INTO gastos_operativos (fecha, monto, categoria, descripcion, comprobante, empleado_id, cuenta_id, creado_en, local_gasto)
        VALUES (${fechaSql(fecha)}, ${entero(data.monto, 'monto')}, ${textoSql(data.categoria)}, ${textoSql(data.descripcion || null)},
-               ${textoSql(data.comprobante || null)}, ${enteroONull(usuario?.id, 'empleado')}, ${enteroONull(data.cuentaId, 'cuenta')}, ${fechaSql(now)});`,
+               ${textoSql(data.comprobante || null)}, ${enteroONull(usuario?.id, 'empleado')}, ${enteroONull(data.cuentaId, 'cuenta')}, ${fechaSql(now)},
+               ${textoSql(localGastoValido(data.localGasto))});`,
       sqlMovimientoDeGasto('last_insert_rowid()', now),
     ])
     await get().cargarCajaHoy()
@@ -239,7 +244,7 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     await ejecutarScript(db, [
       `UPDATE gastos_operativos SET monto = ${entero(data.monto, 'monto')}, categoria = ${textoSql(data.categoria)},
          descripcion = ${textoSql(data.descripcion || null)}, comprobante = ${textoSql(data.comprobante || null)},
-         cuenta_id = ${enteroONull(data.cuentaId, 'cuenta')}
+         cuenta_id = ${enteroONull(data.cuentaId, 'cuenta')}, local_gasto = ${textoSql(localGastoValido(data.localGasto))}
          ${fecha ? `, fecha = ${fechaSql(fecha)}` : ''} WHERE id = ${gid};`,
       // Su movimiento se rehace con los datos nuevos.
       `DELETE FROM movimientos_fin WHERE origen = 'gasto' AND origen_id = ${gid};`,

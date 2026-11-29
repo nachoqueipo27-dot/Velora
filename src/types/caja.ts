@@ -44,6 +44,8 @@ export interface GastoOperativo {
   empleadoId: number | null
   /** "Pagado con": cuenta de Finanzas (null = Caja). */
   cuentaId: number | null
+  /** Multi-local: a qué local se imputa (null = el de la caja, 'general' = gasto general). */
+  localGasto?: string | null
 }
 
 export interface ResumenCaja {

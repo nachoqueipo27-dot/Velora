@@ -166,8 +166,10 @@ export async function listarPorPagar(f: { proveedorId?: number; origen?: { tipo:
 /** Sentencias del pago: el pago, su egreso y el estado. `idDeuda` es una expresión SQL. */
 function sqlPago(idDeuda: string, monto: number, cuentaId: number, nota: string, descripcion: string, ahora: string): string[] {
   return [
-    `INSERT INTO pagos_proveedor (por_pagar_id, fecha, monto, cuenta_id, nota)
-       VALUES (${idDeuda}, ${fechaSql(ahora)}, ${entero(monto, 'monto')}, ${entero(cuentaId, 'cuenta')}, ${textoSql(nota.trim() || null)});`,
+    // Multi-local: el pago va al local de su cuenta a pagar (NULL = gasto general).
+    `INSERT INTO pagos_proveedor (por_pagar_id, fecha, monto, cuenta_id, nota, local_gasto)
+       VALUES (${idDeuda}, ${fechaSql(ahora)}, ${entero(monto, 'monto')}, ${entero(cuentaId, 'cuenta')}, ${textoSql(nota.trim() || null)},
+               (SELECT local_gasto FROM por_pagar WHERE id = ${idDeuda}));`,
     `INSERT INTO movimientos_fin (fecha, cuenta_id, tipo, monto, comision, origen, origen_id, categoria, descripcion, empleado_id, creado_en)
        VALUES (${fechaSql(ahora)}, ${cuentaId}, 'egreso', ${monto}, 0, 'pago_proveedor', (SELECT MAX(id) FROM pagos_proveedor),
                'Proveedores', ${textoSql(descripcion.slice(0, 200))}, ${enteroONull(empleadoActual(), 'empleado')}, ${fechaSql(ahora)});`,
@@ -193,9 +195,11 @@ export async function registrarPagoRecepcion(d: {
   const ahora = new Date().toISOString()
   const venc = d.modo.tipo === 'a_pagar' ? fechaVenc(d.modo.vencimiento) : hoyMasDias(0)
   await ejecutarScript(db, [
-    `INSERT INTO por_pagar (proveedor_id, origen, origen_id, descripcion, monto, vencimiento, estado, creado_en)
+    // Multi-local: la mercadería entró a este local, así que la deuda es de este local.
+    `INSERT INTO por_pagar (proveedor_id, origen, origen_id, descripcion, monto, vencimiento, estado, creado_en, local_gasto)
        VALUES (${entero(d.proveedorId, 'proveedor')}, 'recepcion', ${entero(d.recepcionId, 'recepción')}, ${textoSql(d.descripcion)},
-               ${entero(d.monto, 'monto')}, ${venc ? `'${venc}'` : 'NULL'}, 'pendiente', ${fechaSql(ahora)});`,
+               ${entero(d.monto, 'monto')}, ${venc ? `'${venc}'` : 'NULL'}, 'pendiente', ${fechaSql(ahora)},
+               (SELECT CASE WHEN dispositivo_uid = 'local' THEN NULL ELSE local_id END FROM _sync_estado WHERE id = 1));`,
     ...(d.modo.tipo === 'pagado' ? sqlPago('(SELECT MAX(id) FROM por_pagar)', d.monto, d.modo.cuentaId, '', d.descripcion, ahora) : []),
   ])
   await registrarActividad({
