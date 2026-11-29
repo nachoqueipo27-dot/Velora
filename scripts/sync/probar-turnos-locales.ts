@@ -14,6 +14,7 @@ import { aplicarLote, serializar } from '../../src/sync/filas'
 import { cargarTurnos, crearTurno, moverTurno, cargarTurno } from '../../src/lib/agenda/turnos'
 import { localParaTurnoNuevo, localVisto } from '../../src/lib/agenda/localTurnos'
 import { reporteTurnos } from '../../src/lib/agenda/reporteTurnos'
+import { procesarVencimientos } from '../../src/lib/agenda/paquetes'
 import { fotosDeCliente, leerFichaCliente } from '../../src/lib/clientes/fichaTurnos'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
@@ -178,3 +179,38 @@ ok((await X.select<any[]>(`SELECT nombre FROM clientes`))[0].nombre === 'Pedro G
 ok((await X.select<any[]>(`SELECT COUNT(*) AS n FROM cita_servicios`))[0].n === 3, 'con sus servicios')
 
 console.log('Turnos de todos los locales: ok')
+
+// ── 2. Vencimientos de paquetes sin duplicados ──────────────────────────────
+// El Centro y el Norte tienen los mismos 3 paquetes vencidos (3 sesiones, usada 1). Los dos procesan
+// el vencimiento sin conexión y después sincronizan: tiene que quedar una sola fila de cada cosa.
+usar(C)
+const nuevoPc = async (nombre: string, regla: string) => {
+  const pid = await ins(`INSERT INTO paquetes_cliente (cliente_id, nombre, precio, sesiones, valor_sesion, forma_pago, regla_falta, al_vencer, comprado_en, vence_en, estado)
+    VALUES (?, ?, 6000000, 3, 2000000, 'todo', 'descontar', ?, '2026-05-01T10:00:00', '2026-11-28', 'activo')`, [pedro, nombre, regla])
+  await C.execute(`INSERT INTO paquetes_cliente_lineas (paquete_cliente_id, servicio_id, nombre, cantidad) VALUES (?, ?, 'Corte', 3)`, [pid, corte])
+  await C.execute(`INSERT INTO paquetes_sesiones (paquete_cliente_id, servicio_id, fecha, valor, motivo, creado_en) VALUES (?, ?, '2026-06-01T10:00:00', 2000000, 'usada', ?)`, [pid, corte, ya])
+  return pid
+}
+await nuevoPc('Vence perder', 'perder'); await nuevoPc('Vence saldo', 'saldo'); await nuevoPc('Vence extender', 'extender')
+await viajar(C, [N])
+const HOY = new Date('2026-11-29T12:00:00')
+for (const b of [C, N]) { usar(b); await procesarVencimientos(HOY, true) }
+await viajar(C, [N]); await viajar(N, [C])
+for (const [b, nombre] of [[C, 'Centro'], [N, 'Norte']] as const) {
+  const q = async (sql: string) => (await b.select<{ n: number }[]>(sql))[0].n
+  const vencidas = await q(`SELECT COUNT(*) AS n FROM paquetes_sesiones s JOIN paquetes_cliente pc ON pc.id = s.paquete_cliente_id WHERE s.motivo = 'vencida' AND pc.nombre = 'Vence perder'`)
+  const vencSaldo = await q(`SELECT COUNT(*) AS n FROM paquetes_sesiones s JOIN paquetes_cliente pc ON pc.id = s.paquete_cliente_id WHERE s.motivo = 'vencida' AND pc.nombre = 'Vence saldo'`)
+  const saldos = await b.select<{ monto: number }[]>(`SELECT monto FROM saldo_clientes WHERE origen = 'paquete'`)
+  const ext = (await b.select<{ vence_en: string; extendido: number; estado: string }[]>(`SELECT vence_en, extendido, estado FROM paquetes_cliente WHERE nombre = 'Vence extender'`))
+  ok(vencidas === 2 && vencSaldo === 2, `${nombre}: las 2 sesiones vencidas de cada paquete quedan una sola vez (no 4) → ${vencidas} y ${vencSaldo}`)
+  ok(saldos.length === 1 && saldos[0].monto === 4000000, `${nombre}: un solo saldo a favor de $ 40.000 (2 × $ 20.000) → ${saldos.length} fila`)
+  ok(ext.length === 1 && ext[0].vence_en === '2026-12-28' && ext[0].extendido === 1 && ext[0].estado === 'activo', `${nombre}: la extensión de 1 mes, una sola vez (vence el 28/12)`)
+}
+// Vuelve a vencer el extendido en las dos PCs (ya sincronizadas): se pierde, también una sola vez.
+for (const b of [C, N]) { usar(b); await procesarVencimientos(new Date('2027-01-05T12:00:00'), true) }
+await viajar(C, [N]); await viajar(N, [C])
+for (const b of [C, N]) {
+  const n = (await b.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM paquetes_sesiones s JOIN paquetes_cliente pc ON pc.id = s.paquete_cliente_id WHERE s.motivo = 'vencida' AND pc.nombre = 'Vence extender'`))[0].n
+  ok(n === 2, `vencido otra vez (ya extendido): 2 sesiones vencidas, sin duplicar → ${n}`)
+}
+console.log('Vencimientos sin duplicados: ok')

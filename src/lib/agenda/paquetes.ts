@@ -4,6 +4,7 @@ import { registrarActividad } from '../registrarActividad'
 import { ejecutarScript, entero, enteroONull, fechaSql, textoSql } from '../finanzas/sql'
 import { LOCAL_ORIGEN } from '../miCaja'
 import { sincronizarPronto } from '../../sync/motor'
+import { uidFijo } from '../../sync/uid'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { colorAgenda } from './servicios'
 
@@ -303,14 +304,18 @@ let ultimoDia = ''
 /**
  * Paquetes vencidos con sesiones sin usar: se aplica la regla (perder, saldo a favor o extender
  * 1 mes una vez) y cada sesión que queda se registra como "vencida". Corre una vez por día.
+ * 39d: sin duplicados aunque lo procesen dos PCs sin estar sincronizadas. Cada sesión vencida lleva
+ * un uid fijo (línea del paquete + número de sesión + 'vencida') y el saldo a favor otro (paquete +
+ * 'saldo'): las dos PCs generan las mismas filas y la sincronización las une. La extensión parte de
+ * la misma fecha y solo si no estaba extendido, así queda igual en las dos.
  */
 export async function procesarVencimientos(hoy = new Date(), forzar = false): Promise<number> {
   const dia = fechaLocal(hoy)
   if (!forzar && ultimoDia === dia) return 0
   ultimoDia = dia
   const db = await getDb()
-  const vencidos = await db.select<{ id: number; cliente_id: number; nombre: string; sesiones: number; valor_sesion: number; vence_en: string; al_vencer: string; extendido: number }[]>(
-    `SELECT id, cliente_id, nombre, sesiones, valor_sesion, vence_en, al_vencer, extendido FROM paquetes_cliente WHERE estado = 'activo' AND vence_en IS NOT NULL AND vence_en < ?`, [dia])
+  const vencidos = await db.select<{ id: number; uid: string | null; cliente_id: number; nombre: string; sesiones: number; valor_sesion: number; vence_en: string; al_vencer: string; extendido: number }[]>(
+    `SELECT id, uid, cliente_id, nombre, sesiones, valor_sesion, vence_en, al_vencer, extendido FROM paquetes_cliente WHERE estado = 'activo' AND vence_en IS NOT NULL AND vence_en < ?`, [dia])
   const ahora = hoy.toISOString()
   let n = 0
   for (const p of vencidos) {
@@ -319,22 +324,27 @@ export async function procesarVencimientos(hoy = new Date(), forzar = false): Pr
     const s: string[] = []
     if (quedan === 0) s.push(`UPDATE paquetes_cliente SET estado = 'terminado' WHERE id = ${entero(p.id, 'paquete')};`)
     else if (p.al_vencer === 'extender' && !p.extendido) {
-      s.push(`UPDATE paquetes_cliente SET vence_en = ${textoSql(fechaLocal(sumarMeses(new Date(`${p.vence_en}T12:00:00`), 1)))}, extendido = 1 WHERE id = ${entero(p.id, 'paquete')};`)
+      s.push(`UPDATE paquetes_cliente SET vence_en = ${textoSql(fechaLocal(sumarMeses(new Date(`${p.vence_en}T12:00:00`), 1)))}, extendido = 1 WHERE id = ${entero(p.id, 'paquete')} AND extendido = 0;`)
     } else {
       // Las sesiones que quedan, de cada línea.
-      const lineas = await db.select<{ servicio_id: number | null; cantidad: number; usadas: number }[]>(
-        `SELECT l.servicio_id, l.cantidad, (SELECT COUNT(*) FROM paquetes_sesiones s WHERE s.paquete_cliente_id = l.paquete_cliente_id AND s.servicio_id IS l.servicio_id) AS usadas
-           FROM paquetes_cliente_lineas l WHERE l.paquete_cliente_id = ?`, [p.id])
+      const lineas = await db.select<{ id: number; uid: string | null; servicio_id: number | null; cantidad: number; usadas: number }[]>(
+        `SELECT l.id, l.uid, l.servicio_id, l.cantidad, (SELECT COUNT(*) FROM paquetes_sesiones s WHERE s.paquete_cliente_id = l.paquete_cliente_id AND s.servicio_id IS l.servicio_id) AS usadas
+           FROM paquetes_cliente_lineas l WHERE l.paquete_cliente_id = ? ORDER BY l.id`, [p.id])
       for (const l of lineas) {
         for (let k = 0; k < Math.max(0, l.cantidad - l.usadas); k++) {
-          s.push(`INSERT INTO paquetes_sesiones (paquete_cliente_id, servicio_id, fecha, valor, motivo, creado_en)
-            VALUES (${entero(p.id, 'paquete')}, ${enteroONull(l.servicio_id, 'servicio')}, ${textoSql(`${p.vence_en}T23:59:00`)}, ${entero(p.valor_sesion, 'valor')}, 'vencida', ${fechaSql(ahora)});`)
+          // La sesión número usadas + k + 1 de esa línea (con 1 PC no hay uid: no hace falta).
+          const uid = l.uid ? await uidFijo(`velora-sesion-vencida:${l.uid}:${l.usadas + k + 1}`) : null
+          s.push(`INSERT INTO paquetes_sesiones (paquete_cliente_id, servicio_id, fecha, valor, motivo, creado_en, uid)
+            SELECT ${entero(p.id, 'paquete')}, ${enteroONull(l.servicio_id, 'servicio')}, ${textoSql(`${p.vence_en}T23:59:00`)}, ${entero(p.valor_sesion, 'valor')}, 'vencida', ${fechaSql(ahora)}, ${textoSql(uid)}
+             WHERE ${uid ? `NOT EXISTS (SELECT 1 FROM paquetes_sesiones WHERE uid = ${textoSql(uid)})` : '1'};`)
         }
       }
       if (p.al_vencer === 'saldo') {
-        s.push(`INSERT INTO saldo_clientes (cliente_id, fecha, monto, origen, origen_id, nota)
-          VALUES (${entero(p.cliente_id, 'cliente')}, ${fechaSql(ahora)}, ${entero(quedan * p.valor_sesion, 'saldo')}, 'paquete', ${entero(p.id, 'paquete')},
-                  ${textoSql(`${quedan} ${quedan === 1 ? 'sesión' : 'sesiones'} sin usar del paquete ${p.nombre}`)});`)
+        const uid = p.uid ? await uidFijo(`velora-saldo-vencimiento:${p.uid}`) : null
+        s.push(`INSERT INTO saldo_clientes (cliente_id, fecha, monto, origen, origen_id, nota, uid)
+          SELECT ${entero(p.cliente_id, 'cliente')}, ${fechaSql(ahora)}, ${entero(quedan * p.valor_sesion, 'saldo')}, 'paquete', ${entero(p.id, 'paquete')},
+                  ${textoSql(`${quedan} ${quedan === 1 ? 'sesión' : 'sesiones'} sin usar del paquete ${p.nombre}`)}, ${textoSql(uid)}
+           WHERE ${uid ? `NOT EXISTS (SELECT 1 FROM saldo_clientes WHERE uid = ${textoSql(uid)})` : '1'};`)
       }
       s.push(`UPDATE paquetes_cliente SET estado = 'vencido' WHERE id = ${entero(p.id, 'paquete')};`)
     }
