@@ -26,6 +26,8 @@ import { ImprimirEtiquetas } from './etiquetas/ImprimirEtiquetas'
 import { HojaMostrador } from './etiquetas/HojaMostrador'
 import { useEtiquetasStore, type DestinoEtiquetas, type PedidoItem } from '../../store/etiquetasStore'
 import { Plus, PackagePlus, Tags, ClipboardList, FileDown, FileUp } from 'lucide-react'
+import { TodosLosLocales } from './TodosLosLocales'
+import { leerInfoCajas } from '../../lib/miCaja'
 
 // Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -33,7 +35,7 @@ const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 // Inventario (Inventario.dc.html): cabecera con el resumen y las acciones (Agregar stock,
 // Imprimir etiquetas, Hoja de mostrador, Nuevo producto) y las pestañas de la sección.
 
-type Seccion = 'productos' | 'conjuntos' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad'
+type Seccion = 'productos' | 'conjuntos' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad' | 'locales'
 
 const PESTANAS: { id: Seccion; label: string }[] = [
   { id: 'productos',    label: 'Productos' },
@@ -49,6 +51,11 @@ const PESTANAS: { id: Seccion; label: string }[] = [
 const Inventario = () => {
   const { cargarProductos, cargarCategorias, productoSeleccionado, seleccionarProducto, productos } = useInventarioStore()
   const [seccion, setSeccion] = useState<Seccion>('productos')
+  // Multi-local con el stock saliendo de los movimientos y más de un local: "Todos los locales".
+  const [variosLocales, setVariosLocales] = useState(false)
+  useEffect(() => {
+    leerInfoCajas().then(i => setVariosLocales(i.stockPorLocal && i.locales.length > 1)).catch(() => setVariosLocales(false))
+  }, [])
   const ed = useEdicion('inventario')
   const [nuevo, setNuevo] = useState(false)
   const [importar, setImportar] = useState(false)
@@ -169,6 +176,7 @@ const Inventario = () => {
       case 'mostrador':    return <HojaMostrador key={claveLista} inicial={listaInicial} />
       case 'rotacion':     return <ReporteRotacion />
       case 'rentabilidad': return verCostos ? <InformeRentabilidad /> : <AccesoRestringido />
+      case 'locales':      return <TodosLosLocales verCostos={verCostos} puedeEditar={puedeDarAlta} />
     }
   }
 
@@ -201,7 +209,7 @@ const Inventario = () => {
             </div>
           </header>
           <Segmentado etiqueta="Secciones de Inventario" valor={seccion} onCambiar={irA}
-            opciones={PESTANAS.filter(t => verGanancia || t.id !== 'rentabilidad')} />
+            opciones={[...PESTANAS.filter(t => verGanancia || t.id !== 'rentabilidad'), ...(variosLocales ? [{ id: 'locales' as const, label: 'Todos los locales' }] : [])]} />
         </>
       )}
       <section className="flex min-h-0 flex-1 flex-col">

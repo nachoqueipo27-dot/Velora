@@ -8,6 +8,7 @@ import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeReintegro
 import { sqlMovimientoSaldo } from '../lib/saldoClientes'
 import { sqlCambioPendiente } from '../lib/cambiosPendientes'
 import { etiquetaDeOtraCaja, leerInfoCajas } from '../lib/miCaja'
+import { sqlMovimientoStock } from '../sync/stock'
 import type {
   Devolucion, ItemDevolucion, OrigenDevolucion, NuevaDevolucion,
 } from '../types/devoluciones'
@@ -179,11 +180,10 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
         const cant = cantidadSql(it.cantidadDevuelta)
         const ultimoLote = `(SELECT id FROM lotes WHERE producto_id = ${pid} ORDER BY id DESC LIMIT 1)`
         script.push(
-          `UPDATE productos SET stock = stock + ${cant}, actualizado_en = ${fechaSql(now)} WHERE id = ${pid};`,
-          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
-           VALUES (${pid}, 'entrada', ${cant}, ${textoSql(etiqueta)}, ${idDev},
-                   (SELECT COALESCE(NULLIF(TRIM(codigo), ''), '#' || id) FROM lotes WHERE id = ${ultimoLote}),
-                   ${fechaSql(now)}, ${fechaSql(now)});`,
+          ...sqlMovimientoStock({
+            productoId: pid, tipo: 'entrada', cantidad: it.cantidadDevuelta, motivo: etiqueta, referenciaId: idDev,
+            lote: `(SELECT COALESCE(NULLIF(TRIM(codigo), ''), '#' || id) FROM lotes WHERE id = ${ultimoLote})`, ahora: now,
+          }, { suma: it.cantidadDevuelta }),
           `UPDATE lotes SET cantidad_actual = cantidad_actual + ${cant} WHERE id = ${ultimoLote};`)
       }
       if (data.resolucion === 'dinero' && totalDevuelto > 0) {

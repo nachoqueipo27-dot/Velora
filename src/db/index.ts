@@ -292,6 +292,37 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // Multi-local (3.8.0): stock de cada producto en cada local, sumado de los movimientos
+  // sincronizados (para "Todos los locales" sin sumar cada vez). Solo en esta PC: se rehace.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS stock_locales (
+      producto_id INTEGER NOT NULL,
+      local_id    TEXT NOT NULL,
+      cantidad    REAL NOT NULL DEFAULT 0,
+      PRIMARY KEY (producto_id, local_id)
+    )
+  `)
+  // Multi-local (3.8.0): mercadería que pasa de un local a otro. Sale del origen al enviarla y
+  // entra al destino cuando allá confirman "Recibí" (con la cantidad real; lo que falte queda
+  // como "Faltante de traspaso"). estado: 'en_camino' | 'recibido'.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS traspasos_stock (
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      producto_id       INTEGER NOT NULL,
+      cantidad          REAL NOT NULL,
+      local_origen      TEXT NOT NULL,
+      local_destino     TEXT NOT NULL,
+      nota              TEXT,
+      estado            TEXT NOT NULL DEFAULT 'en_camino',
+      cantidad_recibida REAL,
+      enviado_por       TEXT,
+      recibido_por      TEXT,
+      recibido_en       TEXT,
+      creado_en         TEXT NOT NULL,
+      FOREIGN KEY (producto_id) REFERENCES productos(id)
+    )
+  `)
+
   await database.execute(`
     CREATE TABLE IF NOT EXISTS proveedores (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,

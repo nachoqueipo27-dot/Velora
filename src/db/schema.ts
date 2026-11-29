@@ -236,6 +236,29 @@ export const movimientosStock = sqliteTable('movimientos_stock', {
   delta:        real('delta'),
 })
 
+// 3.8.0 (multi-local): stock de cada producto en cada local (caché de esta PC, no viaja).
+export const stockLocales = sqliteTable('stock_locales', {
+  productoId: integer('producto_id').notNull(),
+  localId:    text('local_id').notNull(),
+  cantidad:   real('cantidad').notNull().default(0),
+})
+
+// 3.8.0 (multi-local): mercadería que pasa de un local a otro.
+export const traspasosStock = sqliteTable('traspasos_stock', {
+  id:               integer('id').primaryKey({ autoIncrement: true }),
+  productoId:       integer('producto_id').notNull(),
+  cantidad:         real('cantidad').notNull(),
+  localOrigen:      text('local_origen').notNull(),
+  localDestino:     text('local_destino').notNull(),
+  nota:             text('nota'),
+  estado:           text('estado').notNull().default('en_camino'), // 'en_camino' | 'recibido'
+  cantidadRecibida: real('cantidad_recibida'),
+  enviadoPor:       text('enviado_por'),
+  recibidoPor:      text('recibido_por'),
+  recibidoEn:       text('recibido_en'),
+  creadoEn:         text('creado_en').notNull(),
+})
+
 // ─── Proveedores y compras ─────────────────────────────────────
 
 export const proveedores = sqliteTable('proveedores', {

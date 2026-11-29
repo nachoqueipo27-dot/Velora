@@ -6,6 +6,10 @@ import { useCodigosStore } from '../../lib/codigosCompartidos'
 import { soporteVigente } from '../../lib/licencia'
 import { ConfigBalanza } from './ConfigBalanza'
 import { ConfigQuePedir } from './ConfigQuePedir'
+import { getDb } from '../../db'
+import { leerInfoCajas } from '../../lib/miCaja'
+import { rehacerStock } from '../../sync/stock'
+import { useInventarioStore } from '../../store/inventarioStore'
 
 /** Configuración → Inventario. */
 export const ConfigInventario = () => {
@@ -87,6 +91,37 @@ export const ConfigInventario = () => {
         </label>
         {!soporteVigente() && <p className="text-[12px] text-texto-3">Necesita el soporte al día: sin soporte, Velora solo busca en tu inventario y el nombre se carga a mano.</p>}
       </fieldset>
+      <RecalcularStock bloqueado={bloqueado} />
     </div>
+  )
+}
+
+/** Multi-local: rehace el stock de este local (y el de "Todos los locales") desde los movimientos. */
+const RecalcularStock = ({ bloqueado }: { bloqueado: boolean }) => {
+  const [visible, setVisible] = useState(false)
+  const [haciendo, setHaciendo] = useState(false)
+  useEffect(() => { leerInfoCajas().then(i => setVisible(i.stockPorLocal)).catch(() => setVisible(false)) }, [])
+  if (!visible) return null
+  const recalcular = async () => {
+    setHaciendo(true)
+    try {
+      await rehacerStock(await getDb(), { todos: true })
+      await useInventarioStore.getState().cargarProductos()
+      toast.success('Stock recalculado desde los movimientos')
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo recalcular el stock') }
+    finally { setHaciendo(false) }
+  }
+  return (
+    <fieldset className="m-0 flex flex-col gap-2 rounded-panel border border-borde bg-superficie px-5 py-4" disabled={bloqueado}>
+      <legend className="float-left mb-1 p-0 text-[15px] font-semibold">Recalcular stock</legend>
+      <p className="clear-both text-[13px] text-texto-2">
+        Con varios locales, el stock de cada uno es la suma de sus movimientos (ventas, ingresos, ajustes, traspasos), los de todas las
+        cajas del local. Velora lo actualiza solo; usalo si un número te parece raro: lo vuelve a sumar todo. No cambia ningún movimiento.
+      </p>
+      <button type="button" onClick={() => void recalcular()} disabled={haciendo}
+        className="h-10 self-start rounded-pastilla border border-borde-fuerte bg-superficie px-4 text-cuerpo font-medium hover:bg-superficie-suave disabled:opacity-40">
+        {haciendo ? 'Recalculando…' : 'Recalcular stock'}
+      </button>
+    </fieldset>
   )
 }

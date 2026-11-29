@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { ESQUEMA, ORDEN_SYNC, TABLAS_SYNC, USUARIOS_MASTER } from './esquema'
 import { ejecutar, hayDisparadores, instalarDisparadores, quitarDisparadores, sqlSellar, type BaseSync } from './disparadores'
 import { aplicarLote, huellaUsuario, lit, resolverPendientes, serializar, usuariosParaSubir, type FilaRemota, type FilaSync } from './filas'
+import { asegurarStockInicial, empezarStockPorMovimientos, productosTocados, rehacerStock, stockPorMovimientos } from './stock'
 
 // Motor de sincronización multi-local (desde 3.7.0).
 //  - Ciclo cada 15 s con internet, enseguida después de cobrar una venta o cerrar una caja, y con
@@ -89,6 +90,8 @@ async function actualizarIdentidad(db: BaseSync, r: Respuesta): Promise<{ cambio
     s.push(`UPDATE _sync_estado SET nro_caja = ${lit(nro)}, cajas = ${lit(cajas)}, locales = ${lit(locales)} WHERE id = 1;`)
   }
   if (s.length) await ejecutar(db, ['BEGIN;', ...s, 'COMMIT;'])
+  // Cambió de local: la caché de stock pasa a ser la del local nuevo.
+  if (s.length && cambioLocal && await stockPorMovimientos(db)) await rehacerStock(db, { todos: true })
   if (s.length && cambioLocal) alCambiarLocal?.()
   return { cambioLocal }
 }
@@ -262,6 +265,9 @@ async function unCiclo(): Promise<void> {
     const nuevo = Number(r.cursor_nuevo) || estado.cursor
     const res = await aplicarLote(db, await D().master(), filas, nuevo)
     if (res.errores.length) console.error('sync: filas con error', res.errores)
+    // Stock por local (3.8.0): lo que vendió o recibió otra caja de este local cambia el stock de acá.
+    const tocados = productosTocados(filas)
+    if (tocados.length && await stockPorMovimientos(db)) await rehacerStock(db, { uids: tocados })
     if (filas.some(f => f.tabla === USUARIOS_MASTER.tabla)) {
       // Lo que llegó a la base maestra no tiene que volver a subir.
       const ahora = await usuariosCambiados(db, await leerEstado(db))
@@ -278,11 +284,16 @@ async function unCiclo(): Promise<void> {
   if (bajandoTodo) {
     // Terminó de bajar lo compartido: desde ahora anota sus cambios.
     await db.execute('UPDATE _sync_estado SET inicializado = 1 WHERE id = 1')
+    // Se sumó (lo suyo se vació): su stock sale de los movimientos de su local, sin respaldar nada.
+    await empezarStockPorMovimientos(db)
     await instalarDisparadores(db)
     const m = await usuariosCambiados(db, await leerEstado(db))
     await guardarHuellaUsuarios(db, {}) // sus usuarios propios suben en el próximo ciclo
     void m
   }
+  // Primera caja de su local: respalda con un "Stock inicial" lo que ya tenía (una vez; sube en el
+  // próximo ciclo). Si otra caja del local ya lo hizo, arranca de los movimientos.
+  if (!bajandoTodo && (await asegurarStockInicial(db)) > 0) sincronizarPronto()
   const final = await leerEstado(db)
   set({ fase: 'ok', progreso: null, error: null, ultimaSync: final.ultima_sync ?? new Date().toISOString(), pendientes: await contarPendientes(db) })
 }

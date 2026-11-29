@@ -1,6 +1,7 @@
 import { porCantidad } from '../dinero'
 import { repartirLotes, sqlEntradaConLotes } from '../lotesCarga'
 import type { FilaRecepcion, RecepcionAbierta, SubaDeCosto } from '../../store/recepcionStore'
+import { sqlActualizarStock } from '../../sync/stock'
 
 // Script SQL de la confirmación de una recepción (función pura: se prueba sin la app).
 // Va entero en un único execute (una conexión del pool = una transacción real).
@@ -42,7 +43,6 @@ export function armarConfirmacion(r: RecepcionAbierta, filas: FilaRecepcion[], a
     totalCobrado += porCantidad(cobrado, f.recibidoAhora)
 
     if (ok > 0) {
-      sql.push(`UPDATE productos SET stock = COALESCE(stock, 0) + ${ok}, actualizado_en = '${ahora}' WHERE id = ${pid};`)
       if (f.trazabilidad === 'lote') {
         // Un lote (y un movimiento con su código) por cada lote cargado en la fila.
         sql.push(...sqlEntradaConLotes({
@@ -51,10 +51,12 @@ export function armarConfirmacion(r: RecepcionAbierta, filas: FilaRecepcion[], a
         }))
       } else {
         sql.push(
-          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en)
-             VALUES (${pid}, 'entrada', ${ok}, '${motivo}', ${seguro(r.id, 'recepción')}, '${ahora}', '${ahora}');`,
+          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en, delta)
+             VALUES (${pid}, 'entrada', ${ok}, '${motivo}', ${seguro(r.id, 'recepción')}, '${ahora}', '${ahora}', ${ok});`,
         )
       }
+      // Después de los movimientos: con multi-local el stock sale de ellos (sync/stock).
+      sql.push(...sqlActualizarStock(pid, { suma: ok }, ahora))
     }
 
     // Costo: se actualiza al cobrado (no en productos con costo en USD: el proveedor cobra en pesos).

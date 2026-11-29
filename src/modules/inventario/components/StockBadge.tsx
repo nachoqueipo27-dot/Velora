@@ -7,8 +7,18 @@ interface StockBadgeProps {
   texto?: string
 }
 
-/** Stock en pastilla (Inventario.dc.html): gris si está bien, ámbar si está bajo, error sin stock. */
+/**
+ * Stock en pastilla (Inventario.dc.html): gris si está bien, ámbar si está bajo, error sin stock.
+ * Negativo (multi-local: dos cajas vendieron la última unidad): "Stock negativo: revisar".
+ */
 export const StockBadge = ({ stock, stockMinimo, texto }: StockBadgeProps) => {
+  if (stock < 0) {
+    return (
+      <span className="inline-block whitespace-nowrap rounded-pastilla bg-error/10 px-2.5 py-0.5 font-mono text-[12px] font-medium tabular-nums text-error">
+        {texto !== undefined ? `${texto} · negativo: revisar` : 'Stock negativo: revisar'}
+      </span>
+    )
+  }
   const sin = stock <= 0
   const bajo = !sin && stock <= stockMinimo
   return (

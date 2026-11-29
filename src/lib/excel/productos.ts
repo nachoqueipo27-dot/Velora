@@ -10,6 +10,7 @@ import { useEtiquetasStore } from '../../store/etiquetasStore'
 import { permiteDecimales, type UnidadMedida } from '../../types/inventario'
 import { aportarCodigos } from '../codigosCompartidos'
 import { columnas, type Mapeo } from './campos'
+import { sqlActualizarStock, sqlMovimientoStock, sqlRespaldarStock } from '../../sync/stock'
 import type { Tabla } from './leer'
 import { ErrorValor, leerCantidad, leerCodigo, leerPrecio, leerTexto, leerUnidad, normalizar } from './valores'
 
@@ -291,6 +292,8 @@ export async function importarProductos(analisis: Analisis, op: OpcionesProducto
       s.push(`INSERT INTO productos_codigos (producto_id, codigo, tipo, unidades_por_pack, creado_en)
         VALUES ((SELECT entidad_id FROM importaciones_items WHERE id = last_insert_rowid()), ${textoSql(codigo)}, 'unidad', 1, ${fechaSql(ahora)});`)
     }
+    // Multi-local: el stock con que nace queda respaldado por un movimiento (con 1 PC no hace nada).
+    if (f.stock) s.push(sqlRespaldarStock('(SELECT MAX(id) FROM productos)', 'Stock inicial', ahora), ...sqlActualizarStock('(SELECT MAX(id) FROM productos)', { suma: 0 }, ahora))
   }
 
   // Los que cambian: se guardan los valores de antes para poder deshacer.
@@ -312,11 +315,12 @@ export async function importarProductos(analisis: Analisis, op: OpcionesProducto
         VALUES (${id}, ${entero(p.costo, 'costo')}, ${f.cambios.costo}, NULL, ${textoSql(motivo)}, 'costo', ${textoSql(quien)}, ${fechaSql(ahora)}, ${fechaSql(ahora)});`)
     }
     if (f.cambios.stock !== undefined) {
-      set.push(`stock = ${real(f.cambios.stock, 'stock')}`); antes.stock = p.stock
-      s.push(`INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, fecha, creado_en)
-        VALUES (${id}, 'ajuste', ${real(f.cambios.stock, 'stock')}, ${textoSql(motivo)}, ${fechaSql(ahora)}, ${fechaSql(ahora)});`)
+      // El movimiento y el stock juntos (sync/stock): con 1 PC queda en el valor del Excel, como antes.
+      const v = Number(real(f.cambios.stock, 'stock')); antes.stock = p.stock
+      s.push(...sqlMovimientoStock({ productoId: id, tipo: 'ajuste', cantidad: v, motivo, ahora }, { fija: v }))
     }
-    if (set.length) {
+    if (set.length || antes.stock !== undefined) {
+      if (!set.length) set.push(`actualizado_en = ${fechaSql(ahora)}`)
       s.push(`UPDATE productos SET ${set.join(', ')}, actualizado_en = ${fechaSql(ahora)} WHERE id = ${id};`, item('producto', String(id), 'actualizado', antes))
     }
     if (f.cambios.agregarCodigo) {

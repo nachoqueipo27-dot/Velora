@@ -108,8 +108,8 @@ export function sqlEntradaConLotes(o: {
     return [
       `INSERT INTO lotes (producto_id, codigo, vencimiento, cantidad_inicial, cantidad_actual, recepcion_id, creado_en)
          VALUES (${pid}, ${codigo}, ${venc}, ${cant}, ${cant}, ${rec}, '${o.ahora}');`,
-      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
-         VALUES (${pid}, 'entrada', ${cant}, ${textoSql(o.motivo)}, ${ref}, ${l.codigo.trim() ? codigo : 'NULL'}, '${o.ahora}', '${o.ahora}');`,
+      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en, delta)
+         VALUES (${pid}, 'entrada', ${cant}, ${textoSql(o.motivo)}, ${ref}, ${l.codigo.trim() ? codigo : 'NULL'}, '${o.ahora}', '${o.ahora}', ${cant});`,
     ]
   })
 }

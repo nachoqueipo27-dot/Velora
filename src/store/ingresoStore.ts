@@ -6,6 +6,7 @@ import { useAuthGlobalStore } from './authGlobalStore'
 import { useInventarioStore } from './inventarioStore'
 import { UNIDAD_ABREVIADA, permiteDecimales, type Producto, type Trazabilidad, type UnidadMedida } from '../types/inventario'
 import { guardarLotesJson, leerLotes, repartirLotes, sqlEntradaConLotes, sumaFija, type LoteCarga } from '../lib/lotesCarga'
+import { sqlActualizarStock } from '../sync/stock'
 
 // "Agregar stock" por escaneo. Un ingreso abierto por usuario, guardado en la base en
 // cada cambio (si la app se cierra, se retoma). El stock de los productos cambia recién al
@@ -284,7 +285,6 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
           }
           sql.push(
             `UPDATE items_ingreso_stock SET stock_antes = (SELECT stock FROM productos WHERE id = ${f.producto_id}) WHERE id = ${f.id};`,
-            `UPDATE productos SET stock = COALESCE(stock, 0) + ${f.cantidad}, actualizado_en = '${ahora}' WHERE id = ${f.producto_id};`,
           )
           if (f.trazabilidad === 'lote') {
             // Un lote (y un movimiento con su código) por cada lote cargado.
@@ -294,10 +294,12 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
             }))
           } else {
             sql.push(
-              `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en)
-                 VALUES (${f.producto_id}, 'entrada', ${f.cantidad}, '${motivo}', ${ingreso.id}, '${ahora}', '${ahora}');`,
+              `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en, delta)
+                 VALUES (${f.producto_id}, 'entrada', ${f.cantidad}, '${motivo}', ${ingreso.id}, '${ahora}', '${ahora}', ${f.cantidad});`,
             )
           }
+          // Después de los movimientos: con multi-local el stock sale de ellos (sync/stock).
+          sql.push(...sqlActualizarStock(f.producto_id, { suma: f.cantidad }, ahora))
         }
         sql.push(`UPDATE ingresos_stock SET estado = 'confirmado', confirmado_en = '${ahora}' WHERE id = ${ingreso.id} AND estado = 'abierto';`)
         sql.push('COMMIT;')

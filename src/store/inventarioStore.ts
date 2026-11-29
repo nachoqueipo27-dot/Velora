@@ -8,6 +8,8 @@ import type { CodigoProducto } from '../lib/codigos'
 import { esCodigoDeBalanza, PREFIJO_BALANZA } from '../lib/codigosInternos'
 import { useEtiquetasStore } from './etiquetasStore'
 import { aportarCodigos } from '../lib/codigosCompartidos'
+import { ejecutarScript } from '../lib/finanzas/sql'
+import { STOCK_POR_MOVIMIENTOS, sqlActualizarStock, sqlMovimientoStock, sqlRespaldarStock, stockPorMovimientos, type CambioStock } from '../sync/stock'
 import type {
   Producto, Categoria, ComponenteConjunto, MovimientoStock, InformeRentabilidad, Trazabilidad, UnidadMedida,
 } from '../types/inventario'
@@ -243,6 +245,8 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
        data.borrador ? 1 : 0, now, now, data.garantiaMeses ?? null, plu ?? null]
     )
     const id = Number(res.lastInsertId)
+    // Multi-local: el stock con que se crea queda respaldado por un movimiento (con 1 PC no hace nada).
+    if (data.stock) await ejecutarScript(db, [sqlRespaldarStock(id, 'Stock inicial', now), ...sqlActualizarStock(id, { suma: 0 }, now)])
     if (data.tipo === 'conjunto') await guardarComponentes(db, id, componentes)
     if (codigos.length) await guardarCodigos(db, id, codigos)
     await registrarActividad({ modulo: 'Inventario', accion: 'Creó un producto', detalle: data.nombre, entidadTipo: 'producto', entidadId: id })
@@ -276,15 +280,21 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     const previo = get().productos.find(p => p.id === id)
     const eraBorrador = previo?.borrador ?? false
     const sigueBorrador = eraBorrador && !estaCompleto(data)
+    // Multi-local: el stock no se pisa desde la ficha (pudo cambiar en otra caja mientras estaba
+    // abierta); si lo cambiaron acá, es un ajuste con su movimiento.
+    const porMovimientos = await stockPorMovimientos(db)
     await db.execute(
       `UPDATE productos SET nombre=?, tipo=?, descripcion=?, categoria_id=?, precio=?, precio_costo=?, moneda_costo=?,
-        codigo_sku=?, stock=?, stock_minimo=?, imagen=?, trazabilidad=?, unidad_medida=?, activo=?, borrador=?, actualizado_en=?,
+        codigo_sku=?, stock=CASE WHEN ${STOCK_POR_MOVIMIENTOS} THEN stock ELSE ? END, stock_minimo=?, imagen=?, trazabilidad=?, unidad_medida=?, activo=?, borrador=?, actualizado_en=?,
         garantia_meses=?, plu=? WHERE id=?`,
       [data.nombre, data.tipo, data.descripcion, data.categoriaId, data.precio, data.precioCosto, data.monedaCosto,
        data.codigoSku, data.stock, data.stockMinimo, data.imagen, data.trazabilidad, data.unidadMedida, data.activo ? 1 : 0,
        sigueBorrador ? 1 : 0, now, data.garantiaMeses === undefined ? (previo?.garantiaMeses ?? null) : data.garantiaMeses,
        plu === undefined ? (previo?.plu ?? null) : plu, id]
     )
+    if (porMovimientos && previo && data.stock !== previo.stock) {
+      await ejecutarScript(db, sqlMovimientoStock({ productoId: id, tipo: 'ajuste', cantidad: data.stock, motivo: 'Ajuste desde la ficha del producto', ahora: now }, { fija: data.stock }))
+    }
     if (data.tipo === 'conjunto') await guardarComponentes(db, id, componentes)
     else await db.execute('DELETE FROM conjunto_componentes WHERE conjunto_id = ?', [id])
     if (codigos) await guardarCodigos(db, id, codigos)
@@ -344,11 +354,9 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     if (tipo === 'entrada') nuevoStock = prod.stock + cantidad
     else if (tipo === 'salida') nuevoStock = Math.max(0, prod.stock - cantidad)
     else nuevoStock = cantidad // ajuste: valor absoluto
-    await db.execute(
-      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, fecha, creado_en) VALUES (?, ?, ?, ?, ?, ?)`,
-      [productoId, tipo, cantidad, motivo, now, now]
-    )
-    await db.execute('UPDATE productos SET stock = ?, actualizado_en = ? WHERE id = ?', [nuevoStock, now, productoId])
+    // El movimiento y el stock juntos (sync/stock): con 1 PC queda en nuevoStock, como siempre.
+    const cambio: CambioStock = tipo === 'entrada' ? { suma: cantidad } : tipo === 'salida' ? { resta: cantidad, comoAntes: nuevoStock } : { fija: cantidad }
+    await ejecutarScript(db, sqlMovimientoStock({ productoId, tipo, cantidad, motivo, ahora: now }, cambio))
     await get().cargarProductos()
     await get().cargarMovimientos(productoId)
     const sel = get().productoSeleccionado

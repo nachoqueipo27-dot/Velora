@@ -16,6 +16,7 @@ import { estadoDeCambio, sqlUsarCambio } from '../lib/cambiosPendientes'
 import { crearCupon, validarCupon } from '../lib/cupones'
 import { ticketConfig } from '../lib/ticket/config'
 import { promoMedioPago, promosDelCarrito, usePromosStore, type PromoAplicada } from '../lib/promociones'
+import { sqlMovimientoStock } from '../sync/stock'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -123,27 +124,18 @@ const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCar
   })
 }
 
+// El movimiento primero y después el stock (sync/stock): con 1 PC no baja de 0, como siempre; con
+// multi-local sale de los movimientos de este local y puede quedar negativo (no se bloquea la venta).
 async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId: number, tipoItem: string, cantidad: number, numero: number, now: string) {
   const motivo = `Venta POS #${String(numero).padStart(3, '0')}`
-  if (tipoItem === 'conjunto') {
-    const comps = await db.select<any[]>('SELECT componente_id, cantidad FROM conjunto_componentes WHERE conjunto_id = ?', [productoId])
-    for (const c of comps) {
-      const total = c.cantidad * cantidad
-      await db.execute('UPDATE productos SET stock = MAX(0, stock - ?), actualizado_en = ? WHERE id = ?', [total, now, c.componente_id])
-      // Productos por lote: sale del que vence primero (sin preguntar al cajero).
-      const lote = await descontarDeLotes(db, c.componente_id, total)
-      await db.execute(
-        `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, lote, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?)`,
-        [c.componente_id, total, motivo, lote, now, now]
-      )
-    }
-  } else {
-    await db.execute('UPDATE productos SET stock = MAX(0, stock - ?), actualizado_en = ? WHERE id = ?', [cantidad, now, productoId])
-    const lote = await descontarDeLotes(db, productoId, cantidad)
-    await db.execute(
-      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, lote, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?)`,
-      [productoId, cantidad, motivo, lote, now, now]
-    )
+  const salidas: { id: number; cantidad: number }[] = tipoItem === 'conjunto'
+    ? (await db.select<any[]>('SELECT componente_id, cantidad FROM conjunto_componentes WHERE conjunto_id = ?', [productoId]))
+        .map(c => ({ id: c.componente_id, cantidad: c.cantidad * cantidad }))
+    : [{ id: productoId, cantidad }]
+  for (const s of salidas) {
+    // Productos por lote: sale del que vence primero (sin preguntar al cajero).
+    const lote = await descontarDeLotes(db, s.id, s.cantidad)
+    await ejecutarScript(db, sqlMovimientoStock({ productoId: entero(s.id, 'producto'), tipo: 'salida', cantidad: s.cantidad, motivo, lote: textoSql(lote), ahora: now }, { resta: s.cantidad }))
   }
 }
 

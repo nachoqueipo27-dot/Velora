@@ -7,6 +7,8 @@ import { exigirEditar, puede } from '../lib/permisos'
 import { descontarDeLotes, devolverALote } from '../lib/lotes'
 import { cobrarOrden } from '../lib/cobroOT'
 import type { FormaPago } from '../types/pos'
+import { sqlInsertarMovimiento, sqlMovimientoStock } from '../sync/stock'
+import { ejecutarScript, entero, textoSql } from '../lib/finanzas/sql'
 
 /** 'YYYY-MM-DD' o null (lo que no sea una fecha no se guarda). */
 const fechaValida = (f: string | null | undefined) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : null)
@@ -103,21 +105,16 @@ async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId:
   if (tipoItem === 'conjunto') {
     const comps = await db.select<any[]>('SELECT componente_id, cantidad FROM conjunto_componentes WHERE conjunto_id = ?', [productoId])
     for (const c of comps) {
-      await db.execute('UPDATE productos SET stock = MAX(0, stock - ?), actualizado_en = ? WHERE id = ?', [c.cantidad, now, c.componente_id])
       // Productos por lote: sale del que vence primero, igual que en el punto de venta.
       const lote = await descontarDeLotes(db, c.componente_id, c.cantidad)
-      await db.execute(
-        `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?, ?)`,
-        [c.componente_id, c.cantidad, motivo, productoId, lote, now, now]
-      )
+      await ejecutarScript(db, sqlMovimientoStock({
+        productoId: entero(c.componente_id, 'producto'), tipo: 'salida', cantidad: c.cantidad, motivo,
+        referenciaId: String(entero(productoId, 'producto')), lote: textoSql(lote), ahora: now,
+      }, { resta: c.cantidad }))
     }
   } else {
-    await db.execute('UPDATE productos SET stock = MAX(0, stock - 1), actualizado_en = ? WHERE id = ?', [now, productoId])
     const lote = await descontarDeLotes(db, productoId, 1)
-    await db.execute(
-      `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, lote, fecha, creado_en) VALUES (?, 'salida', 1, ?, ?, ?, ?)`,
-      [productoId, motivo, lote, now, now]
-    )
+    await ejecutarScript(db, sqlMovimientoStock({ productoId: entero(productoId, 'producto'), tipo: 'salida', cantidad: 1, motivo, lote: textoSql(lote), ahora: now }, { resta: 1 }))
   }
 }
 
@@ -340,17 +337,17 @@ export const useOTStore = create<OTStore>((set, get) => ({
     const o = get().ots.find(x => x.id === id)
     for (const c of componentes) {
       if (c.recuperar) {
-        await db.execute('UPDATE productos SET stock = stock + ?, actualizado_en = ? WHERE id = ?', [c.cantidad, now, c.productoId])
         const lote = await devolverALote(db, c.productoId, c.cantidad)
-        await db.execute(
-          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en) VALUES (?, 'entrada', ?, ?, ?, ?, ?, ?)`,
-          [c.productoId, c.cantidad, `Recuperación cancelación OT #${String(o?.numero ?? id).padStart(3, '0')}`, id, lote, now, now]
-        )
+        await ejecutarScript(db, sqlMovimientoStock({
+          productoId: entero(c.productoId, 'producto'), tipo: 'entrada', cantidad: c.cantidad,
+          motivo: `Recuperación cancelación OT #${String(o?.numero ?? id).padStart(3, '0')}`, referenciaId: String(entero(id, 'OT')), lote: textoSql(lote), ahora: now,
+        }, { suma: c.cantidad }))
       } else {
-        await db.execute(
-          `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, fecha, creado_en) VALUES (?, 'salida', ?, ?, ?, ?, ?)`,
-          [c.productoId, c.cantidad, `Pérdida por cancelación OT #${String(o?.numero ?? id).padStart(3, '0')}`, id, now, now]
-        )
+        // Solo queda anotado: el stock ya había salido al usarlo en la OT (delta 0).
+        await ejecutarScript(db, [sqlInsertarMovimiento({
+          productoId: entero(c.productoId, 'producto'), tipo: 'salida', cantidad: c.cantidad,
+          motivo: `Pérdida por cancelación OT #${String(o?.numero ?? id).padStart(3, '0')}`, referenciaId: String(entero(id, 'OT')), ahora: now,
+        }, { suma: 0 })])
       }
     }
     await db.execute('UPDATE ordenes_trabajo SET estado = ?, motivo_cancelacion = ?, actualizado_en = ? WHERE id = ?', ['cancelado', motivo, now, id])

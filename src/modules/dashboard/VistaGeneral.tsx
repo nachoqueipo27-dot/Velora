@@ -15,6 +15,8 @@ import { KanbanResumen } from './components/KanbanResumen'
 import { BarraProgreso, type TonoBarra } from './components/BarraProgreso'
 import { Vencimientos } from './Vencimientos'
 import { CheckCircle2, ChevronRight } from 'lucide-react'
+import { traspasosEnCamino, type Traspaso } from '../../lib/traspasos'
+import { MercaderiaEnCamino } from '../inventario/TodosLosLocales'
 import { comparacionesDelDia, pendientesDelDia, ventasPorHora, nombreDelDia, type ComparacionesDelDia, type VentasPorHora } from '../../lib/inicio'
 import { useIngresoStore } from '../../store/ingresoStore'
 import { useRecepcionStore } from '../../store/recepcionStore'
@@ -47,6 +49,9 @@ interface Extras {
   recepcionAbierta: boolean
   /** Productos que se quedan sin stock antes de que llegue un pedido (Qué pedir, 3.5.0). */
   quePedir: number
+  /** Multi-local: productos con stock negativo y mercadería que viene de otro local. */
+  stockNegativo: number
+  enCamino: Traspaso[]
   comparaciones: ComparacionesDelDia | null
   porHora: VentasPorHora | null
 }
@@ -54,6 +59,7 @@ interface Extras {
 const SIN_EXTRAS: Extras = {
   citasHoy: null, proximaCita: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
   borradores: 0, ordenesParciales: 0, otsEntregaVencida: 0, ingresoAbierto: false, recepcionAbierta: false, quePedir: 0, comparaciones: null, porHora: null,
+  stockNegativo: 0, enCamino: [],
 }
 
 /** Lo que Inicio suma de otros módulos (solo si el rol los ve; los cálculos ya existen). */
@@ -71,6 +77,8 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
           nuevo.borradores = pend.borradores
           nuevo.ingresoAbierto = !!(await useIngresoStore.getState().buscarAbierto().catch(() => null))
           nuevo.quePedir = (await contarParaPedir().catch(e => { console.error('inicio: qué pedir', e); return null })) ?? 0
+          nuevo.stockNegativo = pend.stockNegativo
+          nuevo.enCamino = await traspasosEnCamino().catch(e => { console.error('inicio: en camino', e); return [] })
         }
         if (verOT) nuevo.otsEntregaVencida = pend.otsEntregaVencida
         if (verProveedores) {
@@ -110,6 +118,7 @@ export const VistaGeneral = () => {
   const verCaja = modulosVisibles.includes('caja-diaria')
   const verAgenda = modulosVisibles.includes('agenda')
   const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
+  const puedeInventario = usePermiso('inventario') === 'editar'
   const { resumenHoy, cargarCajaHoy } = useCajaStore()
   const extras = useExtras(verAgenda, verFinanzas, modulosVisibles.includes('inventario'), modulosVisibles.includes('proveedores'), modulosVisibles.includes('ordenes-trabajo'))
 
@@ -129,6 +138,7 @@ export const VistaGeneral = () => {
   if (extras.recepcionAbierta) tareas.push({ clave: 'recepcion', texto: 'Hay una recepción sin confirmar', punto: 'alerta', ir: 'proveedores' })
   if (extras.ordenesParciales) tareas.push({ clave: 'oc', texto: `${plural(extras.ordenesParciales, 'orden de compra parcial', 'órdenes de compra parciales')}: falta recibir una parte`, punto: 'alerta', ir: 'proveedores', seccion: 'ordenes' })
   if (extras.quePedir) tareas.push({ clave: 'que-pedir', texto: `${plural(extras.quePedir, 'producto se queda', 'productos se quedan')} sin stock en los próximos días`, punto: 'alerta', ir: 'inventario', seccion: 'que-pedir' })
+  if (extras.stockNegativo) tareas.push({ clave: 'stock-negativo', texto: `${plural(extras.stockNegativo, 'producto')} con stock negativo: revisar`, punto: 'error', ir: 'inventario' })
   if (data.itemsStockCritico.length) tareas.push({ clave: 'stock', texto: `Reponer ${plural(data.itemsStockCritico.length, 'producto')} con stock bajo`, punto: 'alerta', ir: 'inventario' })
   if (data.presupuestosVencidos) tareas.push({ clave: 'presup', texto: `${plural(data.presupuestosVencidos, 'presupuesto vencido', 'presupuestos vencidos')} sin respuesta`, punto: 'neutro', ir: 'presupuestos' })
   if (data.garantiasProximasVencer) tareas.push({ clave: 'gar', texto: `${plural(data.garantiasProximasVencer, 'garantía', 'garantías')} vence${data.garantiasProximasVencer === 1 ? '' : 'n'} en 7 días o menos`, punto: 'alerta', ir: 'ordenes-trabajo' })
@@ -165,6 +175,9 @@ export const VistaGeneral = () => {
             color={data.presupuestosVencidos > 0 ? 'warning' : 'default'} onClick={() => setModule('presupuestos')} />
         )}
       </div>
+
+      {/* Multi-local: lo que mandaron de otro local (solo si hay) */}
+      <MercaderiaEnCamino traspasos={extras.enCamino} puedeEditar={puedeInventario} />
 
       {/* Lotes por vencer y vencidos (solo si hay) */}
       <Vencimientos />

@@ -7,6 +7,7 @@ import { useProveedoresStore } from '../../store/proveedoresStore'
 import { ejecutarScript, entero, fechaSql, textoSql } from '../finanzas/sql'
 import { registrarActividad } from '../registrarActividad'
 import { usuarioActual } from './productos'
+import { sqlMovimientoStock } from '../../sync/stock'
 import type { TipoImportacion } from './campos'
 
 // Importaciones anteriores y "Deshacer esta importación" (desde 3.4.0). Solo el dueño, y solo si
@@ -119,8 +120,7 @@ export async function deshacerImportacion(imp: Importacion): Promise<void> {
     }
     if (antes.stock !== undefined) {
       if (typeof antes.stock !== 'number' || !Number.isFinite(antes.stock)) throw new Error('Dato inválido (stock).')
-      set.push(`stock = ${antes.stock}`)
-      s.push(`INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, fecha, creado_en) VALUES (${id}, 'ajuste', ${antes.stock}, ${textoSql(nota)}, ${fechaSql(ahora)}, ${fechaSql(ahora)});`)
+      s.push(...sqlMovimientoStock({ productoId: id, tipo: 'ajuste', cantidad: antes.stock, motivo: nota, ahora }, { fija: antes.stock }))
     }
     if (set.length) s.push(`UPDATE productos SET ${set.join(', ')}, actualizado_en = ${fechaSql(ahora)} WHERE id = ${id};`)
   }

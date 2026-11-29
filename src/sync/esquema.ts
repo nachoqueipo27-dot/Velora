@@ -54,6 +54,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
   adjuntos: { alcance: 'local_solo' },
   // Resumen calculado del mes en cada PC (lo rehace Finanzas): por ahora no viaja.
   cierres_mes: { alcance: 'local_solo' },
+  // Stock de cada local sumado de los movimientos (37): se rehace en cada PC, no viaja.
+  stock_locales: { alcance: 'local_solo' },
 
   // ── Catálogo y precios ─────────────────────────────────────────────────────
   categorias: { alcance: 'licencia', natural: ['nombre'] },
@@ -134,8 +136,10 @@ export const ESQUEMA: Record<string, DefTabla> = {
   fichajes: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO } },
   movimientos_stock: {
     alcance: 'dispositivo',
-    fks: { producto_id: 'productos', referencia_id: { segun: 'motivo', prefijo: true, mapa: { 'Ingreso': 'ingresos_stock', 'Recepción': 'recepciones', 'Vencido · Lote': 'lotes' } } },
+    fks: { producto_id: 'productos', referencia_id: { segun: 'motivo', prefijo: true, mapa: { 'Ingreso': 'ingresos_stock', 'Recepción': 'recepciones', 'Vencido · Lote': 'lotes', 'Traspaso': 'traspasos_stock', 'Faltante de traspaso': 'traspasos_stock' } } },
   },
+  // Mercadería entre locales (37): la crea el origen y la confirma el destino.
+  traspasos_stock: { alcance: 'licencia', fks: { producto_id: 'productos' } },
   ingresos_stock: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO } },
   items_ingreso_stock: { alcance: 'dispositivo', fks: { ingreso_id: 'ingresos_stock', producto_id: 'productos' } },
   recepciones: { alcance: 'dispositivo', fks: { orden_id: 'ordenes_compra', proveedor_id: 'proveedores', empleado_id: EMPLEADO } },

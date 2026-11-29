@@ -2,6 +2,7 @@ import { getDb } from '../db'
 import { exigirEditar } from './permisos'
 import { registrarActividad } from './registrarActividad'
 import { CLAVE_DIAS_AVISO, DIAS_AVISO_POR_DEFECTO, diasEntre, hoyIso, type Lote, type LoteConProducto } from './lotesCarga'
+import { sqlMovimientoStock } from '../sync/stock'
 
 // Lotes y vencimientos de los productos con trazabilidad 'lote'.
 //  - Nacen al confirmar una recepción o un ingreso de stock (uno por cada lote cargado).
@@ -123,13 +124,14 @@ export async function darDeBajaLote(loteId: number): Promise<void> {
   // Un ajuste guarda el stock que queda (como "Ajustar stock" → fijar valor). Va en un solo
   // execute para que lote, stock y movimiento cambien juntos.
   if (!Number.isInteger(l.id) || !Number.isInteger(l.producto_id) || !Number.isFinite(nuevoStock)) throw new Error('Lote inválido.')
-  const motivo = `Vencido · Lote ${nombreLote}`.replace(/'/g, "''")
   await db.execute([
     'BEGIN;',
     `UPDATE lotes SET cantidad_actual = 0 WHERE id = ${l.id};`,
-    `UPDATE productos SET stock = ${nuevoStock}, actualizado_en = '${ahora}' WHERE id = ${l.producto_id};`,
-    `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, referencia_id, lote, fecha, creado_en)
-       VALUES (${l.producto_id}, 'ajuste', ${nuevoStock}, '${motivo}', ${l.id}, ${l.codigo?.trim() ? `'${String(l.codigo).trim().replace(/'/g, "''")}'` : 'NULL'}, '${ahora}', '${ahora}');`,
+    // Con multi-local se resta lo del lote (el stock sale de los movimientos); con 1 PC, como siempre.
+    ...sqlMovimientoStock({
+      productoId: l.producto_id, tipo: 'ajuste', cantidad: nuevoStock, motivo: `Vencido · Lote ${nombreLote}`, referenciaId: String(l.id),
+      lote: l.codigo?.trim() ? `'${String(l.codigo).trim().replace(/'/g, "''")}'` : 'NULL', ahora,
+    }, { resta: cantidad, comoAntes: nuevoStock }),
     'COMMIT;',
   ].join('\n')).catch(async e => {
     try { await db.execute('ROLLBACK') } catch { /* la transacción quedó en otra conexión */ }

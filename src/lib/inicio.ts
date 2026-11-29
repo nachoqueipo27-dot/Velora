@@ -100,6 +100,8 @@ export interface PendientesDelDia {
   ordenesParciales: number
   /** OT con la entrega comprometida ya pasada y sin entregar. */
   otsEntregaVencida: number
+  /** Productos con stock negativo (multi-local: dos cajas vendieron la última unidad). */
+  stockNegativo: number
 }
 
 /** Productos por completar y órdenes de compra con lo pendiente sin recibir. */
@@ -111,5 +113,6 @@ export async function pendientesDelDia(): Promise<PendientesDelDia> {
   const hoy = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`
   const [e] = await db.select<{ n: number }[]>(
     `SELECT COUNT(*) AS n FROM ordenes_trabajo WHERE fecha_entrega IS NOT NULL AND fecha_entrega < ? AND estado NOT IN ('entregado', 'cancelado')`, [hoy])
-  return { borradores: b?.n ?? 0, ordenesParciales: o?.n ?? 0, otsEntregaVencida: e?.n ?? 0 }
+  const [n] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM productos WHERE tipo = 'simple' AND COALESCE(activo, 1) = 1 AND stock < 0`)
+  return { borradores: b?.n ?? 0, ordenesParciales: o?.n ?? 0, otsEntregaVencida: e?.n ?? 0, stockNegativo: n?.n ?? 0 }
 }
