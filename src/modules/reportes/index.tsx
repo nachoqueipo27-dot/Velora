@@ -10,11 +10,12 @@ import InventarioStock from './inventario-stock'
 import OTPresupuestos from './ot-presupuestos'
 import ClientesReporte from './clientes'
 import RecursosHumanos from './recursos-humanos'
+import TurnosReporte from './turnos'
 import { GraficoBarras, RANGOS, usePeriodo, type RangoId } from './comun'
 import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
 import { DobleLlave } from '../../components/autorizacion/DobleLlave'
 
-type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'recursos-humanos'
+type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'turnos' | 'recursos-humanos'
 
 const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; descripcion: string }[] = [
   { id: 'ventas', titulo: 'Ventas', numero: 'ventas', descripcion: 'Total facturado, ticket promedio, los más vendidos y cada venta con su detalle.' },
@@ -22,12 +23,13 @@ const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; desc
   { id: 'inventario-stock', titulo: 'Inventario y stock', numero: 'inventario', descripcion: 'Stock crítico y estancado, valor del stock y los movimientos del período.' },
   { id: 'ot-presupuestos', titulo: 'Órdenes y presupuestos', numero: 'ot', descripcion: 'Órdenes por estado y lo facturado; presupuestos enviados contra aprobados.' },
   { id: 'clientes', titulo: 'Clientes', numero: 'clientes', descripcion: 'Altas, quiénes más compran y los clientes que dejaron de venir.' },
+  { id: 'turnos', titulo: 'Turnos', numero: 'turnos', descripcion: 'Asistencia, ocupación por día y hora, servicios, profesionales, clientes y la plata de los turnos.' },
   { id: 'recursos-humanos', titulo: 'Recursos humanos', numero: 'rrhh', descripcion: 'Horas trabajadas, horas extra por tipo y ausencias del equipo.' },
 ]
 
 const COMPONENTE: Record<Reporte, () => React.ReactElement> = {
   'ventas': Ventas, 'caja-finanzas': CajaFinanzas, 'inventario-stock': InventarioStock,
-  'ot-presupuestos': OTPresupuestos, 'clientes': ClientesReporte, 'recursos-humanos': RecursosHumanos,
+  'ot-presupuestos': OTPresupuestos, 'clientes': ClientesReporte, 'turnos': TurnosReporte, 'recursos-humanos': RecursosHumanos,
 }
 
 // Reportes (Reportes.dc.html): índice con el número principal de cada reporte en el período y

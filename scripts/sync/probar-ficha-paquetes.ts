@@ -18,6 +18,9 @@ import { guardarConfigAvisos, leerConfigAvisos } from '../../src/lib/whatsapp/pl
 import { calcularPendientes } from '../../src/lib/whatsapp/bandeja'
 import { textoMensaje, textoParaEnviar } from '../../src/lib/whatsapp/mensajes'
 import { registrarAviso } from '../../src/lib/whatsapp/registro'
+import { reporteTurnos } from '../../src/lib/agenda/reporteTurnos'
+import { instalarDisparadores } from '../../src/sync/disparadores'
+import { aplicarLote, serializar } from '../../src/sync/filas'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 const $ = (c: number) => (c / 100).toLocaleString('es-AR')
@@ -255,3 +258,82 @@ await db.execute('UPDATE clientes SET acepta_avisos = 0 WHERE id = ?', [hugo])
 ok(!de(await calcularPendientes(new Date(ahoraB.getTime() + 70 * 86400000)), 'te_extranamos').some(m => m.clienteId === hugo), 'con «Acepta avisos» desmarcado, nunca')
 
 console.log('Avisos nuevos: ok')
+
+// ── 9. Multi-local: los paquetes y las sesiones viajan; las fotos no ────────
+await db.execute(`INSERT INTO adjuntos (entidad, entidad_id, ruta, nombre, tipo, creado_en, etiqueta) VALUES ('cliente', ?, 'adjuntos/clientes/1/fotos/x.jpg', 'x.jpg', 'imagen', ?, 'antes')`, [romina, ya])
+await db.execute(`UPDATE _sync_estado SET dispositivo_uid = 'caja-a', local_id = 'centro', nro_caja = 1, inicializado = 1, locales = '[{"id":"centro","nombre":"Centro"}]' WHERE id = 1`)
+await instalarDisparadores(db)
+const B = abrirBase(':memory:')
+;(globalThis as any).__baseVelora = B
+await prepararBase(B as any)
+await B.execute(`UPDATE _sync_estado SET dispositivo_uid = 'caja-b', local_id = 'centro', nro_caja = 2, inicializado = 1, locales = '[{"id":"centro","nombre":"Centro"}]' WHERE id = 1`)
+await instalarDisparadores(B)
+;(globalThis as any).__baseVelora = db
+const filasSync = []
+for (const t of ['clientes', 'empleados', 'productos', 'paquetes', 'paquete_lineas', 'paquetes_cliente', 'paquetes_cliente_lineas', 'paquetes_sesiones', 'fichas_tecnicas', 'consentimientos', 'adjuntos']) {
+  for (const r of await db.select<{ r: number }[]>(`SELECT rowid AS r FROM ${t}`)) {
+    const f = await serializar(db, t, r.r)
+    if (f) filasSync.push({ ...f, equipo: 'caja-a', local_id: 'centro' })
+  }
+}
+ok(!filasSync.some(f => f.tabla === 'adjuntos'), 'las fotos (adjuntos) no se mandan a las otras PCs')
+const ap = await aplicarLote(B, null, filasSync, null)
+ok(ap.errores.length === 0, `B recibe los paquetes sin errores (${ap.aplicadas} filas)`)
+const enB = (await B.select<any[]>(`SELECT COUNT(*) AS n FROM paquetes_cliente`))[0].n
+const sesB = (await B.select<any[]>(`SELECT COUNT(*) AS n FROM paquetes_sesiones`))[0].n
+ok(enB === (await db.select<any[]>('SELECT COUNT(*) AS n FROM paquetes_cliente'))[0].n && sesB === (await db.select<any[]>('SELECT COUNT(*) AS n FROM paquetes_sesiones'))[0].n,
+  `los paquetes (${enB}) y las sesiones (${sesB}) llegan a la otra PC`)
+ok((await B.select<any[]>('SELECT COUNT(*) AS n FROM fichas_tecnicas'))[0].n === 2, 'la ficha técnica (con su historial) llega a la otra PC')
+ok((await B.select<any[]>('SELECT COUNT(*) AS n FROM adjuntos'))[0].n === 0, 'las fotos quedan solo en la PC donde se sacaron')
+const romB = (await B.select<any[]>(`SELECT id FROM clientes WHERE nombre = 'Romina Sosa'`))[0].id
+;(globalThis as any).__baseVelora = B
+const pB = await paquetesDeCliente(romB)
+ok(pB.some(p => p.nombre === 'Plan piel' && p.usadas >= 2 && p.sesiones === 8), 'en B, Romina ve su «Plan piel» con las sesiones usadas')
+;(globalThis as any).__baseVelora = db
+
+// ── 8. Reporte de turnos con datos de prueba (calculado a mano) ─────────────
+const R = abrirBase(':memory:')
+;(globalThis as any).__baseVelora = R
+await prepararBase(R as any)
+const rid = async (sql: string, p: unknown[] = []) => Number((await R.execute(sql, p)).lastInsertId)
+const ana = await rid(`INSERT INTO empleados (nombre, rol_id, password, activo, creado_en, actualizado_en, atiende_turnos) VALUES ('Ana Ruiz', 1, 'x', 1, ?, ?, 1)`, [ya, ya])
+for (let dia = 1; dia <= 6; dia++) await R.execute(`INSERT INTO horarios_fijos (empleado_id, dia_semana, entrada, salida, laborable) VALUES (?, ?, '09:00', '13:00', 1)`, [ana, dia])
+const corte = await rid(`INSERT INTO productos (nombre, tipo, precio, creado_en, actualizado_en, duracion_min) VALUES ('Corte', 'servicio', 1000000, ?, ?, 60)`, [ya, ya])
+await R.execute('INSERT INTO servicio_profesionales (servicio_id, empleado_id) VALUES (?, ?)', [corte, ana])
+const cli = await rid(`INSERT INTO clientes (nombre, telefono, categoria, creado_en, actualizado_en) VALUES ('Pedro', '1155552222', 'General', ?, ?)`, [ya, ya])
+const turnoR = async (ini: string, fin: string, estado: string, venta: number | null, precio = 1000000) => {
+  const t = await rid(`INSERT INTO citas (titulo, cliente_id, empleado_id, fecha_inicio, fecha_fin, color, creado_por, creado_en, actualizado_en, estado, precio, cancelado_en)
+    VALUES ('Corte', ?, ?, ?, ?, 'azul', 'Ana', '2026-10-30T10:00:00Z', ?, ?, ?, ?)`, [cli, ana, ini, fin, ya, estado, precio, estado === 'cancelado' ? '2026-11-02T10:00:00' : null])
+  await R.execute(`INSERT INTO cita_servicios (cita_id, servicio_id, empleado_id, nombre, duracion_min, precio) VALUES (?, ?, ?, 'Corte', 60, ?)`, [t, corte, ana, precio])
+  if (venta) {
+    const v = await rid(`INSERT INTO ventas_pos (numero, subtotal, total_final, forma_pago, fecha, creado_en, cliente_id, cita_id) VALUES (?, ?, ?, 'efectivo', ?, ?, ?, ?)`, [t, venta, venta, fin, fin, cli, t])
+    await R.execute('UPDATE citas SET venta_pos_id = ? WHERE id = ?', [v, t])
+  }
+  return t
+}
+await turnoR('2026-11-02T09:00:00', '2026-11-02T10:00:00', 'cobrado', 1000000)
+await turnoR('2026-11-02T10:00:00', '2026-11-02T11:00:00', 'no_vino', null)
+const t3 = await turnoR('2026-11-03T09:00:00', '2026-11-03T10:30:00', 'cobrado', 1500000, 1500000)
+await R.execute(`INSERT INTO senas_turno (cita_id, cliente_id, monto, forma, estado, creado_en, pagada_en) VALUES (?, ?, 450000, 'efectivo', 'aplicada', ?, ?)`, [t3, cli, ya, ya])
+await turnoR('2026-11-04T09:00:00', '2026-11-04T10:00:00', 'cancelado', null)
+await turnoR('2026-11-05T11:00:00', '2026-11-05T12:00:00', 'cobrado', 1200000)
+await turnoR('2026-11-07T09:00:00', '2026-11-07T11:00:00', 'cobrado', 2000000)
+const rep = await reporteTurnos({ desde: '2026-11-02', hasta: '2026-11-07', agrupar: 'dia' }, new Date('2026-11-30T12:00:00'))
+const kk = rep.kpis
+ok(kk.agendados.valor === 6 && kk.vinieron.valor === 4 && kk.noVinieron.valor === 1 && kk.cancelaron.valor === 1, `6 agendados: 4 vinieron, 1 no vino, 1 canceló → ${kk.agendados.valor}/${kk.vinieron.valor}/${kk.noVinieron.valor}/${kk.cancelaron.valor}`)
+// Ocupación: (60 + 90 + 60 + 120) min con turno ÷ (6 días × 240 min) = 330 ÷ 1440 = 22,9 % → 23 %.
+ok(kk.ocupacion.valor === 23, `ocupación 330 ÷ 1440 min = 23 % → ${kk.ocupacion.valor} %`)
+// Facturado 10.000 + 15.000 + 12.000 + 20.000 = 57.000; ticket 57.000 ÷ 4 = 14.250; perdido 10.000.
+ok(kk.facturado.valor === 5700000 && kk.ticket.valor === 1425000 && kk.perdido.valor === 1000000, `facturado $ ${$(kk.facturado.valor)}, ticket $ ${$(kk.ticket.valor)}, perdido $ ${$(kk.perdido.valor)}`)
+ok(kk.agendados.anterior === 0, 'el período anterior (27/10 al 1/11) no tiene turnos')
+const lun = rep.asistencia[0]
+ok(rep.asistencia.length === 5 && lun.etiqueta === 'lun 2' && lun.vinieron === 1 && lun.noVinieron === 1 && lun.total === 2, `asistencia por día: lunes 2 (1 vino, 1 no) · ${rep.asistencia.map(a => `${a.etiqueta}:${a.total}`).join(' ')}`)
+ok(rep.peorDia?.etiqueta === 'lun 2', 'el día con más ausencias fue el lunes 2')
+ok(rep.ausenciaConSena === 0 && rep.ausenciaSinSena === 25, `con seña faltó el 0 %, sin seña el 25 % (1 de 4) → ${rep.ausenciaConSena} / ${rep.ausenciaSinSena}`)
+const lunes9 = rep.mapa.find(c => c.dia === 1 && c.hora === 9)
+ok(lunes9?.pct === 100, 'en el mapa, el lunes de 9 a 10 está 100 % ocupado (el turno de 10 faltó y no ocupa)')
+ok(rep.profesionales[0]?.turnos === 6 && rep.profesionales[0].ocupacion === 23 && rep.profesionales[0].facturado === 5700000, 'por profesional: Ana, 6 turnos, 23 % y $ 57.000')
+ok(rep.plata.senasCobradas === 450000 && rep.plata.perdido === 1000000, 'plata: señas cobradas $ 4.500 y perdido por ausencias $ 10.000')
+;(globalThis as any).__baseVelora = db
+
+console.log('Reporte de turnos y multi-local: ok')

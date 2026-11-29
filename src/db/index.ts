@@ -1560,6 +1560,8 @@ async function initSchema(database: Db) {
     // ficha (adjuntos, solo en esta PC), el turno y si es de antes o de después.
     `ALTER TABLE clientes ADD COLUMN fecha_nacimiento TEXT`,
     `ALTER TABLE citas ADD COLUMN nota_tecnica TEXT`,
+    // 39c: cuándo pasó a En atención (para la puntualidad del reporte de turnos).
+    `ALTER TABLE citas ADD COLUMN atencion_en TEXT`,
     `ALTER TABLE productos ADD COLUMN requiere_consentimiento INTEGER DEFAULT 0`,
     `ALTER TABLE adjuntos ADD COLUMN cita_id INTEGER`,
     `ALTER TABLE adjuntos ADD COLUMN etiqueta TEXT`,

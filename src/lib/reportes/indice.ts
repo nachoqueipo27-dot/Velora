@@ -15,6 +15,8 @@ export interface NumerosIndice {
   ot: string
   clientes: string
   rrhh: string
+  /** 39c: turnos del período. */
+  turnos: string
 }
 
 const millones = (c: number) => {
@@ -40,6 +42,9 @@ export async function numerosDelIndice(desde: string, hasta: string): Promise<Nu
     db.select<{ n: number }[]>(`SELECT COUNT(DISTINCT cliente_id) AS n FROM ventas_pos WHERE cliente_id IS NOT NULL AND ${entre} AND ${A}`, p),
     db.select<{ m: number | null }[]>(`SELECT SUM(minutos_extra) AS m FROM horas_extras WHERE ${entre}`, p),
   ])
+  const [tu] = await db.select<{ n: number; nv: number | null }[]>(
+    `SELECT COUNT(*) AS n, SUM(CASE WHEN estado = 'no_vino' THEN 1 ELSE 0 END) AS nv FROM citas c
+      WHERE substr(c.fecha_inicio, 1, 10) >= ? AND substr(c.fecha_inicio, 1, 10) <= ? AND EXISTS (SELECT 1 FROM cita_servicios s WHERE s.cita_id = c.id)`, p)
   const resultado = (c?.t ?? 0) - (g?.t ?? 0)
   const tasa = pres?.enviados ? Math.round(((pres.aprobados ?? 0) / pres.enviados) * 100) : null
   return {
@@ -49,6 +54,7 @@ export async function numerosDelIndice(desde: string, hasta: string): Promise<Nu
     ot: tasa === null ? 'Sin presupuestos enviados' : `${tasa}% de aprobación`,
     clientes: `${cli?.n ?? 0} compraron`,
     rrhh: hx?.m ? `${formatMinutos(hx.m)} de horas extra` : 'Sin horas extra',
+    turnos: tu?.n ? `${tu.n} turno${tu.n === 1 ? '' : 's'}${tu.nv ? ` · ${tu.nv} no vinieron` : ''}` : 'Sin turnos',
   }
 }
 

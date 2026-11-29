@@ -621,6 +621,7 @@ export const citas = sqliteTable('citas', {
   precio:            integer('precio').default(0),
   ventaPosId:        integer('venta_pos_id'),
   notaTecnica:       text('nota_tecnica'), // 39c
+  atencionEn:        text('atencion_en'),  // 39c: cuándo pasó a En atención
 })
 
 // Servicios de cada turno (39b), con quién los hace y su precio y duración de ese momento.

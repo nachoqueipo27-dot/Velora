@@ -334,9 +334,10 @@ export async function cambiarEstado(t: Turno, estado: EstadoTurno, motivo?: stri
   const ahora = new Date().toISOString()
   await db.execute(
     `UPDATE citas SET estado = ?, llegada_en = CASE WHEN ? = 'llego' THEN COALESCE(llegada_en, ?) ELSE llegada_en END,
+       atencion_en = CASE WHEN ? = 'en_atencion' THEN COALESCE(atencion_en, ?) ELSE atencion_en END,
        motivo_cancelacion = CASE WHEN ? IN ('cancelado', 'no_vino') THEN ? ELSE motivo_cancelacion END,
        cancelado_en = CASE WHEN ? = 'cancelado' THEN ? ELSE cancelado_en END, actualizado_en = ? WHERE id = ?`,
-    [estado, estado, local(new Date()), estado, motivo ?? null, estado, ahora, ahora, t.id])
+    [estado, estado, local(new Date()), estado, local(new Date()), estado, motivo ?? null, estado, ahora, ahora, t.id])
   await registrarActividad({ modulo: 'Agenda', accion: `Turno: ${ETIQUETA_ESTADO[estado]}`, detalle: `${t.clienteNombre ?? t.titulo}${motivo ? ` · ${motivo}` : ''}`, entidadTipo: 'cita', entidadId: t.id })
   sincronizarPronto()
 }
