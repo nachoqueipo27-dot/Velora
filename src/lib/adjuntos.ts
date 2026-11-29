@@ -5,7 +5,9 @@ import { openPath } from '@tauri-apps/plugin-opener'
 import { getDb } from '../db'
 import { exigirEditar } from './permisos'
 
-// Fotos o PDF del remito / factura de una recepción.
+// Fotos o PDF del remito / factura de una recepción y, desde 39c, las fotos de antes y después y
+// los consentimientos de la ficha del cliente (siempre solo en esta PC: la tabla no se sincroniza,
+// y la carpeta adjuntos/ entra en los backups).
 //  - Se copian a <datos de la app>/adjuntos/recepciones/<numero>/ y se registran en `adjuntos`
 //    con la ruta RELATIVA a la carpeta de datos (así funcionan después de restaurar un backup).
 //  - Las fotos se achican antes de guardar (lado mayor 1600 px, JPG calidad 80).
@@ -22,6 +24,9 @@ export interface Adjunto {
   nombre: string
   tipo: TipoAdjunto
   creadoEn: string
+  /** 39c: el turno de la foto y si es de antes o de después. */
+  citaId?: number | null
+  etiqueta?: string | null
 }
 
 export const CARPETA_ADJUNTOS = 'adjuntos'
@@ -37,9 +42,9 @@ const nombreArchivo = (ruta: string) => ruta.split(/[\\/]/).pop() ?? 'archivo'
 export const esAdjuntable = (ruta: string) => EXTENSIONES.includes(extension(ruta))
 
 /** Diálogo del sistema: uno o varios JPG, PNG o PDF. */
-export async function elegirArchivos(): Promise<string[]> {
+export async function elegirArchivos(titulo = 'Elegí las fotos o el PDF del remito'): Promise<string[]> {
   const r = await open({
-    multiple: true, title: 'Elegí las fotos o el PDF del remito',
+    multiple: true, title: titulo,
     filters: [{ name: 'Fotos o PDF', extensions: EXTENSIONES }],
   })
   if (!r) return []
@@ -72,7 +77,7 @@ async function achicarFoto(bytes: Uint8Array, tipoMime: string): Promise<Uint8Ar
 
 const mapAdjunto = (r: any): Adjunto => ({
   id: r.id, entidad: r.entidad, entidadId: r.entidad_id, ruta: r.ruta, nombre: r.nombre,
-  tipo: r.tipo === 'pdf' ? 'pdf' : 'imagen', creadoEn: r.creado_en,
+  tipo: r.tipo === 'pdf' ? 'pdf' : 'imagen', creadoEn: r.creado_en, citaId: r.cita_id ?? null, etiqueta: r.etiqueta ?? null,
 })
 
 export async function listarAdjuntos(entidad: string, entidadId: number): Promise<Adjunto[]> {
@@ -89,8 +94,14 @@ export async function adjuntarARecepcion(
   recepcion: { id: number; numero: number }, rutas: string[],
 ): Promise<{ agregados: Adjunto[]; errores: string[] }> {
   exigirEditar('proveedores')
+  return adjuntarA('recepcion', recepcion.id, `${CARPETA_ADJUNTOS}/recepciones/${String(recepcion.numero).padStart(4, '0')}`, rutas)
+}
+
+/** Copia los archivos a `relativa` (dentro de la carpeta de datos) y los registra para la entidad. */
+export async function adjuntarA(
+  entidad: string, entidadId: number, relativa: string, rutas: string[], extra: { citaId?: number | null; etiqueta?: string | null } = {},
+): Promise<{ agregados: Adjunto[]; errores: string[] }> {
   const db = await getDb()
-  const relativa = `${CARPETA_ADJUNTOS}/recepciones/${String(recepcion.numero).padStart(4, '0')}`
   const carpeta = await join(await appDataDir(), ...relativa.split('/'))
   await mkdir(carpeta, { recursive: true })
 
@@ -119,9 +130,9 @@ export async function adjuntarARecepcion(
       const ahora = new Date().toISOString()
       const ruta = `${relativa}/${archivo}`
       const res = await db.execute(
-        'INSERT INTO adjuntos (entidad, entidad_id, ruta, nombre, tipo, creado_en) VALUES (?, ?, ?, ?, ?, ?)',
-        ['recepcion', recepcion.id, ruta, nombre, tipo, ahora])
-      agregados.push({ id: Number(res.lastInsertId), entidad: 'recepcion', entidadId: recepcion.id, ruta, nombre, tipo, creadoEn: ahora })
+        'INSERT INTO adjuntos (entidad, entidad_id, ruta, nombre, tipo, creado_en, cita_id, etiqueta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [entidad, entidadId, ruta, nombre, tipo, ahora, extra.citaId ?? null, extra.etiqueta ?? null])
+      agregados.push({ id: Number(res.lastInsertId), entidad, entidadId, ruta, nombre, tipo, creadoEn: ahora, citaId: extra.citaId ?? null, etiqueta: extra.etiqueta ?? null })
     } catch (e) {
       console.error('adjuntar', origen, e)
       errores.push(`${nombre}: ${e instanceof Error ? e.message : 'no se pudo adjuntar'}`)
@@ -130,9 +141,27 @@ export async function adjuntarARecepcion(
   return { agregados, errores }
 }
 
+/** Guarda una foto ya tomada (cámara web, 39c): la achica y la registra. */
+export async function guardarFoto(
+  entidad: string, entidadId: number, relativa: string, bytes: Uint8Array, extra: { citaId?: number | null; etiqueta?: string | null; nombre?: string } = {},
+): Promise<Adjunto> {
+  const db = await getDb()
+  const carpeta = await join(await appDataDir(), ...relativa.split('/'))
+  await mkdir(carpeta, { recursive: true })
+  const archivo = `${Date.now()}-camara.jpg`
+  await writeFile(await join(carpeta, archivo), await achicarFoto(bytes, 'image/jpeg'))
+  const ahora = new Date().toISOString()
+  const ruta = `${relativa}/${archivo}`
+  const nombre = extra.nombre ?? 'Foto de la cámara'
+  const res = await db.execute(
+    'INSERT INTO adjuntos (entidad, entidad_id, ruta, nombre, tipo, creado_en, cita_id, etiqueta) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [entidad, entidadId, ruta, nombre, 'imagen', ahora, extra.citaId ?? null, extra.etiqueta ?? null])
+  return { id: Number(res.lastInsertId), entidad, entidadId, ruta, nombre, tipo: 'imagen', creadoEn: ahora, citaId: extra.citaId ?? null, etiqueta: extra.etiqueta ?? null }
+}
+
 /** Quita un adjunto (archivo y registro). Solo mientras la recepción está abierta. */
 export async function quitarAdjunto(a: Adjunto): Promise<void> {
-  exigirEditar('proveedores')
+  exigirEditar(a.entidad === 'recepcion' ? 'proveedores' : 'clientes')
   const db = await getDb()
   await db.execute('DELETE FROM adjuntos WHERE id = ?', [a.id])
   try {

@@ -11,7 +11,7 @@ import { useNavigationStore } from '../../../store/navigationStore'
 import { leerInfoCajas } from '../../../lib/miCaja'
 import { autorizar } from '../../../lib/autorizacion'
 import { useEdicion } from '../../../lib/permisos'
-import { cambiarEstado, cargarTurnos, conflictosDe, contextoDelDia, duracion, local, moverTurno, ocupa, type EstadoTurno, type Turno } from '../../../lib/agenda/turnos'
+import { cargarTurno as cargarTurnoPorId, cambiarEstado, cargarTurnos, conflictosDe, contextoDelDia, duracion, local, moverTurno, ocupa, type EstadoTurno, type Turno } from '../../../lib/agenda/turnos'
 import { mensajeDeCita } from '../../../lib/whatsapp/mensajes'
 import type { VistaTurnos } from '../../../lib/agenda/config'
 import { Boton, Dialogo, campo, etiqueta, panel } from '../../../components/ui/kit'
@@ -59,6 +59,17 @@ export const AgendaTurnos = () => {
     const t = setInterval(() => void useAgendaTurnos.getState().recargar(), 60000)
     return () => clearInterval(t)
   }, [iniciar])
+
+  // 39c: la ficha del cliente pide "Darle un turno" (con el cliente cargado) o "Ver en la agenda".
+  const pedidoNav = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('agenda')
+    if (!p?.id) return
+    if (p.seccion === 'turno') setModal({ cliente: { id: p.id, nombre: p.nombre ?? '' } })
+    if (p.seccion === 'ver') {
+      void cargarTurnoPorId(p.id).then(t => { if (t) { irA(new Date(t.inicio), 'dia'); seleccionar(t.id) } })
+    }
+  }, [pedidoNav]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sel = turnos.find(t => t.id === seleccionado) ?? null
   const dias = diasDeVista(vista, fecha, config.primerDia)

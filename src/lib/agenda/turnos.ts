@@ -73,6 +73,8 @@ export interface Turno {
   color: string
   servicios: ServicioTurno[]
   sena: SenaTurno | null
+  /** 39c: nota técnica (fórmula, tiempos), para la ficha del cliente. */
+  notaTecnica: string | null
   /** Sin servicios: una cita de las de antes (o una cita suelta, como la de una OT). */
   esCita: boolean
 }
@@ -132,6 +134,7 @@ function mapTurno(f: any, servicios: any[], s: any | null): Turno {
     servicios: servicios.map(x => ({ id: x.id, servicioId: x.servicio_id ?? null, empleadoId: x.empleado_id ?? null, nombre: x.nombre, duracionMin: x.duracion_min, preparacionMin: x.preparacion_min ?? 0, precio: x.precio ?? 0 })),
     sena: s ? { id: s.id, monto: s.monto, forma: s.forma, estado: s.estado, link: s.link ?? null, venceEn: s.vence_en ?? null, referencia: s.referencia ?? null, pagadaEn: s.pagada_en ?? null } : null,
     esCita: servicios.length === 0,
+    notaTecnica: f.nota_tecnica ?? null,
   }
 }
 

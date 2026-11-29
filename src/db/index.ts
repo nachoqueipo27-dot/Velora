@@ -1231,6 +1231,36 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_senas_turno ON senas_turno(cita_id)`)
 
+  // Ficha técnica del cliente (39c): cada cambio es una fila nueva (historial: quién y cuándo);
+  // la vigente es la última. Fórmula, tipo de cabello o piel, "Tener en cuenta" y "Le gusta".
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS fichas_tecnicas (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id      INTEGER NOT NULL,
+      formula         TEXT,
+      tipo            TEXT,
+      tener_en_cuenta TEXT,
+      le_gusta        TEXT,
+      creado_por      TEXT NOT NULL,
+      creado_en       TEXT NOT NULL,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_fichas_tecnicas ON fichas_tecnicas(cliente_id, creado_en)`)
+  // Consentimientos firmados (39c): la fecha viaja a todas las PCs; el PDF o la foto queda en la
+  // PC donde se cargó (adjuntos, entidad 'consentimiento').
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS consentimientos (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id INTEGER NOT NULL,
+      fecha      TEXT NOT NULL,
+      nota       TEXT,
+      creado_por TEXT NOT NULL,
+      creado_en  TEXT NOT NULL,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    )
+  `)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1435,6 +1465,14 @@ async function initSchema(database: Db) {
     `ALTER TABLE ventas_pos ADD COLUMN sena_aplicada INTEGER DEFAULT 0`,
     `ALTER TABLE items_venta_pos ADD COLUMN empleado_id INTEGER`,
     `ALTER TABLE items_venta_pos ADD COLUMN comision INTEGER DEFAULT 0`,
+    // 39c: cumpleaños del cliente (opcional, 'YYYY-MM-DD'; el año puede ser 1900 si no se sabe),
+    // nota técnica de cada turno, servicios que piden consentimiento firmado y, en las fotos de la
+    // ficha (adjuntos, solo en esta PC), el turno y si es de antes o de después.
+    `ALTER TABLE clientes ADD COLUMN fecha_nacimiento TEXT`,
+    `ALTER TABLE citas ADD COLUMN nota_tecnica TEXT`,
+    `ALTER TABLE productos ADD COLUMN requiere_consentimiento INTEGER DEFAULT 0`,
+    `ALTER TABLE adjuntos ADD COLUMN cita_id INTEGER`,
+    `ALTER TABLE adjuntos ADD COLUMN etiqueta TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

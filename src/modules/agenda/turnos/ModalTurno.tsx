@@ -18,6 +18,7 @@ import { mostrarTelefono } from '../../../lib/whatsapp'
 import { Boton, campo, etiqueta } from '../../../components/ui/kit'
 import { ElegirCliente, type ClienteElegido } from '../../../components/ui/ElegirCliente'
 import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
+import { faltaConsentimiento } from '../../../lib/clientes/fichaTurnos'
 import { CobroSena, type PedidoSena } from './CobroSena'
 import { hora, nombreCorto } from './comun'
 
@@ -79,6 +80,8 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
   const [senaEstado, setSenaEstado] = useState<'pendiente' | 'esperando' | 'pagada'>('pendiente')
   const [pedido, setPedido] = useState<PedidoSena | null>(null)
   const [aviso, setAviso] = useState<number | null>(null)
+  // 39c: servicios que piden consentimiento y el cliente no tiene uno.
+  const [sinConsentimiento, setSinConsentimiento] = useState<string[]>([])
 
   // Al abrir: lo que trae el hueco tocado o la lista de espera.
   useEffect(() => {
@@ -92,6 +95,10 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
     setHuecos([]); setHueco(0); setRepetir('no'); setOrigen('mostrador'); setNota(''); setCupon('')
     setGuardado(null); setSenaEstado('pendiente'); setPedido(null); setAviso(null)
   }, [abierto, inicial])
+
+  useEffect(() => {
+    faltaConsentimiento(cliente?.id ?? null, elegidos).then(setSinConsentimiento).catch(() => setSinConsentimiento([]))
+  }, [cliente?.id, elegidos.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sel = useMemo(() => elegidos.map(id => servicios.find(s => s.id === id)).filter((s): s is Servicio => !!s), [elegidos, servicios])
   const plan = useMemo(() => planDe(sel), [sel])
@@ -257,6 +264,9 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
                   </span>)}
             </div>
 
+            {sinConsentimiento.length > 0 && (
+              <p className="rounded-control bg-alerta-suave px-3 py-2 text-[12.5px] text-alerta">{sinConsentimiento.join(' y ')} pide consentimiento firmado y este cliente no tiene uno: cargalo en su ficha antes del turno.</p>
+            )}
             <div className={etiqueta}>Servicios
               <div className="flex flex-col gap-1.5">
                 {sel.map(s => (

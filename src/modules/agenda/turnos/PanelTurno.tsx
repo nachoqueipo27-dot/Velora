@@ -19,6 +19,7 @@ import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
 import { CobroSena, type PedidoSena } from './CobroSena'
 import { EstadoChip, hora, nombreCorto, serviciosDe } from './comun'
 import type { CambioTurno } from './VistaDia'
+import { faltaConsentimiento, guardarNotaTecnica, notaParaPrecargar, puedoVerFichas } from '../../../lib/clientes/fichaTurnos'
 
 // Panel del turno elegido (AgendaDia.dc.html): cliente, avance del turno, servicios con la seña
 // descontada, insumos, última visita, el botón principal que hace avanzar el turno y las acciones
@@ -44,6 +45,10 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
   const [cobrarSena, setCobrarSena] = useState(false)
   const [pedido, setPedido] = useState<PedidoSena | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  // 39c: nota técnica (se completa al cobrar, con la anterior precargada) y consentimiento.
+  const [nota, setNota] = useState<{ texto: string; cobrar: boolean } | null>(null)
+  const [verFichas, setVerFichas] = useState(false)
+  const [sinConsentimiento, setSinConsentimiento] = useState<string[]>([])
   const t = turno
   const propio = !!t.empleadoId && t.empleadoId === miEmpleadoId()
   const puede = gestiona || propio
@@ -60,6 +65,11 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
       if (t.clienteId) { const u = await ultimaVisita(t.clienteId, t.inicio); setUltima(u ? `${haceCuanto(u.fecha)} · ${u.titulo}` : 'Primera vez') } else setUltima('—')
     })()
   }, [t.id, t.inicio]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    puedoVerFichas().then(setVerFichas).catch(() => setVerFichas(false))
+    faltaConsentimiento(t.clienteId, t.servicios.map(s => s.servicioId).filter(Boolean) as number[]).then(setSinConsentimiento).catch(() => setSinConsentimiento([]))
+  }, [t.id, t.clienteId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const abrirNota = async (cobrarDespues: boolean) => setNota({ texto: await notaParaPrecargar(t.clienteId, t.id).catch(() => ''), cobrar: cobrarDespues })
 
   const sena = senaACuenta(t)
   const aCobrar = Math.max(0, t.precio - sena)
@@ -77,7 +87,7 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
   const primario = async () => {
     if (t.estado === 'cobrado') { useNavigationStore.getState().setModule('caja-diaria'); return }
     if (t.estado === 'no_vino' || t.estado === 'cancelado') { onReprogramar(t); return }
-    if (t.estado === 'en_atencion') { await cobrar(); return }
+    if (t.estado === 'en_atencion') { if (verFichas) await abrirNota(true); else await cobrar(); return }
     const s = siguientePaso(t.estado)
     if (s) await hacer(() => cambiarEstado(t, s))
   }
@@ -117,6 +127,11 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
         </div>
         <EstadoChip estado={t.estado} grande />
       </div>
+      {sinConsentimiento.length > 0 && (
+        <div className="rounded-control bg-alerta-suave px-3 py-2 text-[12.5px] text-alerta">
+          {sinConsentimiento.join(' y ')} pide consentimiento firmado y {t.clienteNombre ?? 'el cliente'} no tiene uno cargado. Cargalo en su ficha.
+        </div>
+      )}
       {t.sobreturno && <span className="w-fit rounded-pastilla bg-acento-suave px-2 py-0.5 text-[11px] font-medium text-acento-texto">Sobreturno</span>}
 
       <ol aria-label="Estado del turno" className="grid grid-cols-5 gap-1.5">
@@ -158,6 +173,9 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
         <dt className="text-texto-3">Descuenta</dt><dd>{insumos}</dd>
         <dt className="text-texto-3">Última visita</dt><dd>{ultima}</dd>
         {t.notaProfesional && <><dt className="text-texto-3">Nota</dt><dd>{t.notaProfesional}</dd></>}
+        {verFichas && t.clienteId && ['en_atencion', 'cobrado'].includes(t.estado) && (
+          <><dt className="text-texto-3">Nota técnica</dt><dd><button type="button" className="text-left underline decoration-borde-fuerte underline-offset-2" onClick={() => void abrirNota(false)}>{t.notaTecnica || 'Agregar'}</button></dd></>
+        )}
         {t.llegadaEn && <><dt className="text-texto-3">Llegó</dt><dd>{hora(t.llegadaEn)}</dd></>}
         {t.motivoCancelacion && <><dt className="text-texto-3">Motivo</dt><dd>{t.motivoCancelacion}</dd></>}
       </dl>
@@ -167,7 +185,7 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
           className="h-[46px] rounded-pastilla text-[15px] font-medium text-white disabled:opacity-50"
           style={{ background: t.estado === 'en_atencion' ? tokens.colores.acento : tokens.colores.texto }}>{textoPrimario}</button>
       )}
-      {t.estado === 'llego' && puede && <Boton onClick={() => void cobrar()}>Cobrar {formatearPesos(aCobrar)}</Boton>}
+      {t.estado === 'llego' && puede && <Boton onClick={() => void (verFichas && t.clienteId ? abrirNota(true) : cobrar())}>Cobrar {formatearPesos(aCobrar)}</Boton>}
       <div className="grid grid-cols-2 gap-2">
         {gestiona && !['cobrado'].includes(t.estado) && <Boton onClick={() => setMover(true)}>Mover</Boton>}
         <Boton onClick={() => setAviso(true)} disabled={!t.clienteId}>Recordar por WhatsApp</Boton>
@@ -183,6 +201,21 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
       {cancelar && <DialogoCancelar turno={t} onCerrar={() => setCancelar(false)} onListo={() => { setCancelar(false); void recargar() }} />}
       {cobrarSena && <DialogoCobrarSena turno={t} onCerrar={() => setCobrarSena(false)} onCobrar={p => { setCobrarSena(false); setPedido(p) }} />}
       <CobroSena pedido={pedido} onTerminar={() => { setPedido(null); void recargar() }} />
+      {nota && (
+        <Dialogo abierto titulo="Nota técnica del turno" onCerrar={() => setNota(null)} acciones={<>
+          {nota.cobrar ? <Boton onClick={() => { setNota(null); void cobrar() }}>Cobrar sin nota</Boton> : <Boton onClick={() => setNota(null)}>Cancelar</Boton>}
+          <Boton principal onClick={() => void (async () => {
+            try { await guardarNotaTecnica(t.id, nota.texto); const c = nota.cobrar; setNota(null); if (c) await cobrar(); else { toast.success('Nota guardada'); await recargar() } }
+            catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar') }
+          })()}>{nota.cobrar ? 'Guardar y cobrar' : 'Guardar'}</Boton>
+        </>}>
+          <div className="flex flex-col gap-2 pb-2">
+            <p className="text-[13px] text-texto-2">{t.clienteNombre} · {serviciosDe(t)}</p>
+            <textarea value={nota.texto} onChange={e => setNota({ ...nota, texto: e.target.value })} rows={4} autoFocus placeholder="Fórmula, tiempos, cómo quedó…" className={cn(campo, 'h-auto resize-y py-2')} />
+            <span className="text-[12px] text-texto-3">Viene precargada la nota anterior (o la fórmula de su ficha técnica). Queda en el historial de la ficha del cliente.</span>
+          </div>
+        </Dialogo>
+      )}
     </aside>
   )
 }

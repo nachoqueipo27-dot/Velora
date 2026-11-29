@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Crear o editar paquete</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1150px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Inventario" hint-size="240px,1150px"></dc-import>
+  <main aria-hidden="true" style="flex: 999 1 560px; min-width: 0; padding: 28px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <div style="height: 30px; width: 180px; border-radius: 8px; background: #E3E0D9"></div>
+    <div style="flex: 1; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px"></div>
+  </main>
+
+  <div style="position: absolute; inset: 0; background: rgba(26,25,21,.38); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box">
+    <div role="dialog" aria-modal="true" aria-labelledby="pq-tit" style="width: 100%; max-width: 1020px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 24px 60px rgba(26,25,21,.22); display: flex; flex-direction: column; overflow: hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #ECE9E3; gap: 12px">
+        <div>
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">INVENTARIO · PAQUETES</div>
+          <h2 id="pq-tit" style="margin: 4px 0 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">{{titulo}}</h2>
+        </div>
+        <div style="display: flex; gap: 8px; align-items: center">
+          <label style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; font-size: 12.5px; color: #55524B">Ver
+            <select value="{{modo}}" onChange="{{cambiarModo}}" style="height: 30px; border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 500; color: #1A1915; cursor: pointer"><option value="nuevo">Creando uno nuevo</option><option value="editar">Editando uno vendido</option></select>
+          </label>
+          <button type="button" aria-label="Cerrar" style="width: 40px; height: 40px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap">
+        <div style="flex: 1 1 560px; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; border-right: 1px solid #ECE9E3">
+          <sc-if value="{{editando}}" hint-placeholder-val="{{false}}">
+            <div style="background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 12px; padding: 11px 14px; font-size: 13px; line-height: 1.5">Este paquete ya lo compraron <strong style="font-weight: 600">8 clientes</strong>. Los cambios valen para las ventas nuevas: a quienes ya lo compraron se les respetan las sesiones, el precio y el vencimiento que tenían.</div>
+          </sc-if>
+
+          <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Nombre del paquete
+              <input value="{{nombre}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: #1A1915">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Tipo
+              <select value="{{tipo}}" onChange="{{cambiarTipo}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                <option value="uno">Un servicio, varias sesiones</option>
+                <option value="combo">Varios servicios combinados</option>
+              </select>
+            </label>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 13px; font-weight: 500">Qué incluye</span>
+            <sc-for list="{{lineas}}" as="l" hint-placeholder-count="2">
+              <div style="display: grid; grid-template-columns: 1fr 150px 110px 36px; gap: 10px; align-items: center; border: 1px solid #E3E0D9; border-radius: 12px; padding: 8px 8px 8px 12px">
+                <span style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span style="width: 9px; height: 9px; border-radius: 50%; background: {{l.dot}}"></span>{{l.n}} <span style="color: #6B6860; font-size: 12.5px">· {{l.dur}} · {{l.unit}} c/u</span></span>
+                <select aria-label="{{l.aria}}" value="{{l.cant}}" onChange="{{l.cambiar}}" style="height: 38px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13.5px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                  <sc-for list="{{opCant}}" as="o" hint-placeholder-count="8"><option value="{{o}}">{{o}} sesiones</option></sc-for>
+                </select>
+                <span style="font-family: 'Geist Mono', monospace; font-size: 13px; text-align: right">{{l.sub}}</span>
+                <button type="button" onClick="{{l.quitar}}" aria-label="{{l.quitarTxt}}" style="width: 32px; height: 32px; border-radius: 999px; border: 0; background: #F2EFEA; color: #55524B; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+              </div>
+            </sc-for>
+            <sc-if value="{{esCombo}}" hint-placeholder-val="{{false}}">
+              <select value="" onChange="{{agregar}}" style="height: 42px; border: 1px dashed #C9C4BA; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 13.5px; background: #FFFFFF; color: #55524B; cursor: pointer">
+                <option value="">+ Agregar otro servicio…</option>
+                <sc-for list="{{disponibles}}" as="d" hint-placeholder-count="3"><option value="{{d.k}}">{{d.t}}</option></sc-for>
+              </select>
+            </sc-if>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cómo se fija el precio
+              <select value="{{precioModo}}" onChange="{{cambiarPrecioModo}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                <option value="pct">Descuento sobre el precio suelto</option>
+                <option value="fijo">Precio fijo</option>
+              </select>
+            </label>
+            <sc-if value="{{conPct}}" hint-placeholder-val="{{true}}">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Descuento
+                <select value="{{pct}}" onChange="{{cambiarPct}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                  <option value="0">Sin descuento</option><option value="10">10 %</option><option value="15">15 %</option><option value="20">20 %</option><option value="25">25 %</option><option value="30">30 %</option>
+                </select>
+              </label>
+            </sc-if>
+            <sc-if value="{{conFijo}}" hint-placeholder-val="{{false}}">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Precio del paquete
+                <input value="$ 149.000" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-family: 'Geist Mono', monospace; font-size: 14px; color: #1A1915">
+              </label>
+            </sc-if>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cómo lo paga
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Todo al comprarlo</option><option>Mitad ahora y mitad en la 3.ª sesión</option><option>En cuenta corriente</option></select>
+            </label>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Vence
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>6 meses después de la compra</option><option>3 meses</option><option>1 año</option><option>No vence</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Sesiones cada
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>4 semanas (sugerido)</option><option>2 semanas</option><option>3 semanas</option><option>Libre</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Si falta sin avisar
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Se descuenta la sesión</option><option>No se descuenta</option><option>Preguntar cada vez</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">¿Lo puede usar otra persona?
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>No, solo quien lo compró</option><option>Sí, se puede compartir</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Al vencer con sesiones sin usar
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Se pierden</option><option>Pasan a saldo a favor</option><option>Se puede extender 1 mes</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Disponible en
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Todos los locales</option><option>Solo Local Centro</option><option>Solo Local Norte</option></select>
+            </label>
+          </div>
+
+          <label style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; cursor: pointer">
+            <input type="checkbox" checked="{{activo}}" onChange="{{toggleActivo}}" style="width: 18px; height: 18px; accent-color: #D9572B">
+            Se puede vender (si lo apagás, deja de aparecer en el punto de venta pero los clientes que lo tienen lo siguen usando)
+          </label>
+        </div>
+
+        <aside style="flex: 1 1 320px; padding: 22px 24px; background: #FBFAF7; display: flex; flex-direction: column; gap: 14px">
+          <div style="font-size: 15px; font-weight: 600">Resumen</div>
+          <dl style="margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; font-size: 13.5px">
+            <dt style="color: #55524B">Sesiones en total</dt><dd style="margin: 0; font-weight: 600">{{totalSes}}</dd>
+            <dt style="color: #55524B">Precio suelto</dt><dd style="margin: 0; font-family: 'Geist Mono', monospace">{{suelto}}</dd>
+            <dt style="color: #55524B">Precio del paquete</dt><dd style="margin: 0; font-family: 'Geist Mono', monospace; font-weight: 600">{{precio}}</dd>
+            <dt style="color: #55524B">Cada sesión sale</dt><dd style="margin: 0; font-family: 'Geist Mono', monospace">{{porSesion}}</dd>
+            <dt style="color: #1F5E39; font-weight: 600">El cliente ahorra</dt><dd style="margin: 0; font-family: 'Geist Mono', monospace; color: #1F5E39; font-weight: 600">{{ahorro}}</dd>
+          </dl>
+          <div style="border-top: 1px solid #ECE9E3; padding-top: 12px; display: flex; flex-direction: column; gap: 8px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">ASÍ APARECE EN EL TICKET</div>
+            <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 10px; padding: 12px; font-family: 'Geist Mono', monospace; font-size: 11.5px; line-height: 1.5">
+              <div style="display: flex; justify-content: space-between"><span>{{nombreCorto}}</span><span>{{precio}}</span></div>
+              <sc-for list="{{lineas}}" as="l" hint-placeholder-count="2"><div style="color: #555555">  {{l.cant}} × {{l.n}}</div></sc-for>
+              <div style="color: #555555">  Vence {{vencePrev}}</div>
+            </div>
+          </div>
+          <div style="font-size: 12.5px; color: #6B6860; line-height: 1.5">La comisión de cada profesional se calcula sobre {{porSesion}} por sesión, el día que la hace.</div>
+        </aside>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 24px; border-top: 1px solid #ECE9E3">
+        <sc-if value="{{editando}}" hint-placeholder-val="{{false}}">
+          <button type="button" style="height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid #EBC3CC; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #9E1F3C; cursor: pointer">Dejar de vender</button>
+        </sc-if>
+        <sc-if value="{{creando}}" hint-placeholder-val="{{true}}"><span style="font-size: 12.5px; color: #6B6860">Se guarda en Inventario → Paquetes y aparece en el punto de venta.</span></sc-if>
+        <div style="display: flex; gap: 8px; margin-left: auto">
+          <button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915; cursor: pointer">Cancelar</button>
+          <button type="button" style="height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{guardarTxt}}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1150}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { modo: 'nuevo', tipo: 'combo', lineas: [['laser', 6], ['facial', 2]], precioModo: 'pct', pct: '15', activo: true }; }
+  renderVals() {
+    const $ = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
+    const SV = { laser: ['Depilación láser', 60, 30000, '#B0446B'], facial: ['Limpieza facial', 60, 22000, '#2F7D4F'], mani: ['Manicura', 45, 11000, '#A8781F'], corte: ['Corte', 30, 12000, '#3E6FB0'], color: ['Color', 90, 26000, '#D9572B'] };
+    const tipo = this.state.tipo;
+    const lin = tipo === 'uno' ? this.state.lineas.slice(0, 1) : this.state.lineas;
+    const suelto = lin.reduce((a, [k, c]) => a + SV[k][2] * c, 0);
+    const total = lin.reduce((a, [, c]) => a + c, 0);
+    const pct = Number(this.state.pct);
+    const precio = this.state.precioModo === 'fijo' ? 149000 : Math.round(suelto * (1 - pct / 100) / 1000) * 1000;
+    const nombre = tipo === 'uno' ? SV[lin[0][0]][0] + ' · ' + lin[0][1] + ' sesiones' : 'Plan piel · ' + lin.map(([k, c]) => c + ' ' + SV[k][0].toLowerCase()).join(' + ');
+    const editando = this.state.modo === 'editar';
+    const setLin = (l) => this.setState({ lineas: l });
+    return {
+      modo: this.state.modo, cambiarModo: (e) => this.setState({ modo: e.target.value }),
+      editando, creando: !editando,
+      titulo: editando ? 'Editar paquete' : 'Nuevo paquete',
+      guardarTxt: editando ? 'Guardar cambios' : 'Crear paquete',
+      tipo, cambiarTipo: (e) => this.setState({ tipo: e.target.value }), esCombo: tipo === 'combo',
+      nombre, nombreCorto: nombre.length > 30 ? nombre.slice(0, 28) + '…' : nombre,
+      opCant: ['1', '2', '3', '4', '5', '6', '8', '10', '12'],
+      lineas: lin.map(([k, c], i) => ({ n: SV[k][0], dur: SV[k][1] + ' min', unit: $(SV[k][2]), dot: SV[k][3], cant: String(c), sub: $(SV[k][2] * c), aria: 'Sesiones de ' + SV[k][0], quitarTxt: 'Quitar ' + SV[k][0],
+        cambiar: (e) => setLin(this.state.lineas.map((x, j) => j === i ? [x[0], Number(e.target.value)] : x)),
+        quitar: () => { if (this.state.lineas.length > 1) setLin(this.state.lineas.filter((_, j) => j !== i)); } })),
+      disponibles: Object.keys(SV).filter(k => !lin.some(([x]) => x === k)).map(k => ({ k, t: SV[k][0] + ' · ' + $(SV[k][2]) })),
+      agregar: (e) => { const k = e.target.value; if (k && SV[k]) setLin(this.state.lineas.concat([[k, 2]])); },
+      precioModo: this.state.precioModo, cambiarPrecioModo: (e) => this.setState({ precioModo: e.target.value }),
+      conPct: this.state.precioModo === 'pct', conFijo: this.state.precioModo === 'fijo',
+      pct: this.state.pct, cambiarPct: (e) => this.setState({ pct: e.target.value }),
+      activo: this.state.activo, toggleActivo: () => this.setState({ activo: !this.state.activo }),
+      totalSes: String(total), suelto: $(suelto), precio: $(precio), porSesion: $(precio / total),
+      ahorro: $(suelto - precio) + (suelto ? ' (' + Math.round((suelto - precio) / suelto * 100) + ' %)' : ''),
+      vencePrev: '6 meses después de la compra'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -8,7 +8,7 @@ import { useEdicion } from '../../lib/permisos'
 import { Boton } from '../../components/ui/kit'
 import { datosListaClientes, type DatosLista } from '../../lib/clientes/resumen'
 import { ListadoClientes } from './ListadoClientes'
-import { FichaCliente } from './FichaCliente'
+import { FichaCompleta } from './FichaCompleta'
 import { LogComunicaciones } from './LogComunicaciones'
 import { ModalCliente } from './ModalCliente'
 
@@ -53,6 +53,19 @@ const Clientes = () => {
   // La ficha muestra la versión al día del cliente (después de editarlo).
   const actual = clienteSeleccionado ? clientes.find(c => c.id === clienteSeleccionado.id) ?? clienteSeleccionado : null
 
+  // 39c: la ficha ocupa toda la pantalla (FichaCliente.dc.html).
+  if (actual && !verLog) {
+    return (
+      <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+        <FichaCompleta cliente={actual} onVolver={() => seleccionarCliente(null)} onCambio={recargarDatos}
+          onEditar={() => setModal({ open: true, cliente: actual })}
+          onEliminado={() => { seleccionarCliente(null); recargarDatos() }}
+          onIrLog={() => setVerLog(true)} />
+        <ModalCliente open={modal.open} cliente={modal.cliente} onClose={() => { setModal({ open: false, cliente: null }); recargarDatos() }} />
+      </div>
+    )
+  }
+
   if (verLog && actual) {
     return (
       <div className="flex h-full flex-col gap-4 overflow-hidden bg-fondo p-5 text-cuerpo text-texto">
@@ -87,12 +100,7 @@ const Clientes = () => {
             onVer={c => seleccionarCliente(c)} />
         </div>
         <div className="flex min-h-[320px] min-w-0 max-w-[440px] flex-[1_1_360px] flex-col">
-          {actual ? (
-            <FichaCliente cliente={actual} onCambio={recargarDatos}
-              onEditar={() => setModal({ open: true, cliente: actual })}
-              onEliminado={() => { seleccionarCliente(null); recargarDatos() }}
-              onIrLog={() => setVerLog(true)} />
-          ) : (
+          {(
             <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-panel border border-dashed border-borde-fuerte p-8 text-center">
               <Users size={20} className="text-texto-3" aria-hidden="true" />
               <p className="text-seccion text-texto-2">Elegí un cliente para ver su ficha</p>

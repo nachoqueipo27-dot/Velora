@@ -27,6 +27,30 @@ export const clientes = sqliteTable('clientes', {
   documento:     text('documento'),
   // Avisos por WhatsApp (39): NULL = según tenga teléfono; 0/1 = lo marcado en la ficha.
   aceptaAvisos:  integer('acepta_avisos'),
+  // 39c: cumpleaños (opcional, 'YYYY-MM-DD'; año 1900 = no se sabe).
+  fechaNacimiento: text('fecha_nacimiento'),
+})
+
+// Ficha técnica del cliente (39c): una fila por cambio (la vigente es la última).
+export const fichasTecnicas = sqliteTable('fichas_tecnicas', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  clienteId:     integer('cliente_id').notNull(),
+  formula:       text('formula'),
+  tipo:          text('tipo'),
+  tenerEnCuenta: text('tener_en_cuenta'),
+  leGusta:       text('le_gusta'),
+  creadoPor:     text('creado_por').notNull(),
+  creadoEn:      text('creado_en').notNull(),
+})
+
+// Consentimientos firmados (39c): el archivo queda en la PC (adjuntos 'consentimiento').
+export const consentimientos = sqliteTable('consentimientos', {
+  id:        integer('id').primaryKey({ autoIncrement: true }),
+  clienteId: integer('cliente_id').notNull(),
+  fecha:     text('fecha').notNull(),
+  nota:      text('nota'),
+  creadoPor: text('creado_por').notNull(),
+  creadoEn:  text('creado_en').notNull(),
 })
 
 export const logComunicaciones = sqliteTable('log_comunicaciones', {
@@ -186,6 +210,7 @@ export const productos = sqliteTable('productos', {
   recursoMin:      integer('recurso_min'),
   senaTipo:        text('sena_tipo').default('no'), // 'no' | 'pct' | 'fijo' | 'total'
   senaValor:       integer('sena_valor').default(0), // % o centavos
+  requiereConsentimiento: integer('requiere_consentimiento').default(0), // 39c
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -356,6 +381,8 @@ export const adjuntos = sqliteTable('adjuntos', {
   nombre:    text('nombre').notNull(),
   tipo:      text('tipo').notNull(),
   creadoEn:  text('creado_en').notNull(),
+  citaId:    integer('cita_id'),  // 39c: fotos de la ficha del cliente, del turno
+  etiqueta:  text('etiqueta'),    // 39c: 'antes' | 'despues' | null
 })
 
 export const historialPrecios = sqliteTable('historial_precios', {
@@ -524,6 +551,7 @@ export const citas = sqliteTable('citas', {
   preparacionMin:    integer('preparacion_min').default(0),
   precio:            integer('precio').default(0),
   ventaPosId:        integer('venta_pos_id'),
+  notaTecnica:       text('nota_tecnica'), // 39c
 })
 
 // Servicios de cada turno (39b), con quién los hace y su precio y duración de ese momento.

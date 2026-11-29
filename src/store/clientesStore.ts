@@ -43,6 +43,7 @@ export const useClientesStore = create<ClientesStore>((set) => ({
         notas: r.notas ?? '',
         documento: r.documento ?? '',
         aceptaAvisos: r.acepta_avisos == null ? null : r.acepta_avisos === 1,
+        fechaNacimiento: r.fecha_nacimiento ?? null,
         creadoEn: r.creado_en,
         actualizadoEn: r.actualizado_en,
       }))
@@ -57,10 +58,10 @@ export const useClientesStore = create<ClientesStore>((set) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
-      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, documento, acepta_avisos, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, documento, acepta_avisos, creado_en, actualizado_en, fecha_nacimiento)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [data.nombre, data.telefono, data.email, data.direccion, data.categoria, data.notas, data.documento?.trim() || null,
-       data.aceptaAvisos == null ? null : data.aceptaAvisos ? 1 : 0, now, now]
+       data.aceptaAvisos == null ? null : data.aceptaAvisos ? 1 : 0, now, now, data.fechaNacimiento || null]
     )
     await registrarActividad({ modulo: 'Clientes', accion: 'Creó un cliente', detalle: data.nombre, entidadTipo: 'cliente', campoNuevo: data })
     const store = useClientesStore.getState()

@@ -28,7 +28,7 @@ const VACIO: DatosServicio = {
 const deServicio = (s: Servicio): DatosServicio => ({
   nombre: s.nombre, categoriaId: s.categoriaId, precio: s.precio, activo: s.activo, duracionMin: s.duracionMin, preparacionMin: s.preparacionMin,
   color: s.color, recursoId: s.recursoId, recursoDesdeMin: s.recursoDesdeMin, recursoMin: s.recursoMin, senaTipo: s.senaTipo,
-  senaValor: s.senaTipo === 'no' || s.senaTipo === 'total' ? 30 : s.senaValor, partes: s.partes.map(p => p.id),
+  senaValor: s.senaTipo === 'no' || s.senaTipo === 'total' ? 30 : s.senaValor, requiereConsentimiento: s.requiereConsentimiento, partes: s.partes.map(p => p.id),
   insumos: s.insumos.map(i => ({ productoId: i.productoId, cantidad: i.cantidad })),
   profesionales: s.profesionales.map(p => ({ empleadoId: p.empleadoId, comisionTipo: p.comisionTipo, comisionValor: p.comisionValor })),
 })
@@ -302,6 +302,10 @@ export const Servicios = ({ nuevo, onNuevoAbierto }: { nuevo: boolean; onNuevoAb
             <span className="text-[12px] text-texto-3">Es lo que se propone al dar el turno; se puede cambiar en cada turno.</span>
           </div>
 
+          <label className="flex items-start gap-2 text-[13px]">
+            <input type="checkbox" className="mt-0.5 accent-acento" checked={!!d.requiereConsentimiento} onChange={e => setD({ ...d, requiereConsentimiento: e.target.checked })} />
+            <span>Requiere consentimiento<span className="block text-[12px] text-texto-3">El turno avisa si el cliente no tiene un consentimiento firmado cargado en su ficha.</span></span>
+          </label>
           <label className="flex items-center gap-2 text-[13px]">
             <input type="checkbox" className="accent-acento" checked={d.activo} onChange={e => setD({ ...d, activo: e.target.checked })} />
             Activo <span className="text-[12px] text-texto-3">· si lo desmarcás, no se ofrece en la agenda ni en el punto de venta</span>

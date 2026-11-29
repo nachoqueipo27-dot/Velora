@@ -51,7 +51,7 @@ export const GRUPOS_MENU: { id: string; label: string; modulos: ItemMenu[] }[] =
 ]
 
 /** Pedido a un módulo desde afuera (menú, buscador): abrir una sección o un registro. */
-export interface PedidoModulo { modulo: ModuleId; seccion: string; id?: number }
+export interface PedidoModulo { modulo: ModuleId; seccion: string; id?: number; /** 39c: un dato más (ej. el nombre del cliente). */ nombre?: string }
 
 // Módulos siempre visibles, independientes de funcionesHabilitadas (no de los permisos del rol).
 // Finanzas no se activa en el onboarding: la ve quien tiene el permiso (por defecto, dueño y admin).

@@ -10,6 +10,8 @@ export interface Cliente {
   documento: string
   /** Acepta avisos por WhatsApp (39). null = según tenga teléfono (ver aceptaAvisos). */
   aceptaAvisos: boolean | null
+  /** 39c: cumpleaños ('YYYY-MM-DD', opcional; año 1900 = no se sabe). */
+  fechaNacimiento?: string | null
   creadoEn: string
   actualizadoEn: string
 }

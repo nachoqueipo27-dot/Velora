@@ -30,6 +30,10 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
   const [documento, setDocumento] = useState('')
   // null = sin tocar: marcada si tiene teléfono.
   const [acepta, setAcepta] = useState<boolean | null>(null)
+  // 39c: cumpleaños (día y mes; el año es opcional).
+  const [cumpleDia, setCumpleDia] = useState('')
+  const [cumpleMes, setCumpleMes] = useState('')
+  const [cumpleAnio, setCumpleAnio] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
 
@@ -39,6 +43,8 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     setDireccion(cliente?.direccion ?? ''); setCategoria(cliente?.categoria ?? 'General'); setNotas(cliente?.notas ?? '')
     setDocumento(cliente?.documento ?? '')
     setAcepta(cliente?.aceptaAvisos ?? null)
+    const fn = cliente?.fechaNacimiento ?? ''
+    setCumpleAnio(fn && !fn.startsWith('1900') ? fn.slice(0, 4) : ''); setCumpleMes(fn ? String(Number(fn.slice(5, 7))) : ''); setCumpleDia(fn ? String(Number(fn.slice(8, 10))) : '')
     setTouched(false); setGuardando(false)
   }, [open, cliente])
 
@@ -48,7 +54,8 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     if (nombreInvalido) { setTouched(true); return }
     setGuardando(true)
     try {
-      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim(), aceptaAvisos: acepta }
+      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim(), aceptaAvisos: acepta,
+        fechaNacimiento: cumpleDia && cumpleMes ? `${/^\d{4}$/.test(cumpleAnio) ? cumpleAnio : '1900'}-${cumpleMes.padStart(2, '0')}-${cumpleDia.padStart(2, '0')}` : null }
       if (esEdicion && cliente) {
         await actualizarCliente(cliente.id, datos)
         seleccionarCliente({ ...cliente, ...datos })
@@ -92,6 +99,18 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
           <input value={documento} onChange={e => setDocumento(e.target.value)} inputMode="numeric" placeholder="30.123.456 o 20-30123456-7" className={cn(campo, 'font-mono')} />
           <Ayuda>Opcional. Sirve para buscarlo y, más adelante, para facturar.</Ayuda>
         </label>
+        <div className={etiqueta}>Cumpleaños
+          <div className="flex gap-2">
+            <select aria-label="Día" value={cumpleDia} onChange={e => setCumpleDia(e.target.value)} className={cn(campo, 'w-24')}>
+              <option value="">Día</option>{Array.from({ length: 31 }, (_, i) => <option key={i} value={String(i + 1)}>{i + 1}</option>)}
+            </select>
+            <select aria-label="Mes" value={cumpleMes} onChange={e => setCumpleMes(e.target.value)} className={campo}>
+              <option value="">Mes</option>{['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'].map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
+            </select>
+            <input aria-label="Año (opcional)" value={cumpleAnio} onChange={e => setCumpleAnio(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Año" inputMode="numeric" className={cn(campo, 'w-24 font-mono')} />
+          </div>
+          <Ayuda>Opcional. En la ficha aparece «Cumpleaños cerca» y, si lo activás, el aviso de cumpleaños por WhatsApp.</Ayuda>
+        </div>
         <label className={etiqueta}>Dirección
           <input value={direccion} onChange={e => setDireccion(e.target.value)} placeholder="Calle, número, localidad" className={campo} />
           <Ayuda>Opcional. Útil para envíos o visitas.</Ayuda>

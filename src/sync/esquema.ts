@@ -127,6 +127,10 @@ export const ESQUEMA: Record<string, DefTabla> = {
     alcance: 'licencia', soloSuLocal: 'local_origen',
     fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo', recurso_id: 'recursos_agenda', venta_pos_id: 'ventas_pos' },
   },
+  // Ficha del cliente (39c): ficha técnica (historial) y consentimientos; las fotos y los archivos
+  // de los consentimientos están en adjuntos (solo en la PC).
+  fichas_tecnicas: { alcance: 'licencia', fks: { cliente_id: 'clientes' } },
+  consentimientos: { alcance: 'licencia', fks: { cliente_id: 'clientes' } },
   // Agenda de turnos (39b): servicios (productos), recursos y quién hace cada servicio.
   recursos_agenda: { alcance: 'licencia' },
   servicio_insumos: { alcance: 'licencia', fks: { servicio_id: 'productos', producto_id: 'productos' } },

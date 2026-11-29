@@ -18,7 +18,7 @@ import { ejecutarScript, entero, textoSql } from './finanzas/sql'
 export type AccionSensible =
   | 'descuento' | 'anular_venta' | 'devolucion_fuera_plazo' | 'ajustar_stock'
   | 'cambiar_precio_pos' | 'vender_sin_stock' | 'borrar_gasto'
-  | 'sobreturno' | 'gestionar_agenda'
+  | 'sobreturno' | 'gestionar_agenda' | 'ver_fichas'
 export type NivelAccion = 'puede' | 'autorizacion' | 'no_puede'
 
 export const ACCIONES: { id: AccionSensible; label: string; frase: string; boton: string; ayuda: string }[] = [
@@ -41,6 +41,9 @@ export const ACCIONES: { id: AccionSensible; label: string; frase: string; boton
     ayuda: 'Cargar o mover un turno encima de otro, fuera del horario del profesional o con un recurso ocupado.' },
   { id: 'gestionar_agenda', label: 'Gestionar la agenda', frase: 'gestionar la agenda', boton: 'Autorizar',
     ayuda: 'Cargar, mover y cancelar turnos de cualquier profesional. Sin esto, un profesional ve la agenda y solo cambia el estado de sus turnos.' },
+  // 39c: ficha del cliente.
+  { id: 'ver_fichas', label: 'Ver fichas y fotos de clientes', frase: 'ver las fichas técnicas y las fotos de los clientes', boton: 'Autorizar',
+    ayuda: 'La ficha técnica (fórmulas, lo que hay que tener en cuenta), las fotos de antes y después y los consentimientos. De fábrica: dueño, encargado y quienes atienden turnos.' },
 ]
 
 export const NIVELES_ACCION: { id: NivelAccion; label: string }[] = [
@@ -68,6 +71,8 @@ export function nivelesDeFabrica(rol: { nombre: string; esAdmin: boolean }): Rec
     rol.esAdmin || tipo === 'encargado' ? 'puede'
       // 39b: gestionar la agenda, de fábrica solo el encargado y el dueño.
       : id === 'gestionar_agenda' ? 'no_puede'
+      // 39c: ver fichas y fotos, de fábrica también el técnico (y quien atiende turnos, ver fichaCliente).
+      : id === 'ver_fichas' ? (tipo === 'tecnico' ? 'puede' : 'no_puede')
       : tipo === 'tecnico' ? (id === 'ajustar_stock' ? 'autorizacion' : 'no_puede')
       : 'autorizacion',
   ])) as Record<AccionSensible, NivelAccion>

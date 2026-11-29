@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ficha del cliente</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.fc-row:hover{background:#FBFAF7}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1300px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Clientes" hint-size="240px,1300px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <div style="font-size: 13px; color: #6B6860; padding: 8px 4px 0">← Clientes</div>
+
+    <header style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 20px 22px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap">
+      <span style="width: 64px; height: 64px; border-radius: 50%; background: #FBEAE3; color: #A8401C; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; flex-shrink: 0">RS</span>
+      <div style="flex: 1 1 260px; min-width: 0">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Romina Sosa</h1>
+          <span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #E5F2EA; color: #1F5E39">Clienta frecuente</span>
+          <span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #FBEAE3; color: #A8401C">Cumple el 3 de diciembre</span>
+        </div>
+        <div style="font-size: 14px; color: #55524B; margin-top: 4px">11 5245-4256 · romi.sosa@mail.com · cliente desde marzo 2025</div>
+        <div style="font-size: 13px; color: #6B6860; margin-top: 2px">Prefiere a <strong style="color: #1A1915; font-weight: 600">Lucía</strong> · sábados a la tarde · acepta avisos por WhatsApp</div>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" style="height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #1A1915; cursor: pointer">Escribir por WhatsApp</button>
+        <button type="button" style="height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #1A1915; cursor: pointer">Editar</button>
+        <button type="button" style="height: 42px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer">Darle un turno</button>
+      </div>
+    </header>
+
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
+      <sc-for list="{{stats}}" as="s" hint-placeholder-count="6">
+        <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 13px 14px">
+          <div style="font-size: 12.5px; color: #55524B">{{s.t}}</div>
+          <div style="font-size: 19px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; color: {{s.c}}">{{s.v}}</div>
+          <div style="font-size: 11.5px; color: #6B6860; margin-top: 2px">{{s.d}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap">
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+
+        <section aria-label="Próximo turno" style="background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 16px; padding: 14px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+          <div style="flex: 1 1 240px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #A8401C">PRÓXIMO TURNO</div>
+            <div style="font-size: 16px; font-weight: 600; margin-top: 3px">Sábado 12 de diciembre · 15:00 · Color + corte con Lucía</div>
+            <div style="font-size: 13px; color: #55524B; margin-top: 2px">Seña pagada $ 10.200 con link de Mercado Pago · Confirmado</div>
+          </div>
+          <button type="button" style="height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Ver en la agenda</button>
+        </section>
+
+        <section aria-label="Historial" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow: hidden">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 16px 18px; border-bottom: 1px solid #ECE9E3; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Historial de visitas</h2>
+            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #55524B">Mostrar
+              <select value="{{filtro}}" onChange="{{cambiarFiltro}}" style="height: 36px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 13px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                <option value="todo">Todo</option><option value="turnos">Solo turnos</option><option value="compras">Solo compras</option><option value="faltas">Faltas y cancelaciones</option>
+              </select>
+            </label>
+          </div>
+          <sc-for list="{{historial}}" as="h" hint-placeholder-count="6">
+            <div>
+              <button type="button" class="fc-row" onClick="{{h.toggle}}" aria-expanded="{{h.abierto}}" style="width: 100%; display: grid; grid-template-columns: 92px minmax(0, 1.5fr) minmax(0, 1fr) 110px 120px 20px; gap: 12px; align-items: center; padding: 12px 18px; border: 0; border-bottom: 1px solid #F1EEE9; background: transparent; font: inherit; color: #1A1915; text-align: left; cursor: pointer">
+                <span style="font-family: 'Geist Mono', monospace; font-size: 12.5px; color: #55524B">{{h.fecha}}</span>
+                <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{h.dot}}; flex-shrink: 0"></span><span style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{h.que}}</span></span>
+                <span style="font-size: 13px; color: #55524B">{{h.con}}</span>
+                <span style="font-family: 'Geist Mono', monospace; font-size: 13px; text-align: right">{{h.monto}}</span>
+                <span style="{{h.chip}}">{{h.estado}}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B6860" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{h.flecha}}"/></svg>
+              </button>
+              <sc-if value="{{h.abierto}}" hint-placeholder-val="{{false}}">
+                <div style="padding: 12px 18px 16px 122px; background: #FBFAF7; border-bottom: 1px solid #F1EEE9; display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; line-height: 1.5">
+                  <div><strong style="font-weight: 600">Nota técnica:</strong> {{h.nota}}</div>
+                  <div style="color: #55524B">{{h.extra}}</div>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </section>
+
+        <section aria-label="Fotos" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Fotos de antes y después</h2>
+            <button type="button" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Agregar foto</button>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+            <sc-for list="{{fotos}}" as="f" hint-placeholder-count="4">
+              <figure style="margin: 0; display: flex; flex-direction: column; gap: 6px">
+                <div role="img" aria-label="{{f.alt}}" style="aspect-ratio: 3 / 4; border-radius: 12px; background: {{f.bg}}; display: flex; align-items: flex-end; padding: 8px; box-sizing: border-box">
+                  <span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.9); color: #1A1915">{{f.tag}}</span>
+                </div>
+                <figcaption style="font-size: 12px; color: #55524B">{{f.cap}}</figcaption>
+              </figure>
+            </sc-for>
+          </div>
+          <p style="margin: 0; font-size: 12px; color: #6B6860">Las fotos quedan guardadas en esta PC y entran en el backup. Se muestran solo con permiso para ver fichas.</p>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 320px; max-width: 380px; display: flex; flex-direction: column; gap: 14px">
+        <section aria-label="Ficha técnica" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Ficha técnica</h2><button type="button" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #A8401C; cursor: pointer; padding: 0">Editar</button></div>
+          <dl style="margin: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px">
+            <div><dt style="font-size: 12px; color: #6B6860">Fórmula de color</dt><dd style="margin: 2px 0 0; font-family: 'Geist Mono', monospace; font-size: 13px">6.1 + 7.1 (1:1) · oxidante 20 vol · 35 min</dd></div>
+            <div><dt style="font-size: 12px; color: #6B6860">Tipo de cabello</dt><dd style="margin: 2px 0 0">Fino, ondulado, con mechas viejas en las puntas</dd></div>
+            <div><dt style="font-size: 12px; color: #6B6860">Tener en cuenta</dt><dd style="margin: 2px 0 0; background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 8px; padding: 6px 10px">Cuero cabelludo sensible: usar protector antes del color.</dd></div>
+            <div><dt style="font-size: 12px; color: #6B6860">Le gusta</dt><dd style="margin: 2px 0 0">Corte en capas largas, sin flequillo. Café sin azúcar.</dd></div>
+          </dl>
+          <div style="display: flex; align-items: center; gap: 10px; border-top: 1px solid #F1EEE9; padding-top: 10px; font-size: 13px">
+            <span style="width: 22px; height: 22px; border-radius: 50%; background: #2F7D4F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+            <span style="flex: 1">Consentimiento firmado el 02/09/2026</span>
+            <a href="#" style="font-size: 12.5px; color: #A8401C">Ver PDF</a>
+          </div>
+        </section>
+
+        <section aria-label="Paquetes" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Paquetes</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between; font-size: 14px"><strong style="font-weight: 600">Depilación láser · 6 sesiones</strong><span style="color: #55524B">4 de 6</span></div>
+            <div style="display: flex; gap: 4px" aria-hidden="true">
+              <span style="flex: 1; height: 8px; border-radius: 4px; background: #B0446B"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #B0446B"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #B0446B"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #B0446B"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #F2EFEA"></span><span style="flex: 1; height: 8px; border-radius: 4px; background: #F2EFEA"></span>
+            </div>
+            <div style="font-size: 12.5px; color: #6B6860">Le quedan 2 · vence el 15/03/2027 · próxima sesión sugerida: 20/12</div>
+          </div>
+          <button type="button" style="height: 36px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Agendar la próxima sesión</button>
+        </section>
+
+        <section aria-label="Saldo" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Saldo y cuenta</h2>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #55524B">Saldo a favor</span><strong style="font-weight: 600; font-family: 'Geist Mono', monospace; color: #1F5E39">$ 5.000</strong></div>
+          <div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #55524B">Cuenta corriente</span><strong style="font-weight: 600; font-family: 'Geist Mono', monospace">$ 0</strong></div>
+          <div style="font-size: 12px; color: #6B6860">El saldo a favor viene de una seña de un turno que canceló con aviso.</div>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { abierto: 'h1', filtro: 'todo' }; }
+  renderVals() {
+    const chip = (bg, c) => 'justify-self: start; font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: ' + bg + '; color: ' + c;
+    const E = { ok: ['Vino', chip('#E5F2EA', '#1F5E39')], compra: ['Compra', chip('#EAF0F8', '#2D5590')], nv: ['No vino', chip('#F8E6EA', '#9E1F3C')], canc: ['Canceló con aviso', chip('#F2EFEA', '#55524B')] };
+    const H = [
+      ['h1', '14/11/2026', 'Color + corte', 'Lucía', '$ 34.000', 'ok', '#D9572B', 'turnos', '6.1 + 7.1 (1:1), 20 vol, 35 min. Pidió un tono más claro para la próxima.', 'Compró además un shampoo matizador ($ 9.800). Pagó con QR.'],
+      ['h2', '14/11/2026', 'Shampoo matizador 300 ml', 'Caja 1', '$ 9.800', 'compra', '#3E6FB0', 'compras', '—', 'Venta VTA1000388.'],
+      ['h3', '17/10/2026', 'Depilación láser · sesión 4 de 6', 'Sofía', 'Paquete', 'ok', '#B0446B', 'turnos', 'Potencia 18 J en piernas. Sin irritación.', 'Se descontó del paquete; no se cobró.'],
+      ['h4', '10/10/2026', 'Color + corte', 'Lucía', '—', 'canc', '#D9572B', 'faltas', 'Avisó el día anterior.', 'La seña de $ 5.000 quedó como saldo a favor.'],
+      ['h5', '12/09/2026', 'Color', 'Lucía', '$ 26.000', 'ok', '#D9572B', 'turnos', '6.1 puro, 20 vol, 30 min.', 'Pagó en efectivo.'],
+      ['h6', '20/08/2026', 'Depilación láser · sesión 3 de 6', 'Sofía', '—', 'nv', '#B0446B', 'faltas', 'No avisó.', 'La sesión se descontó del paquete según la regla de ausencias.']
+    ];
+    const f = this.state.filtro;
+    const lista = H.filter(h => f === 'todo' || h[7] === f);
+    return {
+      filtro: f, cambiarFiltro: (e) => this.setState({ filtro: e.target.value }),
+      stats: [
+        { t: 'Visitas', v: '14', d: 'desde marzo 2025', c: '#1A1915' },
+        { t: 'Gastó en total', v: '$ 412.600', d: 'servicios y productos', c: '#1A1915' },
+        { t: 'Ticket promedio', v: '$ 29.470', d: 'por visita', c: '#1A1915' },
+        { t: 'Viene cada', v: '5 semanas', d: 'en promedio', c: '#1A1915' },
+        { t: 'Última visita', v: 'Hace 15 días', d: '14/11/2026', c: '#1A1915' },
+        { t: 'Faltó', v: '1 de 15', d: 'y canceló 1 con aviso', c: '#9E1F3C' }
+      ],
+      historial: lista.map(h => {
+        const ab = this.state.abierto === h[0];
+        return { fecha: h[1], que: h[2], con: h[3], monto: h[4], estado: E[h[5]][0], chip: E[h[5]][1], dot: h[6], nota: h[8], extra: h[9], abierto: ab, flecha: ab ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6', toggle: () => this.setState({ abierto: ab ? '' : h[0] }) };
+      }),
+      fotos: [
+        { tag: 'Antes', cap: 'Color · 14/11/2026', bg: 'linear-gradient(160deg, #8A6A52, #5E4636)', alt: 'Foto de antes del color del 14 de noviembre' },
+        { tag: 'Después', cap: 'Color · 14/11/2026', bg: 'linear-gradient(160deg, #B08868, #7E5C44)', alt: 'Foto de después del color del 14 de noviembre' },
+        { tag: 'Antes', cap: 'Color · 12/09/2026', bg: 'linear-gradient(160deg, #7A5E4A, #54402F)', alt: 'Foto de antes del color del 12 de septiembre' },
+        { tag: 'Después', cap: 'Color · 12/09/2026', bg: 'linear-gradient(160deg, #9C7A5E, #6E523E)', alt: 'Foto de después del color del 12 de septiembre' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
