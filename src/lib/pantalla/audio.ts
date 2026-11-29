@@ -52,15 +52,14 @@ const DE_PANTALLA = /hdmi|display ?audio|displayport|nvidia high definition|amd 
 
 /**
  * La salida que parece el parlante de esa pantalla: la que tiene en el nombre el modelo del monitor
- * ("LG TV (NVIDIA High Definition Audio)") o, si no, la única que parece de un monitor (HDMI,
- * Display Audio…). null si no hay una clara.
+ * ("LG TV (NVIDIA High Definition Audio)"); si Windows no da el modelo, la única que parece de un
+ * monitor (HDMI, Display Audio…). null si no hay una clara.
  */
 export function salidaSugerida(salidas: SalidaAudio[], modeloMonitor: string | null | undefined): string | null {
   const modelo = (modeloMonitor ?? '').trim().toLowerCase()
-  if (modelo.length >= 2) {
-    const s = salidas.find(x => x.nombre.toLowerCase().includes(modelo))
-    if (s) return s.id
-  }
+  // Con el modelo conocido, solo la que lo nombra: si no, sería el parlante de OTRO monitor
+  // (ej. un Samsung sin parlantes junto a un Philips que sí tiene).
+  if (modelo.length >= 2) return salidas.find(x => x.nombre.toLowerCase().includes(modelo))?.id ?? null
   const deMonitor = salidas.filter(x => DE_PANTALLA.test(x.nombre))
   return deMonitor.length === 1 ? deMonitor[0].id : null
 }

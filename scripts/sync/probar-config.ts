@@ -207,6 +207,9 @@ ok(cuentaPorDefectoDelGasto([cuentas[0], cuentas[2]], false) === 3, 'sin Banco: 
   ok(salidaSugerida(salidas, 'LG TV') === 'h1', '38c: sugerida por el modelo del monitor')
   ok(salidaSugerida(salidas, null) === 'h1', '38c: sin modelo, la única que parece de un monitor (no la Realtek de la PC)')
   ok(salidaSugerida([salidas[0]], 'DELL') === null, '38c: sin una clara, no se sugiere nada')
+  // Los de esta PC: un Samsung LF22T35 (sin parlantes) y un Philips PHL 223V5 con audio por AMD.
+  const reales = [{ id: 'g', nombre: 'Altavoces (Logitech G733 Gaming Headset)' }, { id: 'p', nombre: '1 - PHL 223V5 (AMD High Definition Audio Device)' }, { id: 'r', nombre: 'Realtek Digital Output (Realtek High Definition Audio)' }]
+  ok(salidaSugerida(reales, 'PHL 223V5') === 'p' && salidaSugerida(reales, 'LF22T35') === null, '38c: al Philips se le sugiere su parlante; al Samsung, ninguno (no el del Philips)')
 
   // Copiar: con o sin sonido y el volumen se copian; la salida se adapta por nombre.
   const D = await pc({ equipo: 'caja-d', local: 'centro', nro: 4 })
