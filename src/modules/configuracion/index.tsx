@@ -25,12 +25,14 @@ import { ConfigEmpleados } from './ConfigEmpleados'
 import { ConfigTicket } from './ConfigTicket'
 import { ConfigConectores } from './ConfigConectores'
 import { ConfigPantallaExterna } from './ConfigPantallaExterna'
+import { Dispositivos } from './Dispositivos'
+import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
 import { useNavigationStore } from '../../store/navigationStore'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -71,6 +73,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
   { titulo: 'Backup y licencia', items: [
     { id: 'backup', titulo: 'Copias de seguridad', ayuda: 'Backup automático de tus datos, el espacio que ocupa y cómo recuperarlo.' },
     { id: 'licencia', titulo: 'Licencia y soporte', ayuda: 'Tu licencia, la PC vinculada y el contacto de soporte.' },
+    { id: 'dispositivos', titulo: 'Dispositivos', ayuda: 'Las computadoras de tu licencia multi-local: quién usa cada una ahora, en qué local está, y desvincular las que ya no uses.' },
   ]},
 ]
 
@@ -91,7 +94,11 @@ const Configuracion = () => {
     if (p && p.seccion in TITULO) setSeccion(p.seccion as Seccion)
   }, [pedido])
 
+  // Solo el dueño: Licencia y soporte, y Dispositivos (tampoco se abren pidiéndolas desde otra pantalla).
+  const soloDueno = (s: Seccion) => s === 'licencia' || s === 'dispositivos'
+
   const render = (s: Seccion) => {
+    if (soloDueno(s) && !soyDueno) return <AccesoRestringido />
     switch (s) {
       case 'negocio': return <DatosNegocio />
       case 'usuarios': return <UsuariosRoles />
@@ -115,6 +122,7 @@ const Configuracion = () => {
       case 'ticket': return <ConfigTicket />
       case 'conectores': return <ConfigConectores />
       case 'pantalla': return <ConfigPantallaExterna />
+      case 'dispositivos': return <Dispositivos />
     }
   }
 
@@ -133,7 +141,7 @@ const Configuracion = () => {
     <div className="flex h-full flex-col gap-5 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
       <p className="px-1 text-seccion text-texto-2">Cada opción explica debajo qué hace antes de activarla.</p>
       {GRUPOS.map(g => {
-        const items = g.items.filter(i => i.id !== 'licencia' || soyDueno)
+        const items = g.items.filter(i => !i.id || !soloDueno(i.id) || soyDueno)
         if (items.length === 0) return null
         return (
           <section key={g.titulo} className="flex flex-col gap-2.5">

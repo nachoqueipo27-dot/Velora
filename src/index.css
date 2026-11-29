@@ -160,6 +160,16 @@ select option {
   .animate-toast-in {
     animation: toastIn 250ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   }
+  /* Dispositivos (3.6.0): la PC en uso "late". Con movimiento reducido queda fija (regla de arriba). */
+  .animate-latido {
+    animation: latido 2s ease-out infinite;
+  }
+}
+
+@keyframes latido {
+  0%   { box-shadow: 0 0 0 0 rgb(var(--ok) / 0.45); }
+  70%  { box-shadow: 0 0 0 7px rgb(var(--ok) / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--ok) / 0); }
 }
 
 @keyframes fadeSlideDown {

@@ -58,10 +58,12 @@ export const DialogoAutorizacion = () => {
       <form role="dialog" aria-modal="true" aria-labelledby="aut-titulo" onMouseDown={e => e.stopPropagation()} onSubmit={e => void confirmar(e)}
         className="flex w-[440px] max-w-full flex-col gap-4 rounded-panel border border-borde bg-superficie p-[26px] text-cuerpo text-texto shadow-lg animate-modal-in">
         <div>
-          <div className="font-mono text-[11px] tracking-[0.08em] text-acento-texto">NECESITA AUTORIZACIÓN</div>
+          <div className="font-mono text-[11px] tracking-[0.08em] text-acento-texto">{abierto.soloDueno ? 'CONFIRMÁ CON TU PIN' : 'NECESITA AUTORIZACIÓN'}</div>
           <h2 id="aut-titulo" className="mt-1.5 text-[20px] font-semibold tracking-[-0.01em]">{abierto.titulo}</h2>
           <p className="mt-1.5 text-[14px] leading-normal text-texto-2">
-            {quien} no tiene permiso para {a.frase}. Un encargado o administrador lo autoriza acá, sin cerrar la sesión de {quien}.
+            {abierto.soloDueno
+              ? <>Para {a.frase} hace falta el PIN del dueño.</>
+              : <>{quien} no tiene permiso para {a.frase}. Un encargado o administrador lo autoriza acá, sin cerrar la sesión de {quien}.</>}
           </p>
         </div>
         {abierto.resumen && (
@@ -85,7 +87,7 @@ export const DialogoAutorizacion = () => {
         {error && <p role="alert" className="-mt-1 text-[13px] text-error">{error}</p>}
         <div className="flex items-start gap-2 rounded-control bg-superficie-suave px-3 py-2.5 text-[12.5px] leading-normal text-texto-2">
           <Info size={14} className="mt-0.5 shrink-0 text-texto-3" aria-hidden="true" />
-          <span>Queda en el historial de actividad: {quien} lo pidió, {elegido ? primerNombre(elegido.nombre) : 'el superior'} lo autorizó, con el motivo y la hora.</span>
+          <span>{abierto.soloDueno ? 'Queda en el historial de actividad, con el motivo y la hora.' : <>Queda en el historial de actividad: {quien} lo pidió, {elegido ? primerNombre(elegido.nombre) : 'el superior'} lo autorizó, con el motivo y la hora.</>}</span>
         </div>
         <div className="flex justify-end gap-2">
           <Boton className="h-11" onClick={() => abierto.resolver(null)} disabled={verificando}>Cancelar</Boton>
