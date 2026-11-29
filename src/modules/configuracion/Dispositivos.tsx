@@ -73,6 +73,7 @@ const PlanUnaPC = () => {
           <Boton onClick={() => void revisar()} disabled={revisando}>{revisando ? 'Revisando…' : 'Ya lo contraté: revisar mi plan'}</Boton>
         </div>
         <p className="text-[12px] text-texto-3">«Contactar» abre el WhatsApp de soporte. Si ya pasaste al plan multi-local, «Revisar mi plan» lo trae sin reactivar.</p>
+        <p className="text-[12px] text-texto-3">Con el plan multi-local tus datos se guardan también en la nube de Velora para compartirlos entre tus computadoras.</p>
       </section>
     </div>
   )

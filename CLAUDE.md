@@ -5,7 +5,7 @@ Este archivo vale para TODOS los prompts. Cada Master Prompt solo dice lo nuevo.
 ## Qué es Velora
 App de escritorio POS/ERP para comercios argentinos. Tauri 2 + React 19 + TypeScript + Vite + Tailwind 3.
 Datos 100% locales en SQLite (`velora.db` y `velora_master.db`) con Drizzle. Estado con Zustand. PDF con @react-pdf.
-Supabase (proyecto "Velora") se usa SOLO para licencias y la base compartida de códigos de barras. Los datos del comercio nunca salen de la PC.
+Supabase (proyecto "Velora") se usa para licencias, la base compartida de códigos de barras y Mercado Pago. Con licencia de 1 PC los datos del comercio nunca salen de la PC. Con multi-local se sincronizan con Supabase (cifrados en tránsito, sin acceso público), incluidos los usuarios con sus PINs cifrados con bcrypt.
 
 ## Cómo trabajar
 - Idioma: código y comentarios como ya están en el repo (nombres en español). Reportes en español.

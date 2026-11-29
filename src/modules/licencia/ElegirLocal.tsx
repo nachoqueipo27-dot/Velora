@@ -46,6 +46,7 @@ export const ElegirLocal = ({ locales, localId, alias: aliasInicial, onListo }: 
         <div className="font-mono text-etiqueta uppercase text-texto-3">Licencia multi-local · activada</div>
         <h1 className="m-0 mt-1.5 text-[26px] font-semibold tracking-tight">¿En qué local está esta computadora?</h1>
         <p className="mt-1.5 text-[14px] leading-normal text-texto-2">Las computadoras de un mismo local van a compartir productos y stock. La de tu casa es un local más (por ejemplo, «Casa»).</p>
+        <p className="mt-1.5 text-[13px] leading-normal text-texto-3">Con el plan multi-local tus datos se guardan también en la nube de Velora para compartirlos entre tus computadoras.</p>
       </div>
       <form onSubmit={guardar} className="flex flex-col gap-4">
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
