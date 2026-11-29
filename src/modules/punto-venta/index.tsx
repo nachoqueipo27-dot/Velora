@@ -26,6 +26,7 @@ import { usePromosStore } from '../../lib/promociones'
 import { useMPStore } from '../../lib/mercadopago'
 import { mostrarGracias } from '../../lib/pantalla/cliente'
 import { BarraEtiquetaBalanza } from '../../components/escaneo/EtiquetaBalanza'
+import { BotonCamara } from '../../components/escaneo/BotonCamara'
 import type { EtiquetaPendiente } from '../../lib/balanza'
 import type { ResultadoCodigo } from '../../lib/codigos'
 
@@ -142,8 +143,11 @@ const PuntoVenta = () => {
       <section className="flex min-w-0 flex-1 flex-col gap-4">
         <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
           <p className="text-seccion text-texto-2">Escaneá un código o buscá por nombre. Cada escaneo suma una unidad.</p>
-          <span className="font-mono text-etiqueta uppercase text-texto-3">
-            {lectorVisto ? 'Lector listo' : 'Esperando lector'}{cajero ? ` · Cajero: ${cajero}` : ''}
+          <span className="flex items-center gap-3">
+            <span className="font-mono text-etiqueta uppercase text-texto-3">
+              {lectorVisto ? 'Lector listo' : 'Esperando lector'}{cajero ? ` · Cajero: ${cajero}` : ''}
+            </span>
+            <BotonCamara />
           </span>
         </header>
         <AvisoCambioPendiente />

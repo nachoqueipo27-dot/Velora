@@ -7,6 +7,7 @@ import { useEscaneoStore } from '../../../store/escaneoStore'
 import { useEscaneoEnModulo } from '../../../lib/escaneo'
 import { buscarPorCodigo, type ResultadoCodigo } from '../../../lib/codigos'
 import { BarraEtiquetaBalanza } from '../../../components/escaneo/EtiquetaBalanza'
+import { BotonCamara } from '../../../components/escaneo/BotonCamara'
 import type { EtiquetaPendiente } from '../../../lib/balanza'
 import { puede } from '../../../lib/permisos'
 import { crearBorrador } from '../../../lib/altaDesdeEscaneo'
@@ -198,10 +199,13 @@ export const SesionIngreso = ({ onSalir }: { onSalir: () => void }) => {
           <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.02em]">Agregar stock</h1>
           <p className="mt-1 text-seccion text-texto-2">Escaneá cada producto. El stock cambia recién al confirmar el ingreso.</p>
         </div>
+        <div className="flex gap-2">
+        <BotonCamara className="h-10 px-4" />
         <button type="button" onClick={salir}
           className="h-10 rounded-pastilla border border-borde-fuerte bg-superficie px-4 text-cuerpo hover:bg-superficie-suave">
           Guardar y seguir después
         </button>
+        </div>
       </header>
 
       {etiqueta && (

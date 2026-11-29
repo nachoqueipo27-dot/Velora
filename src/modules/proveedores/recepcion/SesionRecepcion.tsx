@@ -15,6 +15,7 @@ import { useEscaneoStore } from '../../../store/escaneoStore'
 import { useEscaneoEnModulo } from '../../../lib/escaneo'
 import { buscarPorCodigo, type ResultadoCodigo } from '../../../lib/codigos'
 import { BarraEtiquetaBalanza } from '../../../components/escaneo/EtiquetaBalanza'
+import { BotonCamara } from '../../../components/escaneo/BotonCamara'
 import type { EtiquetaPendiente } from '../../../lib/balanza'
 import { puede } from '../../../lib/permisos'
 import { crearBorrador } from '../../../lib/altaDesdeEscaneo'
@@ -217,6 +218,7 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
           </p>
         </div>
         <div className="flex gap-2">
+          <BotonCamara className="h-10 px-4" />
           <button type="button" onClick={() => { cerrarVista(); onSalir() }}
             className="h-10 rounded-pastilla border border-borde-fuerte bg-superficie px-4 hover:bg-superficie-suave">Guardar y seguir después</button>
           <button type="button" onClick={() => void elegirArchivos().then(adjuntar).catch(() => toast.error('No se pudo abrir el selector de archivos'))}

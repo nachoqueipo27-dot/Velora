@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Package, Receipt, Search, Truck, User, X } from 'lucide-react'
+import { BotonCamara } from '../escaneo/BotonCamara'
 import { getDb } from '../../db'
 import { cn } from '../../lib/utils'
 import { puede } from '../../lib/permisos'
@@ -188,6 +189,7 @@ export const BuscadorGlobal = () => {
           <input ref={input} value={q} onChange={e => setQ(e.target.value)}
             placeholder="Producto, código, cliente, venta (#124) o proveedor"
             className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-texto-3" />
+          <BotonCamara soloIcono className="h-8 px-2.5" />
           <kbd className="rounded-[5px] border border-borde-fuerte bg-fondo px-1.5 py-px font-mono text-[11px] text-texto-2">Esc</kbd>
         </label>
 
