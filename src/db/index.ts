@@ -1,6 +1,7 @@
 import Database from '@tauri-apps/plugin-sql'
 import { respaldarSiCambioVersion, confirmarVersionInstalada } from './respaldoActualizacion'
 import { aplicarMigraciones, esInstalacionNueva } from './migraciones'
+import { TABLAS_SYNC } from '../sync/esquema'
 
 // Una única conexión SQLite fija — instalación single-tenant (un negocio, un local).
 // Guardamos la PROMESA (no la conexión resuelta) para que llamadas concurrentes
@@ -13,17 +14,25 @@ export function getDb(): Promise<Db> {
       // Si cambió la versión instalada, copiar las bases antes de abrirlas y migrarlas.
       const respaldos = await respaldarSiCambioVersion()
       const database = await Database.load('sqlite:velora.db')
-      const instalacionNueva = await esInstalacionNueva(database)
-      await initSchema(database)
-      // Si una migración falla lanza ErrorMigracion y la app no arranca (sin datos a medias).
-      await aplicarMigraciones(database, instalacionNueva)
-      await seedDemoData(database)
-      await asegurarDniUnico(database)
+      await prepararBase(database)
       await confirmarVersionInstalada(database, respaldos)
       return database
     })()
   }
   return dbPromise
+}
+
+/**
+ * Tablas, migraciones y datos base de una conexión ya abierta. La usa getDb y, desde 3.7.0, las
+ * pruebas de la sincronización (con otra base en otra carpeta).
+ */
+export async function prepararBase(database: Db): Promise<void> {
+  const instalacionNueva = await esInstalacionNueva(database)
+  await initSchema(database)
+  // Si una migración falla lanza ErrorMigracion y la app no arranca (sin datos a medias).
+  await aplicarMigraciones(database, instalacionNueva)
+  await seedDemoData(database)
+  await asegurarDniUnico(database)
 }
 
 async function initSchema(database: Db) {
@@ -774,7 +783,7 @@ async function initSchema(database: Db) {
   await database.execute(`
     CREATE TABLE IF NOT EXISTS cierres_caja (
       id                   INTEGER PRIMARY KEY AUTOINCREMENT,
-      fecha                TEXT NOT NULL UNIQUE,
+      fecha                TEXT NOT NULL,
       total_efectivo       INTEGER DEFAULT 0,
       total_transferencia  INTEGER DEFAULT 0,
       total_tarjeta        INTEGER DEFAULT 0,
@@ -791,7 +800,7 @@ async function initSchema(database: Db) {
   await database.execute(`
     CREATE TABLE IF NOT EXISTS aperturas_caja (
       id              INTEGER PRIMARY KEY AUTOINCREMENT,
-      fecha           TEXT NOT NULL UNIQUE,
+      fecha           TEXT NOT NULL,
       empleado_id     INTEGER,
       empleado_nombre TEXT,
       fondo_inicial   INTEGER NOT NULL DEFAULT 0,
@@ -1164,9 +1173,55 @@ async function initSchema(database: Db) {
     `ALTER TABLE cierres_caja ADD COLUMN diferencia_mp INTEGER`,
     // 3.5.0: código de producto de la balanza (PLU), sin ceros adelante. NULL = no se pesa en balanza.
     `ALTER TABLE productos ADD COLUMN plu TEXT`,
+    // 3.7.0 (sincronización multi-local): la caja que generó la apertura o el cierre (NULL = esta PC).
+    `ALTER TABLE cierres_caja ADD COLUMN dispositivo_uid TEXT`,
+    `ALTER TABLE aperturas_caja ADD COLUMN dispositivo_uid TEXT`,
+    // 3.7.0: uid (UUID) de cada fila que se sincroniza; se completa al pasar a multi-local.
+    ...TABLAS_SYNC.map(t => `ALTER TABLE ${t} ADD COLUMN uid TEXT`),
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }
+  for (const t of TABLAS_SYNC) await database.execute(`CREATE UNIQUE INDEX IF NOT EXISTS ux_${t}_uid ON ${t}(uid)`)
+  // Un cierre y una apertura por día y por caja (antes: por día). La de 2026_12_sync quita el
+  // UNIQUE viejo de fecha en las bases que ya existían.
+  await database.execute(`CREATE UNIQUE INDEX IF NOT EXISTS ux_cierres_caja_fecha ON cierres_caja(ifnull(dispositivo_uid, ''), fecha)`)
+  await database.execute(`CREATE UNIQUE INDEX IF NOT EXISTS ux_aperturas_caja_fecha ON aperturas_caja(ifnull(dispositivo_uid, ''), fecha)`)
+  // Sincronización (3.7.0): salida de cambios, estado y referencias que esperan su fila.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS _sync_salida (
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,
+      tabla     TEXT NOT NULL,
+      id_local  INTEGER NOT NULL,
+      uid       TEXT,
+      op        TEXT NOT NULL,
+      creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS _sync_estado (
+      id            INTEGER PRIMARY KEY CHECK (id = 1),
+      aplicando     INTEGER NOT NULL DEFAULT 0,
+      cursor        INTEGER NOT NULL DEFAULT 0,
+      ultima_sync   TEXT,
+      ultimo_error  TEXT,
+      inicializado  INTEGER NOT NULL DEFAULT 0,
+      usuarios_hash TEXT
+    )
+  `)
+  await database.execute(`INSERT OR IGNORE INTO _sync_estado (id, aplicando, cursor) VALUES (1, 0, 0)`)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS _sync_pendientes_fk (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      tabla         TEXT NOT NULL,
+      uid           TEXT NOT NULL,
+      tipo          TEXT NOT NULL,
+      columna       TEXT,
+      tabla_destino TEXT,
+      uid_destino   TEXT,
+      datos         TEXT,
+      creado_en     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    )
+  `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_productos_plu ON productos(plu)`)
 
   // NOTA sobre productos.stock / movimientos_stock.cantidad / items_venta_pos.cantidad /

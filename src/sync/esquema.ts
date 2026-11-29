@@ -1,0 +1,204 @@
+// Mapa de la sincronización multi-local (desde 3.7.0): la única fuente de verdad de qué tabla
+// viaja, a quién llega y cómo se traducen sus referencias. Puro: sin base de datos.
+//
+//  alcance  'licencia'    la comparten todas las PCs (catálogo, clientes, empleados…)
+//           'dispositivo' la genera una caja y la ven todas (ventas, cobros, cierres…); sube con
+//                         el local de la PC que la generó
+//           'local_solo'  nunca sale de la PC
+//  fks      columna entera → tabla a la que apunta (viaja como uid). `segun`: referencia que
+//           depende de otra columna (origen, entidad_tipo…); lo que no está en el mapa viaja vacío.
+//  excluir  columnas que no viajan (saldos calculados como el stock: viajan los movimientos).
+//  natural  clave única natural: si llega una fila con otro uid pero la misma clave, se adopta
+//           la que ya existe (evita duplicar "Admin", "efectivo" o un código de barras).
+//  filtro   condición SQL de las filas que viajan (ej. sin el "Producto X" centinela); recibe el
+//           prefijo de las columnas ('' o 'NEW.').
+//
+// Un test (scripts/sync/probar-esquema.ts) falla si una tabla de schema.ts no está acá.
+
+export type Alcance = 'licencia' | 'dispositivo' | 'local_solo'
+
+export interface FkSegun {
+  segun: string
+  /** valor de la columna `segun` → tabla. */
+  mapa: Record<string, string>
+  /** Si `segun` es un texto que empieza con la clave (ej. motivo 'Ingreso #0001'). */
+  prefijo?: boolean
+}
+
+export interface DefTabla {
+  alcance: Alcance
+  fks?: Record<string, string | FkSegun>
+  excluir?: string[]
+  natural?: string[]
+  filtro?: (prefijo: string) => string
+  /** Tiene columna dispositivo_uid (la caja que la generó; NULL = esta PC). */
+  conDispositivo?: boolean
+}
+
+const EMPLEADO = 'empleados'
+
+export const ESQUEMA: Record<string, DefTabla> = {
+  // ── Solo en esta PC ────────────────────────────────────────────────────────
+  configuracion: { alcance: 'local_solo' },
+  _migraciones: { alcance: 'local_solo' },
+  backups: { alcance: 'local_solo' },
+  ventas_en_espera: { alcance: 'local_solo' },
+  avisos_ignorados: { alcance: 'local_solo' },
+  cambios_pendientes: { alcance: 'local_solo' },
+  importaciones: { alcance: 'local_solo' },
+  importaciones_items: { alcance: 'local_solo' },
+  cotizaciones: { alcance: 'local_solo' },
+  ipc: { alcance: 'local_solo' },
+  tipos_cambio: { alcance: 'local_solo' },
+  configuracion_ticket: { alcance: 'local_solo' },
+  configuracion_pdf: { alcance: 'local_solo' },
+  adjuntos: { alcance: 'local_solo' },
+  // Resumen calculado del mes en cada PC (lo rehace Finanzas): por ahora no viaja.
+  cierres_mes: { alcance: 'local_solo' },
+
+  // ── Catálogo y precios ─────────────────────────────────────────────────────
+  categorias: { alcance: 'licencia', natural: ['nombre'] },
+  productos: {
+    alcance: 'licencia', fks: { categoria_id: 'categorias' },
+    // El stock es la suma de los movimientos (37); codigo_barras ya no se usa (1.4.0).
+    excluir: ['stock', 'codigo_barras'],
+    filtro: p => `${p}tipo <> 'libre'`,
+  },
+  productos_codigos: { alcance: 'licencia', fks: { producto_id: 'productos' }, natural: ['codigo'] },
+  conjunto_componentes: { alcance: 'licencia', fks: { conjunto_id: 'productos', componente_id: 'productos' } },
+  historial_precios: { alcance: 'licencia', fks: { producto_id: 'productos' } },
+  listas_precios_snapshot: { alcance: 'licencia' },
+  promociones: { alcance: 'licencia' },
+  cupones: { alcance: 'licencia', fks: { venta_origen_id: 'ventas_pos', usado_venta_id: 'ventas_pos' }, natural: ['codigo'] },
+
+  // ── Proveedores y compras ──────────────────────────────────────────────────
+  proveedores: { alcance: 'licencia' },
+  ordenes_compra: { alcance: 'licencia', fks: { proveedor_id: 'proveedores' } },
+  items_orden_compra: { alcance: 'licencia', fks: { orden_id: 'ordenes_compra', producto_id: 'productos' } },
+  por_pagar: { alcance: 'licencia', fks: { proveedor_id: 'proveedores', origen_id: { segun: 'origen', mapa: { recepcion: 'recepciones', orden: 'ordenes_compra' } } } },
+  pagos_proveedor: { alcance: 'licencia', fks: { por_pagar_id: 'por_pagar', cuenta_id: 'cuentas' } },
+
+  // ── Clientes ───────────────────────────────────────────────────────────────
+  clientes: { alcance: 'licencia' },
+  log_comunicaciones: { alcance: 'licencia', fks: { cliente_id: 'clientes' } },
+  saldo_clientes: {
+    alcance: 'licencia',
+    fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, origen_id: { segun: 'origen', mapa: { devolucion: 'devoluciones', venta: 'ventas_pos', ot: 'ordenes_trabajo' } } },
+  },
+  por_cobrar: {
+    alcance: 'licencia',
+    fks: { cliente_id: 'clientes', origen_id: { segun: 'origen', mapa: { presupuesto: 'presupuestos', ot: 'ordenes_trabajo', venta: 'ventas_pos' } } },
+  },
+  cobros_deuda: { alcance: 'licencia', fks: { por_cobrar_id: 'por_cobrar', cobro_caja_id: 'cobros_caja' } },
+
+  // ── Empleados, roles y turnos ──────────────────────────────────────────────
+  roles: { alcance: 'licencia', natural: ['nombre'] },
+  permisos: { alcance: 'licencia', fks: { rol_id: 'roles' }, natural: ['rol_id', 'modulo'] },
+  permisos_accion: { alcance: 'licencia', fks: { rol_id: 'roles' }, natural: ['rol_id', 'accion'] },
+  empleados: { alcance: 'licencia', fks: { rol_id: 'roles' }, natural: ['dni'] },
+  turnos: { alcance: 'licencia' },
+  horarios_fijos: { alcance: 'licencia', fks: { empleado_id: EMPLEADO } },
+  asignacion_turnos: { alcance: 'licencia', fks: { empleado_id: EMPLEADO, turno_id: 'turnos' } },
+  ausencias: { alcance: 'licencia', fks: { empleado_id: EMPLEADO } },
+  horas_extras: { alcance: 'licencia', fks: { empleado_id: EMPLEADO } },
+
+  // ── Dinero ─────────────────────────────────────────────────────────────────
+  cuentas: { alcance: 'licencia' },
+  medios_pago: { alcance: 'licencia', fks: { cuenta_id: 'cuentas' }, natural: ['forma_pago'] },
+  gastos_operativos: { alcance: 'licencia', fks: { empleado_id: EMPLEADO, cuenta_id: 'cuentas' } },
+  motivos_cancelacion: { alcance: 'licencia', natural: ['nombre'] },
+
+  // ── Órdenes de trabajo, presupuestos y agenda ──────────────────────────────
+  etiquetas_ot: { alcance: 'licencia' },
+  plantillas_ot: { alcance: 'licencia', fks: { producto_id: 'productos' } },
+  presupuestos: { alcance: 'licencia', fks: { cliente_id: 'clientes', ot_id: 'ordenes_trabajo' } },
+  items_presupuesto: { alcance: 'licencia', fks: { presupuesto_id: 'presupuestos', producto_id: 'productos' } },
+  ordenes_trabajo: { alcance: 'licencia', fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, producto_id: 'productos', presupuesto_id: 'presupuestos' } },
+  ot_etiquetas: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo', etiqueta_id: 'etiquetas_ot' } },
+  ot_notas: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo' } },
+  garantias: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo', cliente_id: 'clientes', producto_id: 'productos' } },
+  citas: { alcance: 'licencia', fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo' } },
+
+  // ── Lo que genera cada caja ────────────────────────────────────────────────
+  ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones' } },
+  items_venta_pos: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', producto_id: 'productos' } },
+  venta_promociones: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', promocion_id: 'promociones' } },
+  cobros_caja: {
+    alcance: 'dispositivo',
+    fks: { ot_id: 'ordenes_trabajo', venta_pos_id: 'ventas_pos', empleado_id: EMPLEADO, devolucion_id: 'devoluciones' },
+  },
+  devoluciones: { alcance: 'dispositivo', fks: { ot_id: 'ordenes_trabajo', venta_pos_id: 'ventas_pos', cliente_id: 'clientes' } },
+  items_devolucion: { alcance: 'dispositivo', fks: { devolucion_id: 'devoluciones', producto_id: 'productos' } },
+  aperturas_caja: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cierre_id: 'cierres_caja' }, conDispositivo: true },
+  cierres_caja: { alcance: 'dispositivo', conDispositivo: true },
+  fichajes: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO } },
+  movimientos_stock: {
+    alcance: 'dispositivo',
+    fks: { producto_id: 'productos', referencia_id: { segun: 'motivo', prefijo: true, mapa: { 'Ingreso': 'ingresos_stock', 'Recepción': 'recepciones', 'Vencido · Lote': 'lotes' } } },
+  },
+  ingresos_stock: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO } },
+  items_ingreso_stock: { alcance: 'dispositivo', fks: { ingreso_id: 'ingresos_stock', producto_id: 'productos' } },
+  recepciones: { alcance: 'dispositivo', fks: { orden_id: 'ordenes_compra', proveedor_id: 'proveedores', empleado_id: EMPLEADO } },
+  items_recepcion: { alcance: 'dispositivo', fks: { recepcion_id: 'recepciones', producto_id: 'productos' } },
+  // Cantidad que queda de cada lote: es un saldo (baja con cada venta), no viaja.
+  lotes: { alcance: 'dispositivo', fks: { producto_id: 'productos', recepcion_id: 'recepciones' }, excluir: ['cantidad_actual'] },
+  historial_actividad: {
+    alcance: 'dispositivo',
+    fks: { entidad_id: { segun: 'entidad_tipo', mapa: { producto: 'productos', cliente: 'clientes', proveedor: 'proveedores', empleado: EMPLEADO, ot: 'ordenes_trabajo', devolucion: 'devoluciones', recepcion: 'recepciones', ingreso_stock: 'ingresos_stock', fichaje: 'fichajes', rol: 'roles' } } },
+  },
+  movimientos_fin: {
+    alcance: 'dispositivo',
+    fks: {
+      cuenta_id: 'cuentas', empleado_id: EMPLEADO,
+      origen_id: { segun: 'origen', mapa: { cobro: 'cobros_caja', cobro_deuda: 'cobros_deuda', gasto: 'gastos_operativos', pago_proveedor: 'pagos_proveedor', devolucion: 'devoluciones' } },
+    },
+  },
+}
+
+/**
+ * Usuarios de la base maestra (velora_master.db): para entrar con el mismo DNI y PIN en cualquier
+ * PC y para que el servidor verifique el PIN del dueño. Viajan con hash bcrypt; los intentos, los
+ * bloqueos y los códigos temporales quedan en cada PC. uid fijo a partir del DNI.
+ */
+export const USUARIOS_MASTER = {
+  tabla: 'usuarios_master',
+  columnas: ['nombre', 'dni', 'password', 'rol', 'es_local', 'pin_hash', 'pin_debe_crear', 'pregunta_seguridad_id', 'respuesta_seguridad_hash'],
+} as const
+
+/** Las tablas que viajan (sin las local_solo). */
+export const TABLAS_SYNC = Object.entries(ESQUEMA).filter(([, d]) => d.alcance !== 'local_solo').map(([t]) => t)
+
+/** Tablas a las que apunta una tabla (para ordenar: primero los padres). */
+export function destinos(tabla: string): string[] {
+  const fks = ESQUEMA[tabla]?.fks ?? {}
+  return [...new Set(Object.values(fks).flatMap(f => (typeof f === 'string' ? [f] : Object.values(f.mapa))))]
+}
+
+/** Orden para subir y aplicar: los padres antes que los hijos (los ciclos se resuelven al final). */
+export const ORDEN_SYNC: string[] = (() => {
+  const orden: string[] = []
+  const visitando = new Set<string>()
+  const visitar = (t: string) => {
+    if (orden.includes(t) || visitando.has(t)) return
+    visitando.add(t)
+    for (const d of destinos(t)) if (d !== t && TABLAS_SYNC.includes(d)) visitar(d)
+    visitando.delete(t)
+    orden.push(t)
+  }
+  for (const t of TABLAS_SYNC) visitar(t)
+  return orden
+})()
+
+/** La tabla a la que apunta la columna en esta fila (o null si no apunta a nada que viaje). */
+export function tablaDestino(tabla: string, columna: string, fila: Record<string, unknown>): string | null {
+  const f = ESQUEMA[tabla]?.fks?.[columna]
+  if (!f) return null
+  if (typeof f === 'string') return f
+  const v = fila[f.segun]
+  if (typeof v !== 'string') return null
+  if (f.prefijo) {
+    const k = Object.keys(f.mapa).find(p => v.startsWith(p))
+    return k ? f.mapa[k] : null
+  }
+  return f.mapa[v] ?? null
+}

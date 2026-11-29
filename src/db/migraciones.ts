@@ -3,6 +3,8 @@ import { getMasterDb } from './master'
 import { CLAVE_POR_DEFECTO } from './claves'
 import { hashPassword, esBcrypt, decodificarLegacy } from '../lib/crypto'
 import { CUENTA_CAJA, sqlMovimientoDeCobro, sqlMovimientoDeGasto } from '../lib/finanzas/sql'
+import { TABLAS_SYNC } from '../sync/esquema'
+import { UUID_SQL } from '../sync/uid'
 
 // Migraciones versionadas de velora.db.
 //
@@ -49,7 +51,38 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_recepcion', sql: sqlRecepcion },
   { id: '2026_12_finanzas', sql: sqlFinanzas },
   { id: '2026_12_roles_pin', sql: sqlRolesPin },
+  { id: '2026_12_sync', sql: sqlSync },
 ]
+
+// ─── 2026_12_sync ────────────────────────────────────────────────────────────
+// Sincronización multi-local (3.7.0). initSchema ya agregó las columnas uid y dispositivo_uid.
+//  - Cierres y aperturas de caja: el UNIQUE de fecha pasa a ser por caja (dispositivo_uid + fecha),
+//    porque las de otras cajas del local van a llegar con la misma fecha. SQLite no deja quitar un
+//    UNIQUE con ALTER: se rehace la tabla con las mismas columnas y se copian las filas.
+//  - uid para las filas que ya existían en las tablas que se sincronizan.
+async function sqlSync(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  for (const t of ['cierres_caja', 'aperturas_caja']) {
+    const f = await db.select<{ sql: string }[]>(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, [t])
+    const crear = f[0]?.sql ?? ''
+    if (!/fecha\s+TEXT\s+NOT\s+NULL\s+UNIQUE/i.test(crear)) continue
+    const cols = (await db.select<{ name: string }[]>(`PRAGMA table_info(${t})`)).map(c => c.name).join(', ')
+    const nueva = crear
+      .replace(/fecha\s+TEXT\s+NOT\s+NULL\s+UNIQUE/i, 'fecha TEXT NOT NULL')
+      .replace(new RegExp(`CREATE TABLE\\s+(IF NOT EXISTS\\s+)?"?${t}"?`, 'i'), `CREATE TABLE ${t}__nueva`)
+    s.push(
+      `${nueva};`,
+      `INSERT INTO ${t}__nueva (${cols}) SELECT ${cols} FROM ${t};`,
+      `DROP TABLE ${t};`,
+      `ALTER TABLE ${t}__nueva RENAME TO ${t};`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS ux_${t}_fecha ON ${t}(ifnull(dispositivo_uid, ''), fecha);`,
+      `CREATE UNIQUE INDEX IF NOT EXISTS ux_${t}_uid ON ${t}(uid);`,
+    )
+  }
+  for (const t of TABLAS_SYNC) s.push(`UPDATE ${t} SET uid = ${UUID_SQL} WHERE uid IS NULL;`)
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_sync', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_roles_pin ───────────────────────────────────────────────────────
 // Roles de 2.7.0: Supervisor → Encargado y Operario → Cajero (mismo id, solo el nombre, así

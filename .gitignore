@@ -43,3 +43,4 @@ Funcion.txt
 
 # Prompts de trabajo: describen agujeros de seguridad de versiones en uso. Nunca al repo.
 docs/prompts/
+scripts/sync/.salida/
