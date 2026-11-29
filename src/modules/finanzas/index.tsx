@@ -1,5 +1,7 @@
 import { CobrosMPSinCaja } from './CobrosMPSinCaja'
 import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
+import { resumenMesAnterior } from '../../lib/finanzas/locales'
+import { FinanzasLocales } from './FinanzasLocales'
 import { DobleLlave } from '../../components/autorizacion/DobleLlave'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
@@ -61,6 +63,8 @@ export interface DatosFinanzas {
   /** Alerta de reposición y posibles fugas (no dependen del mes elegido). */
   alertas: AlertaReposicion[]
   fugas: Fuga[]
+  /** Multi-local: el mismo alcance en el mes anterior (para comparar las tarjetas). null con 1 PC. */
+  anterior?: ResumenFinanzas | null
   deudas: { cobrar: { total: number; vencidas: number; proximas: PorCobrar[]; cantidad: number }; pagar: { total: number; vencidas: number; proximas: PorPagar[]; cantidad: number } } | null
 }
 
@@ -92,7 +96,8 @@ const Finanzas = () => {
         leerRedondeo().then(alertasReposicion).catch(e => { console.error('alerta de reposición', e); return [] }),
         posiblesFugas(alcance).catch(e => { console.error('posibles fugas', e); return [] }),
       ])
-      setDatos({ resumen, nominal: nominal ?? resumen, cuentas, movimientos, deudas, pronostico, alertas, fugas })
+      const anterior = multi ? await resumenMesAnterior(mes, alcance).catch(() => null) : null
+      setDatos({ resumen, nominal: nominal ?? resumen, cuentas, movimientos, deudas, pronostico, alertas, fugas, anterior })
     } catch (e) {
       console.error('finanzas', e)
       toast.error('No se pudieron cargar las finanzas')
@@ -143,12 +148,12 @@ const Finanzas = () => {
   const esMesActual = mes === mesActual()
   const contenido = useMemo(() => {
     switch (pestana) {
-      case 'resumen': return <><CobrosMPSinCaja puedeEditar={puedeEditar} /><Resumen datos={datos} conversor={conversor} datosConv={datosConv} mes={mes} puedeEditar={puedeEditar} onCambio={() => void cargar()} /></>
+      case 'resumen': return <><CobrosMPSinCaja puedeEditar={puedeEditar} />{multi && <FinanzasLocales mes={mes} alcance={alcance} />}<Resumen datos={datos} conversor={conversor} datosConv={datosConv} mes={mes} puedeEditar={puedeEditar} onCambio={() => void cargar()} /></>
       case 'movimientos': return <Movimientos movimientos={datos.movimientos} cuentas={datos.cuentas} conversor={conversor} puedeEditar={puedeEditar} onCambio={() => void cargar()} />
       case 'medios': return <MediosCobro cuentas={datos.cuentas} puedeEditar={puedeEditar} />
       case 'cuentas': return <CuentasConfig puedeEditar={puedeEditar} onCambio={() => void cargar()} />
     }
-  }, [pestana, datos, conversor, datosConv, mes, puedeEditar, cargar])
+  }, [pestana, datos, conversor, datosConv, mes, puedeEditar, cargar, multi, claveAlcance]) // eslint-disable-line react-hooks/exhaustive-deps
   const sinDatosConv = !hayDatos(datosConv, 'real', casa) && !hayDatos(datosConv, 'usd', casa)
 
   return (

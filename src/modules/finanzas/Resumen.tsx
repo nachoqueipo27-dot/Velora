@@ -57,11 +57,19 @@ export const Resumen = ({ datos, conversor: cv, datosConv, mes, puedeEditar, onC
 
   if (!r) return <div className="p-8 text-center text-texto-3">Cargando…</div>
 
+  // Multi-local (3.9.0): cada tarjeta con su comparación con el mes anterior (con 1 PC no se agrega).
+  const ant = datos.anterior
+  const vs = (hoy: number, antes: number | undefined) => {
+    if (antes === undefined || antes === 0) return ''
+    const p = Math.round(((hoy - antes) / Math.abs(antes)) * 100)
+    return ` · ${p > 0 ? '+' : ''}${p}% vs. mes anterior`
+  }
   const tarjetas: { id: Tarjeta; label: string; valor: number; nota: string; clase?: string }[] = [
-    { id: 'ventas', label: 'VENDISTE', valor: r.ventas, nota: `Te quedan ${cv.formatear(r.ventas - r.comisiones)} después de comisiones` },
-    { id: 'comisiones', label: 'COMISIONES DE COBRO', valor: r.comisiones, nota: 'Mercado Pago y tarjetas' },
-    { id: 'gastos', label: 'GASTOS DEL MES', valor: r.gastos, nota: 'Alquiler, sueldos, proveedores' },
-    { id: 'resultado', label: 'RESULTADO', valor: r.resultado, nota: 'Lo que te quedó en el mes', clase: r.resultado >= 0 ? 'text-ok' : 'text-error' },
+    { id: 'ventas', label: 'VENDISTE', valor: r.ventas, nota: `Te quedan ${cv.formatear(r.ventas - r.comisiones)} después de comisiones${vs(r.ventas, ant?.ventas)}` },
+    { id: 'comisiones', label: 'COMISIONES DE COBRO', valor: r.comisiones, nota: `Mercado Pago y tarjetas${vs(r.comisiones, ant?.comisiones)}` },
+    { id: 'gastos', label: 'GASTOS DEL MES', valor: r.gastos,
+      nota: `${r.gastosGenerales ? `Aparte: ${cv.formatear(r.gastosGenerales)} de gastos generales` : 'Alquiler, sueldos, proveedores'}${vs(r.gastos, ant?.gastos)}` },
+    { id: 'resultado', label: 'RESULTADO', valor: r.resultado, nota: `Lo que te quedó en el mes${vs(r.resultado, ant?.resultado)}`, clase: r.resultado >= 0 ? 'text-ok' : 'text-error' },
   ]
   const q = quincena !== null && datos.pronostico?.suficiente ? datos.pronostico.quincenas[quincena] ?? null : null
   const porque: Linea[] = [...r.porque[tarjeta], ...lineasDelAjuste(cv, datosConv, mes, datos.nominal, tarjeta)]

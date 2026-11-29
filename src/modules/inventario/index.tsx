@@ -70,6 +70,7 @@ const Inventario = () => {
     if (p?.seccion === 'por-completar') { seleccionarProducto(null); setSeccion('productos'); setFiltroInicial('completar'); setClaveListado(k => k + 1) }
     if (p?.seccion === 'importar') setPedidoImportar(true)
     if (p?.seccion === 'que-pedir') { seleccionarProducto(null); setSeccion('que-pedir') }
+    if (p?.seccion === 'locales') { seleccionarProducto(null); setSeccion('locales') }
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'

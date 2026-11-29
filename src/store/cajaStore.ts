@@ -32,7 +32,7 @@ const mapGasto = (r: any): GastoOperativo => ({
   empleadoId: r.empleado_id ?? null, cuentaId: r.cuenta_id ?? null,
 })
 
-const mapCierre = (r: any): CierreCaja => ({
+export const mapCierre = (r: any): CierreCaja => ({
   id: r.id, fecha: r.fecha, totalEfectivo: r.total_efectivo, totalTransferencia: r.total_transferencia,
   totalTarjeta: r.total_tarjeta, totalIngresos: r.total_ingresos, totalGastos: r.total_gastos,
   saldoNeto: r.saldo_neto, cerradoPor: r.cerrado_por, notas: r.notas ?? null,
