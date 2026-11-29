@@ -1,3 +1,4 @@
+import { CobrosMPSinCaja } from './CobrosMPSinCaja'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -138,7 +139,7 @@ const Finanzas = () => {
   const esMesActual = mes === mesActual()
   const contenido = useMemo(() => {
     switch (pestana) {
-      case 'resumen': return <Resumen datos={datos} conversor={conversor} datosConv={datosConv} mes={mes} puedeEditar={puedeEditar} onCambio={() => void cargar()} />
+      case 'resumen': return <><CobrosMPSinCaja puedeEditar={puedeEditar} /><Resumen datos={datos} conversor={conversor} datosConv={datosConv} mes={mes} puedeEditar={puedeEditar} onCambio={() => void cargar()} /></>
       case 'movimientos': return <Movimientos movimientos={datos.movimientos} cuentas={datos.cuentas} conversor={conversor} puedeEditar={puedeEditar} onCambio={() => void cargar()} />
       case 'medios': return <MediosCobro cuentas={datos.cuentas} puedeEditar={puedeEditar} />
       case 'cuentas': return <CuentasConfig puedeEditar={puedeEditar} onCambio={() => void cargar()} />

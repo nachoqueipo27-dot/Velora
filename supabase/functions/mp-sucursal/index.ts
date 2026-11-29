@@ -4,7 +4,7 @@
 // del QR. Si Mercado Pago rechaza la dirección: error direccion_rechazada con `campo`
 // ('localidad' | 'provincia') y `opciones` (los valores que acepta, si los informa).
 import { clienteServicio, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
-import { ErrorApiMP, cuentaConToken, errorMP, verificarComercio } from '../_shared/mp.ts'
+import { ErrorApiMP, cuentaConToken, errorMP, pcDelComercio, verificarComercio } from '../_shared/mp.ts'
 import { DireccionRechazada, asegurarCaja } from '../_shared/mp-caja.ts'
 
 servir(async req => {
@@ -23,7 +23,7 @@ servir(async req => {
     const caja = await asegurarCaja(db, cc.cuenta, cc.token, {
       ubicacion: ubicacion as { calle: string; numero: string; localidad: string; provincia: string },
       nombre: texto(cuerpo?.nombre, 60) ?? 'Velora',
-    })
+    }, await pcDelComercio(db, c)) // multi-local: la sucursal del local de esta PC y su caja
     return responder({ ok: true, caja })
   } catch (e) {
     if (e instanceof DireccionRechazada) {

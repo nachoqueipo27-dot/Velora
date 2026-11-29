@@ -1,4 +1,4 @@
-// POST { token, id_equipo, payment_id | order_id, venta_ref, uso?, motivo? } → { ok, payment_id, order_id, monto, payer_name, comision }
+// POST { token, id_equipo, payment_id | order_id, venta_ref, uso?, motivo?, confirmado? } → { ok, payment_id, order_id, monto, payer_name, comision }
 // Toma un cobro de Mercado Pago, una sola vez (si ya se tomó, error ya_usado):
 //  - payment_id: una transferencia al alias (la que espera el punto de venta o una sin venta).
 //  - order_id: un QR de Velora pagado sin nadie esperando (cobro sin venta, desde 3.2.0).
@@ -6,7 +6,8 @@
 // 'ignorado' (con motivo). Del pagador se guarda solo lo necesario para conciliar: nombre, CUIL
 // enmascarado y banco; nunca el email.
 import { clienteServicio, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
-import { ErrorApiMP, cuentaConToken, errorMP, verificarComercio } from '../_shared/mp.ts'
+import { ErrorApiMP, cuentaConToken, errorMP, pcDelComercio, verificarComercio } from '../_shared/mp.ts'
+import { decidirReclamo, type Espera } from '../_shared/esperas.ts'
 import { aCentavosMP, comisionDe, cuilEnmascarado, mpFetch, nombrePagador } from '../_shared/mp.ts'
 import { actualizarOrden } from '../_shared/mp-ordenes.ts'
 
@@ -27,6 +28,9 @@ servir(async req => {
     if (uso !== 'venta' && !motivo) return errorMP('datos_invalidos')
     const cc = await cuentaConToken(db, { licenciaId: c.licenciaId })
     if (!cc) return errorMP('mp_no_conectado')
+    // Multi-local (3.8.0): el cobro queda asignado a la caja que lo toma.
+    const pc = await pcDelComercio(db, c)
+    const deCaja = pc.multilocal ? { dispositivo_id: pc.dispositivoId } : {}
 
     // QR de Velora: se marca la fila de la orden (si nadie la tomó y está pagada).
     if (!paymentId && orderId) {
@@ -36,7 +40,7 @@ servir(async req => {
       if (fila.uso) return errorMP('ya_usado')
       const o = await actualizarOrden(db, cc.token, orderId)
       if (o.estado !== 'processed') return errorMP('no_encontrado', { detalle: 'El QR no está pagado' })
-      const { data: tomada, error: e2 } = await db.from('mp_cobros').update({ uso, motivo, venta_ref: ref, actualizado: new Date().toISOString() })
+      const { data: tomada, error: e2 } = await db.from('mp_cobros').update({ uso, motivo, venta_ref: ref, actualizado: new Date().toISOString(), ...deCaja })
         .eq('id', fila.id).is('uso', null).select('id')
       if (e2) throw e2
       if (!tomada?.length) return errorMP('ya_usado')
@@ -46,7 +50,17 @@ servir(async req => {
     const p = await mpFetch<any>(cc.token, `/v1/payments/${paymentId}`)
     if (p?.status !== 'approved') return errorMP('no_encontrado', { detalle: 'El pago no está aprobado' })
     const monto = aCentavosMP(p.transaction_amount)
-    const { error } = await db.from('mp_cobros').insert({
+    // Multi-local: el pago va a la espera abierta más antigua con el mismo monto exacto. Si es de
+    // otra caja, esta lo toma solo si la persona lo confirmó (confirmado: true).
+    let espera: Espera | null = null
+    if (pc.multilocal && uso === 'venta') {
+      const { data: esperas, error: ee } = await db.from('mp_esperas').select('*').eq('licencia_id', c.licenciaId).eq('estado', 'abierta').eq('monto', monto)
+      if (ee) throw ee
+      const d = decidirReclamo((esperas ?? []) as Espera[], pc.dispositivoId, monto, Date.now(), cuerpo?.confirmado === true)
+      if (d.tipo === 'confirmar') return errorMP('otra_caja')
+      espera = d.espera
+    }
+    const { error } = await db.from('mp_cobros').insert({ ...deCaja,
       licencia_id: c.licenciaId, tipo: 'transferencia', payment_id: paymentId, monto, estado: 'reclamado', venta_ref: ref, uso, motivo,
       payer_name: nombrePagador(p), comision: comisionDe(p), operation_type: p.operation_type, payment_method_id: p.payment_method_id ?? null,
       aprobado: p.date_approved ?? new Date().toISOString(),
@@ -58,6 +72,10 @@ servir(async req => {
     })
     if (error?.code === '23505') return errorMP('ya_usado')
     if (error) throw error
+    if (espera) {
+      const { error: e4 } = await db.from('mp_esperas').update({ estado: 'asignada', payment_id: paymentId, cerrado: new Date().toISOString() }).eq('id', espera.id).eq('estado', 'abierta')
+      if (e4) console.error('espera', e4)
+    }
     return responder({ ok: true, payment_id: paymentId, order_id: null, monto, payer_name: nombrePagador(p), comision: comisionDe(p) })
   } catch (e) {
     if (e instanceof ErrorApiMP) {

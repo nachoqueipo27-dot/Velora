@@ -17,10 +17,13 @@ const CLAVE_PUBLICA_HEX = '20a90e4fd87dc10dbc80283a7c75ef54f7b9dd48bc896423aa082
 export type ErrorMP =
   | 'licencia_invalida' | 'sin_soporte' | 'mp_no_conectado' | 'mp_error' | 'ya_usado' | 'no_encontrado'
   | 'no_cancelable' | 'datos_invalidos' | 'demasiados_intentos' | 'sin_sucursal' | 'direccion_rechazada'
+  /** 3.8.0: otra caja de la licencia espera ese monto desde antes (hay que confirmar a mano). */
+  | 'otra_caja'
 
 const ESTADO: Record<ErrorMP, number> = {
   licencia_invalida: 401, sin_soporte: 402, mp_no_conectado: 409, mp_error: 502, ya_usado: 409,
   no_encontrado: 404, no_cancelable: 409, datos_invalidos: 400, demasiados_intentos: 429, sin_sucursal: 409, direccion_rechazada: 400,
+  otra_caja: 409,
 }
 
 export function errorMP(error: ErrorMP, extra: Record<string, unknown> = {}): Response {
@@ -44,6 +47,19 @@ let clavePublica: Promise<CryptoKey> | null = null
 const publica = () => (clavePublica ??= crypto.subtle.importKey('raw', hexABytes(CLAVE_PUBLICA_HEX), { name: 'Ed25519' }, false, ['verify']))
 
 export interface Comercio { licenciaId: number; idEquipo: string }
+
+/** La PC que pide (multi-local, desde 3.8.0): para la caja de Mercado Pago y las esperas. */
+export interface PcMP { dispositivoId: number; localId: string | null; nroCaja: number | null; multilocal: boolean }
+
+export async function pcDelComercio(db: SupabaseClient, c: Comercio): Promise<PcMP> {
+  const [{ data: d, error: e1 }, { data: l, error: e2 }] = await Promise.all([
+    db.from('dispositivos').select('*').eq('licencia_id', c.licenciaId).eq('id_equipo', c.idEquipo).is('desvinculado_en', null).limit(1).maybeSingle(),
+    db.from('licencias').select('tipo').eq('id', c.licenciaId).maybeSingle(),
+  ])
+  if (e1) throw e1
+  if (e2) throw e2
+  return { dispositivoId: d?.id ?? 0, localId: d?.local_id ?? null, nroCaja: d?.nro_caja ?? null, multilocal: l?.tipo === 'multilocal' && !!d?.local_id }
+}
 
 /** Verifica token de licencia + id_equipo + PC vinculada + licencia activa + soporte al día. */
 export async function verificarComercio(db: SupabaseClient, cuerpo: Record<string, unknown> | null): Promise<Comercio | Response> {

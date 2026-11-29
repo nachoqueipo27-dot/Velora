@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import { toast } from '../../store/toastStore'
 import { formatearPesos } from '../../lib/dinero'
-import { ErrorMP, reclamarTransferencia, refVenta, transferenciasDesde, useMPStore, type TransferenciaMP } from '../../lib/mercadopago'
+import { ErrorMP, abrirEspera, cancelarEspera, reclamarTransferencia, refVenta, transferenciasDesde, useMPStore, type TransferenciaMP } from '../../lib/mercadopago'
+import { leerInfoCajas } from '../../lib/miCaja'
 import { Boton } from '../../components/ui/kit'
 import type { PagoVenta } from '../../types/pos'
 import { conSeguridad, useClienteStore } from '../../lib/pantalla/cliente'
@@ -13,7 +14,8 @@ import { conSeguridad, useClienteStore } from '../../lib/pantalla/cliente'
 // transferencia se usa una sola vez) y cobra. Si no coincide, avisa en ámbar. Nunca se acepta una
 // captura como prueba. Se atiende de a un cliente.
 
-type Fase = 'esperando' | 'pausa' | 'ok' | 'diferencia' | 'sin_conexion'
+// confirmar (multi-local): entró el monto justo pero otra caja espera lo mismo: se confirma con un toque.
+type Fase = 'esperando' | 'pausa' | 'ok' | 'diferencia' | 'sin_conexion' | 'confirmar'
 const CADA_MS = 3000
 const MAXIMO_MS = 3 * 60_000
 
@@ -53,24 +55,39 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
   const ignoradas = useRef(new Set<string>())
   const fallos = useRef(0)
   const ref = useRef(refVenta('TRF'))
+  // Multi-local (3.8.0): la espera queda registrada en Mercado Pago (servidor) con el monto; si otra
+  // caja espera lo mismo, se avisa y el pago se confirma a mano. Con 1 PC no se usa.
+  const [otrasCajas, setOtrasCajas] = useState(0)
+  const multi = useRef(false)
 
   useEffect(() => {
     if (!abierto) return
-    setFase('esperando'); setT0(new Date().toISOString()); setDesdeEspera(Date.now()); setEntro(null)
+    setFase('esperando'); setT0(new Date().toISOString()); setDesdeEspera(Date.now()); setEntro(null); setOtrasCajas(0)
     ignoradas.current = new Set(); fallos.current = 0; ref.current = refVenta('TRF')
-  }, [abierto])
+    let vivo = true
+    void leerInfoCajas().then(async info => {
+      multi.current = info.yo !== 'local'
+      if (!multi.current) return
+      const r = await abrirEspera(monto)
+      if (vivo) setOtrasCajas(r.otras)
+    }).catch(e => console.error('espera de transferencia', e))
+    return () => { vivo = false; if (multi.current) void cancelarEspera().catch(() => {}) }
+  }, [abierto, monto])
 
-  const cobrar = useCallback(async (t: TransferenciaMP, extra: PagoVenta | null) => {
+  const cobrar = useCallback(async (t: TransferenciaMP, extra: PagoVenta | null, confirmado = false) => {
     setOcupado(true)
     try {
-      const r = await reclamarTransferencia(t.paymentId, ref.current)
+      const r = await reclamarTransferencia(t.paymentId, ref.current, confirmado)
       const pagos: PagoVenta[] = [{ forma: 'transferencia', monto: r.monto, mp: { paymentId: t.paymentId, comision: r.comision, verificado: true } }]
       if (extra) pagos.push(extra)
       setEntro(t); setFase('ok'); sonarEntro()
       // Un momento para ver el tilde (y oír el aviso) antes de registrar la venta.
       setTimeout(() => onCobrado(pagos), 1400)
     } catch (e) {
-      if (e instanceof ErrorMP && e.codigo === 'ya_usado') {
+      if (e instanceof ErrorMP && e.codigo === 'otra_caja') {
+        // Otra caja la esperaba desde antes: que la persona confirme si es de esta venta.
+        setEntro(t); setFase('confirmar'); sonarEntro()
+      } else if (e instanceof ErrorMP && e.codigo === 'ya_usado') {
         toast.error('Esa transferencia ya se usó en otra venta. Sigo esperando una nueva.')
         ignoradas.current.add(t.paymentId); setFase('esperando'); setDesdeEspera(Date.now())
       } else toast.error(e instanceof Error ? e.message : 'No se pudo tomar la transferencia')
@@ -96,7 +113,8 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
         fallos.current = 0
         const nueva = lista.find(x => !ignoradas.current.has(x.paymentId) && Date.parse(x.fecha) >= Date.parse(t0) - 5000)
         if (!nueva) return
-        if (nueva.monto === monto) void cobrar(nueva, null)
+        if (nueva.monto === monto && otrasCajas > 0) { setEntro(nueva); setFase('confirmar'); sonarEntro() }
+        else if (nueva.monto === monto) void cobrar(nueva, null)
         else { setEntro(nueva); setFase('diferencia'); sonarEntro() }
       }).catch(e => {
         fallos.current++
@@ -104,7 +122,7 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
       })
     }, CADA_MS)
     return () => clearInterval(t)
-  }, [abierto, fase, t0, desdeEspera, monto, cobrar])
+  }, [abierto, fase, t0, desdeEspera, monto, cobrar, otrasCajas])
 
   if (!abierto) return null
   const seguir = () => { if (entro) ignoradas.current.add(entro.paymentId); setEntro(null); setFase('esperando'); setDesdeEspera(Date.now()) }
@@ -149,6 +167,11 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
                 </div>
               </div>
             </div>
+            {otrasCajas > 0 && (
+              <span role="alert" className="rounded-tarjeta border border-alerta/30 bg-alerta-suave px-3 py-2 text-[13px]">
+                Otra caja está esperando el mismo monto. Si llega, confirmá vos cuál es.
+              </span>
+            )}
             <span className="text-[12px] text-texto-3">Se toma la primera transferencia que entre desde que tocaste «Transferencia». Una captura de pantalla no sirve como prueba.</span>
           </div>
         )}
@@ -182,6 +205,14 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
           </div>
         )}
 
+        {fase === 'confirmar' && entro && (
+          <div className="flex flex-col gap-1 rounded-tarjeta border border-alerta/30 bg-alerta-suave p-4 text-[14px]">
+            <span className="font-semibold">Entró {formatearPesos(entro.monto)}{entro.payerName ? ` de ${entro.payerName}` : ''}</span>
+            <span className="text-texto-2">Otra caja está esperando el mismo monto. ¿Es la transferencia de este cliente?</span>
+            <span className="text-[12px] text-texto-3">Entró hoy · {hora(entro.fecha)} · operación {entro.paymentId}</span>
+          </div>
+        )}
+
         {fase === 'sin_conexion' && (
           <div className="flex flex-col gap-1 rounded-tarjeta border border-error/30 bg-error/5 p-4 text-[14px]">
             <span className="font-semibold text-error">Velora no puede revisar la cuenta de Mercado Pago (sin internet o sin soporte al día).</span>
@@ -192,7 +223,8 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
         <div className="flex flex-wrap justify-end gap-2">
           {fase !== 'ok' && <Boton onClick={onCancelar} disabled={ocupado}>Cancelar</Boton>}
           {fase !== 'ok' && <Boton onClick={onCambiarForma} disabled={ocupado}>Cambiar medio de pago</Boton>}
-          {(fase === 'pausa' || fase === 'diferencia') && <Boton onClick={seguir} disabled={ocupado}>Seguir esperando</Boton>}
+          {(fase === 'pausa' || fase === 'diferencia' || fase === 'confirmar') && <Boton onClick={seguir} disabled={ocupado}>{fase === 'confirmar' ? 'No, es de otra caja' : 'Seguir esperando'}</Boton>}
+          {fase === 'confirmar' && entro && <Boton principal disabled={ocupado} onClick={() => void cobrar(entro, null, true)}>Sí, es de esta venta</Boton>}
           {fase === 'diferencia' && entro && (
             <Boton principal disabled={ocupado} onClick={() => void cobrar(entro, { forma: 'efectivo', monto: diferencia })}>
               {diferencia > 0 ? 'Cobrar la diferencia en efectivo' : 'Tomarla y dar el vuelto'}

@@ -31,6 +31,7 @@ export function mensajeMP(error: string | undefined): string {
     case 'sin_sucursal': return 'Falta la dirección del local para cobrar con QR: cargala en Configuración → Conectores.'
     case 'direccion_rechazada': return 'Mercado Pago no aceptó la dirección. Revisá la localidad y la provincia.'
     case 'datos_invalidos': return 'Faltan datos o hay alguno mal escrito.'
+    case 'otra_caja': return 'Otra caja está esperando el mismo monto desde antes. Confirmá vos de qué venta es.'
     default: return 'No se pudo completar con Mercado Pago. Probá de nuevo.'
   }
 }
@@ -148,11 +149,26 @@ export async function transferenciasDesde(desde: string): Promise<TransferenciaM
   }))
 }
 
-/** Marca la transferencia como usada por la venta (una sola vez; si ya se usó, ErrorMP 'ya_usado'). */
-export async function reclamarTransferencia(paymentId: string, ventaRef: string): Promise<{ monto: number; comision: number; payerName: string | null }> {
-  const r = await reclamarCobro({ paymentId, orderId: null }, ventaRef, 'venta')
+/**
+ * Marca la transferencia como usada por la venta (una sola vez; si ya se usó, ErrorMP 'ya_usado').
+ * Multi-local: si otra caja espera ese monto desde antes, ErrorMP 'otra_caja' salvo con
+ * `confirmado` (la persona confirmó que es de esta venta).
+ */
+export async function reclamarTransferencia(paymentId: string, ventaRef: string, confirmado = false): Promise<{ monto: number; comision: number; payerName: string | null }> {
+  const r = await reclamarCobro({ paymentId, orderId: null }, ventaRef, 'venta', undefined, confirmado)
   return { monto: r.monto, comision: r.comision, payerName: r.payerName }
 }
+
+/**
+ * Multi-local (3.8.0): esta caja empieza a esperar una transferencia de `monto`. `otras`: cuántas
+ * otras cajas esperan el mismo monto (si hay, la detección automática pide confirmar). Vence sola a
+ * los 10 minutos. Con 1 PC no se llama.
+ */
+export async function abrirEspera(monto: number): Promise<{ otras: number }> {
+  const r = await mp<{ otras?: number }>('mp-esperas', { accion: 'abrir', monto })
+  return { otras: r.otras ?? 0 }
+}
+export async function cancelarEspera(): Promise<void> { await mp('mp-esperas', { accion: 'cancelar' }) }
 
 // ── Cobros sin venta (desde 3.2.0) ───────────────────────────────────────────
 
@@ -168,9 +184,11 @@ export interface CobroSinVenta {
 }
 
 /** Cobros de hoy sin venta: los de Mercado Pago que nadie tomó, menos los que ya están en la caja de esta PC. */
-export async function cobrosSinVenta(): Promise<CobroSinVenta[]> {
+export async function cobrosSinVenta(o: { comunes?: boolean; dias?: number } = {}): Promise<CobroSinVenta[]> {
   const inicio = new Date(); inicio.setHours(0, 0, 0, 0)
-  const r = await mp<{ cobros: any[] }>('mp-sin-venta', { desde: inicio.toISOString() })
+  if (o.dias) inicio.setDate(inicio.getDate() - o.dias)
+  // Multi-local: los de esta caja; con comunes, los que no son de ninguna caja (Finanzas).
+  const r = await mp<{ cobros: any[] }>('mp-sin-venta', { desde: inicio.toISOString(), ...(o.comunes ? { comunes: true } : {}) })
   const db = await getDb()
   const enCaja = await db.select<{ mp_payment_id: string | null; mp_order_id: string | null }[]>(
     'SELECT mp_payment_id, mp_order_id FROM cobros_caja WHERE (mp_payment_id IS NOT NULL OR mp_order_id IS NOT NULL) AND creado_en >= ?',
@@ -188,10 +206,10 @@ export async function cobrosSinVenta(): Promise<CobroSinVenta[]> {
 /** Toma un cobro de Mercado Pago (una sola vez; si ya se tomó, ErrorMP 'ya_usado').
  *  uso: 'venta' (una venta o deuda), 'suelto' (con concepto) o 'ignorado' (con motivo). */
 export async function reclamarCobro(
-  c: { paymentId: string | null; orderId: string | null }, ventaRef: string, uso: 'venta' | 'suelto' | 'ignorado', motivo?: string,
+  c: { paymentId: string | null; orderId: string | null }, ventaRef: string, uso: 'venta' | 'suelto' | 'ignorado', motivo?: string, confirmado = false,
 ): Promise<{ paymentId: string | null; orderId: string | null; monto: number; comision: number; payerName: string | null }> {
   const r = await mp<{ payment_id: string | null; order_id: string | null; monto: number; comision: number; payer_name: string | null }>('mp-reclamar', {
-    ...(c.paymentId && !c.orderId ? { payment_id: c.paymentId } : { order_id: c.orderId }), venta_ref: ventaRef, uso, ...(motivo ? { motivo } : {}),
+    ...(c.paymentId && !c.orderId ? { payment_id: c.paymentId } : { order_id: c.orderId }), venta_ref: ventaRef, uso, ...(motivo ? { motivo } : {}), ...(confirmado ? { confirmado: true } : {}),
   })
   return { paymentId: r.payment_id ?? c.paymentId, orderId: r.order_id ?? c.orderId, monto: r.monto, comision: r.comision ?? 0, payerName: r.payer_name }
 }
