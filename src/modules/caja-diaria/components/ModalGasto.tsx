@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import { useCajaStore } from '../../../store/cajaStore'
 import { CATEGORIAS_GASTO, type GastoOperativo } from '../../../types/caja'
 import { Paperclip } from 'lucide-react'
-import { aCentavos, aPesos } from '../../../lib/dinero'
+import { aCentavos, aPesos, formatearPesos } from '../../../lib/dinero'
+import { aperturaDelDia } from '../../../lib/caja/apertura'
+import { cuentaPorDefectoDelGasto, efectivoDeEstaCaja } from '../../../lib/finanzas/gastoSinCaja'
 import { useEdicion } from '../../../lib/permisos'
 import { useCuentas } from '../../../components/finanzas/Dialogos'
 import { cn } from '../../../lib/utils'
@@ -27,11 +29,17 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   const [fecha, setFecha] = useState(hoy())
   const [comprobante, setComprobante] = useState<string>('')
   const [guardando, setGuardando] = useState(false)
-  // "Pagado con": cuentas activas de Finanzas; por defecto Caja (la del efectivo).
+  // "Pagado con": cuentas activas de Finanzas; por defecto Caja (la del efectivo). Sin la caja
+  // abierta en esta PC (38b: la de la casa, o antes de abrir), Banco o Mercado Pago: ahí no hay
+  // efectivo físico.
   const cuentas = useCuentas()
   const caja = cuentas.find(c => c.tipo === 'efectivo') ?? cuentas[0]
   const [cuentaId, setCuentaId] = useState<number | null>(null)
-  const cuentaElegida = cuentaId ?? caja?.id ?? null
+  const [cajaAbierta, setCajaAbierta] = useState<boolean | null>(null)
+  const sugerida = cajaAbierta === false && !gasto ? cuentaPorDefectoDelGasto(cuentas, false) : caja?.id ?? null
+  const cuentaElegida = cuentaId ?? sugerida
+  // "El efectivo de esta caja quedaría en -$ X": se confirma antes de guardar.
+  const [negativo, setNegativo] = useState<number | null>(null)
   // Multi-local (3.9.0): de qué local es el gasto (por defecto, el de esta caja) o si es general.
   const info = useAlcanceStore(s => s.info)
   useEffect(() => { if (!info) void useAlcanceStore.getState().cargar() }, [info])
@@ -40,6 +48,8 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
 
   useEffect(() => {
     if (!open) return
+    setNegativo(null)
+    void aperturaDelDia().then(a => setCajaAbierta(!!a && a.cierreId === null)).catch(() => setCajaAbierta(null))
     if (gasto) {
       setCategoria(gasto.categoria)
       setDescripcion(gasto.descripcion ?? '')
@@ -56,9 +66,16 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
   const montoNum = aCentavos(Number(monto) || 0) // centavos
   const valido = montoNum > 0 && categoria
 
-  const guardar = async () => {
+  const guardar = async (aunqueQuedeNegativo = false) => {
     if (!valido || guardando) return
     setGuardando(true)
+    // Nunca dejar el efectivo de una caja en negativo sin avisar.
+    const elegida = cuentas.find(c => c.id === cuentaElegida)
+    if (!aunqueQuedeNegativo && elegida?.tipo === 'efectivo') {
+      const antes = gasto && (gasto.cuentaId ?? caja?.id) === elegida.id ? gasto.monto : 0
+      const quedaria = await efectivoDeEstaCaja(elegida.id).catch(() => 0) - (montoNum - antes)
+      if (quedaria < 0) { setNegativo(quedaria); setGuardando(false); return }
+    }
     const data = { monto: montoNum, categoria, descripcion, fecha, comprobante, cuentaId: cuentaElegida, localGasto: localGasto || null }
     if (gasto) await editarGasto(gasto.id, data)
     else await agregarGasto(data)
@@ -70,8 +87,18 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
     <Dialogo abierto={open} titulo={gasto ? 'Editar gasto' : 'Nuevo gasto'} onCerrar={onClose}
       acciones={<>
         <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
-        <Boton principal onClick={guardar} disabled={!valido || guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+        <Boton principal onClick={() => void guardar()} disabled={!valido || guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
       </>}>
+      {negativo !== null && (
+        <div role="alertdialog" aria-label="El efectivo quedaría en negativo" className="mb-3 flex flex-col gap-2 rounded-[12px] border border-alerta/30 bg-alerta-suave px-3.5 py-3 text-[13px]">
+          <p className="font-medium">El efectivo de esta caja quedaría en {formatearPesos(negativo)}</p>
+          <p className="text-texto-2">En esta caja no hay tanto efectivo. Elegí otra cuenta en «Pagado con» o guardalo igual si de verdad salió de acá.</p>
+          <div className="flex gap-2">
+            <Boton className="h-8 px-3" onClick={() => setNegativo(null)}>Elegir otra cuenta</Boton>
+            <Boton className="h-8 px-3" onClick={() => void guardar(true)}>Guardar igual</Boton>
+          </div>
+        </div>
+      )}
       <div className="flex flex-col gap-3 pb-1">
         <label className={etiqueta}>Categoría
           <select value={categoria} onChange={e => setCategoria(e.target.value)} className={campo}>
@@ -94,12 +121,15 @@ export const ModalGasto = ({ open, onClose, gasto }: ModalGastoProps) => {
         {cuentas.length > 0 && (
           <div className="flex flex-col gap-1">
             <label className={etiqueta}>Pagado con
-              <select value={cuentaElegida ?? ''} onChange={e => setCuentaId(Number(e.target.value))} className={campo}>
+              <select value={cuentaElegida ?? ''} onChange={e => { setCuentaId(Number(e.target.value)); setNegativo(null) }} className={campo}>
                 {cuentas.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                 {gasto?.cuentaId && !cuentas.some(c => c.id === gasto.cuentaId) && <option value={gasto.cuentaId}>Cuenta desactivada</option>}
               </select>
             </label>
-            <p className="text-[12px] text-texto-3">De qué cuenta salió la plata. Finanzas la descuenta de ese saldo.</p>
+            <p className="text-[12px] text-texto-3">
+              De qué cuenta salió la plata. Finanzas la descuenta de ese saldo.
+              {cajaAbierta === false && !gasto && ' Esta PC no tiene la caja abierta: por defecto no sale del efectivo.'}
+            </p>
           </div>
         )}
         {multi && info && (
