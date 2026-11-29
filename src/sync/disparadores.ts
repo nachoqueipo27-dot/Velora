@@ -1,4 +1,4 @@
-import { ESQUEMA, ORDEN_SYNC, TABLAS_SYNC } from './esquema'
+import { ESQUEMA, ESTA_PC, ORDEN_SYNC, TABLAS_DISPOSITIVO, TABLAS_SYNC } from './esquema'
 import { UUID_SQL } from './uid'
 
 // Captura de cambios (desde 3.7.0): disparadores de SQLite en cada tabla que se sincroniza, que
@@ -13,8 +13,8 @@ export interface BaseSync {
 
 /** Columnas que no cuentan como cambio (se tocan junto con el stock, que no viaja). */
 const NO_CUENTAN = ['actualizado_en']
-/** Columnas propias de la sincronización: nunca viajan como datos. */
-export const COLUMNAS_SYNC = ['uid', 'dispositivo_uid']
+/** Columnas propias de la sincronización: nunca viajan como datos (la caja y el local los pone el servidor). */
+export const COLUMNAS_SYNC = ['uid', 'dispositivo_uid', 'local_id']
 
 export interface Columna { name: string; type: string; notnull: number; pk: number }
 
@@ -45,10 +45,16 @@ async function sqlDisparadores(db: BaseSync, t: string): Promise<string[]> {
   const cuando = (p: 'NEW.' | 'OLD.') => [NO_APLICANDO, ...(filtro ? [`(${filtro(p)})`] : [])].join(' AND ')
   const cambian = (await columnasQueViajan(db, t)).filter(c => !NO_CUENTAN.includes(c.name))
   const algunCambio = cambian.length ? cambian.map(c => `NEW."${c.name}" IS NOT OLD."${c.name}"`).join(' OR ') : '0'
+  // Alcance 'dispositivo' (3.8.0): la fila nueva queda con la caja y el local de esta PC.
+  const sellar = ESQUEMA[t].alcance === 'dispositivo'
+    ? `UPDATE ${t} SET dispositivo_uid = (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1), local_id = (SELECT local_id FROM _sync_estado WHERE id = 1)
+         WHERE rowid = NEW.rowid AND (NEW.dispositivo_uid IS NULL OR NEW.dispositivo_uid = '${ESTA_PC}');`
+    : ''
   return [
     `DROP TRIGGER IF EXISTS ${n.ins};`, `DROP TRIGGER IF EXISTS ${n.upd};`, `DROP TRIGGER IF EXISTS ${n.del};`,
     `CREATE TRIGGER ${n.ins} AFTER INSERT ON ${t} WHEN ${cuando('NEW.')} BEGIN
        UPDATE ${t} SET uid = ${UUID_SQL} WHERE rowid = NEW.rowid AND uid IS NULL;
+       ${sellar}
        INSERT INTO _sync_salida (tabla, id_local, op) VALUES ('${t}', NEW.rowid, 'guardar');
      END;`,
     `CREATE TRIGGER ${n.upd} AFTER UPDATE ON ${t} WHEN ${cuando('NEW.')} AND (${algunCambio}) BEGIN
@@ -62,6 +68,22 @@ async function sqlDisparadores(db: BaseSync, t: string): Promise<string[]> {
 
 /** uid para las filas que todavía no tienen (las que se cargaron con licencia de 1 PC). */
 export const sqlCompletarUids = () => TABLAS_SYNC.map(t => `UPDATE ${t} SET uid = ${UUID_SQL} WHERE uid IS NULL;`)
+
+/**
+ * La caja y el local de esta PC (3.8.0): los guarda en _sync_estado y pasa a ellos las filas que
+ * todavía dicen 'local' (las de antes de multi-local o de antes del primer contacto). Las de otras
+ * cajas no se tocan. Si cambió el local, las filas viejas quedan en el local donde se hicieron.
+ */
+export function sqlSellar(equipo: string, localId: string): string[] {
+  const e = equipo.replace(/'/g, "''"), l = localId.replace(/'/g, "''")
+  return [
+    `UPDATE _sync_estado SET dispositivo_uid = '${e}', local_id = '${l}' WHERE id = 1;`,
+    ...TABLAS_DISPOSITIVO.flatMap(t => [
+      `UPDATE ${t} SET dispositivo_uid = '${e}' WHERE dispositivo_uid IS NULL OR dispositivo_uid = '${ESTA_PC}';`,
+      `UPDATE ${t} SET local_id = '${l}' WHERE dispositivo_uid = '${e}' AND (local_id IS NULL OR local_id = '${ESTA_PC}');`,
+    ]),
+  ]
+}
 
 /** Instala (o reinstala) los disparadores de todas las tablas, en una sola transacción. */
 export async function instalarDisparadores(db: BaseSync): Promise<void> {

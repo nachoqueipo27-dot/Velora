@@ -1,5 +1,7 @@
 // POST { token, id_equipo, subir: [{ tabla, uid, datos, borrado, con_local }], cursor, incluir_propios?, solo_estado? }
-//   → { ok, filas, cursor_nuevo, hay_mas, plan, max_equipos, desvinculado, locales, local_id, hay_datos }
+//   → { ok, filas, cursor_nuevo, hay_mas, plan, max_equipos, desvinculado, locales, local_id, hay_datos, yo, cajas }
+// Desde 3.8.0 también: yo { equipo, nro_caja } (esta PC) y cajas [{ equipo, nro_caja, local_id, nombre }]
+// (las PCs vinculadas, para que cada caja sepa de cuál es cada fila y muestre "Caja 2 · Local Norte").
 // Motor de sincronización multi-local (desde 3.7.0). Primero guarda lo que sube la PC (upsert por
 // licencia, tabla y uid, con una versión nueva) y después devuelve lo que cambió desde `cursor`.
 // Lotes de hasta 500 filas por subida y 500 por bajada. Solo licencias multi-local y PCs con local.
@@ -37,11 +39,20 @@ servir(async req => {
   const plan = e.multilocal ? 'multilocal' : 'una_pc'
   if (!e.multilocal) return errorEquipo('no_multilocal', { plan, max_equipos: e.maxEquipos })
 
-  const { data: yo, error: e1 } = await db.from('dispositivos').select('local_id').eq('id', e.dispositivoId).single()
+const [{ data: equiposLic, error: e1 }, { data: locales, error: e2 }] = await Promise.all([
+    db.from('dispositivos').select('*').eq('licencia_id', e.licenciaId).is('desvinculado_en', null).order('activado_en'),
+    db.from('locales').select('id, nombre, direccion, archivado_en').eq('licencia_id', e.licenciaId).order('creado_en'),
+  ])
   if (e1) throw e1
-  const { data: locales, error: e2 } = await db.from('locales').select('id, nombre, direccion').eq('licencia_id', e.licenciaId).is('archivado_en', null).order('creado_en')
   if (e2) throw e2
-  const estado = { plan, max_equipos: e.maxEquipos, desvinculado: false, locales: locales ?? [], local_id: yo?.local_id ?? null }
+  const yo = (equiposLic ?? []).find(d => d.id === e.dispositivoId)
+  const cajas = (equiposLic ?? []).map(d => ({ equipo: d.id_equipo, nro_caja: d.nro_caja ?? null, local_id: d.local_id ?? null, nombre: d.alias ?? d.nombre_equipo ?? null }))
+  const estado = {
+    plan, max_equipos: e.maxEquipos, desvinculado: false, local_id: yo?.local_id ?? null,
+    locales: (locales ?? []).filter(l => !l.archivado_en).map(({ archivado_en: _, ...l }) => l),
+    // Con los archivados: las ventas viejas de ese local siguen mostrando su nombre.
+    todos_los_locales: (locales ?? []).map(({ archivado_en: _, ...l }) => l), yo: { equipo: e.idEquipo, nro_caja: yo?.nro_caja ?? null }, cajas,
+  }
   if (!yo?.local_id) return responder({ ok: false, error: 'sin_local', ...estado }, 409)
 
   const ahora = new Date().toISOString()

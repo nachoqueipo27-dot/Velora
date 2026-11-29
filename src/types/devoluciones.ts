@@ -78,6 +78,8 @@ export interface OrigenDevolucion {
   /** Forma de pago con que se cobró (para devolver por el mismo medio). */
   formaPago: string | null
   items: OrigenItem[]
+  /** Multi-local (3.8.0): "Caja 2 · Local Norte" si la venta es de otra caja (null si es de esta). */
+  otraCaja?: string | null
 }
 
 // ─── Payload para crear una devolución ─────────────────────────

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { ESQUEMA, ORDEN_SYNC, TABLAS_SYNC, USUARIOS_MASTER } from './esquema'
-import { ejecutar, hayDisparadores, instalarDisparadores, quitarDisparadores, type BaseSync } from './disparadores'
+import { ejecutar, hayDisparadores, instalarDisparadores, quitarDisparadores, sqlSellar, type BaseSync } from './disparadores'
 import { aplicarLote, huellaUsuario, lit, resolverPendientes, serializar, usuariosParaSubir, type FilaRemota, type FilaSync } from './filas'
 
 // Motor de sincronización multi-local (desde 3.7.0).
@@ -60,11 +60,42 @@ let corriendo: Promise<void> | null = null
 let fallos = 0
 let otraVez = false
 
-interface Estado { cursor: number; inicializado: number; usuarios_hash: string | null; ultima_sync: string | null }
-async function leerEstado(db: BaseSync): Promise<Estado> {
-  const f = await db.select<Estado[]>('SELECT cursor, inicializado, usuarios_hash, ultima_sync FROM _sync_estado WHERE id = 1')
-  return f[0] ?? { cursor: 0, inicializado: 0, usuarios_hash: null, ultima_sync: null }
+interface Estado {
+  cursor: number; inicializado: number; usuarios_hash: string | null; ultima_sync: string | null
+  /** Esta caja y su local (3.8.0): 'local' hasta el primer contacto. */
+  dispositivo_uid: string; local_id: string; nro_caja: number | null; cajas: string | null; locales: string | null
 }
+async function leerEstado(db: BaseSync): Promise<Estado> {
+  const f = await db.select<Estado[]>('SELECT cursor, inicializado, usuarios_hash, ultima_sync, dispositivo_uid, local_id, nro_caja, cajas, locales FROM _sync_estado WHERE id = 1')
+  return f[0] ?? { cursor: 0, inicializado: 0, usuarios_hash: null, ultima_sync: null, dispositivo_uid: 'local', local_id: 'local', nro_caja: null, cajas: null, locales: null }
+}
+
+/** Caja de la licencia como la informa el servidor (para mostrar "Caja 2 · Local Norte"). */
+export interface CajaLicencia { equipo: string; nro_caja: number | null; local_id: string | null; nombre: string | null }
+
+/** Lo que el servidor dice de esta PC (en cada respuesta): la guarda y, si cambió, sella las filas. */
+async function actualizarIdentidad(db: BaseSync, r: Respuesta): Promise<{ cambioLocal: boolean }> {
+  const yo = r.yo as { equipo?: unknown; nro_caja?: unknown } | undefined
+  const local = typeof r.local_id === 'string' ? r.local_id : null
+  if (!yo || typeof yo.equipo !== 'string' || !local) return { cambioLocal: false }
+  const e = await leerEstado(db)
+  const nro = typeof yo.nro_caja === 'number' ? yo.nro_caja : null
+  const cajas = Array.isArray(r.cajas) ? JSON.stringify(r.cajas) : e.cajas
+  const locales = Array.isArray(r.todos_los_locales) ? JSON.stringify(r.todos_los_locales) : e.locales
+  const s: string[] = []
+  const cambioLocal = e.local_id !== local
+  if (e.dispositivo_uid !== yo.equipo || cambioLocal) s.push(...sqlSellar(yo.equipo, local))
+  if (nro !== e.nro_caja || cajas !== e.cajas || locales !== e.locales) {
+    s.push(`UPDATE _sync_estado SET nro_caja = ${lit(nro)}, cajas = ${lit(cajas)}, locales = ${lit(locales)} WHERE id = 1;`)
+  }
+  if (s.length) await ejecutar(db, ['BEGIN;', ...s, 'COMMIT;'])
+  if (s.length && cambioLocal) alCambiarLocal?.()
+  return { cambioLocal }
+}
+
+/** Lo que hay que rehacer cuando esta PC cambia de local (el stock de su local, desde 3.8.0). */
+let alCambiarLocal: (() => void) | null = null
+export function alCambiarElLocal(f: () => void) { alCambiarLocal = f }
 
 export async function contarPendientes(db: BaseSync): Promise<number> {
   const f = await db.select<{ n: number }[]>('SELECT COUNT(DISTINCT tabla || \':\' || id_local) AS n FROM _sync_salida')
@@ -159,9 +190,15 @@ async function encolarTodo(db: BaseSync): Promise<number> {
   return contarPendientes(db)
 }
 
-/** Vacía las tablas que viajan (sin eco) para bajar las compartidas. Las de local_solo quedan. */
+/**
+ * Vacía las tablas que viajan (sin eco) para bajar las compartidas. Las de local_solo quedan, salvo
+ * las que apuntan a filas por id (ventas en espera, cambios pendientes de una devolución, adjuntos,
+ * importaciones): esas filas dejan de existir y quedan en el backup (3.8.0).
+ */
 async function vaciarTablasSync(db: BaseSync) {
-  const s = ['BEGIN;', 'UPDATE _sync_estado SET aplicando = 1 WHERE id = 1;']
+  const s = ['BEGIN;', 'UPDATE _sync_estado SET aplicando = 1 WHERE id = 1;',
+    'DELETE FROM cambios_pendientes;', 'DELETE FROM ventas_en_espera;', 'DELETE FROM adjuntos;',
+    'DELETE FROM importaciones_items;', 'DELETE FROM importaciones;']
   for (const t of [...ORDEN_SYNC].reverse()) {
     const f = ESQUEMA[t].filtro
     s.push(`DELETE FROM ${t}${f ? ` WHERE ${f('')}` : ''};`)
@@ -178,6 +215,7 @@ export function confirmarUnion() { unionConfirmada = true; sincronizarPronto() }
 async function inicializar(db: BaseSync, estado: Estado): Promise<boolean> {
   if (estado.inicializado === 2) return true // estaba bajando lo compartido: sigue
   const r = await llamarSync({ solo_estado: true, cursor: 0 })
+  await actualizarIdentidad(db, r)
   if (!r.hay_datos) {
     // Primera PC de la licencia: sube todo.
     await instalarDisparadores(db)
@@ -218,6 +256,7 @@ async function unCiclo(): Promise<void> {
     const subir = [...(usuarios?.filas ?? []), ...lote.filas]
     const r = await llamarSync({ subir, cursor: estado.cursor, incluir_propios: bajandoTodo })
     await borrarConfirmados(db, lote.ids)
+    await actualizarIdentidad(db, r)
     if (usuarios) { await guardarHuellaUsuarios(db, usuarios.mapa); usuarios = null }
     const filas = (r.filas as FilaRemota[]) ?? []
     const nuevo = Number(r.cursor_nuevo) || estado.cursor

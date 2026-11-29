@@ -2,6 +2,9 @@ import { sql } from 'drizzle-orm'
 import { sqliteTable, text, integer, real, uniqueIndex, primaryKey } from 'drizzle-orm/sqlite-core'
 
 // Schema base — se expandirá en cada paso de módulo
+// Sincronización multi-local (3.7.0 / 3.8.0): las tablas que viajan (src/sync/esquema.ts) tienen
+// además uid TEXT (único); las de alcance 'dispositivo', dispositivo_uid y local_id TEXT ('local' con
+// 1 PC). Las agregan initSchema y las migraciones; acá no se repiten en cada tabla.
 // Montos en pesos: INTEGER en centavos desde la 1.3.0 (ver src/lib/dinero.ts y la
 // migración 2026_12_centavos en src/db/migraciones.ts). Cantidades/stock/horas/% siguen REAL.
 export const configuracion = sqliteTable('configuracion', {
@@ -229,6 +232,8 @@ export const movimientosStock = sqliteTable('movimientos_stock', {
   serie:        text('serie'),
   fecha:        text('fecha').notNull(),
   creadoEn:     text('creado_en').notNull(),
+  // 3.8.0: cuánto cambió el stock (con signo). Stock de un local = suma de delta de sus movimientos.
+  delta:        real('delta'),
 })
 
 // ─── Proveedores y compras ─────────────────────────────────────
@@ -485,6 +490,8 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   promoMedioAhorro: integer('promo_medio_ahorro').default(0),
   cuponCodigo:    text('cupon_codigo'),
   cuponPct:       real('cupon_pct'),
+  // 3.8.0 (multi-local): número de caja que hizo la venta (1 a 4). NULL con 1 PC.
+  caja:           integer('caja'),
 })
 
 export const itemsVentaPOS = sqliteTable('items_venta_pos', {
@@ -643,7 +650,8 @@ export const avisosIgnorados = sqliteTable('avisos_ignorados', {
 
 export const cierresCaja = sqliteTable('cierres_caja', {
   id:                 integer('id').primaryKey({ autoIncrement: true }),
-  fecha:              text('fecha').notNull().unique(),
+  // Única por caja desde 3.7.0: índice ux_cierres_caja_fecha (dispositivo_uid, fecha).
+  fecha:              text('fecha').notNull(),
   totalEfectivo:      integer('total_efectivo').default(0),
   totalTransferencia: integer('total_transferencia').default(0),
   totalTarjeta:       integer('total_tarjeta').default(0),
@@ -676,7 +684,7 @@ export const cierresCaja = sqliteTable('cierres_caja', {
 // Apertura de caja (desde 2.9.0): una por día, con el fondo inicial en efectivo.
 export const aperturasCaja = sqliteTable('aperturas_caja', {
   id:             integer('id').primaryKey({ autoIncrement: true }),
-  fecha:          text('fecha').notNull().unique(), // YYYY-MM-DD, igual que cierres_caja
+  fecha:          text('fecha').notNull(), // YYYY-MM-DD, igual que cierres_caja; única por caja (ux_aperturas_caja_fecha)
   empleadoId:     integer('empleado_id'),
   empleadoNombre: text('empleado_nombre'),
   fondoInicial:   integer('fondo_inicial').notNull().default(0), // centavos

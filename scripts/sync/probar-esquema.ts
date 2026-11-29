@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import { abrirBase } from './baseNode'
 import { prepararBase } from '../../src/db/index'
 import { ESQUEMA, ORDEN_SYNC, TABLAS_SYNC, destinos } from '../../src/sync/esquema'
+import { COLUMNAS_SYNC } from '../../src/sync/disparadores'
 
 const errores: string[] = []
 const error = (m: string) => errores.push(m)
@@ -36,10 +37,10 @@ for (const t of TABLAS_SYNC) {
     else if (ESQUEMA[d].alcance === 'local_solo') error(`${t} apunta a ${d}, que no viaja (local_solo).`)
   }
   for (const c of cols) {
-    if (c.pk || !/_id$/.test(c.name) || NO_SON_FK.has(`${t}.${c.name}`)) continue
+    if (c.pk || !/_id$/.test(c.name) || NO_SON_FK.has(`${t}.${c.name}`) || COLUMNAS_SYNC.includes(c.name)) continue
     if (!def.fks?.[c.name]) error(`${t}.${c.name} parece una referencia y no está en fks (o agregala a NO_SON_FK).`)
   }
-  if (def.conDispositivo && !nombres.includes('dispositivo_uid')) error(`${t} no tiene dispositivo_uid.`)
+  if (def.alcance === 'dispositivo' && !(nombres.includes('dispositivo_uid') && nombres.includes('local_id'))) error(`${t} no tiene dispositivo_uid y local_id.`)
 }
 if (ORDEN_SYNC.length !== TABLAS_SYNC.length) error('El orden de sincronización no incluye todas las tablas.')
 db.cerrar()

@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { getDb } from '../db'
+import { idsDe, uidsDe } from '../lib/uids'
 import type { FormatoEtiqueta } from '../lib/etiquetas/plantillas'
 
 // Preferencias de etiquetas y aviso de reimpresión.
 //   configuracion → 'etiquetas'             : preferencias (JSON)
 //   configuracion → 'etiquetas_reimprimir'  : productos cuyo precio cambió desde que se imprimió
+//                                             (por uid desde 3.8.0: no se rompe si cambian los ids)
 //                                             con precio (JSON: number[])
 // Layout carga esto al arrancar (el aviso de reimprimir aparece en cualquier pantalla).
 
@@ -67,8 +69,8 @@ export const useEtiquetasStore = create<EtiquetasStore>((set, get) => ({
   cargar: async () => {
     const db = await getDb()
     const prefs = { ...PREFERENCIAS_DEFAULT, ...(await leerKV<Partial<PreferenciasEtiquetas>>(db, CLAVE_PREFS, {})) }
-    const reimprimir = await leerKV<number[]>(db, CLAVE_REIMPRIMIR, [])
-    set({ prefs, reimprimir: Array.isArray(reimprimir) ? reimprimir : [] })
+    const guardados = await leerKV<unknown[]>(db, CLAVE_REIMPRIMIR, [])
+    set({ prefs, reimprimir: Array.isArray(guardados) ? await idsDe(db, 'productos', guardados) : [] })
   },
 
   guardarPrefs: async (cambios) => {
@@ -83,14 +85,16 @@ export const useEtiquetasStore = create<EtiquetasStore>((set, get) => ({
     // Solo importa si las etiquetas llevan precio.
     if (!get().prefs.incluirPrecio || productoIds.length === 0) return
     const reimprimir = [...new Set([...get().reimprimir, ...productoIds])]
-    await escribirKV(await getDb(), CLAVE_REIMPRIMIR, reimprimir)
+    const db = await getDb()
+    await escribirKV(db, CLAVE_REIMPRIMIR, await uidsDe(db, 'productos', reimprimir))
     set({ reimprimir })
   },
 
   quitarDeReimprimir: async (productoIds) => {
     const quitar = productoIds ? new Set(productoIds) : null
     const reimprimir = quitar ? get().reimprimir.filter(id => !quitar.has(id)) : []
-    await escribirKV(await getDb(), CLAVE_REIMPRIMIR, reimprimir)
+    const db = await getDb()
+    await escribirKV(db, CLAVE_REIMPRIMIR, await uidsDe(db, 'productos', reimprimir))
     set({ reimprimir })
   },
 

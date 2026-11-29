@@ -7,6 +7,7 @@ import { useCajaStore } from './cajaStore'
 import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeReintegro, textoSql } from '../lib/finanzas/sql'
 import { sqlMovimientoSaldo } from '../lib/saldoClientes'
 import { sqlCambioPendiente } from '../lib/cambiosPendientes'
+import { etiquetaDeOtraCaja, leerInfoCajas } from '../lib/miCaja'
 import type {
   Devolucion, ItemDevolucion, OrigenDevolucion, NuevaDevolucion,
 } from '../types/devoluciones'
@@ -107,7 +108,11 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
     // Se devuelve lo que se pagó: el subtotal del ítem (ya con su descuento y su promo) con el
     // descuento general de la venta prorrateado (incluye cupón y promo por medio de pago).
     const factor = v.subtotal > 0 ? Math.min(1, v.total_final / v.subtotal) : 1
+    // Multi-local: se busca en todas las cajas. Lo que vuelve entra al stock de este local y el
+    // reintegro sale de esta caja (las filas nuevas son de esta PC).
+    const otraCaja = etiquetaDeOtraCaja(await leerInfoCajas(), { dispositivoUid: v.dispositivo_uid ?? null, localId: v.local_id ?? null, caja: v.caja ?? null })
     return {
+      otraCaja,
       tipo: 'pos',
       otId: null,
       ventaPosId: v.id,

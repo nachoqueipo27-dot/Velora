@@ -1,7 +1,8 @@
 // Prueba de los disparadores: insertar, cambiar solo el stock (no sube), cambiar el precio, borrar.
 import { abrirBase } from './baseNode'
 import { prepararBase } from '../../src/db/index'
-import { hayDisparadores, instalarDisparadores, quitarDisparadores } from '../../src/sync/disparadores'
+import { ejecutar, hayDisparadores, instalarDisparadores, quitarDisparadores, sqlSellar } from '../../src/sync/disparadores'
+import { aplicarLote } from '../../src/sync/filas'
 
 const db = abrirBase(':memory:')
 ;(globalThis as any).__baseVelora = db
@@ -30,5 +31,26 @@ const s = await db.select<any[]>(`SELECT op, uid FROM _sync_salida ORDER BY id D
 ok(s[0].op === 'borrar' && s[0].uid === p.uid, 'borrar sube la lápida con el uid')
 const libre = await db.select<any[]>(`SELECT COUNT(*) AS n FROM _sync_salida WHERE tabla = 'productos' AND id_local = 0`)
 ok(libre[0].n === 0, 'el Producto X centinela no se anota')
+// 3.8.0: cada fila de alcance 'dispositivo' sabe de qué caja y de qué local es.
+const cobro = async (concepto: string) => {
+  await db.execute(`INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, creado_en) VALUES ('x', 100, 'efectivo', ?, 'x')`, [concepto])
+  return (await db.select<any[]>('SELECT dispositivo_uid AS d, local_id AS l FROM cobros_caja WHERE concepto = ?', [concepto]))[0]
+}
+await quitarDisparadores(db)
+const c1 = await cobro('con 1 PC')
+ok(c1.d === 'local' && c1.l === 'local', "con 1 PC la fila queda 'local'")
+await instalarDisparadores(db)
+await ejecutar(db, ['BEGIN;', ...sqlSellar('equipo-a', 'local-centro'), 'COMMIT;'])
+const c1b = (await db.select<any[]>(`SELECT dispositivo_uid AS d, local_id AS l FROM cobros_caja WHERE concepto = 'con 1 PC'`))[0]
+ok(c1b.d === 'equipo-a' && c1b.l === 'local-centro', 'al conocer la caja, las filas viejas pasan a esta PC')
+const c2 = await cobro('multi-local')
+ok(c2.d === 'equipo-a' && c2.l === 'local-centro', 'la fila nueva queda con la caja y el local de esta PC')
+await aplicarLote(db, null, [{ tabla: 'cobros_caja', uid: '11111111-2222-4333-8444-555555555555', borrado: false, equipo: 'equipo-b', local_id: 'local-norte',
+  datos: { fecha: 'x', monto: 50, forma_pago: 'efectivo', concepto: 'de otra caja', creado_en: 'x' } }], null)
+const c3 = (await db.select<any[]>(`SELECT dispositivo_uid AS d, local_id AS l FROM cobros_caja WHERE concepto = 'de otra caja'`))[0]
+ok(c3.d === 'equipo-b' && c3.l === 'local-norte', 'la que llega de otra caja queda con la suya')
+await ejecutar(db, ['BEGIN;', ...sqlSellar('equipo-a', 'local-sur'), 'COMMIT;'])
+const c4 = (await db.select<any[]>(`SELECT local_id AS l FROM cobros_caja WHERE concepto = 'multi-local'`))[0]
+ok(c4.l === 'local-centro', 'si la PC cambia de local, lo viejo queda en el local donde se hizo')
 await quitarDisparadores(db)
 ok(await hayDisparadores(db) === 0, 'disparadores quitados')

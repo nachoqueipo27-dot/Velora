@@ -1,6 +1,7 @@
 import { getDb } from '../../db'
 import { esDueno } from '../../db/master'
 import { minutosEntre, minutosAHoras } from '../time'
+import { deMiCaja } from '../miCaja'
 
 // Fichaje automático (desde 2.7.0). La tabla fichajes ya existía (2.5.0) pero nadie fichaba:
 //  - Entrar con el PIN (primera vez del día, o de nuevo después de "Terminar mi turno") registra
@@ -9,6 +10,7 @@ import { minutosEntre, minutosAHoras } from '../time'
 //  - Un fichaje sin salida queda "Salida sin registrar" si ya es otro día, si pasó el horario del
 //    local o si se hizo el cierre de caja: el encargado lo corrige en Empleados.
 // fecha 'YYYY-MM-DD' y entrada/salida 'HH:MM', en hora local.
+// Multi-local (3.8.0): el fichaje abierto que se cierra es el de esta caja.
 
 const CLAVE_ACTIVO = 'fichaje_activo'
 
@@ -41,7 +43,7 @@ export async function guardarFichajeActivo(activo: boolean, actorDni: string | n
 export async function fichajeAbiertoHoy(empleadoId: number): Promise<{ id: number; entrada: string } | null> {
   const db = await getDb()
   const f = await db.select<{ id: number; entrada: string }[]>(
-    `SELECT id, entrada FROM fichajes WHERE empleado_id = ? AND fecha = ? AND entrada IS NOT NULL AND salida IS NULL ORDER BY id DESC LIMIT 1`,
+    `SELECT id, entrada FROM fichajes WHERE empleado_id = ? AND fecha = ? AND entrada IS NOT NULL AND salida IS NULL AND ${deMiCaja()} ORDER BY id DESC LIMIT 1`,
     [empleadoId, fechaLocal()])
   return f[0] ?? null
 }
@@ -88,7 +90,7 @@ export async function fichajesDeHoy(): Promise<FichajeDelDia[]> {
 /** ¿Ya se hizo el cierre de caja de hoy? (cierres_caja usa la fecha como la Caja) */
 export async function cajaCerradaHoy(): Promise<boolean> {
   const db = await getDb()
-  const f = await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM cierres_caja WHERE fecha = ?', [new Date().toISOString().split('T')[0]])
+  const f = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM cierres_caja WHERE fecha = ? AND ${deMiCaja()}`, [new Date().toISOString().split('T')[0]])
   return (f[0]?.n ?? 0) > 0
 }
 

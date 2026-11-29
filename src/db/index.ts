@@ -1,7 +1,7 @@
 import Database from '@tauri-apps/plugin-sql'
 import { respaldarSiCambioVersion, confirmarVersionInstalada } from './respaldoActualizacion'
 import { aplicarMigraciones, esInstalacionNueva } from './migraciones'
-import { TABLAS_SYNC } from '../sync/esquema'
+import { ESTA_PC, TABLAS_DISPOSITIVO, TABLAS_SYNC } from '../sync/esquema'
 import { rutaBase } from './carpetaPrueba'
 
 // Una única conexión SQLite fija — instalación single-tenant (un negocio, un local).
@@ -1179,6 +1179,18 @@ async function initSchema(database: Db) {
     `ALTER TABLE aperturas_caja ADD COLUMN dispositivo_uid TEXT`,
     // 3.7.0: uid (UUID) de cada fila que se sincroniza; se completa al pasar a multi-local.
     ...TABLAS_SYNC.map(t => `ALTER TABLE ${t} ADD COLUMN uid TEXT`),
+    // 3.8.0 (multi-local): de qué caja y de qué local es cada fila de alcance 'dispositivo'
+    // ('local' con licencia de 1 PC; con multi-local, la caja y el local de la PC que la hizo).
+    // En cierres y aperturas dispositivo_uid ya existía (sin valor por defecto: 2026_12_cajas
+    // completa las viejas y las nuevas lo ponen al insertar).
+    ...TABLAS_DISPOSITIVO.flatMap(t => [
+      `ALTER TABLE ${t} ADD COLUMN dispositivo_uid TEXT DEFAULT '${ESTA_PC}'`,
+      `ALTER TABLE ${t} ADD COLUMN local_id TEXT DEFAULT '${ESTA_PC}'`,
+    ]),
+    // 3.8.0: movimiento de stock con la cantidad con signo que cambió el stock (stock por local =
+    // suma de delta de sus movimientos) y número de caja de la venta (multi-local).
+    `ALTER TABLE movimientos_stock ADD COLUMN delta REAL`,
+    `ALTER TABLE ventas_pos ADD COLUMN caja INTEGER`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }
@@ -1209,7 +1221,22 @@ async function initSchema(database: Db) {
       usuarios_hash TEXT
     )
   `)
+  // 3.8.0: esta caja y su local ('local' con 1 PC), su número de caja, las cajas y los locales de
+  // la licencia (JSON, para mostrar "Caja 2 · Local Norte") y si ya se respaldó el stock inicial.
+  for (const sql of [
+    `ALTER TABLE _sync_estado ADD COLUMN dispositivo_uid TEXT NOT NULL DEFAULT '${ESTA_PC}'`,
+    `ALTER TABLE _sync_estado ADD COLUMN local_id TEXT NOT NULL DEFAULT '${ESTA_PC}'`,
+    `ALTER TABLE _sync_estado ADD COLUMN nro_caja INTEGER`,
+    `ALTER TABLE _sync_estado ADD COLUMN cajas TEXT`,
+    `ALTER TABLE _sync_estado ADD COLUMN locales TEXT`,
+    `ALTER TABLE _sync_estado ADD COLUMN stock_inicial INTEGER NOT NULL DEFAULT 0`,
+  ]) {
+    try { await database.execute(sql) } catch { /* la columna ya existe */ }
+  }
   await database.execute(`INSERT OR IGNORE INTO _sync_estado (id, aplicando, cursor) VALUES (1, 0, 0)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_ventas_pos_caja ON ventas_pos(dispositivo_uid, numero)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_cobros_caja_caja ON cobros_caja(dispositivo_uid, fecha)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_movimientos_stock_local ON movimientos_stock(local_id, producto_id)`)
   await database.execute(`
     CREATE TABLE IF NOT EXISTS _sync_pendientes_fk (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,

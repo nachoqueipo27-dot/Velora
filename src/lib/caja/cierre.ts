@@ -7,6 +7,7 @@ import { formatearPesos } from '../dinero'
 import { CUENTA_CAJA, ejecutarScript, entero, enteroONull, fechaSql, textoSql } from '../finanzas/sql'
 import type { ResumenCaja } from '../../types/caja'
 import { hoyCaja, type AperturaCaja } from './apertura'
+import { MI_CAJA, MI_LOCAL, deMiCaja } from '../miCaja'
 
 // Cierre de caja ciego (desde 2.9.0):
 //  1. El cajero cuenta (efectivo, con ayuda por billete; Mercado Pago/QR, transferencias y tarjeta
@@ -103,7 +104,7 @@ export async function registrarCierre(d: DatosCierre): Promise<{ diferencias: Di
   exigirEditar('caja-diaria')
   const db = await getDb()
   const hoy = hoyCaja()
-  const ya = await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM cierres_caja WHERE fecha = ?', [hoy])
+  const ya = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM cierres_caja WHERE fecha = ? AND ${deMiCaja()}`, [hoy])
   if ((ya[0]?.n ?? 0) > 0) throw new Error('La caja de hoy ya está cerrada.')
   const dif = calcularDiferencias(d.esperado, d.conteo)
   if (d.fondoManana < 0 || d.fondoManana > d.conteo.efectivo) throw new Error('El fondo para mañana no puede ser mayor que el efectivo contado.')
@@ -112,13 +113,13 @@ export async function registrarCierre(d: DatosCierre): Promise<{ diferencias: Di
   const nombre = quien?.nombre ?? 'Sistema'
   const ahora = new Date().toISOString()
   const r = d.resumen
-  const idCierre = `(SELECT id FROM cierres_caja WHERE fecha = ${fechaSql(hoy)})`
+  const idCierre = `(SELECT id FROM cierres_caja WHERE fecha = ${fechaSql(hoy)} AND ${deMiCaja()})`
   const emp = enteroONull(quien?.id, 'empleado')
   const s: string[] = [
     `INSERT INTO cierres_caja (fecha, total_efectivo, total_transferencia, total_tarjeta, total_ingresos, total_gastos, saldo_neto, cerrado_por, notas, creado_en,
        fondo_inicial, efectivo_esperado, efectivo_contado, transferencia_contado, tarjeta_contado, mp_contado,
        diferencia_efectivo, diferencia_transferencia, diferencia_tarjeta, motivo_diferencia, fondo_manana, retiro, retiro_destino, contado_por, billetes,
-       mp_esperado, diferencia_mp)
+       mp_esperado, diferencia_mp, dispositivo_uid, local_id)
      VALUES (${fechaSql(hoy)}, ${entero(r.totalEfectivo, 'efectivo')}, ${entero(r.totalTransferencia, 'transferencia')}, ${entero(r.totalTarjeta, 'tarjeta')},
        ${entero(r.totalIngresos - r.totalDevoluciones, 'ingresos')}, ${entero(r.totalGastos, 'gastos')}, ${entero(r.saldoNeto, 'neto')}, ${textoSql(nombre)},
        ${textoSql(d.notas)}, ${fechaSql(ahora)},
@@ -127,8 +128,8 @@ export async function registrarCierre(d: DatosCierre): Promise<{ diferencias: Di
        ${entero(dif.efectivo, 'dif')}, ${entero(dif.transferencia, 'dif')}, ${entero(dif.tarjeta, 'dif')}, ${textoSql(d.motivo)},
        ${entero(d.fondoManana, 'fondo mañana')}, ${entero(retiro, 'retiro')}, ${textoSql(String(d.retiroDestino))}, ${textoSql(nombre)},
        ${textoSql(d.conteo.billetes ? JSON.stringify(d.conteo.billetes) : null)},
-       ${entero(d.esperado.mercadopago, 'mp esperado')}, ${entero(dif.mercadopago, 'dif mp')});`,
-    `UPDATE aperturas_caja SET cierre_id = ${idCierre} WHERE fecha = ${fechaSql(hoy)};`,
+       ${entero(d.esperado.mercadopago, 'mp esperado')}, ${entero(dif.mercadopago, 'dif mp')}, ${MI_CAJA}, ${MI_LOCAL});`,
+    `UPDATE aperturas_caja SET cierre_id = ${idCierre} WHERE fecha = ${fechaSql(hoy)} AND ${deMiCaja()};`,
   ]
   // La diferencia de efectivo: ajuste en la cuenta Caja, así Finanzas queda igual a lo contado.
   if (dif.efectivo !== 0) {

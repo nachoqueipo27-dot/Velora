@@ -274,6 +274,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
                 {origen.formaPago && ` · ${ETIQUETA_FORMA[origen.formaPago] ?? origen.formaPago}`}
                 {!fueraDePlazo && ' · Dentro del plazo de cambio'}
               </span>
+              {origen.otraCaja && <span className="rounded-pastilla bg-superficie-suave px-2 py-0.5 text-[12px] text-texto-2">Venta de {origen.otraCaja}</span>}
               <span className="ml-auto text-[13px] text-texto-2">Total original <span className="font-mono font-medium text-texto">{money(origen.totalOriginal)}</span></span>
             </div>
 

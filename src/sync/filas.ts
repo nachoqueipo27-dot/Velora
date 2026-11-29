@@ -16,8 +16,10 @@ export interface FilaSync {
 
 export interface FilaRemota extends FilaSync {
   version?: number
-  /** id_equipo de la PC que la escribió (para dispositivo_uid de cierres y aperturas). */
+  /** id_equipo de la PC que la escribió (dispositivo_uid de las filas de alcance 'dispositivo'). */
   equipo?: string | null
+  /** Local de la PC que la escribió (alcance 'dispositivo'). */
+  local_id?: string | null
   propio?: boolean
 }
 
@@ -190,7 +192,9 @@ async function sentenciasFila(db: BaseSync, f: FilaRemota, disponible: (tabla: s
       } else exprs.push([col, typeof v === 'number' ? lit(v) : 'NULL'])
     } else exprs.push([col, lit(v)])
   }
-  if (def.conDispositivo) exprs.push(['dispositivo_uid', f.propio ? 'NULL' : lit(f.equipo ?? null)])
+  // De qué caja y de qué local es (3.8.0). Sin equipo (la PC ya no existe en el servidor) queda
+  // como de otra caja, nunca como de esta.
+  if (def.alcance === 'dispositivo') exprs.push(['dispositivo_uid', lit(f.equipo || 'otra')], ['local_id', lit(f.local_id ?? null)])
   const set = exprs.map(([c, e]) => `${ident(c)} = ${e}`).join(', ')
   const sql = [limpiar]
   if (set) sql.push(`UPDATE ${t} SET ${set} WHERE uid = ${U};`)

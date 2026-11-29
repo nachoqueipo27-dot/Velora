@@ -4,6 +4,7 @@ import { getDb } from '../db'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
 import { credencialesLicencia, esMultilocal, llamarConLicencia, marcarDesvinculada, type LocalLicencia } from './licencia'
 import { URL_FUNCIONES } from './funcionesNube'
+import { deMiCaja } from './miCaja'
 
 // Multi-local (1 de 4, desde 3.6.0): presencia de cada PC y Configuración → Dispositivos.
 // Todo pasa por las Edge Functions `presencia` y `dispositivos` con el token de licencia.
@@ -116,7 +117,7 @@ async function ventasDeHoy(): Promise<{ n: number; total: number }> {
   const d = new Date()
   const desde = new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString()
   const db = await getDb()
-  const f = await db.select<{ n: number; t: number | null }[]>('SELECT COUNT(*) AS n, SUM(total_final) AS t FROM ventas_pos WHERE fecha >= ?', [desde])
+  const f = await db.select<{ n: number; t: number | null }[]>(`SELECT COUNT(*) AS n, SUM(total_final) AS t FROM ventas_pos WHERE fecha >= ? AND ${deMiCaja()}`, [desde])
   return { n: f[0]?.n ?? 0, total: f[0]?.t ?? 0 }
 }
 

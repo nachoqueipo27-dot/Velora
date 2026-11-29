@@ -3,7 +3,8 @@
 //
 //  alcance  'licencia'    la comparten todas las PCs (catálogo, clientes, empleados…)
 //           'dispositivo' la genera una caja y la ven todas (ventas, cobros, cierres…); sube con
-//                         el local de la PC que la generó
+//                         el local de la PC que la generó. Desde 3.8.0 cada fila guarda de qué caja
+//                         (dispositivo_uid) y de qué local (local_id) es: 'local' con licencia de 1 PC.
 //           'local_solo'  nunca sale de la PC
 //  fks      columna entera → tabla a la que apunta (viaja como uid). `segun`: referencia que
 //           depende de otra columna (origen, entidad_tipo…); lo que no está en el mapa viaja vacío.
@@ -31,8 +32,6 @@ export interface DefTabla {
   excluir?: string[]
   natural?: string[]
   filtro?: (prefijo: string) => string
-  /** Tiene columna dispositivo_uid (la caja que la generó; NULL = esta PC). */
-  conDispositivo?: boolean
 }
 
 const EMPLEADO = 'empleados'
@@ -105,7 +104,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
   // ── Dinero ─────────────────────────────────────────────────────────────────
   cuentas: { alcance: 'licencia' },
   medios_pago: { alcance: 'licencia', fks: { cuenta_id: 'cuentas' }, natural: ['forma_pago'] },
-  gastos_operativos: { alcance: 'licencia', fks: { empleado_id: EMPLEADO, cuenta_id: 'cuentas' } },
+  // Desde 3.8.0 es de cada caja: el gasto pagado con la plata de la caja sale del cierre de esa caja.
+  gastos_operativos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cuenta_id: 'cuentas' } },
   motivos_cancelacion: { alcance: 'licencia', natural: ['nombre'] },
 
   // ── Órdenes de trabajo, presupuestos y agenda ──────────────────────────────
@@ -129,8 +129,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
   },
   devoluciones: { alcance: 'dispositivo', fks: { ot_id: 'ordenes_trabajo', venta_pos_id: 'ventas_pos', cliente_id: 'clientes' } },
   items_devolucion: { alcance: 'dispositivo', fks: { devolucion_id: 'devoluciones', producto_id: 'productos' } },
-  aperturas_caja: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cierre_id: 'cierres_caja' }, conDispositivo: true },
-  cierres_caja: { alcance: 'dispositivo', conDispositivo: true },
+  aperturas_caja: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cierre_id: 'cierres_caja' } },
+  cierres_caja: { alcance: 'dispositivo' },
   fichajes: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO } },
   movimientos_stock: {
     alcance: 'dispositivo',
@@ -167,6 +167,12 @@ export const USUARIOS_MASTER = {
 
 /** Las tablas que viajan (sin las local_solo). */
 export const TABLAS_SYNC = Object.entries(ESQUEMA).filter(([, d]) => d.alcance !== 'local_solo').map(([t]) => t)
+
+/** Las de alcance 'dispositivo': tienen dispositivo_uid y local_id (desde 3.8.0). */
+export const TABLAS_DISPOSITIVO = Object.entries(ESQUEMA).filter(([, d]) => d.alcance === 'dispositivo').map(([t]) => t)
+
+/** Valor de dispositivo_uid y local_id con licencia de 1 PC (y antes del primer contacto con el servidor). */
+export const ESTA_PC = 'local'
 
 /** Tablas a las que apunta una tabla (para ordenar: primero los padres). */
 export function destinos(tabla: string): string[] {

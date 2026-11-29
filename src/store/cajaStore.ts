@@ -8,6 +8,7 @@ import {
   ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, sqlMovimientoDeGasto, textoSql,
 } from '../lib/finanzas/sql'
 import { sqlQuitarCobroDeDeuda } from '../lib/finanzas/deudasSql'
+import { deMiCaja } from '../lib/miCaja'
 import type {
   CobroCaja, GastoOperativo, ResumenCaja, CierreCaja, CierreMes, ResumenMes,
   DatosComparativo, FormaPago, ItemVentaCaja,
@@ -161,18 +162,20 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     const db = await getDb()
     const hoy = hoyISO()
     const cobrosRows = await db.select<any[]>(
-      `SELECT * FROM cobros_caja WHERE substr(fecha,1,10) = ? ORDER BY id ASC`, [hoy]
+      // Multi-local (3.8.0): la caja del día es la de esta PC.
+      `SELECT * FROM cobros_caja WHERE substr(fecha,1,10) = ? AND ${deMiCaja()} ORDER BY id ASC`, [hoy]
     )
     const gastosRows = await db.select<any[]>(
-      `SELECT * FROM gastos_operativos WHERE substr(fecha,1,10) = ? ORDER BY id ASC`, [hoy]
+      `SELECT * FROM gastos_operativos WHERE substr(fecha,1,10) = ? AND ${deMiCaja()} ORDER BY id ASC`, [hoy]
     )
     const cobros = cobrosRows.map(mapCobro)
     const gastos = gastosRows.map(mapGasto)
     const saldo = await db.select<{ s: number | null }[]>(
-      `SELECT -SUM(monto) AS s FROM saldo_clientes WHERE origen = 'venta' AND substr(fecha,1,10) = ?`, [hoy]
+      `SELECT -SUM(monto) AS s FROM saldo_clientes WHERE origen = 'venta' AND substr(fecha,1,10) = ?
+         AND origen_id IN (SELECT id FROM ventas_pos WHERE ${deMiCaja()})`, [hoy]
     )
     const cerrado = await db.select<{ n: number }[]>(
-      `SELECT COUNT(*) as n FROM cierres_caja WHERE fecha = ?`, [hoy]
+      `SELECT COUNT(*) as n FROM cierres_caja WHERE fecha = ? AND ${deMiCaja()}`, [hoy]
     )
     set({
       cobrosHoy: cobros,
@@ -258,7 +261,8 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
 
   cargarHistorialCierres: async () => {
     const db = await getDb()
-    const rows = await db.select<any[]>(`SELECT * FROM cierres_caja ORDER BY fecha DESC`)
+    // Los cierres de esta caja (los de cada local, en el 38).
+    const rows = await db.select<any[]>(`SELECT * FROM cierres_caja WHERE ${deMiCaja()} ORDER BY fecha DESC`)
     set({ cierresCaja: rows.map(mapCierre) })
   },
 

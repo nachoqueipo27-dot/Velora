@@ -52,7 +52,38 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_finanzas', sql: sqlFinanzas },
   { id: '2026_12_roles_pin', sql: sqlRolesPin },
   { id: '2026_12_sync', sql: sqlSync },
+  { id: '2026_12_cajas', sql: sqlCajas },
 ]
+
+// ─── 2026_12_cajas ───────────────────────────────────────────────────────────
+// Multi-local (3.8.0): cada caja es suya. initSchema ya agregó dispositivo_uid y local_id (con
+// 'local', esta PC) a las tablas de alcance 'dispositivo', delta a movimientos_stock y caja a ventas_pos.
+//  - Cierres y aperturas viejos (dispositivo_uid sin valor por defecto): pasan a 'local'.
+//  - delta de los movimientos de antes: entrada suma, salida resta; los ajustes (fijaban un valor)
+//    quedan sin delta: el "Stock inicial" de multi-local cubre la diferencia.
+//  - Si ya sincronizaba (3.7.0), vuelve a bajar todo: así las filas de otras cajas quedan con su
+//    caja y su local (las propias pasan de 'local' a esta PC en la próxima sincronización).
+//  - Configuración que guardaba ids de otra tabla: pasa a uid (no se rompe si una PC se suma y
+//    cambian los ids). Hoy es 'etiquetas_reimprimir' (productos).
+async function sqlCajas(ahora: string, db: Database): Promise<string> {
+  const s: string[] = [
+    'BEGIN;',
+    `UPDATE cierres_caja SET dispositivo_uid = 'local' WHERE dispositivo_uid IS NULL;`,
+    `UPDATE aperturas_caja SET dispositivo_uid = 'local' WHERE dispositivo_uid IS NULL;`,
+    `UPDATE movimientos_stock SET delta = CASE tipo WHEN 'entrada' THEN cantidad WHEN 'salida' THEN -cantidad END WHERE delta IS NULL;`,
+    `UPDATE _sync_estado SET cursor = 0 WHERE id = 1 AND inicializado = 1;`,
+  ]
+  const f = await db.select<{ valor: string }[]>(`SELECT valor FROM configuracion WHERE clave = 'etiquetas_reimprimir'`)
+  let ids: number[] = []
+  try { const v = f[0] ? JSON.parse(f[0].valor) : []; ids = Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [] } catch { ids = [] }
+  if (f[0]) {
+    for (const id of ids) s.push(`UPDATE productos SET uid = ${UUID_SQL} WHERE id = ${id} AND uid IS NULL;`)
+    s.push(`UPDATE configuracion SET valor = (SELECT COALESCE(json_group_array(uid), '[]') FROM productos WHERE id IN (${ids.length ? ids.join(', ') : 'NULL'}) AND uid IS NOT NULL)
+            WHERE clave = 'etiquetas_reimprimir';`)
+  }
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_cajas', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_sync ────────────────────────────────────────────────────────────
 // Sincronización multi-local (3.7.0). initSchema ya agregó las columnas uid y dispositivo_uid.
