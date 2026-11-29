@@ -33,6 +33,8 @@ export interface Dispositivo {
   total_hoy_centavos: number | null
   /** Número de caja (3.8.0): numera las ventas de esa PC ("Caja 2 · N.º 000142"). */
   nro_caja?: number | null
+  /** Cuándo subió la foto de su configuración (38b), o null. */
+  config_en?: string | null
   en_linea: boolean
   es_esta: boolean
 }
@@ -109,6 +111,10 @@ export const crearLocal = (nombre: string, direccion: string, mp?: DireccionMP |
 export const renombrarLocal = (localId: string, nombre: string, direccion: string, mp?: DireccionMP | null) =>
   pedir({ accion: 'renombrar_local', local_id: localId, nombre, direccion, ...(mp && direccionCompleta(mp) ? { direccion_mp: mp } : {}) })
 export const archivarLocal = (localId: string, p: PinDueno) => pedir({ accion: 'archivar_local', local_id: localId, ...p })
+
+/** La última foto de la configuración que subió otra PC de la licencia (38b). */
+export const leerConfigDe = (id: number) =>
+  pedir<{ datos: import('./configuracion/copiar').FotoConfig; version_app: string | null; actualizado_en: string }>({ accion: 'leer_config', id })
 
 /** Paso de la activación: el local de esta PC (uno existente o uno nuevo) y su nombre. */
 export function elegirLocalDeEstaPC(datos: { localId: string } | { nuevo: { nombre: string; direccion: string; direccion_mp?: DireccionMP } }, alias: string) {

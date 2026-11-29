@@ -60,6 +60,13 @@ fn nombre_equipo() -> String {
         .unwrap_or_default()
 }
 
+// Copiar la configuración de otra PC (38b): ¿la carpeta de backups de la otra PC existe acá?
+// Solo dice si existe (no lee nada): el plugin fs no deja mirar fuera de los datos de la app.
+#[tauri::command]
+fn existe_carpeta(ruta: String) -> bool {
+    !ruta.trim().is_empty() && std::path::Path::new(ruta.trim()).is_dir()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -87,7 +94,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            greet, hash_password, verify_password, id_equipo, nombre_equipo, carpeta_datos_prueba,
+            greet, hash_password, verify_password, id_equipo, nombre_equipo, carpeta_datos_prueba, existe_carpeta,
             impresion::listar_impresoras, impresion::imprimir_raw,
             pantalla::listar_monitores, pantalla::abrir_pantalla, pantalla::cerrar_pantalla,
             pantalla::pantallas_abiertas, pantalla::identificar_pantallas

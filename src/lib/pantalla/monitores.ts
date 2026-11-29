@@ -39,6 +39,7 @@ function sana(c: Partial<ConfigPantalla> | null): ConfigPantalla {
     silencio: t.silencio === true,
     segundosImagen: Number.isInteger(t.segundosImagen) && t.segundosImagen >= 2 && t.segundosImagen <= 120 ? t.segundosImagen : 8,
     archivos: Array.isArray(t.archivos) ? t.archivos.filter(a => a && typeof a.archivo === 'string') : [],
+    predeterminadas: t.predeterminadas && typeof t.predeterminadas === 'object' ? { ...OPCIONES_POR_DEFECTO, ...t.predeterminadas } : null,
   }
 }
 
@@ -131,7 +132,7 @@ export const usePantallaStore = create<PantallaStore>((set, get) => ({
     await sincronizar(get().monitores, config)
   },
   opciones: async (clave, cambios) => {
-    await get().cambiar(c => ({ ...c, monitores: { ...c.monitores, [clave]: { ...OPCIONES_POR_DEFECTO, ...c.monitores[clave], ...cambios } } }))
+    await get().cambiar(c => ({ ...c, monitores: { ...c.monitores, [clave]: { ...OPCIONES_POR_DEFECTO, ...(c.monitores[clave] ?? c.predeterminadas ?? {}), ...cambios } } }))
     if (get().nueva?.clave === clave) set({ nueva: null })
   },
   descartarAviso: () => set(s => ({ descartadas: s.nueva ? [...s.descartadas, s.nueva.clave] : s.descartadas, nueva: null })),

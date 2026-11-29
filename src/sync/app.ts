@@ -4,7 +4,8 @@ import { getMasterDb } from '../db/master'
 import { llamarConLicencia, marcarDesvinculada, validarLicencia } from '../lib/licencia'
 import { realizarBackup } from '../lib/backup'
 import { hayDisparadores, quitarDisparadores } from './disparadores'
-import { configurarSync, detener, iniciarSync } from './motor'
+import { configurarSync, despuesDeCadaCiclo, detener, iniciarSync } from './motor'
+import { publicarConfig } from '../lib/configuracion/app'
 
 // La sincronización dentro de la app (desde 3.7.0): solo con licencia multi-local. Con 1 PC no se
 // llama a `sync` ni hay disparadores (si quedaron de antes, se quitan una vez).
@@ -21,6 +22,8 @@ function configurar() {
     alDesvincular: marcarDesvinculada,
     alCambiarPlan: async () => { await validarLicencia(true).catch(() => 'error') },
   })
+  // 38b: la foto de la configuración de esta PC (si cambió, o una vez por día).
+  despuesDeCadaCiclo(() => publicarConfig())
 }
 
 /** Montado una vez en App, con la licencia activa. */

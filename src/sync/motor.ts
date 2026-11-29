@@ -96,6 +96,10 @@ async function actualizarIdentidad(db: BaseSync, r: Respuesta): Promise<{ cambio
   return { cambioLocal }
 }
 
+/** Lo que se hace después de cada ciclo que terminó bien (38b: publicar la configuración). */
+let despues: (() => Promise<void>) | null = null
+export function despuesDeCadaCiclo(f: () => Promise<void>) { despues = f }
+
 /** Lo que hay que rehacer cuando esta PC cambia de local (el stock de su local, desde 3.8.0). */
 let alCambiarLocal: (() => void) | null = null
 export function alCambiarElLocal(f: () => void) { alCambiarLocal = f }
@@ -308,6 +312,8 @@ export function sincronizar(): Promise<void> {
     try {
       await unCiclo()
       fallos = 0
+      // Después de un ciclo bien (38b: subir la foto de la configuración si cambió). Nunca frena.
+      if (useSyncStore.getState().fase === 'ok' && despues) await despues().catch(e => console.error('sync: después del ciclo', e))
     } catch (e) {
       const codigo = e instanceof ErrorSync ? e.codigo : 'error_interno'
       if (codigo === 'sin_conexion') set({ fase: 'sin_conexion', error: null })

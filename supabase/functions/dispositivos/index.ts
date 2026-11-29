@@ -13,6 +13,10 @@
 // { calle, numero, localidad, provincia } (la de Mercado Pago, opcional). Al renombrar la PC o
 // cambiar su número, se actualiza el nombre de su caja en Mercado Pago ("Local Centro · Caja 2").
 // Desde 3.7.0, desvincular, cambiar de local y archivar piden DNI y PIN del dueño (los verifica el servidor).
+// 38b · copiar la configuración de otra PC:
+//   subir_config { datos, version_app }  → la PC que pide guarda la foto de su configuración
+//   leer_config  { id }                  → { ok, datos, version_app, actualizado_en } de otra PC de la licencia
+//   listar trae además `config_en` (cuándo subió su foto cada PC, o null).
 // Cada acción queda en eventos_licencia.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { clienteServicio, ipDe, leerCuerpo, registrarEvento, responder, servir, texto } from '../_shared/licencias.ts'
@@ -30,6 +34,8 @@ function direccionMP(v: unknown): Record<string, string> | null {
 const textoDireccion = (d: Record<string, string>) => `${d.calle} ${d.numero}, ${d.localidad}, ${d.provincia}`.slice(0, 120)
 
 const EN_LINEA_MS = 2 * 60_000
+/** Tope de la foto de configuración (con el logo del negocio entra de sobra). */
+const MAX_BYTES_CONFIG = 2_000_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 async function localDeLicencia(db: SupabaseClient, e: Equipo, id: unknown) {
@@ -55,13 +61,16 @@ async function crearLocal(db: SupabaseClient, e: Equipo, nombre: string, direcci
 }
 
 async function listar(db: SupabaseClient, e: Equipo) {
-  const [{ data: locales, error: e1 }, { data: equipos, error: e2 }] = await Promise.all([
+  const [{ data: locales, error: e1 }, { data: equipos, error: e2 }, { data: configs, error: e3 }] = await Promise.all([
     db.from('locales').select('id, nombre, direccion, creado_en').eq('licencia_id', e.licenciaId).is('archivado_en', null).order('creado_en'),
     db.from('dispositivos').select('id, id_equipo, nombre_equipo, alias, sistema, version_app, activado_en, ultimo_contacto, ultima_sync, local_id, usuario_actual, rol_actual, sesion_desde, ultimo_usuario, ultimo_rol, ultima_actividad, ventas_hoy, total_hoy_centavos, nro_caja')
       .eq('licencia_id', e.licenciaId).is('desvinculado_en', null).order('activado_en'),
+    db.from('config_dispositivos').select('dispositivo_id, actualizado_en').eq('licencia_id', e.licenciaId),
   ])
   if (e1) throw e1
   if (e2) throw e2
+  if (e3) throw e3
+  const configEn = new Map((configs ?? []).map(c => [c.dispositivo_id, c.actualizado_en]))
   const ahora = Date.now()
   return responder({
     ok: true,
@@ -71,6 +80,7 @@ async function listar(db: SupabaseClient, e: Equipo) {
       ...d,
       en_linea: !!d.ultimo_contacto && ahora - Date.parse(d.ultimo_contacto) < EN_LINEA_MS,
       es_esta: d.id_equipo === e.idEquipo,
+      config_en: configEn.get(d.id) ?? null,
     })),
   })
 }
@@ -190,6 +200,28 @@ servir(async req => {
       if (e2) throw e2
       await evento('archivar_local', { local_id: local.id, nombre: local.nombre })
       return responder({ ok: true })
+    }
+
+    case 'subir_config': {
+      const datos = cuerpo?.datos
+      if (!datos || typeof datos !== 'object' || Array.isArray(datos)) return errorEquipo('datos_invalidos')
+      if (JSON.stringify(datos).length > MAX_BYTES_CONFIG) return errorEquipo('datos_invalidos')
+      const { error } = await db.from('config_dispositivos').upsert({
+        dispositivo_id: e.dispositivoId, licencia_id: e.licenciaId, datos, version_app: texto(cuerpo?.version_app, 20), actualizado_en: new Date().toISOString(),
+      })
+      if (error) throw error
+      return responder({ ok: true })
+    }
+
+    case 'leer_config': {
+      const d = await dispositivoDeLicencia(db, e, cuerpo?.id)
+      if (!d) return errorEquipo('no_encontrado')
+      const { data, error } = await db.from('config_dispositivos').select('datos, version_app, actualizado_en')
+        .eq('dispositivo_id', d.id).eq('licencia_id', e.licenciaId).maybeSingle()
+      if (error) throw error
+      if (!data) return errorEquipo('no_encontrado')
+      await evento('leer_config', { id: d.id })
+      return responder({ ok: true, ...data })
     }
 
     default:

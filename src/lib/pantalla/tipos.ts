@@ -88,9 +88,12 @@ export interface ConfigPantalla {
   /** Cuánto dura cada imagen en Videos. */
   segundosImagen: number
   archivos: ArchivoPantalla[]
+  /** Opciones para la próxima pantalla que se configure (38b: se copiaron de otra PC que no tenía
+   *  dónde aplicarse porque esta no tenía una segunda pantalla). null = las de fábrica. */
+  predeterminadas?: OpcionesMonitor | null
 }
 
-export const CONFIG_POR_DEFECTO: ConfigPantalla = { monitores: {}, volumen: 60, silencio: false, segundosImagen: 8, archivos: [] }
+export const CONFIG_POR_DEFECTO: ConfigPantalla = { monitores: {}, volumen: 60, silencio: false, segundosImagen: 8, archivos: [], predeterminadas: null }
 
 /** Lo que reciben las ventanas externas (sin nada de la base): la config y la carpeta de archivos. */
 export interface ConfigPublica extends ConfigPantalla { carpeta: string }

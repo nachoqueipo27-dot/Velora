@@ -77,7 +77,7 @@ export const ConfigPantallaExterna = () => {
 
   const lista = numerar(monitores)
   const extras = lista.filter(m => !m.principal)
-  const op = (m: MonitorInfo): OpcionesMonitor => ({ ...OPCIONES_POR_DEFECTO, ...config.monitores[m.clave] })
+  const op = (m: MonitorInfo): OpcionesMonitor => ({ ...OPCIONES_POR_DEFECTO, ...(config.monitores[m.clave] ?? config.predeterminadas ?? {}) })
   const cambiador = (m: MonitorInfo) => (c: Partial<OpcionesMonitor>) => { void opciones(m.clave, c).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar')) }
   const pagos = extras.filter(m => op(m).uso === 'pagos')
   const videos = extras.filter(m => op(m).uso === 'videos')
