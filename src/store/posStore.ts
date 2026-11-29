@@ -131,6 +131,17 @@ const subtotalItem = (
   return Math.max(0, bruto - descuentoEnCentavos(bruto, it.descuentoItem, tipo) - (it.promo?.ahorro ?? 0))
 }
 
+/**
+ * 39d: lo que se cobra de verdad por unidad de un ítem: su subtotal (con su descuento y la promoción
+ * del producto) con el descuento de toda la venta prorrateado (descuento general, cupón y promoción
+ * del medio de pago). Es el precio que queda en el paquete del cliente (y el valor de cada sesión).
+ */
+function precioCobradoPorUnidad(i: ItemCarrito, s: { calcularSubtotal: () => number; calcularTotal: () => number }): number {
+  const sub = s.calcularSubtotal()
+  const cobrado = sub > 0 ? Math.round((i.subtotal * s.calcularTotal()) / sub) : i.subtotal
+  return Math.round(cobrado / Math.max(1, Math.round(i.cantidad)))
+}
+
 /** Recalcula subtotales y promociones automáticas (la mejor por producto, sin acumular). */
 const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCarrito[] => {
   const promos = usePromosStore.getState().promos
@@ -247,7 +258,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
   },
   calcularDiferido: () => Math.min(
     get().carrito.filter(i => i.tipoItem === 'paquete' && i.formaPaquete && i.formaPaquete !== 'todo')
-      .reduce((a, i) => a + diferidoPorUnidad(i.formaPaquete!, Math.round(i.subtotal / Math.max(1, i.cantidad))) * Math.round(i.cantidad), 0),
+      .reduce((a, i) => a + diferidoPorUnidad(i.formaPaquete!, precioCobradoPorUnidad(i, get())) * Math.round(i.cantidad), 0),
     Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena() - get().calcularSaldo())),
   quitarTurno: () => set({ turno: null }),
   setProfesionalItem: (productoId, empleadoId) => set({ carrito: get().carrito.map(i => (i.productoId === productoId ? { ...i, empleadoId } : i)) }),
@@ -534,7 +545,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       if (paquetesVendidos.length && cliente) {
         script.push(...sqlVentaPaquetes({
           ventaId, clienteId: cliente.id, ahora: now,
-          items: paquetesVendidos.filter(i => condiciones.has(i.productoId)).map(i => ({ paquete: condiciones.get(i.productoId)!, cantidad: Math.max(1, Math.round(i.cantidad)), precioUnidad: Math.round(i.subtotal / Math.max(1, i.cantidad)) })),
+          items: paquetesVendidos.filter(i => condiciones.has(i.productoId)).map(i => ({ paquete: condiciones.get(i.productoId)!, cantidad: Math.max(1, Math.round(i.cantidad)), precioUnidad: precioCobradoPorUnidad(i, get()) })),
         }))
       }
       for (const it of carrito.filter(i => i.tipoItem === 'servicio' && i.sesion?.usar)) {

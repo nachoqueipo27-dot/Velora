@@ -54,7 +54,36 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_sync', sql: sqlSync },
   { id: '2026_12_cajas', sql: sqlCajas },
   { id: '2026_12_turnos_locales', sql: sqlTurnosLocales },
+  { id: '2026_12_paquetes_precio', sql: sqlPaquetesPrecio },
 ]
+
+// ─── 2026_12_paquetes_precio ─────────────────────────────────────────────────
+// 39d: el paquete vendido guarda el precio cobrado de verdad. Hasta acá quedaba el subtotal del
+// ítem (ya con su descuento y su promoción) sin el descuento de toda la venta. Los vendidos en una
+// venta con descuento (general, cupón o promoción del medio de pago: ventas_pos.descuento > 0) se
+// recalculan desde la venta (así da lo mismo en todas las PCs, aunque ya haya llegado de otra):
+// precio = subtotal del ítem × total ÷ subtotal de la venta, por unidad; valor por sesión = precio ÷
+// sesiones. Las sesiones ya usadas y sus comisiones quedan como estaban. Los demás no cambian.
+const PAQUETE_CON_DESCUENTO = `FROM items_venta_pos i JOIN ventas_pos v ON v.id = i.venta_id
+   WHERE i.venta_id = paquetes_cliente.venta_pos_id AND i.producto_id = paquetes_cliente.producto_id AND i.tipo_item = 'paquete'
+     AND COALESCE(v.descuento, 0) > 0 AND v.subtotal > 0`
+function sqlPaquetesPrecio(ahora: string): string {
+  return [
+    'BEGIN;',
+    `INSERT INTO historial_actividad (usuario, modulo, accion, detalle, fecha, creado_en)
+      SELECT 'Sistema', 'Sistema', 'Recalculó el precio de los paquetes vendidos con descuento',
+        'Migración 2026_12_paquetes_precio. Paquetes recalculados (vendidos en una venta con descuento): '
+        || (SELECT COUNT(*) FROM paquetes_cliente WHERE EXISTS (SELECT 1 ${PAQUETE_CON_DESCUENTO})) || ' de '
+        || (SELECT COUNT(*) FROM paquetes_cliente) || '. Las sesiones ya usadas quedaron como estaban.',
+        '${ahora}', '${ahora}';`,
+    `UPDATE paquetes_cliente SET precio = (SELECT CAST(ROUND(ROUND(CAST(i.subtotal AS REAL) * v.total_final / v.subtotal) / MAX(1, ROUND(i.cantidad))) AS INTEGER) ${PAQUETE_CON_DESCUENTO} LIMIT 1)
+      WHERE EXISTS (SELECT 1 ${PAQUETE_CON_DESCUENTO});`,
+    `UPDATE paquetes_cliente SET valor_sesion = CAST(ROUND(CAST(precio AS REAL) / sesiones) AS INTEGER)
+      WHERE sesiones > 0 AND EXISTS (SELECT 1 ${PAQUETE_CON_DESCUENTO});`,
+    `INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_paquetes_precio', '${ahora}');`,
+    'COMMIT;',
+  ].join('\n')
+}
 
 // ─── 2026_12_turnos_locales ──────────────────────────────────────────────────
 // 39d: los turnos viajan a todas las PCs (en 39b llegaban solo a las de su local).

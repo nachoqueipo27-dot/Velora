@@ -14,6 +14,9 @@ import { colorAgenda } from './servicios'
 // cambiar el paquete después no afecta a quien ya lo compró.
 //  - Precio: descuento % sobre el precio suelto o precio fijo. Cada sesión vale precio ÷ sesiones
 //    (la comisión del profesional se calcula sobre ese valor, el día que la hace).
+//  - 39d: el precio que queda en paquetes_cliente es el que se cobró de verdad (con el descuento del
+//    ítem, la promoción y el descuento de toda la venta prorrateado): de ahí salen el valor por
+//    sesión, las comisiones, el saldo a favor al vencer y lo pendiente de usar en Finanzas.
 //  - Forma de pago: todo al comprarlo, mitad y mitad (la segunda mitad a la cuenta corriente, con
 //    vencimiento en la 3.ª sesión) o todo en cuenta corriente.
 //  - Falta sin avisar: se descuenta la sesión, no se descuenta o se pregunta cada vez.

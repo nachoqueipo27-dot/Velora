@@ -14,7 +14,9 @@ import { aplicarLote, serializar } from '../../src/sync/filas'
 import { cargarTurnos, crearTurno, moverTurno, cargarTurno } from '../../src/lib/agenda/turnos'
 import { localParaTurnoNuevo, localVisto } from '../../src/lib/agenda/localTurnos'
 import { reporteTurnos } from '../../src/lib/agenda/reporteTurnos'
-import { procesarVencimientos } from '../../src/lib/agenda/paquetes'
+import { guardarPaquete, listarPaquetes, paquetesDeCliente, procesarVencimientos, sesionesPendientes } from '../../src/lib/agenda/paquetes'
+import { usePosStore } from '../../src/store/posStore'
+import { aplicarMigraciones } from '../../src/db/migraciones'
 import { fotosDeCliente, leerFichaCliente } from '../../src/lib/clientes/fichaTurnos'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
@@ -214,3 +216,74 @@ for (const b of [C, N]) {
   ok(n === 2, `vencido otra vez (ya extendido): 2 sesiones vencidas, sin duplicar → ${n}`)
 }
 console.log('Vencimientos sin duplicados: ok')
+
+// ── 3. El paquete usa el precio que se pagó de verdad ───────────────────────
+// Una PC sola: «Plan piel» (6 láser de $ 30.000 + 2 faciales de $ 22.000, 15 % → $ 190.400) vendido
+// con un 10 % de descuento general: se cobra $ 171.360 y cada sesión vale 171.360 ÷ 8 = $ 21.420.
+const P = abrirBase(':memory:')
+usar(P)
+await prepararBase(P as any)
+const pid = async (sql: string, p: unknown[] = []) => Number((await P.execute(sql, p)).lastInsertId)
+const lucia = await pid(`INSERT INTO empleados (nombre, rol_id, password, activo, creado_en, actualizado_en, atiende_turnos, comision_pct) VALUES ('Lucía Fernández', 1, 'x', 1, ?, ?, 1, 40)`, [ya, ya])
+const laser = await pid(`INSERT INTO productos (nombre, tipo, precio, creado_en, actualizado_en, duracion_min) VALUES ('Depilación láser', 'servicio', 3000000, ?, ?, 60)`, [ya, ya])
+const facial = await pid(`INSERT INTO productos (nombre, tipo, precio, creado_en, actualizado_en, duracion_min) VALUES ('Limpieza facial', 'servicio', 2200000, ?, ?, 60)`, [ya, ya])
+await P.execute('INSERT INTO servicio_profesionales (servicio_id, empleado_id) VALUES (?, ?), (?, ?)', [laser, lucia, facial, lucia])
+const romina = await pid(`INSERT INTO clientes (nombre, telefono, categoria, creado_en, actualizado_en) VALUES ('Romina Sosa', '1152454256', 'General', ?, ?)`, [ya, ya])
+const plan = await guardarPaquete({ nombre: 'Plan piel', lineas: [{ servicioId: laser, cantidad: 6 }, { servicioId: facial, cantidad: 2 }], modoPrecio: 'pct', descuentoPct: 15, precioFijo: 0,
+  formaPago: 'todo', venceMeses: 6, frecuenciaSemanas: 4, reglaFalta: 'descontar', compartible: false, alVencer: 'saldo', locales: null, activo: true })
+const defPlan = (await listarPaquetes()).find(x => x.id === plan)!
+const $p = (c: number) => (c / 100).toLocaleString('es-AR')
+ok(defPlan.precio === 19040000, `el paquete vale $ ${$p(defPlan.precio)}`)
+await usePosStore.getState().setCliente({ id: romina, nombre: 'Romina Sosa' })
+await usePosStore.getState().agregarProducto(defPlan.productoId, 'paquete')
+usePosStore.getState().setDescuentoGlobal(10, 'porcentaje')
+ok(usePosStore.getState().calcularTotal() === 17136000, 'con el 10 % general se cobra $ 171.360')
+await usePosStore.getState().confirmarVenta({ pagos: [{ forma: 'efectivo', monto: 17136000 }] })
+const comprado = (await paquetesDeCliente(romina))[0]
+ok(comprado.valorSesion === 2142000 && (await P.select<any[]>('SELECT precio FROM paquetes_cliente'))[0].precio === 17136000,
+  `queda el precio cobrado ($ 171.360) y cada sesión vale 190.400 × 0,9 ÷ 8 = $ ${$p(comprado.valorSesion)}`)
+// En el turno usa una sesión: la comisión del 40 % es sobre $ 21.420 = $ 8.568.
+const tl = await pid(`INSERT INTO citas (titulo, cliente_id, empleado_id, fecha_inicio, fecha_fin, color, creado_por, creado_en, actualizado_en, estado, precio)
+  VALUES ('Depilación láser', ?, ?, '2026-11-29T10:00:00', '2026-11-29T11:00:00', 'rosa', 'Lucía', ?, ?, 'en_atencion', 3000000)`, [romina, lucia, ya, ya])
+await P.execute(`INSERT INTO cita_servicios (cita_id, servicio_id, empleado_id, nombre, duracion_min, precio) VALUES (?, ?, ?, 'Depilación láser', 60, 3000000)`, [tl, laser, lucia])
+await usePosStore.getState().cargarTurno((await cargarTurno(tl))!)
+ok(usePosStore.getState().carrito[0].sesion?.valorSesion === 2142000 && usePosStore.getState().calcularACobrar() === 0, 'en el turno usa la sesión de $ 21.420 y se cobra $ 0')
+const vSes = await usePosStore.getState().confirmarVenta({ pagos: [] })
+const itemSesion = (await P.select<any[]>('SELECT comision FROM items_venta_pos WHERE venta_id = ?', [vSes!.id]))[0]
+ok(itemSesion.comision === 856800, `comisión del 40 % sobre $ 21.420 = $ ${$p(itemSesion.comision)}`)
+const pendP = await sesionesPendientes()
+ok(pendP.sesiones === 7 && pendP.monto === 7 * 2142000, `Finanzas: 7 sesiones pendientes × $ 21.420 = $ ${$p(pendP.monto)}`)
+
+// Mitad y mitad con descuento: lo que queda a cuenta es la mitad de lo cobrado de verdad.
+const abono = await guardarPaquete({ nombre: 'Abono facial', lineas: [{ servicioId: facial, cantidad: 4 }], modoPrecio: 'pct', descuentoPct: 0, precioFijo: 0,
+  formaPago: 'mitad', venceMeses: 3, frecuenciaSemanas: 2, reglaFalta: 'descontar', compartible: false, alVencer: 'perder', locales: null, activo: true })
+await usePosStore.getState().setCliente({ id: romina, nombre: 'Romina Sosa' })
+await usePosStore.getState().agregarProducto((await listarPaquetes()).find(x => x.id === abono)!.productoId, 'paquete')
+usePosStore.getState().setDescuentoGlobal(10, 'porcentaje')
+const sM = usePosStore.getState()
+// 88.000 × 0,9 = 79.200: 39.600 ahora y 39.600 a la cuenta corriente.
+ok(sM.calcularTotal() === 7920000 && sM.calcularDiferido() === 3960000 && sM.calcularACobrar() === 3960000, 'mitad y mitad con 10 %: $ 79.200 → $ 39.600 ahora y $ 39.600 a cuenta')
+const vM = await usePosStore.getState().confirmarVenta({ pagos: [{ forma: 'efectivo', monto: 3960000 }] })
+const deudaM = (await P.select<any[]>(`SELECT monto FROM por_cobrar WHERE origen = 'venta' AND origen_id = ?`, [vM!.id]))[0]
+ok(deudaM.monto === 3960000, 'la cuenta corriente queda con $ 39.600 (cobrado + a cuenta = $ 79.200)')
+
+// Los paquetes ya vendidos: se recalculan solo los de una venta con descuento registrado.
+const ventaVieja = async (descuento: number) => {
+  const vid = await pid(`INSERT INTO ventas_pos (numero, subtotal, descuento, total_final, forma_pago, fecha, creado_en, cliente_id) VALUES (?, 19040000, ?, ?, 'efectivo', ?, ?, ?)`,
+    [Math.floor(Math.random() * 1e6), descuento, 19040000 - descuento, ya, ya, romina])
+  await P.execute(`INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, subtotal) VALUES (?, ?, 'paquete', 'Plan piel', 1, 19040000, 19040000)`, [vid, defPlan.productoId])
+  await P.execute(`INSERT INTO paquetes_cliente (cliente_id, paquete_id, producto_id, nombre, precio, sesiones, valor_sesion, forma_pago, regla_falta, al_vencer, comprado_en, estado, venta_pos_id)
+    VALUES (?, ?, ?, 'Plan piel viejo', 19040000, 8, 2380000, 'todo', 'descontar', 'perder', ?, 'activo', ?)`, [romina, plan, defPlan.productoId, ya, vid])
+  return vid
+}
+const conDesc = await ventaVieja(1904000), sinDesc = await ventaVieja(0)
+await P.execute(`DELETE FROM _migraciones WHERE id = '2026_12_paquetes_precio'`)
+await aplicarMigraciones(P as any, false)
+const viejo = async (vid: number) => (await P.select<any[]>('SELECT precio, valor_sesion FROM paquetes_cliente WHERE venta_pos_id = ?', [vid]))[0]
+ok((await viejo(conDesc)).precio === 17136000 && (await viejo(conDesc)).valor_sesion === 2142000, 'el vendido con 10 % de descuento se recalcula: $ 171.360 y $ 21.420 por sesión')
+ok((await viejo(sinDesc)).precio === 19040000 && (await viejo(sinDesc)).valor_sesion === 2380000, 'el vendido sin descuento queda como estaba')
+const nota = (await P.select<any[]>(`SELECT detalle FROM historial_actividad WHERE accion = 'Recalculó el precio de los paquetes vendidos con descuento'`))[0]?.detalle ?? ''
+// Los dos vendidos por el POS con descuento ya tienen el precio cobrado: recalcularlos da lo mismo.
+ok(nota.includes('recalculados (vendidos en una venta con descuento): 3 de 4') && (await P.select<any[]>(`SELECT precio FROM paquetes_cliente WHERE nombre = 'Plan piel'`))[0].precio === 17136000,
+  `queda anotado cuántos fueron: «${nota}»`)
+console.log('Precio cobrado de los paquetes: ok')
