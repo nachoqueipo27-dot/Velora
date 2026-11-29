@@ -17,6 +17,7 @@ import { EditorPDF } from './EditorPDF'
 import { HistorialActividad } from './HistorialActividad'
 import { Backup } from './Backup'
 import { ConfigGeneral } from './ConfigGeneral'
+import { ConfigApariencia } from './ConfigApariencia'
 import { ConfigPuntoVenta } from './ConfigPuntoVenta'
 import { ConfigInventario } from './ConfigInventario'
 import { ConfigFinanzas } from './ConfigFinanzas'
@@ -32,7 +33,7 @@ import { useNavigationStore } from '../../store/navigationStore'
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -42,6 +43,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
     { id: 'negocio', titulo: 'Datos del negocio', ayuda: 'Nombre, dirección, logo y horario del local. Salen en tickets y PDFs.' },
     { id: 'funciones', titulo: 'Funciones', ayuda: 'Qué módulos aparecen en el menú.' },
     { id: 'general', titulo: 'General', ayuda: 'Opciones que valen para todas las pantallas, como el sonido del lector.' },
+    { id: 'apariencia', titulo: 'Apariencia', ayuda: 'Las animaciones de esta computadora: siempre, según Windows o reducidas.' },
   ]},
   { titulo: 'Punto de venta', items: [
     { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
@@ -109,6 +111,7 @@ const Configuracion = () => {
       case 'plantillas': return <PlantillasOT />
       case 'motivos': return <MotivosCancelacion />
       case 'general': return <ConfigGeneral />
+      case 'apariencia': return <ConfigApariencia />
       case 'punto-venta': return <ConfigPuntoVenta />
       case 'inventario': return <ConfigInventario />
       case 'finanzas': return <ConfigFinanzas />

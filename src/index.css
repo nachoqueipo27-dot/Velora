@@ -132,15 +132,24 @@ select option {
   transition: background-color 300ms ease, border-color 300ms ease, color 300ms ease;
 }
 
-/* Respetar preferencia de movimiento reducido del sistema */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+/* Animaciones reducidas (Configuración → Apariencia → Animaciones, lib/animaciones.ts). Antes era
+   una regla global con prefers-reduced-motion que congelaba todo, también los indicadores de
+   espera, en las PCs con "Efectos de animación" apagado en Windows. Ahora es una clase en <html>
+   que se pone solo con "Reducidas" (o "Según Windows" con el efecto apagado). */
+.reducir-animaciones *, .reducir-animaciones *::before, .reducir-animaciones *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
+/* Los indicadores de espera se mueven siempre: que algo gire es información, no decoración. */
+.reducir-animaciones .animate-spin { animation: spin 1s linear infinite !important; }
+.reducir-animaciones .animate-shimmer { animation: shimmer 1.4s ease-in-out infinite !important; }
+.reducir-animaciones .animate-pulse { animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite !important; }
+.reducir-animaciones .vlr-spin { animation: vlr-spin 1s linear infinite !important; }
+.reducir-animaciones .vlr-d1 { animation: vlr-dot 1.2s infinite !important; }
+.reducir-animaciones .vlr-d2 { animation: vlr-dot 1.2s .2s infinite !important; }
+.reducir-animaciones .vlr-d3 { animation: vlr-dot 1.2s .4s infinite !important; }
 
 @layer utilities {
   .animate-fade-slide-down {

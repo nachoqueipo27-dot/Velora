@@ -1,6 +1,11 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./index.css";
+import { iniciarAnimaciones } from "./lib/animaciones";
+
+// Ajuste "Animaciones" (Configuración → Apariencia): vale para esta ventana y para las de la
+// pantalla externa, antes de dibujar nada.
+iniciarAnimaciones();
 
 const raiz = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 

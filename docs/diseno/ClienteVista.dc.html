@@ -21,14 +21,9 @@ body{margin:0}
 .vlr-draw{stroke-dasharray:40;animation:vlr-draw .35s ease-out .35s both}
 .vlr-ring{animation:vlr-ring .9s ease-out .3s both}
 .vlr-rise{animation:vlr-rise .45s ease-out both}
-@keyframes vlr-sweep{to{transform:rotate(360deg)}}
-@keyframes vlr-wave{0%{transform:scale(.55);opacity:.55}100%{transform:scale(1.25);opacity:0}}
 @keyframes vlr-dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
-.vlr-sweep{animation:vlr-sweep 2.4s linear infinite}
-.vlr-wave{animation:vlr-wave 2.4s ease-out infinite}
-.vlr-wave2{animation:vlr-wave 2.4s ease-out 1.2s infinite}
 .vlr-d1{animation:vlr-dot 1.2s infinite}.vlr-d2{animation:vlr-dot 1.2s .2s infinite}.vlr-d3{animation:vlr-dot 1.2s .4s infinite}
-@media (prefers-reduced-motion: reduce){.vlr-spin{animation-duration:3s}.vlr-sweep,.vlr-wave,.vlr-wave2{animation-duration:6s}.vlr-pop,.vlr-draw,.vlr-ring,.vlr-rise{animation:none}}
+@media (prefers-reduced-motion: reduce){.vlr-pop,.vlr-draw,.vlr-ring,.vlr-rise{animation:none}}
 </style>
 </helmet>
 <div style="width: 1280px; height: 720px; box-sizing: border-box; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915; display: flex; flex-direction: column; overflow: hidden">
@@ -86,14 +81,9 @@ body{margin:0}
         <span style="font-size: 22px; color: #3D3A34; margin-top: 8px">Transferí desde Mercado Pago o la app de tu banco.</span>
       </div>
       <div role="status" style="display: flex; flex-direction: column; align-items: center; gap: 22px">
-        <div aria-hidden="true" style="position: relative; width: 240px; height: 240px">
-          <span class="vlr-wave" style="position: absolute; inset: 0; border-radius: 50%; border: 3px solid #D9572B"></span>
-          <span class="vlr-wave2" style="position: absolute; inset: 0; border-radius: 50%; border: 3px solid #D9572B"></span>
-          <span style="position: absolute; inset: 26px; border-radius: 50%; background: #FBEAE3"></span>
-          <span class="vlr-sweep" style="position: absolute; inset: 26px; border-radius: 50%; background: conic-gradient(from 0deg, rgba(217, 87, 43, 0) 0deg, rgba(217, 87, 43, 0) 250deg, rgba(217, 87, 43, 0.55) 360deg)"></span>
-          <span style="position: absolute; inset: 72px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#C24A22" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5"/><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"/><path d="M3 20h18"/></svg>
-          </span>
+        <div aria-hidden="true" style="position: relative; width: 160px; height: 160px">
+          <span style="position: absolute; inset: 0; border-radius: 50%; border: 12px solid #E3E0D9"></span>
+          <span class="vlr-spin" style="position: absolute; inset: 0; border-radius: 50%; border: 12px solid transparent; border-top-color: #D9572B; border-right-color: #D9572B"></span>
         </div>
         <span style="font-size: 28px; font-weight: 500">Esperando tu transferencia<span class="vlr-d1">.</span><span class="vlr-d2">.</span><span class="vlr-d3">.</span></span>
         <span style="font-size: 18px; color: #6B6860">Se confirma sola apenas llega.</span>

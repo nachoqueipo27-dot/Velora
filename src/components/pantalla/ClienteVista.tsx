@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlertCircle, Landmark } from 'lucide-react'
+import { AlertCircle } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
 import { matrizQr } from '../../lib/ticket/escpos'
@@ -149,14 +149,11 @@ const Transferencia = ({ e, vertical }: { e: EstadoCliente; vertical: boolean })
       <span className="mt-2 text-[22px] text-texto-2">Transferí desde Mercado Pago o la app de tu banco.</span>
     </div>
     <div role="status" className="flex flex-col items-center gap-[22px]">
-      <div aria-hidden="true" className="relative h-[240px] w-[240px]">
-        <span className="vlr-wave absolute inset-0 rounded-full border-[3px] border-acento" />
-        <span className="vlr-wave2 absolute inset-0 rounded-full border-[3px] border-acento" />
-        <span className="absolute inset-[26px] rounded-full bg-acento-suave" />
-        <span className="vlr-sweep vlr-barrido absolute inset-[26px] rounded-full" />
-        <span className="absolute inset-[72px] flex items-center justify-center rounded-full bg-superficie">
-          <Landmark size={48} strokeWidth={1.8} className="text-acento-hover" />
-        </span>
+      {/* Un círculo clásico girando (el mismo que "Procesando tu pago…"): gira siempre, aunque las
+          animaciones estén reducidas. */}
+      <div aria-hidden="true" className="relative h-[160px] w-[160px]">
+        <span className="absolute inset-0 rounded-full border-[12px] border-borde" />
+        <span className="vlr-spin absolute inset-0 rounded-full border-[12px] border-transparent border-r-acento border-t-acento" />
       </div>
       <span className="text-[28px] font-medium">Esperando tu transferencia<span className="vlr-d1">.</span><span className="vlr-d2">.</span><span className="vlr-d3">.</span></span>
       <span className="text-[18px] text-texto-3">Se confirma sola apenas llega.</span>
