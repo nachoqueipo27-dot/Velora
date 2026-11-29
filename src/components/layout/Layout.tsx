@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { PanelSync } from '../sync/PanelSync'
 import { Sidebar } from './Sidebar'
 import { BarraSuperior } from './BarraSuperior'
 import { StatusBar } from './StatusBar'
@@ -147,6 +148,8 @@ export const Layout = () => {
       {/* Abrir la caja con el fondo inicial (la primera venta o cobro del día). */}
       <DialogoApertura />
       <AvisoPantallaNueva />
+      {/* Multi-local: primera sincronización, unirse con datos propios y PC sin local. */}
+      <PanelSync />
       <ToastContainer />
     </div>
   )

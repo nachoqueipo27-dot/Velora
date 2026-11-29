@@ -10,9 +10,14 @@ import { NotaLicencia, PantallaLicencia } from './PantallaLicencia'
 const SUGERIDOS = ['Caja 1', 'Caja 2', 'Casa', 'Depósito']
 const campo = 'h-11 rounded-control border border-borde-fuerte bg-superficie px-3 text-[14px] text-texto outline-none focus:border-texto'
 
-interface Props { locales: LocalLicencia[]; localId: string | null; alias: string | null }
+interface Props {
+  locales: LocalLicencia[]; localId: string | null; alias: string | null
+  /** Dentro de la app (la PC no tenía local, 3.7.0): qué hacer al terminar. Si no, entra a Velora. */
+  onListo?: () => void
+}
 
-export const ElegirLocal = ({ locales, localId, alias: aliasInicial }: Props) => {
+export const ElegirLocal = ({ locales, localId, alias: aliasInicial, onListo }: Props) => {
+  const listo = onListo ?? terminarActivacion
   const [elegido, setElegido] = useState<string | 'nuevo'>(localId ?? locales[0]?.id ?? 'nuevo')
   const [nombre, setNombre] = useState(locales.length ? '' : 'Local principal')
   const [direccion, setDireccion] = useState('')
@@ -28,7 +33,7 @@ export const ElegirLocal = ({ locales, localId, alias: aliasInicial }: Props) =>
     setGuardando(true); setError(null)
     try {
       await elegirLocalDeEstaPC(elegido === 'nuevo' ? { nuevo: { nombre: nombre.trim(), direccion: direccion.trim() } } : { localId: elegido }, alias.trim())
-      terminarActivacion()
+      listo()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar. Probá de nuevo.')
       setGuardando(false)
@@ -82,7 +87,8 @@ export const ElegirLocal = ({ locales, localId, alias: aliasInicial }: Props) =>
           {guardando ? 'Guardando…' : 'Continuar'}
         </button>
       </form>
-      <button type="button" onClick={terminarActivacion} className="self-center text-[13px] text-texto-2 hover:text-texto">Elegirlo más tarde</button>
+      {!onListo && <button type="button" onClick={terminarActivacion} className="self-center text-[13px] text-texto-2 hover:text-texto">Elegirlo más tarde</button>}
+      {onListo && <p className="m-0 text-center text-[12px] text-texto-3">Hasta elegirlo, esta computadora no comparte datos con las demás.</p>}
     </PantallaLicencia>
   )
 }

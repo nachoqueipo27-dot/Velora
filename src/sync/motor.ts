@@ -28,9 +28,11 @@ export interface EstadoSyncUI {
   error: string | null
   /** Primera subida o bajada: 0 a 100. */
   progreso: number | null
+  /** Sin local: los locales de la licencia, para elegir uno. */
+  locales: { id: string; nombre: string; direccion: string | null }[]
 }
 
-export const useSyncStore = create<EstadoSyncUI>(() => ({ fase: 'apagado', ultimaSync: null, pendientes: 0, error: null, progreso: null }))
+export const useSyncStore = create<EstadoSyncUI>(() => ({ fase: 'apagado', ultimaSync: null, pendientes: 0, error: null, progreso: null, locales: [] }))
 const set = (p: Partial<EstadoSyncUI>) => useSyncStore.setState(p)
 
 type Respuesta = Record<string, unknown> & { ok?: boolean; error?: string }
@@ -261,7 +263,7 @@ export function sincronizar(): Promise<void> {
       if (codigo === 'sin_conexion') set({ fase: 'sin_conexion', error: null })
       else if (codigo === 'desvinculado') { detener(); await D().alDesvincular() }
       else if (codigo === 'no_multilocal') { detener(); await quitarDisparadores(await D().db()).catch(() => {}); await D().alCambiarPlan() }
-      else if (codigo === 'sin_local') set({ fase: 'sin_local' })
+      else if (codigo === 'sin_local') set({ fase: 'sin_local', locales: e instanceof ErrorSync && Array.isArray(e.datos.locales) ? e.datos.locales as EstadoSyncUI['locales'] : [] })
       else {
         fallos++
         const detalle = e instanceof ErrorSync ? String(e.datos.mensaje ?? codigo) : e instanceof Error ? e.message : String(e)
@@ -309,6 +311,9 @@ export function detener() {
   temporizador = null
   set({ fase: 'apagado', progreso: null })
 }
+
+/** Ya eligió el local (sin local): vuelve a intentar. */
+export function reintentarSync() { if (activo) { set({ fase: 'esperando' }); void sincronizar() } }
 
 /** Después de cobrar una venta o cerrar una caja: sincroniza ya (si está activo). */
 export function sincronizarPronto() {
