@@ -1,3 +1,4 @@
+import { sqlAlcanceMovimientos, type Alcance } from '../alcance'
 import { getDb } from '../../db'
 import { formatearPesos } from '../dinero'
 import { exigirEditar } from '../permisos'
@@ -162,7 +163,8 @@ export interface Fuga {
   fecha: string
 }
 
-export async function posiblesFugas(): Promise<Fuga[]> {
+export async function posiblesFugas(alcance: Alcance = { tipo: 'todos' }): Promise<Fuga[]> {
+  const enAlcance = sqlAlcanceMovimientos(alcance, 'a') // multi-local; "1" con todos
   const db = await getDb()
   const desde = haceDias(DIAS)
   const fuera = await ignorados()
@@ -221,7 +223,7 @@ export async function posiblesFugas(): Promise<Fuga[]> {
        ON b.tipo = 'egreso' AND b.origen IN ('gasto', 'manual') AND b.id > a.id AND b.monto = a.monto
       AND COALESCE(b.categoria, '') = COALESCE(a.categoria, '')
       AND ABS(julianday(substr(b.fecha, 1, 10)) - julianday(substr(a.fecha, 1, 10))) <= ${DIAS_DUPLICADO}
-     WHERE a.tipo = 'egreso' AND a.origen IN ('gasto', 'manual') AND substr(a.fecha, 1, 10) >= ?
+     WHERE a.tipo = 'egreso' AND a.origen IN ('gasto', 'manual') AND substr(a.fecha, 1, 10) >= ? AND ${enAlcance}
      ORDER BY a.fecha DESC`, [desde])
   for (const g of gastos) {
     const [x, y] = g.fa <= g.fb ? [g.fa, g.fb] : [g.fb, g.fa]
@@ -241,7 +243,7 @@ export async function posiblesFugas(): Promise<Fuga[]> {
       AND ABS(julianday(substr(b.fecha, 1, 10)) - julianday(substr(a.fecha, 1, 10))) <= ${DIAS_DUPLICADO}
      JOIN pagos_proveedor pb ON pb.id = b.origen_id JOIN por_pagar db2 ON db2.id = pb.por_pagar_id AND db2.proveedor_id = da.proveedor_id
      LEFT JOIN proveedores pr ON pr.id = da.proveedor_id
-     WHERE a.tipo = 'egreso' AND a.origen = 'pago_proveedor' AND substr(a.fecha, 1, 10) >= ?`, [desde])
+     WHERE a.tipo = 'egreso' AND a.origen = 'pago_proveedor' AND substr(a.fecha, 1, 10) >= ? AND ${enAlcance}`, [desde])
   for (const g of pagos) {
     sumar({
       tipo: 'pago', clave: `${g.a}-${g.b}`, titulo: 'Pago duplicado', fecha: g.fb,

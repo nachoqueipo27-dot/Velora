@@ -1,3 +1,4 @@
+import { sqlAlcanceMovimientos, type Alcance } from '../alcance'
 import { getDb } from '../../db'
 import { listarCuentas } from './cuentas'
 import { listarPorCobrar, listarPorPagar } from './deudas'
@@ -238,21 +239,22 @@ export function calcularPronostico(e: EntradaPronostico): Pronostico {
 }
 
 /** Junta los datos de la base y calcula el pronóstico. */
-export async function pronosticoDeCaja(): Promise<Pronostico> {
+export async function pronosticoDeCaja(alcance: Alcance = { tipo: 'todos' }): Promise<Pronostico> {
   const db = await getDb()
+  const enAlcance = sqlAlcanceMovimientos(alcance, 'movimientos_fin') // multi-local; "1" con todos
   const hoy = new Date().toISOString().slice(0, 10)
   const [a, m] = hoy.split('-').map(Number)
   const inicioVentana = m > 2 ? `${a}-${pad(m - 2)}-01` : `${a - 1}-${pad(m + 10)}-01`
   const [cuentas, primer, ingresos, egresos, cobrar, pagar] = await Promise.all([
     listarCuentas(),
-    db.select<{ d: string | null }[]>(`SELECT MIN(substr(fecha, 1, 10)) AS d FROM movimientos_fin WHERE tipo = 'ingreso' AND origen = 'cobro'`),
+    db.select<{ d: string | null }[]>(`SELECT MIN(substr(fecha, 1, 10)) AS d FROM movimientos_fin WHERE tipo = 'ingreso' AND origen = 'cobro' AND ${enAlcance}`),
     db.select<{ dia: string; neto: number }[]>(
       `SELECT substr(fecha, 1, 10) AS dia, SUM(monto - comision) AS neto FROM movimientos_fin
-       WHERE tipo = 'ingreso' AND origen = 'cobro' AND substr(fecha, 1, 10) >= ? AND substr(fecha, 1, 10) < ? GROUP BY dia`,
+       WHERE tipo = 'ingreso' AND origen = 'cobro' AND ${enAlcance} AND substr(fecha, 1, 10) >= ? AND substr(fecha, 1, 10) < ? GROUP BY dia`,
       [sumarDias(hoy, -SEMANAS * 7), hoy]),
     db.select<{ dia: string; monto: number; categoria: string | null }[]>(
       `SELECT substr(fecha, 1, 10) AS dia, monto, categoria FROM movimientos_fin
-       WHERE tipo = 'egreso' AND substr(fecha, 1, 10) >= ? AND substr(fecha, 1, 10) <= ? ORDER BY fecha`, [inicioVentana, hoy]),
+       WHERE tipo = 'egreso' AND ${enAlcance} AND substr(fecha, 1, 10) >= ? AND substr(fecha, 1, 10) <= ? ORDER BY fecha`, [inicioVentana, hoy]),
     listarPorCobrar(), listarPorPagar(),
   ])
   return calcularPronostico({

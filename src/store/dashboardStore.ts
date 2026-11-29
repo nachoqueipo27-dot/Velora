@@ -1,3 +1,4 @@
+import { filtroAlcance, filtroGastos } from '../lib/alcance'
 import { create } from 'zustand'
 import { getDb } from '../db'
 import { ESTADOS_OT, type EstadoOT, type OrdenTrabajo } from '../types/ordenesTrabajo'
@@ -101,10 +102,12 @@ const nivelDe = (n: number): NivelCarga => (n >= SATURACION ? 'saturado' : n >= 
 
 // Datos agregados de un rango (para el comparativo)
 async function datosRango(db: Db, desde: string, hasta: string, label: string): Promise<PuntoComparativo> {
+  // Multi-local (3.9.0): Inicio muestra el local de esta PC ("Todos" en un local "Casa"); 1 PC: "1".
+  const A = await filtroAlcance('inicio'), Ag = await filtroGastos('inicio')
   const cob = await db.select<{ total: number | null; n: number }[]>(
-    `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
+    `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}`, [desde, hasta])
   const gas = await db.select<{ total: number | null }[]>(
-    `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
+    `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${Ag}`, [desde, hasta])
   const ots = await db.select<{ n: number }[]>(
     `SELECT COUNT(*) as n FROM ordenes_trabajo WHERE substr(creado_en,1,10) BETWEEN ? AND ? AND estado IN ('finalizado','entregado')`, [desde, hasta])
   const ingresos = cob[0]?.total ?? 0
@@ -184,11 +187,12 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
         `SELECT * FROM productos WHERE tipo = 'simple' AND activo = 1 AND stock <= stock_minimo ORDER BY stock ASC`)
       const itemsStockCritico = stockRows.map(mapProducto)
 
-      // Caja hoy
+      // Caja hoy (multi-local: del alcance de Inicio)
+      const A = await filtroAlcance('inicio'), Ag = await filtroGastos('inicio')
       const cob = await db.select<{ total: number | null; n: number }[]>(
-        `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) = ?`, [hoy])
+        `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) = ? AND ${A}`, [hoy])
       const gas = await db.select<{ total: number | null }[]>(
-        `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) = ?`, [hoy])
+        `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) = ? AND ${Ag}`, [hoy])
       const ingresosHoy = cob[0]?.total ?? 0
       const cobrosHoy = cob[0]?.n ?? 0
       const saldoNetoHoy = ingresosHoy - (gas[0]?.total ?? 0)
@@ -265,11 +269,12 @@ export const useDashboardStore = create<DashboardStore>((set, get) => ({
       }
 
       const { desde, hasta } = rango
+      const A = await filtroAlcance('inicio'), Ag = await filtroGastos('inicio')
 
       const cob = await db.select<{ total: number | null; n: number }[]>(
-        `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
+        `SELECT COALESCE(SUM(monto),0) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}`, [desde, hasta])
       const gas = await db.select<{ total: number | null }[]>(
-        `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ?`, [desde, hasta])
+        `SELECT COALESCE(SUM(monto),0) as total FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${Ag}`, [desde, hasta])
       const ingresos = cob[0]?.total ?? 0
       const egresos = gas[0]?.total ?? 0
       const margenOperativo = ingresos - egresos

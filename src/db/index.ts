@@ -1222,6 +1222,14 @@ async function initSchema(database: Db) {
     // suma de delta de sus movimientos) y número de caja de la venta (multi-local).
     `ALTER TABLE movimientos_stock ADD COLUMN delta REAL`,
     `ALTER TABLE ventas_pos ADD COLUMN caja INTEGER`,
+    // 3.9.0 (multi-local): a qué local se imputa un gasto o un pago a proveedor. gastos_operativos:
+    // NULL = el local de la caja que lo cargó (como antes), 'general' = gasto general de la licencia,
+    // u otro local. por_pagar / pagos_proveedor: NULL = general (son de la licencia).
+    `ALTER TABLE gastos_operativos ADD COLUMN local_gasto TEXT`,
+    `ALTER TABLE por_pagar ADD COLUMN local_gasto TEXT`,
+    `ALTER TABLE pagos_proveedor ADD COLUMN local_gasto TEXT`,
+    // 3.9.0: alcance del cierre de mes ('todos' o el local) para no mezclar.
+    `ALTER TABLE cierres_mes ADD COLUMN alcance TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

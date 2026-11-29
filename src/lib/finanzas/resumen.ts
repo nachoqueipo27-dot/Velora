@@ -1,5 +1,6 @@
 import { getDb } from '../../db'
 import { listarPorCobrar, listarPorPagar, vencida, type PorCobrar, type PorPagar } from './deudas'
+import { sqlAlcanceMovimientos, sqlLocalImputado, type Alcance } from '../alcance'
 
 // Números de la pantalla Finanzas (y del reporte de Caja y finanzas), salidos de movimientos_fin.
 //  - Vendiste: ingresos de ventas y cobros (cobros de caja y de deudas), en bruto.
@@ -28,6 +29,9 @@ export interface ResumenFinanzas {
   otrosEgresos: number
   /** gastosCaja + pagosProveedores + otrosEgresos. */
   gastos: number
+  /** Multi-local, con un local o una caja elegidos: gastos generales de la licencia (no se reparten ni
+   *  entran en el resultado del local; se muestran aparte). 0 con "Todos" (ya están en gastos). */
+  gastosGenerales: number
   resultado: number
   /** "Por qué este número" de cada tarjeta. */
   porque: { ventas: Linea[]; comisiones: Linea[]; gastos: Linea[]; resultado: Linea[] }
@@ -40,9 +44,10 @@ const forma = (f: string | null) => (f ? ETIQUETA_FORMA[f] ?? f : 'Sin forma de 
  * Resumen entre dos fechas 'YYYY-MM-DD' (incluidas). Con `convertir`, cada monto se pasa a la
  * vista elegida según el día del movimiento (por eso todo se agrupa también por día).
  */
-export async function resumenFinanzas(desde: string, hasta: string, convertir: Convertir = NOMINAL): Promise<ResumenFinanzas> {
+export async function resumenFinanzas(desde: string, hasta: string, convertir: Convertir = NOMINAL, alcance: Alcance = { tipo: 'todos' }): Promise<ResumenFinanzas> {
   const db = await getDb()
-  const rango = `substr(f.fecha, 1, 10) BETWEEN ? AND ?`
+  // Multi-local: solo lo del alcance (gastos y pagos por su local imputado). Con "todos", "1".
+  const rango = `substr(f.fecha, 1, 10) BETWEEN ? AND ? AND ${sqlAlcanceMovimientos(alcance)}`
   const dia = `substr(f.fecha, 1, 10) AS dia`
   const p = [desde, hasta]
   const tot = await db.select<any[]>(
@@ -79,9 +84,16 @@ export async function resumenFinanzas(desde: string, hasta: string, convertir: C
   const otrosEgresos = sumar('otros_egresos')
   const gastos = gastosCaja + pagosProveedores + otrosEgresos
   const resultado = ventas + otrosIngresos - comisiones - gastos
+  let gastosGenerales = 0
+  if (alcance.tipo !== 'todos') {
+    const g = await db.select<any[]>(
+      `SELECT ${dia}, SUM(f.monto) AS monto FROM movimientos_fin f
+       WHERE f.tipo = 'egreso' AND substr(f.fecha, 1, 10) BETWEEN ? AND ? AND ${sqlLocalImputado()} IS NULL GROUP BY dia`, p)
+    gastosGenerales = g.reduce((s, r) => s + convertir(r.monto ?? 0, r.dia), 0)
+  }
 
   return {
-    ventas, otrosIngresos, comisiones, gastosCaja, pagosProveedores, otrosEgresos, gastos, resultado,
+    ventas, otrosIngresos, comisiones, gastosCaja, pagosProveedores, otrosEgresos, gastos, resultado, gastosGenerales,
     porque: {
       ventas: [
         ...porCategoriaIngreso.map(r => ({ concepto: r.categoria ?? 'Cobros', monto: r.monto })),

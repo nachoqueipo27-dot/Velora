@@ -565,6 +565,8 @@ export const gastosOperativos = sqliteTable('gastos_operativos', {
   empleadoId:   integer('empleado_id'),
   cuentaId:     integer('cuenta_id'), // con qué cuenta se pagó (NULL = Caja). Desde 1.9.0
   creadoEn:     text('creado_en').notNull(),
+  // 3.9.0: NULL = el local de la caja, 'general' = gasto general de la licencia, u otro local.
+  localGasto: text('local_gasto'),
 })
 
 // ─── Finanzas (desde 1.8.0) ─────────────────────────────────────
@@ -638,6 +640,7 @@ export const porPagar = sqliteTable('por_pagar', {
   vencimiento: text('vencimiento'),        // 'YYYY-MM-DD'
   estado:      text('estado').notNull().default('pendiente'),
   creadoEn:    text('creado_en').notNull(),
+  localGasto: text('local_gasto'), // 3.9.0: local al que se imputa (NULL = general)
 })
 
 export const pagosProveedor = sqliteTable('pagos_proveedor', {
@@ -647,6 +650,7 @@ export const pagosProveedor = sqliteTable('pagos_proveedor', {
   monto:      integer('monto').notNull(),
   cuentaId:   integer('cuenta_id').notNull(),
   nota:       text('nota'),
+  localGasto: text('local_gasto'), // 3.9.0: local al que se imputa (NULL = general)
 })
 
 // ─── Cotizaciones del dólar e IPC (desde 1.9.0) ─────────────────
@@ -729,6 +733,7 @@ export const cierresMes = sqliteTable('cierres_mes', {
   snapshot:           text('snapshot').notNull(), // JSON con detalle
   cerradoPor:         text('cerrado_por').notNull(),
   creadoEn:           text('creado_en').notNull(),
+  alcance: text('alcance'), // 3.9.0: 'todos' o el local (multi-local); NULL = 1 PC
 })
 
 // ─── Devoluciones ──────────────────────────────────────────────

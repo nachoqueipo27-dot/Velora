@@ -1,3 +1,4 @@
+import { filtroAlcance } from '../alcance'
 import { getDb } from '../../db'
 
 // Series para los gráficos de Reportes (ventas del POS; montos en centavos).
@@ -14,7 +15,7 @@ export async function ventasEnElTiempo(desde: string, hasta: string): Promise<{ 
   const largo = porMes ? 7 : 10
   const filas = await db.select<{ k: string; total: number; n: number }[]>(
     `SELECT substr(fecha, 1, ${largo}) AS k, SUM(total_final) AS total, COUNT(*) AS n
-       FROM ventas_pos WHERE substr(fecha, 1, 10) >= ? AND substr(fecha, 1, 10) <= ? GROUP BY k ORDER BY k`, [desde, hasta])
+       FROM ventas_pos WHERE substr(fecha, 1, 10) >= ? AND substr(fecha, 1, 10) <= ? AND ${await filtroAlcance('reportes')} GROUP BY k ORDER BY k`, [desde, hasta])
   const m = new Map(filas.map(f => [f.k, f]))
   const puntos: PuntoSerie[] = []
   if (porMes) {

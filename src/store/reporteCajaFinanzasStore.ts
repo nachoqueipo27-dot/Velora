@@ -1,3 +1,4 @@
+import { alcanceEfectivo, filtroAlcance, filtroGastos } from '../lib/alcance'
 import { create } from 'zustand'
 import { getDb } from '../db'
 import { resumenFinanzas } from '../lib/finanzas/resumen'
@@ -137,49 +138,51 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
     set({ cargando: true })
     try {
       const db = await getDb()
+      // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1".
+      const A = await filtroAlcance('reportes'), Ag = await filtroGastos('reportes')
 
       const cobrosRows = await db.select<{ total: number | null }[]>(
-        `SELECT COALESCE(SUM(monto), 0) as total FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`,
+        `SELECT COALESCE(SUM(monto), 0) as total FROM cobros_caja WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}`,
         [desde, hasta]
       )
       const totalCobrado = cobrosRows[0]?.total ?? 0
       const apartes = await db.select<{ devoluciones: number | null; saldo: number | null }[]>(
-        `SELECT (SELECT -SUM(monto) FROM cobros_caja WHERE monto < 0 AND substr(fecha,1,10) BETWEEN ? AND ?) AS devoluciones,
+        `SELECT (SELECT -SUM(monto) FROM cobros_caja WHERE monto < 0 AND substr(fecha,1,10) BETWEEN ? AND ? AND ${A}) AS devoluciones,
                 (SELECT -SUM(monto) FROM saldo_clientes WHERE origen = 'venta' AND substr(fecha,1,10) BETWEEN ? AND ?) AS saldo`,
         [desde, hasta, desde, hasta]
       )
 
       const gastosTotalRows = await db.select<{ total: number | null; cantidad: number }[]>(
         `SELECT COALESCE(SUM(monto), 0) as total, COUNT(*) as cantidad
-         FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ?`,
+         FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${Ag}`,
         [desde, hasta]
       )
       const totalGastos = gastosTotalRows[0]?.total ?? 0
       const totalGastosDetalle = gastosTotalRows[0]?.cantidad ?? 0
 
       const cierresCountRows = await db.select<{ n: number }[]>(
-        `SELECT COUNT(*) as n FROM cierres_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?`,
+        `SELECT COUNT(*) as n FROM cierres_caja WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}`,
         [desde, hasta]
       )
       const cantidadCierres = cierresCountRows[0]?.n ?? 0
 
       const gastosPorCategoriaRows = await db.select<any[]>(
         `SELECT categoria, COALESCE(SUM(monto), 0) as monto
-         FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ?
+         FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${Ag}
          GROUP BY categoria ORDER BY monto DESC`,
         [desde, hasta]
       )
 
       const cierresRows = await db.select<any[]>(
         `SELECT id, fecha, total_ingresos, total_gastos, saldo_neto, cerrado_por
-         FROM cierres_caja WHERE substr(fecha,1,10) BETWEEN ? AND ?
+         FROM cierres_caja WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}
          ORDER BY fecha DESC LIMIT ${PAGE} OFFSET ${paginaCierres * PAGE}`,
         [desde, hasta]
       )
 
       const gastosRows = await db.select<any[]>(
         `SELECT id, fecha, categoria, monto, descripcion
-         FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ?
+         FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${Ag}
          ORDER BY fecha DESC LIMIT ${PAGE} OFFSET ${paginaGastos * PAGE}`,
         [desde, hasta]
       )
@@ -215,7 +218,7 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
       }
 
       // Los mismos números que la pantalla Finanzas (comisiones, proveedores, manuales).
-      const fin = await resumenFinanzas(desde, hasta)
+      const fin = await resumenFinanzas(desde, hasta, undefined, alcanceEfectivo('reportes'))
 
       set({
         totalCobrado,
@@ -244,9 +247,11 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
   // Detalle completo del período (sin paginar) — usado solo al generar el PDF.
   obtenerTodosLosCierres: async (desde, hasta) => {
     const db = await getDb()
+      // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1".
+      const A = await filtroAlcance('reportes')
     const rows = await db.select<any[]>(
       `SELECT id, fecha, total_ingresos, total_gastos, saldo_neto, cerrado_por
-       FROM cierres_caja WHERE substr(fecha,1,10) BETWEEN ? AND ? ORDER BY fecha DESC`,
+       FROM cierres_caja WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A} ORDER BY fecha DESC`,
       [desde, hasta]
     )
     return rows.map(mapCierre)
@@ -254,9 +259,11 @@ export const useReporteCajaFinanzasStore = create<ReporteCajaFinanzasStore>((set
 
   obtenerTodosLosGastos: async (desde, hasta) => {
     const db = await getDb()
+      // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1".
+      const Ag = await filtroGastos('reportes')
     const rows = await db.select<any[]>(
       `SELECT id, fecha, categoria, monto, descripcion
-       FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ? ORDER BY fecha DESC`,
+       FROM gastos_operativos WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${Ag} ORDER BY fecha DESC`,
       [desde, hasta]
     )
     return rows.map(mapGasto)

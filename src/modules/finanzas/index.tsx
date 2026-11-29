@@ -1,4 +1,6 @@
 import { CobrosMPSinCaja } from './CobrosMPSinCaja'
+import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
+import { DobleLlave } from '../../components/autorizacion/DobleLlave'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -76,24 +78,26 @@ const Finanzas = () => {
   const [casa, setCasa] = useState<Casa>('mep')
   const [datosConv, setDatosConv] = useState<DatosConversion | null>(null)
   const conversor: Conversor = useMemo(() => crearConversor(lente, datosConv, casa), [lente, datosConv, casa])
+  // Multi-local (3.9.0): de qué local o caja se ven los números (lib/alcance). Con 1 PC, todo.
+  const { alcance, multi, clave: claveAlcance, etiqueta: etiquetaAlcance } = useAlcance('finanzas')
 
   const cargar = useCallback(async () => {
     try {
       const { desde, hasta } = rangoDelMes(mes)
       const convertir = conversor.lente === 'nominal' ? undefined : conversor.convertir
       const [resumen, nominal, cuentas, movimientos, deudas, pronostico, alertas, fugas] = await Promise.all([
-        resumenFinanzas(desde, hasta, convertir), convertir ? resumenFinanzas(desde, hasta) : Promise.resolve(null),
-        listarCuentas(), movimientosDelMes(mes), resumenDeudas(),
-        pronosticoDeCaja().catch(e => { console.error('pronóstico', e); return null }),
+        resumenFinanzas(desde, hasta, convertir, alcance), convertir ? resumenFinanzas(desde, hasta, undefined, alcance) : Promise.resolve(null),
+        listarCuentas(), movimientosDelMes(mes, alcance), resumenDeudas(),
+        pronosticoDeCaja(alcance).catch(e => { console.error('pronóstico', e); return null }),
         leerRedondeo().then(alertasReposicion).catch(e => { console.error('alerta de reposición', e); return [] }),
-        posiblesFugas().catch(e => { console.error('posibles fugas', e); return [] }),
+        posiblesFugas(alcance).catch(e => { console.error('posibles fugas', e); return [] }),
       ])
       setDatos({ resumen, nominal: nominal ?? resumen, cuentas, movimientos, deudas, pronostico, alertas, fugas })
     } catch (e) {
       console.error('finanzas', e)
       toast.error('No se pudieron cargar las finanzas')
     }
-  }, [mes, conversor])
+  }, [mes, conversor, claveAlcance]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { void cargar() }, [cargar])
 
   // Cotizaciones e IPC: lo nuevo, como mucho una vez por día. Sin internet queda lo guardado.
@@ -153,7 +157,7 @@ const Finanzas = () => {
         <div>
           <div className="flex items-center gap-1 font-mono text-etiqueta uppercase text-texto-3">
             <button type="button" onClick={() => setMes(moverMes(mes, -1))} aria-label="Mes anterior" className="rounded-control p-1 hover:bg-superficie-suave hover:text-texto"><ChevronLeft size={14} /></button>
-            <span className="min-w-[130px] text-center">{nombreMes(mes)}</span>
+            <span className="min-w-[130px] text-center">{nombreMes(mes)}{multi ? ` · ${etiquetaAlcance}` : ''}</span>
             <button type="button" onClick={() => setMes(moverMes(mes, 1))} disabled={esMesActual} aria-label="Mes siguiente" className="rounded-control p-1 hover:bg-superficie-suave hover:text-texto disabled:opacity-30"><ChevronRight size={14} /></button>
             {!esMesActual && <button type="button" onClick={() => setMes(mesActual())} className="ml-2 normal-case tracking-normal text-[12px] text-texto-2 underline-offset-2 hover:underline">Ir a este mes</button>}
           </div>
@@ -163,6 +167,7 @@ const Finanzas = () => {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {(pestana === 'resumen' || pestana === 'movimientos') && <SelectorAlcance pantalla="finanzas" />}
           {(pestana === 'resumen' || pestana === 'movimientos') && (
             <div className="flex flex-wrap items-center gap-2" title={sinDatosConv ? AYUDA_SIN_COTIZACIONES : undefined}>
               <div role="radiogroup" aria-label="Ver montos en" className="flex gap-1 rounded-tarjeta bg-superficie-suave p-1">
@@ -213,7 +218,10 @@ const Finanzas = () => {
         </div>
       )}
 
-      {contenido}
+      {/* "Todos los locales" pide su propia doble llave, aunque ya se haya abierto la de un local. */}
+      {multi && alcance.tipo === 'todos'
+        ? <DobleLlave key="finanzas-todos" modulo="finanzas:todos" titulo="Finanzas · Todos los locales">{contenido}</DobleLlave>
+        : contenido}
 
       {asistente && <Asistente cuentas={datos.cuentas} onListo={() => void cerrarAsistente()} />}
     </div>

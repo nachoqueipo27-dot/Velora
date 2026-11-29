@@ -1,3 +1,4 @@
+import { filtroAlcance } from '../lib/alcance'
 import { create } from 'zustand'
 import { getDb } from '../db'
 import type { UnidadMedida } from '../types/inventario'
@@ -53,10 +54,12 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
     set({ cargando: true })
     try {
       const db = await getDb()
+      // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1".
+      const A = await filtroAlcance('reportes'), Av = await filtroAlcance('reportes', 'v')
 
       const resumenRows = await db.select<{ total: number | null; cantidad: number }[]>(
         `SELECT COALESCE(SUM(total_final), 0) as total, COUNT(*) as cantidad
-         FROM ventas_pos WHERE substr(fecha,1,10) BETWEEN ? AND ?`,
+         FROM ventas_pos WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}`,
         [desde, hasta]
       )
       const totalFacturado = resumenRows[0]?.total ?? 0
@@ -66,7 +69,7 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
         `SELECT v.id, v.numero, v.fecha, v.total_final,
            (SELECT COALESCE(SUM(i.cantidad), 0) FROM items_venta_pos i WHERE i.venta_id = v.id) as cantidad_items
          FROM ventas_pos v
-         WHERE substr(v.fecha,1,10) BETWEEN ? AND ?
+         WHERE substr(v.fecha,1,10) BETWEEN ? AND ? AND ${Av}
          ORDER BY v.fecha DESC
          LIMIT ${PAGE} OFFSET ${pagina * PAGE}`,
         [desde, hasta]
@@ -77,7 +80,7 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
         `SELECT i.nombre as producto_nombre, SUM(i.cantidad) as cantidad, SUM(i.subtotal) as facturacion,
                 MAX(p.unidad_medida) as unidad_medida
          FROM items_venta_pos i JOIN ventas_pos v ON i.venta_id = v.id LEFT JOIN productos p ON i.producto_id = p.id
-         WHERE substr(v.fecha,1,10) BETWEEN ? AND ?
+         WHERE substr(v.fecha,1,10) BETWEEN ? AND ? AND ${Av}
          GROUP BY i.nombre ORDER BY cantidad DESC LIMIT 5`,
         [desde, hasta]
       )
@@ -85,7 +88,7 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
         `SELECT i.nombre as producto_nombre, SUM(i.cantidad) as cantidad, SUM(i.subtotal) as facturacion,
                 MAX(p.unidad_medida) as unidad_medida
          FROM items_venta_pos i JOIN ventas_pos v ON i.venta_id = v.id LEFT JOIN productos p ON i.producto_id = p.id
-         WHERE substr(v.fecha,1,10) BETWEEN ? AND ?
+         WHERE substr(v.fecha,1,10) BETWEEN ? AND ? AND ${Av}
          GROUP BY i.nombre ORDER BY facturacion DESC LIMIT 5`,
         [desde, hasta]
       )
@@ -114,11 +117,13 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
   // Detalle completo del período (sin paginar) — usado solo al generar el PDF.
   obtenerTodasLasVentas: async (desde, hasta) => {
     const db = await getDb()
+      // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1".
+      const Av = await filtroAlcance('reportes', 'v')
     const rows = await db.select<any[]>(
       `SELECT v.id, v.numero, v.fecha, v.total_final,
          (SELECT COALESCE(SUM(i.cantidad), 0) FROM items_venta_pos i WHERE i.venta_id = v.id) as cantidad_items
        FROM ventas_pos v
-       WHERE substr(v.fecha,1,10) BETWEEN ? AND ?
+       WHERE substr(v.fecha,1,10) BETWEEN ? AND ? AND ${Av}
        ORDER BY v.fecha DESC`,
       [desde, hasta]
     )

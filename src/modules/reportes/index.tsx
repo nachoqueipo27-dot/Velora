@@ -11,6 +11,8 @@ import OTPresupuestos from './ot-presupuestos'
 import ClientesReporte from './clientes'
 import RecursosHumanos from './recursos-humanos'
 import { GraficoBarras, RANGOS, usePeriodo, type RangoId } from './comun'
+import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
+import { DobleLlave } from '../../components/autorizacion/DobleLlave'
 
 type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'recursos-humanos'
 
@@ -37,16 +39,27 @@ const Reportes = () => {
   const [abierto, setAbierto] = useState<Reporte | null>(null)
   const [numeros, setNumeros] = useState<NumerosIndice | null>(null)
   const [doce, setDoce] = useState<{ meses: MesVentas[]; leyenda: string } | null>(null)
+  // Multi-local (3.9.0): de qué local o caja (lib/alcance). Con 1 PC no aparece ni cambia nada.
+  const { alcance, multi, clave } = useAlcance('reportes')
 
-  useEffect(() => { numerosDelIndice(periodo.desde, periodo.hasta).then(setNumeros).catch(e => console.error('índice de reportes', e)) }, [periodo.desde, periodo.hasta])
-  useEffect(() => { ventasDoceMeses().then(setDoce).catch(e => console.error('ventas 12 meses', e)) }, [])
+  useEffect(() => { numerosDelIndice(periodo.desde, periodo.hasta).then(setNumeros).catch(e => console.error('índice de reportes', e)) }, [periodo.desde, periodo.hasta, clave])
+  useEffect(() => { ventasDoceMeses().then(setDoce).catch(e => console.error('ventas 12 meses', e)) }, [clave])
+
+  // "Todos los locales" pide su propia doble llave, aunque ya se haya abierto la de un local.
+  const conLlave = (contenido: React.ReactNode) => (multi && alcance.tipo === 'todos'
+    ? <DobleLlave key="reportes-todos" modulo="reportes:todos" titulo="Reportes · Todos los locales">{contenido}</DobleLlave>
+    : contenido)
 
   if (abierto) {
     const R = COMPONENTE[abierto]
     return (
       <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
-        <button type="button" onClick={() => setAbierto(null)} className="flex w-fit items-center gap-1.5 text-[13px] text-texto-2 hover:text-texto"><ArrowLeft size={14} />Reportes</button>
-        <R />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onClick={() => setAbierto(null)} className="flex w-fit items-center gap-1.5 text-[13px] text-texto-2 hover:text-texto"><ArrowLeft size={14} />Reportes</button>
+          <SelectorAlcance pantalla="reportes" />
+        </div>
+        {/* Al cambiar el alcance el reporte se vuelve a cargar. */}
+        {conLlave(<R key={clave} />)}
       </div>
     )
   }
@@ -57,6 +70,7 @@ const Reportes = () => {
     <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
       <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <p className="text-seccion text-texto-2">Elegí un reporte para verlo o exportarlo en PDF.</p>
+        <SelectorAlcance pantalla="reportes" />
         <label className="flex items-center gap-2 text-[13px] text-texto-2">Período
           <select value={periodo.rango ?? ''} onChange={e => periodo.aplicar(e.target.value as RangoId)}
             className="h-10 rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 text-[13px] text-texto outline-none focus:border-texto">
@@ -66,6 +80,7 @@ const Reportes = () => {
         </label>
       </header>
 
+      {conLlave(<>
       <section className={cn(panel, 'px-5 py-[18px]')}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[15px] font-semibold">Ventas por mes{doce?.leyenda.startsWith('En pesos de cada') ? '' : ', en pesos de hoy'}</h2>
@@ -90,6 +105,7 @@ const Reportes = () => {
           </article>
         ))}
       </div>
+      </>)}
     </div>
   )
 }

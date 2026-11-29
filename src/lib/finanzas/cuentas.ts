@@ -1,3 +1,4 @@
+import { sqlAlcanceMovimientos, type Alcance } from '../alcance'
 import { getDb } from '../../db'
 import { exigirEditar } from '../permisos'
 import { registrarActividad } from '../registrarActividad'
@@ -141,11 +142,11 @@ const mapMov = (r: any): MovimientoFin => ({
 })
 
 /** Movimientos de un mes ('YYYY-MM'), del más nuevo al más viejo. */
-export async function movimientosDelMes(mes: string): Promise<MovimientoFin[]> {
+export async function movimientosDelMes(mes: string, alcance: Alcance = { tipo: 'todos' }): Promise<MovimientoFin[]> {
   const db = await getDb()
   const filas = await db.select<any[]>(
     `SELECT f.*, k.nombre AS cuenta_nombre FROM movimientos_fin f JOIN cuentas k ON k.id = f.cuenta_id
-     WHERE substr(f.fecha, 1, 7) = ? ORDER BY f.fecha DESC, f.id DESC`, [mes])
+     WHERE substr(f.fecha, 1, 7) = ? AND ${sqlAlcanceMovimientos(alcance)} ORDER BY f.fecha DESC, f.id DESC`, [mes])
   return filas.map(mapMov)
 }
 

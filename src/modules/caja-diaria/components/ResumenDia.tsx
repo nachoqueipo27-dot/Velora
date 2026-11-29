@@ -1,3 +1,4 @@
+import { deMiCaja } from '../../../lib/miCaja'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../../lib/utils'
 import type { ResumenCaja } from '../../../types/caja'
@@ -44,7 +45,7 @@ export const ResumenDia = ({ resumen }: { resumen: ResumenCaja }) => {
   // Contra el mismo día de la semana pasada, hasta la misma hora (se recalcula al cambiar el día).
   const [comp, setComp] = useState<ComparacionesDelDia | null>(null)
   useEffect(() => {
-    comparacionesDelDia().then(setComp).catch(e => console.error('caja: comparaciones', e))
+    comparacionesDelDia({ cobros: deMiCaja(), gastos: deMiCaja() }).then(setComp).catch(e => console.error('caja: comparaciones', e))
   }, [resumen.totalIngresos, resumen.totalGastos])
   return (
     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">

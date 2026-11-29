@@ -1,3 +1,4 @@
+import { filtroAlcance, filtroGastos } from './alcance'
 import { getDb } from '../db'
 
 // Números de Inicio y Caja que salen de lo que ya hay (cobros y gastos de la caja).
@@ -30,7 +31,7 @@ export async function ventasPorHora(): Promise<VentasPorHora> {
   const hoy0 = inicioDelDia(ahora)
   const dias = [0, 7, 14, 21, 28].map(n => new Date(hoy0.getTime() - n * DIA_MS))
   const filas = await db.select<{ fecha: string; monto: number }[]>(
-    `SELECT fecha, monto FROM cobros_caja WHERE fecha >= ? AND fecha < ?`,
+    `SELECT fecha, monto FROM cobros_caja WHERE fecha >= ? AND fecha < ? AND ${await filtroAlcance('inicio')}`,
     [dias[4].toISOString(), new Date(hoy0.getTime() + DIA_MS).toISOString()])
 
   const porDia = dias.map(() => Array(24).fill(0) as number[])
@@ -73,15 +74,17 @@ const variacion = (hoy: number, antes: number): number | null => (antes > 0 ? Ma
  * Hoy hasta ahora contra el mismo día de la semana pasada hasta la misma hora. El día es el
  * mismo que usa la Caja (la fecha guardada); los gastos se comparan por día entero.
  */
-export async function comparacionesDelDia(): Promise<ComparacionesDelDia> {
+/** `filtro`: de qué cajas (SQL sobre cobros y gastos). Por defecto el alcance de Inicio; la Caja del día pasa la suya. */
+export async function comparacionesDelDia(filtro?: { cobros: string; gastos: string }): Promise<ComparacionesDelDia> {
   const db = await getDb()
+  const f = filtro ?? { cobros: await filtroAlcance('inicio'), gastos: await filtroGastos('inicio') }
   const ahora = new Date()
   const rango = async (momento: Date) => {
     const dia = momento.toISOString().slice(0, 10)
     const [c] = await db.select<{ total: number | null; n: number }[]>(
-      'SELECT SUM(monto) AS total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) AS n FROM cobros_caja WHERE substr(fecha, 1, 10) = ? AND fecha <= ?', [dia, momento.toISOString()])
+      `SELECT SUM(monto) AS total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) AS n FROM cobros_caja WHERE substr(fecha, 1, 10) = ? AND fecha <= ? AND ${f.cobros}`, [dia, momento.toISOString()])
     const [g] = await db.select<{ total: number | null }[]>(
-      'SELECT SUM(monto) AS total FROM gastos_operativos WHERE substr(fecha, 1, 10) = ?', [dia])
+      `SELECT SUM(monto) AS total FROM gastos_operativos WHERE substr(fecha, 1, 10) = ? AND ${f.gastos}`, [dia])
     return { ingresos: c?.total ?? 0, cobros: c?.n ?? 0, gastos: g?.total ?? 0 }
   }
   const [hoy, antes] = await Promise.all([rango(ahora), rango(new Date(ahora.getTime() - 7 * DIA_MS))])

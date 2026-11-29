@@ -1,3 +1,4 @@
+import { filtroAlcance } from '../lib/alcance'
 import { create } from 'zustand'
 import { getDb } from '../db'
 import { TIPOS_AUSENCIA, type TipoAusencia } from '../types/empleados'
@@ -97,11 +98,13 @@ export const useReporteRRHHStore = create<ReporteRRHHStore>((set) => ({
     set({ cargando: true })
     try {
       const db = await getDb()
+      // Multi-local (3.9.0): fichajes del alcance elegido (lib/alcance); con 1 PC, "1".
+      const A = await filtroAlcance('reportes'), Af = await filtroAlcance('reportes', 'f')
 
       // ── Horas trabajadas ────────────────────────────────────────
       const totalHorasRows = await db.select<{ total: number | null }[]>(
         `SELECT COALESCE(SUM(horas_trabajadas), 0) as total FROM fichajes
-         WHERE substr(fecha,1,10) BETWEEN ? AND ?`,
+         WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}`,
         [desde, hasta]
       )
       const totalHorasTrabajadas = totalHorasRows[0]?.total ?? 0
@@ -110,7 +113,7 @@ export const useReporteRRHHStore = create<ReporteRRHHStore>((set) => ({
       const rankingHorasRows = await db.select<any[]>(
         `SELECT f.empleado_id, e.nombre as empleado_nombre, COALESCE(SUM(f.horas_trabajadas), 0) as horas
          FROM fichajes f JOIN empleados e ON f.empleado_id = e.id
-         WHERE substr(f.fecha,1,10) BETWEEN ? AND ?
+         WHERE substr(f.fecha,1,10) BETWEEN ? AND ? AND ${Af}
          GROUP BY f.empleado_id, e.nombre ORDER BY horas DESC`,
         [desde, hasta]
       )
@@ -166,7 +169,7 @@ export const useReporteRRHHStore = create<ReporteRRHHStore>((set) => ({
 
       // ── Detalle de fichajes (paginado) ──────────────────────────
       const totalRows = await db.select<{ n: number }[]>(
-        `SELECT COUNT(*) as n FROM fichajes WHERE substr(fecha,1,10) BETWEEN ? AND ?`,
+        `SELECT COUNT(*) as n FROM fichajes WHERE substr(fecha,1,10) BETWEEN ? AND ? AND ${A}`,
         [desde, hasta]
       )
       const totalFichajes = totalRows[0]?.n ?? 0
@@ -174,7 +177,7 @@ export const useReporteRRHHStore = create<ReporteRRHHStore>((set) => ({
       const fichajesRows = await db.select<any[]>(
         `SELECT f.id, f.fecha, e.nombre as empleado_nombre, f.entrada, f.salida, f.horas_trabajadas
          FROM fichajes f JOIN empleados e ON f.empleado_id = e.id
-         WHERE substr(f.fecha,1,10) BETWEEN ? AND ?
+         WHERE substr(f.fecha,1,10) BETWEEN ? AND ? AND ${Af}
          ORDER BY f.fecha DESC LIMIT ${PAGE} OFFSET ${pagina * PAGE}`,
         [desde, hasta]
       )
@@ -195,10 +198,12 @@ export const useReporteRRHHStore = create<ReporteRRHHStore>((set) => ({
   // Detalle completo del período (sin paginar) — usado solo al generar el PDF.
   obtenerTodosLosFichajes: async (desde, hasta) => {
     const db = await getDb()
+      // Multi-local (3.9.0): fichajes del alcance elegido (lib/alcance); con 1 PC, "1".
+      const Af = await filtroAlcance('reportes', 'f')
     const rows = await db.select<any[]>(
       `SELECT f.id, f.fecha, e.nombre as empleado_nombre, f.entrada, f.salida, f.horas_trabajadas
        FROM fichajes f JOIN empleados e ON f.empleado_id = e.id
-       WHERE substr(f.fecha,1,10) BETWEEN ? AND ? ORDER BY f.fecha DESC`,
+       WHERE substr(f.fecha,1,10) BETWEEN ? AND ? AND ${Af} ORDER BY f.fecha DESC`,
       [desde, hasta]
     )
     return rows.map(mapFichaje)
