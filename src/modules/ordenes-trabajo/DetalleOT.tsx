@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Banknote, Check, Copy, Download, PackageCheck, Play, RotateCcw, ShieldCheck, X } from 'lucide-react'
 import { useOTStore } from '../../store/otStore'
@@ -69,7 +70,7 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
 
   const descargarPDF = async () => {
     try {
-      await descargar(<PDFOrdenTrabajo ot={o} negocio={negocio} fecha={new Date().toLocaleString('es-AR')} />, `OT-${String(o.numero).padStart(4, '0')}.pdf`)
+      await descargar(<PDFOrdenTrabajo ot={o} negocio={negocio} fecha={new Date().toLocaleString('es-AR')} />, `OT-${conCaja(o.numero, 4)}.pdf`)
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
   // Se puede cobrar si no está cancelada, no se cobró y no quedó como deuda ("Dejar a cobrar").
@@ -82,7 +83,7 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cambiar el estado') }
   }
   const entrega = entregaDe(o)
-  const onDevolucion = (d: Devolucion) => toast.success(`Devolución #${String(d.numero).padStart(3, '0')} registrada`)
+  const onDevolucion = (d: Devolucion) => toast.success(`Devolución #${conCaja(d.numero, 3)} registrada`)
 
   return (
     <div className="flex flex-col gap-4">
@@ -240,7 +241,7 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
               className="w-fit text-[12px] text-acento-texto hover:underline">Ver ficha del cliente</button>
             {o.presupuestoId && (
               <button type="button" onClick={() => useNavigationStore.getState().pedir({ modulo: 'presupuestos', seccion: 'ficha', id: o.presupuestoId! })}
-                className="w-fit text-[12px] text-acento-texto hover:underline">Desde el presupuesto {presNumero ? `#${String(presNumero).padStart(4, '0')}` : ''}</button>
+                className="w-fit text-[12px] text-acento-texto hover:underline">Desde el presupuesto {presNumero ? `#${conCaja(presNumero, 4)}` : ''}</button>
             )}
             {o.esRecurrente && <span className="text-[12px] text-texto-3">Recurrente{o.frecuencia ? ` (${o.frecuencia})` : ''}{o.proximaFecha ? ` · próxima ${new Date(o.proximaFecha).toLocaleDateString('es-AR')}` : ''}</span>}
           </section>

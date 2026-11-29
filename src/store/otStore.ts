@@ -1,3 +1,4 @@
+import { conCaja } from '../lib/numeracion'
 import { create } from 'zustand'
 import { aplicarPorcentaje } from '../lib/dinero'
 import { getDb } from '../db'
@@ -9,6 +10,7 @@ import { cobrarOrden } from '../lib/cobroOT'
 import type { FormaPago } from '../types/pos'
 import { sqlInsertarMovimiento, sqlMovimientoStock } from '../sync/stock'
 import { ejecutarScript, entero, textoSql } from '../lib/finanzas/sql'
+import { proximoNumero } from '../lib/numeracion'
 
 /** 'YYYY-MM-DD' o null (lo que no sea una fecha no se guarda). */
 const fechaValida = (f: string | null | undefined) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : null)
@@ -101,7 +103,7 @@ function calcTotal(precio: number, descuento: number, tipo: 'porcentaje' | 'mont
 }
 
 async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId: number, tipoItem: string, otNumero: number, now: string) {
-  const motivo = `OT #${String(otNumero).padStart(3, '0')}`
+  const motivo = `OT #${conCaja(otNumero, 3)}`
   if (tipoItem === 'conjunto') {
     const comps = await db.select<any[]>('SELECT componente_id, cantidad FROM conjunto_componentes WHERE conjunto_id = ?', [productoId])
     for (const c of comps) {
@@ -210,8 +212,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
     exigirEditar('ordenes-trabajo')
     const db = await getDb()
     const now = new Date().toISOString()
-    const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM ordenes_trabajo')
-    const numero = (maxRows[0].max ?? 0) + 1
+    // Numeración por caja (multi-local): lib/numeracion.
+    const numero = await proximoNumero(db, 'ordenes_trabajo')
     const totalFinal = calcTotal(data.precio, data.descuento, data.tipoDescuento)
     const res = await db.execute(
       `INSERT INTO ordenes_trabajo
@@ -226,7 +228,7 @@ export const useOTStore = create<OTStore>((set, get) => ({
     )
     const otId = Number(res.lastInsertId)
     await descontarStock(db, data.productoId, data.tipoItem, numero, now)
-    await registrarActividad({ modulo: 'Órdenes de Trabajo', accion: 'Creó una OT', detalle: `OT #${String(numero).padStart(3, '0')} · ${data.productoNombre}`, entidadTipo: 'ot', entidadId: otId })
+    await registrarActividad({ modulo: 'Órdenes de Trabajo', accion: 'Creó una OT', detalle: `OT #${conCaja(numero, 3)} · ${data.productoNombre}`, entidadTipo: 'ot', entidadId: otId })
     if (data.etiquetaIds.length) {
       for (const eid of data.etiquetaIds) {
         await db.execute('INSERT INTO ot_etiquetas (ot_id, etiqueta_id) VALUES (?, ?)', [otId, eid])
@@ -246,8 +248,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
     const itemRows = await db.select<any[]>('SELECT * FROM items_presupuesto WHERE presupuesto_id = ? LIMIT 1', [presupuestoId])
     if (itemRows.length === 0) return null
     const item = itemRows[0]
-    const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM ordenes_trabajo')
-    const numero = (maxRows[0].max ?? 0) + 1
+    // Numeración por caja (multi-local): lib/numeracion.
+    const numero = await proximoNumero(db, 'ordenes_trabajo')
     const res = await db.execute(
       `INSERT INTO ordenes_trabajo
        (numero, cliente_id, producto_id, tipo_item, producto_nombre, descripcion, estado, precio, total_final, presupuesto_id, creado_por, creado_en, actualizado_en)
@@ -266,8 +268,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
     const now = new Date().toISOString()
     const o = get().ots.find(x => x.id === otId)
     if (!o) return
-    const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM ordenes_trabajo')
-    const numero = (maxRows[0].max ?? 0) + 1
+    // Numeración por caja (multi-local): lib/numeracion.
+    const numero = await proximoNumero(db, 'ordenes_trabajo')
     const res = await db.execute(
       `INSERT INTO ordenes_trabajo
        (numero, cliente_id, producto_id, tipo_item, producto_nombre, descripcion, estado, descuento, tipo_descuento, precio, total_final, garantia_dias, creado_por, creado_en, actualizado_en)

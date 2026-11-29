@@ -30,6 +30,8 @@ export interface Dispositivo {
   ultima_actividad: string | null
   ventas_hoy: number | null
   total_hoy_centavos: number | null
+  /** Número de caja (3.8.0): numera las ventas de esa PC ("Caja 2 · N.º 000142"). */
+  nro_caja?: number | null
   en_linea: boolean
   es_esta: boolean
 }
@@ -94,6 +96,8 @@ export async function ultimaListaVista(): Promise<ListaDispositivos | null> {
 }
 
 export const renombrarDispositivo = (id: number, alias: string) => pedir({ accion: 'renombrar', id, alias })
+/** Cambia el número de caja de una PC (si otra lo tenía, intercambian). */
+export const cambiarNroCaja = (id: number, nro: number) => pedir({ accion: 'nro_caja', id, nro_caja: nro })
 // Desde 3.7.0 piden el DNI y el PIN del dueño (los verifica también el servidor).
 export interface PinDueno { dni: string; pin: string }
 export const cambiarLocal = (id: number, localId: string, p: PinDueno) => pedir({ accion: 'cambiar_local', id, local_id: localId, ...p })

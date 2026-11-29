@@ -1,3 +1,4 @@
+import { conCaja } from '../../numeracion'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, colorEstado, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -98,7 +99,7 @@ export const PDFReporteOTPresupuestos = ({
           return (
             <View key={o.id} style={i % 2 === 1 ? [s.tablaFila, s.tablaFilaAlt] : s.tablaFila}>
               <Text style={s.colNombre}>{format(new Date(o.fecha), 'dd/MM/yyyy')}</Text>
-              <Text style={s.colCantidad}>{String(o.numero).padStart(3, '0')}</Text>
+              <Text style={s.colCantidad}>{conCaja(o.numero, 3)}</Text>
               <Text style={s.colNombre}>{o.clienteNombre}</Text>
               <Text style={[s.colNombre, { color: ce.color }]}>{o.estado}</Text>
               <Text style={s.colPrecio}>{money(o.totalFinal)}</Text>

@@ -1,3 +1,4 @@
+import { numeroVenta } from '../../lib/ticket/contenido'
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { getDb } from '../../db'
@@ -125,7 +126,7 @@ export const RegistroCobros = () => {
         const datos = esVenta ? ventas[c.ventaPosId!] : undefined
         const abierto = esVenta && abiertos.has(c.id)
         const titulo = esVenta
-          ? `Venta ${datos ? `#${String(datos.numero).padStart(4, '0')}` : ''} · ${items ? `${items.length} producto${items.length === 1 ? '' : 's'}` : '…'}`
+          ? `Venta ${datos ? numeroVenta(datos.numero) : ''} · ${items ? `${items.length} producto${items.length === 1 ? '' : 's'}` : '…'}`
           : c.concepto || (c.otId != null ? 'Cobro de OT' : 'Cobro')
         const fila = (
           <>

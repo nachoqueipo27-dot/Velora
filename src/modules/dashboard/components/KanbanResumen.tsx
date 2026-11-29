@@ -1,3 +1,4 @@
+import { conCaja } from '../../../lib/numeracion'
 import { ESTADOS_OT, type EstadoOT, type OrdenTrabajo } from '../../../types/ordenesTrabajo'
 
 const COLUMNAS: EstadoOT[] = ['recepcion', 'en_proceso', 'finalizado', 'entregado']
@@ -30,7 +31,7 @@ export const KanbanResumen = ({ porEstado, onVerOT, onVerTodas }: KanbanResumenP
             ) : lista.slice(0, 3).map(o => (
               <button key={o.id} type="button" onClick={() => onVerOT(o)}
                 className="rounded-control px-2 py-1.5 text-left transition-colors hover:bg-superficie-suave">
-                <div className="truncate text-[13px] font-medium text-texto"><span className="font-mono">#{String(o.numero).padStart(3, '0')}</span> · {o.productoNombre}</div>
+                <div className="truncate text-[13px] font-medium text-texto"><span className="font-mono">#{conCaja(o.numero, 3)}</span> · {o.productoNombre}</div>
                 <div className="truncate text-[11px] text-texto-3">{o.clienteNombre}</div>
               </button>
             ))}

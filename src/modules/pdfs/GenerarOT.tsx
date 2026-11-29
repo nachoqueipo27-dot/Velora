@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useOTStore } from '../../store/otStore'
@@ -25,7 +26,7 @@ export const GenerarOT = () => {
   useEffect(() => { cargarOTs() }, [cargarOTs])
 
   const filtradas = ots.filter(o =>
-    String(o.numero).padStart(3, '0').includes(q.trim()) ||
+    conCaja(o.numero, 3).includes(q.trim()) ||
     o.clienteNombre.toLowerCase().includes(q.trim().toLowerCase()) ||
     o.productoNombre.toLowerCase().includes(q.trim().toLowerCase()))
 
@@ -33,7 +34,7 @@ export const GenerarOT = () => {
     if (!sel) return
     const r = await descargar(
       <PDFOrdenTrabajo ot={sel} negocio={negocio} fecha={format(new Date(), 'dd/MM/yyyy HH:mm')} />,
-      `OT-${String(sel.numero).padStart(3, '0')}.pdf`,
+      `OT-${conCaja(sel.numero, 3)}.pdf`,
     )
     if (r) { setOk(true); setTimeout(() => setOk(false), 2500) }
   }
@@ -45,7 +46,7 @@ export const GenerarOT = () => {
       q={q} setQ={setQ}
       lista={filtradas.map(o => ({
         id: o.id, activo: sel?.id === o.id, onClick: () => setSel(o),
-        principal: `OT #${String(o.numero).padStart(3, '0')}`, secundario: o.clienteNombre,
+        principal: `OT #${conCaja(o.numero, 3)}`, secundario: o.clienteNombre,
         extra: <EstadoBadgeOT estado={o.estado} />,
       }))}
       vacio={ots.length === 0 ? 'No hay órdenes de trabajo' : 'Sin resultados'}
@@ -54,7 +55,7 @@ export const GenerarOT = () => {
         <div className="flex flex-col gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-lg font-semibold text-texto">OT #{String(sel.numero).padStart(3, '0')}</h3>
+              <h3 className="text-lg font-semibold text-texto">OT #{conCaja(sel.numero, 3)}</h3>
               <EstadoBadgeOT estado={sel.estado} />
             </div>
             <p className="text-[12px] text-texto-3">{sel.clienteNombre} · {format(new Date(sel.creadoEn), 'dd/MM/yyyy')}</p>

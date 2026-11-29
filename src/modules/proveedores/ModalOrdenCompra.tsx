@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { ScanBarcode, Search, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -30,7 +31,7 @@ interface ModalOrdenCompraProps {
 
 /** Nueva orden de compra: proveedor, productos (buscador o lector), cantidades y costos. */
 export const ModalOrdenCompra = ({ open, onClose, proveedorInicial, orden, itemsIniciales }: ModalOrdenCompraProps) => (
-  <Dialogo abierto={open} titulo={orden ? `Editar la orden #${String(orden.numero).padStart(4, '0')}` : 'Nueva orden de compra'} onCerrar={onClose} ancho="w-[760px]">
+  <Dialogo abierto={open} titulo={orden ? `Editar la orden #${conCaja(orden.numero, 4)}` : 'Nueva orden de compra'} onCerrar={onClose} ancho="w-[760px]">
     <Formulario onClose={onClose} proveedorInicial={orden?.proveedorId ?? proveedorInicial ?? null} orden={orden ?? null} itemsIniciales={itemsIniciales} />
   </Dialogo>
 )

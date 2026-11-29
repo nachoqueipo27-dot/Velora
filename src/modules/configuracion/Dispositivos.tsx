@@ -9,7 +9,7 @@ import { confirmarConPinDueno } from '../../lib/autorizacion'
 import { registrarActividad } from '../../lib/registrarActividad'
 import { sincronizar, useSyncStore } from '../../sync/motor'
 import {
-  ErrorDispositivos, archivarLocal, cambiarLocal, crearLocal, desvincularDispositivo, listarDispositivos, renombrarDispositivo,
+  ErrorDispositivos, archivarLocal, cambiarLocal, cambiarNroCaja, crearLocal, desvincularDispositivo, listarDispositivos, renombrarDispositivo,
   renombrarLocal, ultimaListaVista, type Dispositivo, type ListaDispositivos,
 } from '../../lib/dispositivos'
 
@@ -201,6 +201,16 @@ const PanelDispositivos = () => {
                   {idCorto(d.id_equipo)}
                   <button type="button" onClick={() => copiar(d.id_equipo)} aria-label="Copiar el ID completo" title="Copiar el ID completo"
                     className="rounded-control p-1 text-texto-3 hover:bg-superficie-suave hover:text-texto">{copiado === d.id_equipo ? <Check size={13} /> : <Copy size={13} />}</button>
+                </dd>
+                <dt className="text-texto-2">Número de caja</dt>
+                <dd className="m-0 flex items-center justify-end">
+                  <select value={d.nro_caja ?? ''} disabled={sinConexion} aria-label={`Número de caja de ${nombrePC(d)}`}
+                    title="Numera las ventas de esta PC: «Caja 2 · N.º 000142». Si otra PC tenía ese número, intercambian."
+                    onChange={e => { const n = Number(e.target.value); if (n) void accion(() => cambiarNroCaja(d.id, n), `Ahora es la caja ${n}`) }}
+                    className="h-8 rounded-control border border-borde-fuerte bg-superficie px-2 font-mono text-[13px] outline-none focus:border-texto">
+                    {d.nro_caja == null && <option value="">Sin número</option>}
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => <option key={n} value={n}>Caja {n}</option>)}
+                  </select>
                 </dd>
                 <dt className="text-texto-2">Última sincronización</dt><dd className="m-0 text-right">{d.ultima_sync ? haceLegible(d.ultima_sync) : 'todavía no'}</dd>
                 {d.es_esta && <><dt className="text-texto-2">Cambios para subir</dt><dd className="m-0 text-right font-mono">{sync.pendientes}</dd></>}

@@ -1,3 +1,4 @@
+import { conCaja } from '../numeracion'
 import { formatearPesos } from '../dinero'
 import { UNIDAD_ABREVIADA, permiteDecimales } from '../../types/inventario'
 import type { FilaRecepcion, RecepcionAbierta } from '../../store/recepcionStore'
@@ -41,7 +42,7 @@ export function lineasReclamo(r: RecepcionAbierta, filas: FilaRecepcion[]): Line
 
 /** Texto corto para WhatsApp. */
 export function textoReclamo(r: RecepcionAbierta, lineas: LineaReclamo[], negocio: string): string {
-  const orden = r.ordenNumero ? ` (Orden #${String(r.ordenNumero).padStart(4, '0')})` : ''
+  const orden = r.ordenNumero ? ` (Orden #${conCaja(r.ordenNumero, 4)})` : ''
   return [
     `Hola ${r.proveedorNombre}, en la entrega de hoy${orden} notamos:`,
     ...lineas.map(l => `• ${l.texto}`),

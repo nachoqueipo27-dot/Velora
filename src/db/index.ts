@@ -1266,6 +1266,11 @@ async function initSchema(database: Db) {
   }
   await database.execute(`INSERT OR IGNORE INTO _sync_estado (id, aplicando, cursor) VALUES (1, 0, 0)`)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_ventas_pos_caja ON ventas_pos(dispositivo_uid, numero)`)
+  // 3.8.0: el número de venta no se repite dentro de una caja (multi-local: caja × 1.000.000 +
+  // secuencia, lib/numeracion). Si una base vieja tuviera números repetidos no se crea (no impide abrir).
+  try {
+    await database.execute(`CREATE UNIQUE INDEX IF NOT EXISTS ux_ventas_pos_caja_numero ON ventas_pos(ifnull(dispositivo_uid, ''), numero)`)
+  } catch (e) { console.error('ux_ventas_pos_caja_numero', e) }
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_cobros_caja_caja ON cobros_caja(dispositivo_uid, fecha)`)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_movimientos_stock_local ON movimientos_stock(local_id, producto_id)`)
   await database.execute(`

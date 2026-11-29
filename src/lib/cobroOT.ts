@@ -1,3 +1,4 @@
+import { conCaja } from './numeracion'
 import { getDb } from '../db'
 import { exigirEditar } from './permisos'
 import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeCobro, textoSql } from './finanzas/sql'
@@ -13,7 +14,7 @@ import { FORMAS_PAGO, type FormaPago } from '../types/pos'
 // Todo va en un solo script. La OT queda con cobrada_en: no se cobra dos veces (el cobro y el
 // saldo solo se guardan si este mismo script fue el que la marcó como cobrada).
 
-export const numeroOT = (n: number) => `#${String(n).padStart(4, '0')}`
+export const numeroOT = (n: number) => `#${conCaja(n, 4)}` // "#2-0015" con multi-local
 
 export interface EstadoCobroOT {
   cobrada: boolean

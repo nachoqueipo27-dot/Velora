@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { FileText, PackageCheck, Search, Send, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -80,7 +81,7 @@ export const OrdenesCompra = ({ onVerDetalle, onRecibir }: OrdenesCompraProps) =
             <tbody>
               {filtradas.map(o => (
                 <tr key={o.id} onClick={() => onVerDetalle(o)} className="cursor-pointer border-b border-borde last:border-0 hover:bg-superficie-suave/60">
-                  <td className="px-[18px] py-3 font-mono">#{String(o.numero).padStart(4, '0')}</td>
+                  <td className="px-[18px] py-3 font-mono">#{conCaja(o.numero, 4)}</td>
                   <td className="px-2 py-3 font-medium">{o.proveedorNombre}</td>
                   <td className="px-2 py-3"><PastillaOrden estado={o.estado} /></td>
                   <td className="px-2 py-3 font-mono text-texto-2">

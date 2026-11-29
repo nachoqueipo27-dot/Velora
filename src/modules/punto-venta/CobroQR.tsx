@@ -1,3 +1,4 @@
+import { numeroVenta } from '../../lib/ticket/contenido'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { matrizQr } from '../../lib/ticket/escpos'
 import { formatearPesos } from '../../lib/dinero'
@@ -117,7 +118,7 @@ export const CobroQR = ({ monto, numero, abierto, onCobrado, onCambiarForma, onC
       <section role="dialog" aria-modal="true" aria-labelledby="cobro-qr" className="flex w-[520px] max-w-full flex-col gap-[18px] rounded-panel border border-borde bg-superficie p-[26px] text-cuerpo text-texto shadow-lg">
         <div className="flex items-baseline justify-between gap-3">
           <div>
-            <div className="font-mono text-[11px] tracking-[0.08em] text-texto-3">{numero ? `VENTA #${String(numero).padStart(4, '0')} · ` : ''}QR MERCADO PAGO</div>
+            <div className="font-mono text-[11px] tracking-[0.08em] text-texto-3">{numero ? `VENTA ${numeroVenta(numero)} · ` : ''}QR MERCADO PAGO</div>
             <h2 id="cobro-qr" className="mt-1.5 text-[22px] font-semibold tracking-[-0.01em]">{titulo}</h2>
           </div>
           <span className="font-mono text-[26px] font-semibold tabular-nums">{formatearPesos(monto)}</span>

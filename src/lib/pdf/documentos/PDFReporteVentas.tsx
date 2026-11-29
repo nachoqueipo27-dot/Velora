@@ -1,3 +1,4 @@
+import { conCaja } from '../../numeracion'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -82,7 +83,7 @@ export const PDFReporteVentas = ({
         </View>
         {ventas.map((v, i) => (
           <View key={v.id} style={i % 2 === 1 ? [s.tablaFila, s.tablaFilaAlt] : s.tablaFila}>
-            <Text style={s.colNombre}>#{String(v.numero).padStart(3, '0')}</Text>
+            <Text style={s.colNombre}>#{conCaja(v.numero, 3)}</Text>
             <Text style={s.colNombre}>{format(new Date(v.fecha), 'dd/MM/yyyy HH:mm')}</Text>
             <Text style={s.colCantidad}>{v.cantidadItems}</Text>
             <Text style={s.colSubtotal}>{money(v.totalFinal)}</Text>

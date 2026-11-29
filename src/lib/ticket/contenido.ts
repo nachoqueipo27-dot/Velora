@@ -1,3 +1,4 @@
+import { partesNumero } from '../numeracion'
 import { formatearPesos, porCantidad } from '../dinero'
 import { UNIDAD_ABREVIADA, permiteDecimales, type UnidadMedida } from '../../types/inventario'
 import { ETIQUETA_FORMA } from '../../types/pos'
@@ -70,12 +71,20 @@ const $ = (c: number) => formatearPesos(c, { sinCentavosSiCero: true })
 const dd = (n: number) => String(n).padStart(2, '0')
 const fechaCorta = (iso: string) => { const d = new Date(iso); return `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()}` }
 const fechaHora = (iso: string) => { const d = new Date(iso); return `${dd(d.getDate())}/${dd(d.getMonth() + 1)}/${d.getFullYear()} ${dd(d.getHours())}:${dd(d.getMinutes())}` }
-export const numeroVenta = (n: number) => `#${String(n).padStart(4, '0')}`
+/** "#0142" con 1 PC; con multi-local "Caja 2 · N.º 000142" (el número lleva la caja: lib/numeracion). */
+export const numeroVenta = (n: number) => {
+  const p = partesNumero(n)
+  return p.caja ? `Caja ${p.caja} · N.º ${String(p.numero).padStart(6, '0')}` : `#${String(n).padStart(4, '0')}`
+}
 
-/** Lo que trae el código de barras del ticket: "VTA" + número (solo letras y números, así cualquier lector lo tipea igual). */
+/**
+ * Lo que trae el código de barras del ticket: "VTA" + número (solo letras y números, así cualquier
+ * lector lo tipea igual). Con 1 PC VTA000142 (6 dígitos); con multi-local VTA2000142 (caja + 6): el
+ * número ya lleva la caja adelante, y el lector distingue por la longitud (7 dígitos = con caja).
+ */
 export const codigoVenta = (numero: number) => `VTA${String(numero).padStart(6, '0')}`
 export const numeroDeCodigoVenta = (codigo: string): number | null => {
-  const m = /^VTA(\d{6,})$/.exec(codigo.trim().toUpperCase())
+  const m = /^VTA(\d{6,7})$/.exec(codigo.trim().toUpperCase())
   return m ? Number(m[1]) : null
 }
 

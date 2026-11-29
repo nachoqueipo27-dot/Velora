@@ -1,4 +1,5 @@
 import { getDb } from '../db'
+import { proximoNumero } from './numeracion'
 
 // Datos del Punto de venta para mostrar (no cambian cómo se vende).
 
@@ -16,6 +17,5 @@ export async function masVendidos(dias = 7, limite = 24): Promise<number[]> {
 /** El número que va a tener la próxima venta (el mismo cálculo que hace confirmarVenta). */
 export async function proximoNumeroVenta(): Promise<number> {
   const db = await getDb()
-  const f = await db.select<{ max: number | null }[]>('SELECT MAX(numero) AS max FROM ventas_pos')
-  return (f[0]?.max ?? 0) + 1
+  return proximoNumero(db, 'ventas_pos')
 }

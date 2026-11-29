@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { usePresupuestosStore } from '../../store/presupuestosStore'
 import { useNegocio } from '../../hooks/useNegocio'
@@ -27,14 +28,14 @@ export const GenerarPresupuesto = () => {
   const seleccionar = (p: Presupuesto) => { setSel(p); cargarItems(p.id) }
 
   const filtrados = presupuestos.filter(p =>
-    String(p.numero).padStart(3, '0').includes(q.trim()) ||
+    conCaja(p.numero, 3).includes(q.trim()) ||
     p.clienteNombre.toLowerCase().includes(q.trim().toLowerCase()))
 
   const generar = async () => {
     if (!sel) return
     const r = await descargar(
       <PDFPresupuesto presupuesto={sel} items={items} negocio={negocio} />,
-      `Presupuesto-${String(sel.numero).padStart(3, '0')}.pdf`,
+      `Presupuesto-${conCaja(sel.numero, 3)}.pdf`,
     )
     if (r) { setOk(true); setTimeout(() => setOk(false), 2500) }
   }
@@ -44,7 +45,7 @@ export const GenerarPresupuesto = () => {
       titulo="Presupuesto" subtitulo="Generá el PDF de un presupuesto" q={q} setQ={setQ}
       lista={filtrados.map(p => ({
         id: p.id, activo: sel?.id === p.id, onClick: () => seleccionar(p),
-        principal: `Presupuesto #${String(p.numero).padStart(3, '0')}`, secundario: p.clienteNombre,
+        principal: `Presupuesto #${conCaja(p.numero, 3)}`, secundario: p.clienteNombre,
         extra: <EstadoBadge estado={p.estado} />,
       }))}
       vacio={presupuestos.length === 0 ? 'No hay presupuestos' : 'Sin resultados'}
@@ -53,7 +54,7 @@ export const GenerarPresupuesto = () => {
         <div className="flex flex-col gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="text-lg font-semibold text-texto">Presupuesto #{String(sel.numero).padStart(3, '0')}</h3>
+              <h3 className="text-lg font-semibold text-texto">Presupuesto #{conCaja(sel.numero, 3)}</h3>
               <EstadoBadge estado={sel.estado} />
             </div>
             <p className="text-[12px] text-texto-3">{sel.clienteNombre} · creado {format(new Date(sel.creadoEn), 'dd/MM/yyyy')}</p>

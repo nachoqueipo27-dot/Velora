@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useDevolucionesStore, numeroDevolucion } from '../../store/devolucionesStore'
@@ -233,7 +234,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
             <div className="text-[13px] text-texto-2">Total devuelto <span className="font-mono">{money(creada.totalDevuelto)}</span> · {comoSeDevolvio}</div>
           </div>
           <Boton disabled={generando}
-            onClick={() => descargar(<PDFDevolucion devolucion={creada} negocio={negocio} />, `Devolucion-${String(creada.numero).padStart(3, '0')}.pdf`)}>
+            onClick={() => descargar(<PDFDevolucion devolucion={creada} negocio={negocio} />, `Devolucion-${conCaja(creada.numero, 3)}.pdf`)}>
             <Download size={14} />{generando ? 'Generando…' : 'Descargar comprobante'}
           </Boton>
         </div>

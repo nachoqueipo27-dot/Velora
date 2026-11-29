@@ -1,3 +1,4 @@
+import { conCaja } from '../lib/numeracion'
 import { create } from 'zustand'
 import { porCantidad } from '../lib/dinero'
 import { getDb } from '../db'
@@ -5,6 +6,7 @@ import type { Proveedor, OrdenCompra, ItemOrdenCompra, EstadoOrdenCompra } from 
 import { exigirEditar } from '../lib/permisos'
 import { registrarActividad } from '../lib/registrarActividad'
 import { ejecutarScript, entero, fechaSql, textoSql } from '../lib/finanzas/sql'
+import { proximoNumero } from '../lib/numeracion'
 
 export interface ItemOrdenInput {
   productoId: number
@@ -164,8 +166,7 @@ export const useProveedoresStore = create<ProveedoresStore>((set, get) => ({
     exigirEditar('proveedores')
     const db = await getDb()
     const now = new Date().toISOString()
-    const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM ordenes_compra')
-    const numero = (maxRows[0].max ?? 0) + 1
+    const numero = await proximoNumero(db, 'ordenes_compra') // por caja (multi-local)
     const total = items.reduce((s, i) => s + porCantidad(i.precioCosto, i.cantidad), 0) // centavos
     const res = await db.execute(
       `INSERT INTO ordenes_compra (proveedor_id, estado, numero, notas, total, creado_en, actualizado_en)
@@ -235,14 +236,14 @@ export const useProveedoresStore = create<ProveedoresStore>((set, get) => ({
       .filter(i => i.cantidad > 0)
     if (pendientes.length === 0) throw new Error('No quedó nada pendiente en esta orden.')
     const antes = new Set((await db.select<{ id: number }[]>('SELECT id FROM ordenes_compra')).map(o => o.id))
-    await get().crearOrden(orden.proveedor_id, pendientes, `Pendiente de la Orden #${String(orden.numero).padStart(4, '0')}`)
+    await get().crearOrden(orden.proveedor_id, pendientes, `Pendiente de la Orden #${conCaja(orden.numero, 4)}`)
     const nueva = (await db.select<any[]>('SELECT id, numero FROM ordenes_compra ORDER BY id DESC LIMIT 5')).find(o => !antes.has(o.id))
     const nota = `Pendiente pasado a la Orden #${String(nueva?.numero ?? 0).padStart(4, '0')}`
     await db.execute(
       `UPDATE ordenes_compra SET estado = 'recibida', fecha_recepcion = ?, notas = TRIM(COALESCE(notas, '') || ? || ?), actualizado_en = ? WHERE id = ?`,
       [now, orden.notas ? ' · ' : '', nota, now, ordenId]
     )
-    await registrarActividad({ modulo: 'Proveedores', accion: 'Pasó lo pendiente a una orden nueva', detalle: `Orden #${String(orden.numero).padStart(4, '0')} → ${nota}` })
+    await registrarActividad({ modulo: 'Proveedores', accion: 'Pasó lo pendiente a una orden nueva', detalle: `Orden #${conCaja(orden.numero, 4)} → ${nota}` })
     await get().cargarOrdenes()
     return nueva?.numero ?? 0
   },

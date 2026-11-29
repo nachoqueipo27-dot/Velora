@@ -1,3 +1,4 @@
+import { numeroVenta } from '../../lib/ticket/contenido'
 import { useCallback, useEffect, useState } from 'react'
 import { usePosStore } from '../../store/posStore'
 import { BuscadorProducto } from './BuscadorProducto'
@@ -171,7 +172,7 @@ const PuntoVenta = () => {
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-borde px-5 py-4">
           <div className="min-w-0">
             <div className="text-titulo font-semibold">
-              Venta {numero !== null ? <span className="font-mono">#{String(numero).padStart(4, '0')}</span> : 'actual'}
+              Venta {numero !== null ? <span className="font-mono">{numeroVenta(numero)}</span> : 'actual'}
             </div>
             <div className="mt-0.5 font-mono text-etiqueta uppercase text-texto-3">
               Hoy · {hora} · {carrito.length} producto{carrito.length === 1 ? '' : 's'}

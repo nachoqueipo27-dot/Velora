@@ -1,3 +1,4 @@
+import { conCaja } from '../lib/numeracion'
 import { create } from 'zustand'
 import { sincronizarPronto } from '../sync/motor'
 import { getDb } from '../db'
@@ -17,6 +18,7 @@ import { crearCupon, validarCupon } from '../lib/cupones'
 import { ticketConfig } from '../lib/ticket/config'
 import { promoMedioPago, promosDelCarrito, usePromosStore, type PromoAplicada } from '../lib/promociones'
 import { sqlMovimientoStock } from '../sync/stock'
+import { proximoNumero } from '../lib/numeracion'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -127,7 +129,7 @@ const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCar
 // El movimiento primero y después el stock (sync/stock): con 1 PC no baja de 0, como siempre; con
 // multi-local sale de los movimientos de este local y puede quedar negativo (no se bloquea la venta).
 async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId: number, tipoItem: string, cantidad: number, numero: number, now: string) {
-  const motivo = `Venta POS #${String(numero).padStart(3, '0')}`
+  const motivo = `Venta POS #${conCaja(numero, 3)}`
   const salidas: { id: number; cantidad: number }[] = tipoItem === 'conjunto'
     ? (await db.select<any[]>('SELECT componente_id, cantidad FROM conjunto_componentes WHERE conjunto_id = ?', [productoId]))
         .map(c => ({ id: c.componente_id, cantidad: c.cantidad * cantidad }))
@@ -348,13 +350,14 @@ export const usePosStore = create<PosStore>((set, get) => ({
         return u ? { id: u.id, nombre: u.nombre } : null
       })()
 
-      const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM ventas_pos')
-      const numero = (maxRows[0].max ?? 0) + 1
+      // Multi-local: caja × 1.000.000 + secuencia (lib/numeracion); con 1 PC, como siempre.
+      const numero = await proximoNumero(db, 'ventas_pos')
 
       const res = await db.execute(
         `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
-                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct, promo_medio, promo_medio_ahorro)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct, promo_medio, promo_medio_ahorro, caja)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                 CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END)`,
         [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
          cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
          formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null,
@@ -378,7 +381,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       // La plata, en un solo script: el cobro de lo que falta pagar (con su movimiento de Finanzas
       // y la comisión del medio), el saldo a favor usado (no entra a la caja) y, si el crédito del
       // cambio sobra, su diferencia (reintegro en efectivo o saldo a favor).
-      const etiquetaVenta = `Venta POS #${String(numero).padStart(3, '0')}`
+      const etiquetaVenta = `Venta POS #${conCaja(numero, 3)}`
       const script: string[] = []
       if (aCobrar > 0) {
         for (const p of pagos) {
@@ -430,7 +433,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       // El cupón usado no vale más.
       if (cupon) script.push(`UPDATE cupones SET usado_venta_id = ${entero(ventaId, 'venta')}, usado_en = ${fechaSql(now)} WHERE codigo = ${textoSql(cupon.codigo)} AND usado_venta_id IS NULL;`)
       if (excedente > 0 && credito) {
-        const nota = `Diferencia de cambio · Devolución #${String(credito.numero).padStart(3, '0')}`
+        const nota = `Diferencia de cambio · Devolución #${conCaja(credito.numero, 3)}`
         if (opciones.excedente === 'dinero') {
           script.push(
             `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, devolucion_id, empleado_id, creado_en)

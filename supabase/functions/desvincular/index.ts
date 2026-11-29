@@ -22,7 +22,7 @@ servir(async req => {
   }
 
   const { data, error } = await db.from('dispositivos')
-    .update({ desvinculado_en: new Date().toISOString() })
+    .update({ desvinculado_en: new Date().toISOString(), nro_caja: null })
     .eq('licencia_id', lic.id)
     .eq('id_equipo', idEquipo)
     .is('desvinculado_en', null)

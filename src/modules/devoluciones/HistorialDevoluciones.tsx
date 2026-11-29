@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useDevolucionesStore } from '../../store/devolucionesStore'
@@ -82,7 +83,7 @@ export const HistorialDevoluciones = ({ filtroOtId, filtroClienteId, compacto = 
           {lista.map(d => (
             <DevolucionFila key={d.id} d={d} abierta={expandida === d.id}
               onToggle={() => setExpandida(expandida === d.id ? null : d.id)}
-              onPdf={() => descargar(<PDFDevolucion devolucion={d} negocio={negocio} />, `Devolucion-${String(d.numero).padStart(3, '0')}.pdf`)} />
+              onPdf={() => descargar(<PDFDevolucion devolucion={d} negocio={negocio} />, `Devolucion-${conCaja(d.numero, 3)}.pdf`)} />
           ))}
         </div>
       )}
@@ -100,7 +101,7 @@ const DevolucionFila = ({ d, abierta, onToggle, onPdf }: { d: Devolucion; abiert
           <span className="w-[72px] shrink-0 font-mono text-[12px] text-texto-2">{format(new Date(d.fecha), 'dd/MM/yy')}</span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-seccion font-medium">
-              Devolución <span className="font-mono">#{String(d.numero).padStart(3, '0')}</span> · {nProductos.toLocaleString('es-AR', { maximumFractionDigits: 3 })} u. · {d.items.length} ítem{d.items.length !== 1 ? 's' : ''}
+              Devolución <span className="font-mono">#{conCaja(d.numero, 3)}</span> · {nProductos.toLocaleString('es-AR', { maximumFractionDigits: 3 })} u. · {d.items.length} ítem{d.items.length !== 1 ? 's' : ''}
             </span>
             <span className="mt-0.5 block truncate text-[12px] text-texto-2">{d.motivo}{d.clienteNombre ? ` · ${d.clienteNombre}` : ''}</span>
           </span>

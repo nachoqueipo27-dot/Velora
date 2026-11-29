@@ -1,3 +1,4 @@
+import { conCaja } from '../numeracion'
 import { getDb } from '../../db'
 import { formatearPesos } from '../dinero'
 import type { ModuleId } from '../../store/navigationStore'
@@ -34,7 +35,7 @@ export async function origenDeMovimiento(m: MovimientoFin): Promise<OrigenDetall
     }
     if (c.venta_pos_id) {
       const v = (await db.select<any[]>('SELECT numero, empleado_nombre FROM ventas_pos WHERE id = ?', [c.venta_pos_id]))[0]
-      if (v) lineas.unshift(['Venta', `#${String(v.numero).padStart(3, '0')}${v.empleado_nombre ? ` · ${v.empleado_nombre}` : ''}`])
+      if (v) lineas.unshift(['Venta', `#${conCaja(v.numero, 3)}${v.empleado_nombre ? ` · ${v.empleado_nombre}` : ''}`])
       return { titulo: 'Venta del punto de venta', lineas, ventaId: c.venta_pos_id, ir: { modulo: 'caja-diaria', texto: 'Ir a Caja diaria' } }
     }
     return { titulo: 'Cobro de caja', lineas, ir: { modulo: 'caja-diaria', texto: 'Ir a Caja diaria' } }
@@ -43,7 +44,7 @@ export async function origenDeMovimiento(m: MovimientoFin): Promise<OrigenDetall
     const d = (await db.select<any[]>('SELECT * FROM devoluciones WHERE id = ?', [m.origenId]))[0]
     if (!d) return { titulo: 'Devolución', lineas: [] }
     const lineas: [string, string][] = [
-      ['Devolución', `#${String(d.numero).padStart(3, '0')}`], ['Motivo', d.motivo ?? '—'],
+      ['Devolución', `#${conCaja(d.numero, 3)}`], ['Motivo', d.motivo ?? '—'],
       ['Cliente', d.cliente_nombre ?? '—'], ['Se devolvió en', FORMA[d.forma_devolucion] ?? d.forma_devolucion ?? 'Efectivo'], ['Fecha', fecha(d.fecha)],
     ]
     if (m.descripcion?.startsWith('Diferencia de cambio')) lineas.unshift(['Concepto', m.descripcion])

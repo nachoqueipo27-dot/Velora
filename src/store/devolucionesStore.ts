@@ -9,6 +9,7 @@ import { sqlMovimientoSaldo } from '../lib/saldoClientes'
 import { sqlCambioPendiente } from '../lib/cambiosPendientes'
 import { etiquetaDeOtraCaja, leerInfoCajas } from '../lib/miCaja'
 import { sqlMovimientoStock } from '../sync/stock'
+import { paramsVentaPorNumero, proximoNumero, SQL_VENTA_POR_NUMERO } from '../lib/numeracion'
 import type {
   Devolucion, ItemDevolucion, OrigenDevolucion, NuevaDevolucion,
 } from '../types/devoluciones'
@@ -102,7 +103,7 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
   buscarVentaPOS: async (numeroVenta) => {
     const db = await getDb()
     const rows = await db.select<any[]>(
-      'SELECT v.*, c.nombre AS cliente FROM ventas_pos v LEFT JOIN clientes c ON c.id = v.cliente_id WHERE v.numero = ?', [numeroVenta])
+      `SELECT v.*, c.nombre AS cliente FROM ventas_pos v LEFT JOIN clientes c ON c.id = v.cliente_id WHERE ${SQL_VENTA_POR_NUMERO}`, paramsVentaPorNumero(numeroVenta))
     if (rows.length === 0) return null
     const v = rows[0]
     const itemRows = await db.select<any[]>('SELECT * FROM items_venta_pos WHERE venta_id = ?', [v.id])
@@ -146,8 +147,7 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
     const items = data.items.filter(it => it.cantidadDevuelta > 0)
     if (items.length === 0) throw new Error('Marcá lo que devuelve.')
     try {
-      const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM devoluciones')
-      const numero = (maxRows[0].max ?? 0) + 1
+      const numero = await proximoNumero(db, 'devoluciones') // secuencia de esta caja
       const totalDevuelto = items.reduce((s, it) => s + it.subtotalDevuelto, 0)
       const etiqueta = `Devolución ${numeroDevolucion(numero)}`
       const forma = data.resolucion === 'dinero' ? (data.formaDevolucion ?? 'efectivo') : null
@@ -205,7 +205,7 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
       }
       await ejecutarScript(db, script)
 
-      const fila = (await db.select<any[]>('SELECT * FROM devoluciones WHERE numero = ? ORDER BY id DESC LIMIT 1', [numero]))[0]
+      const fila = (await db.select<any[]>('SELECT * FROM devoluciones WHERE numero = ? AND dispositivo_uid = (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) ORDER BY id DESC LIMIT 1', [numero]))[0]
       const devolucionId = Number(fila.id)
       const itemsCreados = (await db.select<any[]>('SELECT * FROM items_devolucion WHERE devolucion_id = ? ORDER BY id', [devolucionId])).map(mapItem)
 

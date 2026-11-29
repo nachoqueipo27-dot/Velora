@@ -1,3 +1,4 @@
+import { conCaja } from '../../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { useReporteOTPresupuestosStore } from '../../../store/reporteOTPresupuestosStore'
@@ -110,7 +111,7 @@ const OTPresupuestos = () => {
               {otsDetalle.map(o => (
                 <tr key={o.id} className="border-b border-borde last:border-0">
                   <td className="px-3 py-2.5 text-texto">{format(new Date(o.fecha), 'dd/MM/yyyy')}</td>
-                  <td className="px-3 py-2.5 text-texto-2">#{String(o.numero).padStart(3, '0')}</td>
+                  <td className="px-3 py-2.5 text-texto-2">#{conCaja(o.numero, 3)}</td>
                   <td className="px-3 py-2.5 text-texto-2">{o.clienteNombre}</td>
                   <td className="px-3 py-2.5"><EstadoBadgeOT estado={o.estado} /></td>
                   <td className="px-3 py-2.5 text-right text-texto font-medium">{money(o.totalFinal)}</td>

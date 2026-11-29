@@ -1,3 +1,4 @@
+import { conCaja } from '../../numeracion'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, colorEstado, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -23,7 +24,7 @@ export const PDFOrdenTrabajo = ({ ot, negocio, fecha }: Props) => {
   return (
     <Document>
       <Page size="A4" style={s.pagina}>
-        <Encabezado negocio={negocio} titulo="ORDEN DE TRABAJO" numero={`#${String(ot.numero).padStart(3, '0')}`} />
+        <Encabezado negocio={negocio} titulo="ORDEN DE TRABAJO" numero={`#${conCaja(ot.numero, 3)}`} />
 
         <View style={[s.badgeEstado, { backgroundColor: badge.bg, color: badge.color, marginBottom: 16 }]}>
           <Text>{estadoLabel.toUpperCase()}</Text>

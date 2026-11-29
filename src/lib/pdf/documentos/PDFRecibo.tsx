@@ -1,3 +1,4 @@
+import { conCaja } from '../../numeracion'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -44,7 +45,7 @@ export const PDFRecibo = ({ cobro, negocio, otNumero, clienteNombre }: Props) =>
           {otNumero != null ? (
             <View style={s.fila}>
               <Text style={[s.dato, { color: C.suave }]}>OT asociada</Text>
-              <Text style={s.dato}>#{String(otNumero).padStart(3, '0')}</Text>
+              <Text style={s.dato}>#{conCaja(otNumero, 3)}</Text>
             </View>
           ) : null}
           <View style={s.fila}>

@@ -1,3 +1,4 @@
+import { conCaja } from '../../numeracion'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -23,7 +24,7 @@ export const PDFDevolucion = ({ devolucion: d, negocio }: Props) => {
   return (
     <Document>
       <Page size="A4" style={s.pagina}>
-        <Encabezado negocio={negocio} titulo="DOCUMENTO DE DEVOLUCIÓN" numero={`#${String(d.numero).padStart(3, '0')}`} />
+        <Encabezado negocio={negocio} titulo="DOCUMENTO DE DEVOLUCIÓN" numero={`#${conCaja(d.numero, 3)}`} />
 
         <View style={s.seccion}>
           <Text style={s.labelSeccion}>Cliente</Text>

@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { useOTStore } from '../../store/otStore'
 import { useNegocio } from '../../hooks/useNegocio'
@@ -26,14 +27,14 @@ export const GenerarRemito = () => {
 
   const entregables = ots.filter(o => o.estado === 'entregado' || o.estado === 'finalizado')
   const filtradas = entregables.filter(o =>
-    String(o.numero).padStart(3, '0').includes(q.trim()) ||
+    conCaja(o.numero, 3).includes(q.trim()) ||
     o.clienteNombre.toLowerCase().includes(q.trim().toLowerCase()))
 
   const generar = async () => {
     if (!sel) return
     const r = await descargar(
       <PDFRemito ot={sel} negocio={negocio} fecha={format(new Date(), 'dd/MM/yyyy HH:mm')} />,
-      `Remito-${String(sel.numero).padStart(3, '0')}.pdf`,
+      `Remito-${conCaja(sel.numero, 3)}.pdf`,
     )
     if (r) { setOk(true); setTimeout(() => setOk(false), 2500) }
   }
@@ -43,7 +44,7 @@ export const GenerarRemito = () => {
       titulo="Remito de entrega" subtitulo="OTs entregadas o finalizadas" q={q} setQ={setQ}
       lista={filtradas.map(o => ({
         id: o.id, activo: sel?.id === o.id, onClick: () => setSel(o),
-        principal: `OT #${String(o.numero).padStart(3, '0')}`, secundario: o.clienteNombre,
+        principal: `OT #${conCaja(o.numero, 3)}`, secundario: o.clienteNombre,
         extra: <EstadoBadgeOT estado={o.estado} />,
       }))}
       vacio={entregables.length === 0 ? 'No hay OTs entregadas o finalizadas' : 'Sin resultados'}
@@ -51,7 +52,7 @@ export const GenerarRemito = () => {
       {sel ? (
         <div className="flex flex-col gap-4">
           <div>
-            <h3 className="text-lg font-semibold text-texto mb-1">Remito · OT #{String(sel.numero).padStart(3, '0')}</h3>
+            <h3 className="text-lg font-semibold text-texto mb-1">Remito · OT #{conCaja(sel.numero, 3)}</h3>
             <p className="text-[12px] text-texto-3">{sel.clienteNombre}</p>
           </div>
           <ResumenRow label="Producto entregado" value={sel.productoNombre} />

@@ -5,6 +5,7 @@ import { useSessionStore } from './sessionStore'
 import { registrarActividad } from '../lib/registrarActividad'
 import { ESTADOS_TERMINALES, type Presupuesto, type ItemPresupuesto, type EstadoPresupuesto } from '../types/presupuestos'
 import { exigirEditar } from '../lib/permisos'
+import { proximoNumero } from '../lib/numeracion'
 
 export interface ItemPresupuestoInput {
   productoId: number
@@ -151,8 +152,7 @@ export const usePresupuestosStore = create<PresupuestosStore>((set, get) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     const fechaVigencia = new Date(Date.now() + data.vigenciaDias * 86400000).toISOString()
-    const maxRows = await db.select<{ max: number | null }[]>('SELECT MAX(numero) as max FROM presupuestos')
-    const numero = (maxRows[0].max ?? 0) + 1
+    const numero = await proximoNumero(db, 'presupuestos') // por caja (multi-local)
     const { subtotal, totalFinal } = calcularTotales(data.items, data.descuento, data.tipoDescuento)
     const res = await db.execute(
       `INSERT INTO presupuestos

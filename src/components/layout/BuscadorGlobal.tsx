@@ -1,3 +1,4 @@
+import { paramsVentaPorNumero, SQL_VENTA_POR_NUMERO } from '../../lib/numeracion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Package, Receipt, Search, Truck, User, X } from 'lucide-react'
 import { BotonCamara } from '../escaneo/BotonCamara'
@@ -32,7 +33,7 @@ const GRUPOS: { tipo: Tipo; label: string; icono: typeof Package }[] = [
   { tipo: 'proveedor', label: 'Proveedores', icono: Truck },
 ]
 
-const numeroVenta = (n: number) => `#${String(n).padStart(4, '0')}`
+import { numeroVenta } from '../../lib/ticket/contenido' // "Caja 2 · N.º 000142" con multi-local
 const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor', cambio: 'Cambio' }
 
 async function buscar(q: string): Promise<Resultado[]> {
@@ -67,7 +68,7 @@ async function buscar(q: string): Promise<Resultado[]> {
   const numero = /^#?\s*(\d{1,7})$/.exec(q.trim())?.[1]
   if (numero && (puede('caja-diaria', 'ver') || puede('reportes', 'ver'))) {
     const filas = await db.select<any[]>(
-      `SELECT id, numero, total_final, forma_pago, fecha, empleado_nombre FROM ventas_pos WHERE numero = ? LIMIT 1`, [Number(numero)])
+      `SELECT v.id, v.numero, v.total_final, v.forma_pago, v.fecha, v.empleado_nombre FROM ventas_pos v WHERE ${SQL_VENTA_POR_NUMERO}`, paramsVentaPorNumero(Number(numero)))
     for (const v of filas) res.push({
       tipo: 'venta', id: v.id, numero: v.numero, titulo: `Venta ${numeroVenta(v.numero)}`,
       detalle: `${new Date(v.fecha).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${FORMA[v.forma_pago] ?? v.forma_pago}${v.empleado_nombre ? ` · ${v.empleado_nombre}` : ''}`,

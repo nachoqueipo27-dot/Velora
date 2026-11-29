@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { usePosStore } from '../../store/posStore'
@@ -157,7 +158,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
 
           {credito && creditoAplicado > 0 && (
             <div className="flex justify-between text-[13px]">
-              <span className="text-texto-2">Cambio · Devolución #{String(credito.numero).padStart(3, '0')}</span>
+              <span className="text-texto-2">Cambio · Devolución #{conCaja(credito.numero, 3)}</span>
               <span className="font-mono tabular-nums">− {formatearPesos(creditoAplicado)}</span>
             </div>
           )}

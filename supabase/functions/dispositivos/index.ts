@@ -8,11 +8,13 @@
 //   crear_local  { nombre, direccion }  → { ok, local }
 //   renombrar_local { local_id, nombre, direccion }
 //   archivar_local  { local_id, dni, pin }  (solo sin PCs)
+//   nro_caja     { id, nro_caja }       (3.8.0: el número de caja; si otra PC lo tenía, intercambian)
 // Desde 3.7.0, desvincular, cambiar de local y archivar piden DNI y PIN del dueño (los verifica el servidor).
 // Cada acción queda en eventos_licencia.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { clienteServicio, ipDe, leerCuerpo, registrarEvento, responder, servir, texto } from '../_shared/licencias.ts'
 import { errorEquipo, verificarEquipo, verificarPinDueno, type Equipo } from '../_shared/equipo.ts'
+import { asegurarNroCaja, cambiarNroCaja, MAX_NRO_CAJA } from '../_shared/cajas.ts'
 
 const EN_LINEA_MS = 2 * 60_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -41,7 +43,7 @@ async function crearLocal(db: SupabaseClient, e: Equipo, nombre: string, direcci
 async function listar(db: SupabaseClient, e: Equipo) {
   const [{ data: locales, error: e1 }, { data: equipos, error: e2 }] = await Promise.all([
     db.from('locales').select('id, nombre, direccion, creado_en').eq('licencia_id', e.licenciaId).is('archivado_en', null).order('creado_en'),
-    db.from('dispositivos').select('id, id_equipo, nombre_equipo, alias, sistema, version_app, activado_en, ultimo_contacto, ultima_sync, local_id, usuario_actual, rol_actual, sesion_desde, ultimo_usuario, ultimo_rol, ultima_actividad, ventas_hoy, total_hoy_centavos')
+    db.from('dispositivos').select('id, id_equipo, nombre_equipo, alias, sistema, version_app, activado_en, ultimo_contacto, ultima_sync, local_id, usuario_actual, rol_actual, sesion_desde, ultimo_usuario, ultimo_rol, ultima_actividad, ventas_hoy, total_hoy_centavos, nro_caja')
       .eq('licencia_id', e.licenciaId).is('desvinculado_en', null).order('activado_en'),
   ])
   if (e1) throw e1
@@ -91,8 +93,10 @@ servir(async req => {
       const alias = texto(cuerpo?.alias, 40)
       const { error } = await db.from('dispositivos').update({ local_id: local.id, ...(alias ? { alias } : {}) }).eq('id', e.dispositivoId)
       if (error) throw error
-      await evento('este_equipo', { local_id: local.id, alias })
-      return responder({ ok: true, local })
+      // Número de caja (el primero libre), para numerar las ventas de esta PC.
+      const nro_caja = await asegurarNroCaja(db, e.licenciaId, e.dispositivoId)
+      await evento('este_equipo', { local_id: local.id, alias, nro_caja })
+      return responder({ ok: true, local, nro_caja })
     }
 
     case 'renombrar': {
@@ -119,9 +123,19 @@ servir(async req => {
       const d = await dispositivoDeLicencia(db, e, cuerpo?.id)
       if (!d) return errorEquipo('no_encontrado')
       if (d.id === e.dispositivoId) return errorEquipo('es_esta_pc')
-      const { error } = await db.from('dispositivos').update({ desvinculado_en: new Date().toISOString(), usuario_actual: null, rol_actual: null }).eq('id', d.id)
+      const { error } = await db.from('dispositivos').update({ desvinculado_en: new Date().toISOString(), usuario_actual: null, rol_actual: null, nro_caja: null }).eq('id', d.id)
       if (error) throw error
       await evento('desvincular', { id: d.id, id_equipo: d.id_equipo, nombre: d.alias ?? d.nombre_equipo })
+      return responder({ ok: true })
+    }
+
+    case 'nro_caja': {
+      const d = await dispositivoDeLicencia(db, e, cuerpo?.id)
+      const nro = cuerpo?.nro_caja
+      if (!d) return errorEquipo('no_encontrado')
+      if (typeof nro !== 'number' || !Number.isInteger(nro) || nro < 1 || nro > MAX_NRO_CAJA) return errorEquipo('datos_invalidos')
+      await cambiarNroCaja(db, e.licenciaId, d.id, nro)
+      await evento('nro_caja', { id: d.id, nro_caja: nro })
       return responder({ ok: true })
     }
 

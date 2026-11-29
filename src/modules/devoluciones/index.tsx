@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { useNavigationStore } from '../../store/navigationStore'
 import { RotateCcw } from 'lucide-react'
@@ -36,7 +37,7 @@ const Devoluciones = () => {
         <HistorialDevoluciones />
       </div>
       <ModalDevolucion open={nueva} onClose={() => setNueva(false)} ventaNumeroInicial={ventaNumero} otNumeroInicial={otNumero}
-        onDevolucion={d => toast.success(`Devolución #${String(d.numero).padStart(3, '0')} registrada`)} />
+        onDevolucion={d => toast.success(`Devolución #${conCaja(d.numero, 3)} registrada`)} />
     </div>
   )
 }

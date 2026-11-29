@@ -1,3 +1,4 @@
+import { conCaja } from '../numeracion'
 import { create } from 'zustand'
 import { getDb } from '../../db'
 import { exigirEditar } from '../permisos'
@@ -110,6 +111,6 @@ export async function asignarAEspera(c: CobroSinVenta, esperaId: number): Promis
   const venta = await usePosStore.getState().confirmarVenta({
     pagos: [{ forma: formaDe(c), monto: r.monto, mp: { paymentId: r.paymentId, orderId: r.orderId, comision: r.comision, verificado: true } }],
   })
-  await registrarActividad({ modulo: 'Caja', accion: 'Asignó un cobro de Mercado Pago a una venta en espera', detalle: `${venta ? `Venta #${String(venta.numero).padStart(3, '0')} · ` : ''}${resumen(c)}` })
+  await registrarActividad({ modulo: 'Caja', accion: 'Asignó un cobro de Mercado Pago a una venta en espera', detalle: `${venta ? `Venta #${conCaja(venta.numero, 3)} · ` : ''}${resumen(c)}` })
   await despues(c)
 }

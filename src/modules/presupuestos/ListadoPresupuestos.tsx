@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { FileText, Search } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -58,7 +59,7 @@ export const ListadoPresupuestos = ({ onVer }: ListadoPresupuestosProps) => {
       if (filtro !== 'todos' && estadoVisible(p) !== filtro) return false
       if (!q) return true
       return p.clienteNombre.toLowerCase().includes(q) || p.descripcion.toLowerCase().includes(q)
-        || String(p.numero) === q.replace(/^0+/, '') || String(p.numero).padStart(4, '0').includes(q)
+        || String(p.numero) === q.replace(/^0+/, '') || conCaja(p.numero, 4).includes(q)
     })
   }, [presupuestos, busqueda, filtro])
 

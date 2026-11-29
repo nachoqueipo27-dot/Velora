@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { ScanBarcode, Search, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -30,7 +31,7 @@ interface ModalPresupuestoProps {
 
 /** Nuevo / Editar presupuesto: cliente, vigencia, ítems (buscador o lector) y descuento. */
 export const ModalPresupuesto = ({ open, onClose, presupuesto }: ModalPresupuestoProps) => {
-  const titulo = presupuesto ? `Editar presupuesto #${String(presupuesto.numero).padStart(4, '0')}` : 'Nuevo presupuesto'
+  const titulo = presupuesto ? `Editar presupuesto #${conCaja(presupuesto.numero, 4)}` : 'Nuevo presupuesto'
   return (
     <Dialogo abierto={open} titulo={titulo} onCerrar={onClose} ancho="w-[860px]">
       <Formulario presupuesto={presupuesto ?? null} onClose={onClose} />

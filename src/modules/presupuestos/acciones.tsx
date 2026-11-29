@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { Download, MessageCircle } from 'lucide-react'
@@ -17,7 +18,7 @@ import { Boton, Dialogo, Pastilla, campo, etiqueta } from '../../components/ui/k
 
 // Piezas compartidas por la lista y el detalle de Presupuestos (Presupuestos.dc.html).
 
-export const numeroPresupuesto = (n: number) => `#${String(n).padStart(4, '0')}`
+export const numeroPresupuesto = (n: number) => `#${conCaja(n, 4)}` // "#2-0015" con multi-local
 const fechaCorta = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })
 
 /** Estado que se muestra: "vencido" no se guarda, sale de la vigencia (enviado y ya pasado). */
@@ -111,7 +112,7 @@ export const DialogoEnviar = ({ presupuesto: p, onCerrar }: { presupuesto: Presu
   const pdf = async () => {
     try {
       const items = await itemsDe(p.id)
-      await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, `Presupuesto-${String(p.numero).padStart(4, '0')}.pdf`)
+      await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, `Presupuesto-${conCaja(p.numero, 4)}.pdf`)
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
 

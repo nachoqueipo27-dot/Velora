@@ -1,3 +1,4 @@
+import { conCaja } from '../lib/numeracion'
 import { create } from 'zustand'
 import { getDb } from '../db'
 import { exigirEditar } from '../lib/permisos'
@@ -10,6 +11,7 @@ import type { Producto, Trazabilidad, UnidadMedida } from '../types/inventario'
 import { armarConfirmacion, cantidadOk, numeroRecepcion } from '../lib/recepcion/confirmacion'
 import { guardarLotesJson, leerLotes, sumaFija, type LoteCarga } from '../lib/lotes'
 import { borrarAdjuntosDe } from '../lib/adjuntos'
+import { proximoNumero } from '../lib/numeracion'
 
 // Recepción de mercadería por escaneo (contra una orden de compra o directa).
 // Mismo patrón que "Agregar stock": una recepción abierta por usuario, guardada en la base en
@@ -116,7 +118,7 @@ export interface ItemRecepcionHistorial {
 }
 
 export { numeroRecepcion }
-export const numeroOrden = (n: number) => `Orden #${String(n).padStart(4, '0')}`
+export const numeroOrden = (n: number) => `Orden #${conCaja(n, 4)}` // "#2-0015" con multi-local
 
 /** Costo de referencia para comparar lo cobrado. */
 export const costoReferencia = (f: FilaRecepcion) => f.costoPactado ?? f.costoActual
@@ -310,10 +312,10 @@ export const useRecepcionStore = create<RecepcionStore>((set, get) => {
           ordenId = destino.ordenId
         } else proveedorId = destino.proveedorId
         const u = usuarioActual()
-        const max = await db.select<{ m: number | null }[]>('SELECT MAX(numero) AS m FROM recepciones')
+        const numeroNuevo = await proximoNumero(db, 'recepciones') // secuencia de esta caja
         const res = await db.execute(
           `INSERT INTO recepciones (numero, orden_id, proveedor_id, estado, empleado_id, empleado_nombre, creado_en) VALUES (?, ?, ?, 'abierta', ?, ?, ?)`,
-          [(max[0]?.m ?? 0) + 1, ordenId, proveedorId, u.empleadoId, u.nombre, new Date().toISOString()])
+          [numeroNuevo, ordenId, proveedorId, u.empleadoId, u.nombre, new Date().toISOString()])
         id = Number(res.lastInsertId)
       }
       const { recepcion, filas } = await cargarRecepcion(db, id)

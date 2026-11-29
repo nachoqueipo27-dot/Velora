@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, Copy, Download, MessageCircle, Pencil, RefreshCw, Send, Trash2, Wrench, X } from 'lucide-react'
 import { usePresupuestosStore } from '../../store/presupuestosStore'
@@ -63,7 +64,7 @@ export const DetallePresupuesto = ({ onVolver, onEditar }: DetallePresupuestoPro
 
   const descargarPDF = async () => {
     try {
-      await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, `Presupuesto-${String(p.numero).padStart(4, '0')}.pdf`)
+      await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, `Presupuesto-${conCaja(p.numero, 4)}.pdf`)
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
   const correr = async (fn: () => Promise<void>, ok: string) => {
@@ -107,7 +108,7 @@ export const DetallePresupuesto = ({ onVolver, onEditar }: DetallePresupuestoPro
           </>}
           {est === 'convertido' && p.otId && (
             <Boton principal onClick={() => useNavigationStore.getState().pedir({ modulo: 'ordenes-trabajo', seccion: 'ficha', id: p.otId! })}>
-              <Wrench size={14} />Ver orden {otNumero ? `#${String(otNumero).padStart(4, '0')}` : ''}
+              <Wrench size={14} />Ver orden {otNumero ? `#${conCaja(otNumero, 4)}` : ''}
             </Boton>
           )}
           {est === 'rechazado' && (

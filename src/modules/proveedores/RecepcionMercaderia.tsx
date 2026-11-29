@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, PackageCheck, Pencil, Plus, Search, Send, Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -79,7 +80,7 @@ export const RecepcionMercaderia = ({ onVolver, onRecibir }: RecepcionMercaderia
       <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Orden <span className="font-mono">#{String(o.numero).padStart(4, '0')}</span></h1>
+            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Orden <span className="font-mono">#{conCaja(o.numero, 4)}</span></h1>
             <PastillaOrden estado={o.estado} />
           </div>
           <p className="mt-1 text-seccion text-texto-2">

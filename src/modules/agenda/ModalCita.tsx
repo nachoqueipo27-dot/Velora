@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -156,7 +157,7 @@ export const ModalCita = ({ open, onClose, cita, fechaInicial }: ModalCitaProps)
         <label className={etiqueta}>Orden de trabajo
           <select value={otId} onChange={e => setOtId(e.target.value === '' ? '' : Number(e.target.value))} className={campo}>
             <option value="">Sin OT</option>
-            {otsActivas.map(o => <option key={o.id} value={o.id}>#{String(o.numero).padStart(4, '0')} · {o.clienteNombre} · {o.productoNombre}</option>)}
+            {otsActivas.map(o => <option key={o.id} value={o.id}>#{conCaja(o.numero, 4)} · {o.clienteNombre} · {o.productoNombre}</option>)}
           </select>
           <Ayuda>Opcional. Para una visita, un retiro o una entrega de esa orden.</Ayuda>
         </label>

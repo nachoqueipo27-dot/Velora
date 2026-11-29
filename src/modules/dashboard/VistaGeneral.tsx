@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { contarParaPedir } from '../../lib/quePedir'
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
@@ -215,7 +216,7 @@ export const VistaGeneral = () => {
             <button key={o.id} type="button" onClick={() => verOT(o)}
               className="flex w-full items-center justify-between gap-3 border-t border-borde py-2.5 text-left">
               <span className="min-w-0">
-                <span className="block truncate text-seccion font-medium"><span className="font-mono">#{String(o.numero).padStart(3, '0')}</span> · {o.clienteNombre}</span>
+                <span className="block truncate text-seccion font-medium"><span className="font-mono">#{conCaja(o.numero, 3)}</span> · {o.clienteNombre}</span>
                 <span className="block truncate text-[12px] text-texto-2">{o.productoNombre}</span>
               </span>
               <span className={cn('shrink-0 rounded-pastilla px-2.5 py-0.5 font-mono text-[12px]', o.diasSinMovimiento >= 7 ? 'bg-acento-suave text-error' : 'bg-alerta-suave text-alerta')}>

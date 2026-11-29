@@ -1,3 +1,4 @@
+import { BASE_CAJA } from './numeracion'
 import { getDb } from '../db'
 import { itemsDeVentas } from '../store/cajaStore'
 import type { ItemVentaCaja } from '../types/caja'
@@ -51,8 +52,9 @@ export type OrigenStock =
 
 export function origenDelMotivo(motivo: string | null): OrigenStock {
   const m = motivo ?? ''
-  const venta = /^Venta POS #(\d+)/.exec(m)
-  if (venta) return { tipo: 'venta', numero: Number(venta[1]) }
+  // "Venta POS #142" (1 PC) o "Venta POS #2-000142" (caja 2, multi-local).
+  const venta = /^Venta POS #(?:(\d)-)?(\d+)/.exec(m)
+  if (venta) return { tipo: 'venta', numero: (venta[1] ? Number(venta[1]) * BASE_CAJA : 0) + Number(venta[2]) }
   if (/^Ingreso #/.test(m)) return { tipo: 'ingreso' }
   if (/^Recepción #/.test(m)) return { tipo: 'recepcion' }
   if (/^Devolución #/.test(m)) return { tipo: 'modulo', modulo: 'devoluciones', texto: 'Ver devoluciones' }

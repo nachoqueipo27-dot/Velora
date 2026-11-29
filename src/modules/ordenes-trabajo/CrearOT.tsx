@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowLeft, FileText, Search } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -253,7 +254,7 @@ export const CrearOT = ({ onCreada, onVolver }: CrearOTProps) => {
                 }}
                 className="flex items-center justify-between gap-3 rounded-control border border-borde px-3 py-2.5 text-left hover:bg-superficie-suave">
                 <div className="min-w-0">
-                  <div className="truncate text-[13px] font-medium">#{String(p.numero).padStart(4, '0')} · {p.clienteNombre}</div>
+                  <div className="truncate text-[13px] font-medium">#{conCaja(p.numero, 4)} · {p.clienteNombre}</div>
                   <div className="truncate text-[12px] text-texto-3">{p.descripcion || 'Sin descripción'}</div>
                 </div>
                 <span className="shrink-0 font-mono text-[13px]">{money(p.totalFinal)}</span>

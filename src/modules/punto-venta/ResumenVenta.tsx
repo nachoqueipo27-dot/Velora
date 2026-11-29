@@ -1,3 +1,4 @@
+import { conCaja } from '../../lib/numeracion'
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -102,7 +103,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
       {credito && (
         <div className="flex flex-col gap-1 rounded-control border border-acento/30 bg-acento-suave px-3 py-2 text-[13px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-medium">Cambio · Devolución #{String(credito.numero).padStart(3, '0')}</span>
+            <span className="truncate font-medium">Cambio · Devolución #{conCaja(credito.numero, 3)}</span>
             <span className="flex shrink-0 items-center gap-1.5">
               <span className="font-mono tabular-nums">− {formatearPesos(creditoAplicado)}</span>
               {quitarCredito ? (

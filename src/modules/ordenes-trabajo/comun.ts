@@ -1,9 +1,10 @@
+import { conCaja } from '../../lib/numeracion'
 import { getDb } from '../../db'
 import { ESTADOS_OT, type EstadoOT } from '../../types/ordenesTrabajo'
 
 // Piezas compartidas de Órdenes de trabajo (OT.dc.html).
 
-export const numeroOT = (n: number) => `#${String(n).padStart(4, '0')}`
+export const numeroOT = (n: number) => `#${conCaja(n, 4)}` // "#2-0015" con multi-local
 export const etiquetaEstadoOT = (e: EstadoOT) => ESTADOS_OT.find(x => x.value === e)?.label ?? e
 
 /** "Marta Giménez" → "MG" (el círculo del técnico en las tarjetas). */

@@ -7,6 +7,7 @@ import { useInventarioStore } from './inventarioStore'
 import { UNIDAD_ABREVIADA, permiteDecimales, type Producto, type Trazabilidad, type UnidadMedida } from '../types/inventario'
 import { guardarLotesJson, leerLotes, repartirLotes, sqlEntradaConLotes, sumaFija, type LoteCarga } from '../lib/lotesCarga'
 import { sqlActualizarStock } from '../sync/stock'
+import { proximoNumero } from '../lib/numeracion'
 
 // "Agregar stock" por escaneo. Un ingreso abierto por usuario, guardado en la base en
 // cada cambio (si la app se cierra, se retoma). El stock de los productos cambia recién al
@@ -156,8 +157,7 @@ export const useIngresoStore = create<IngresoStore>((set, get) => {
       let fila = abierto[0]
       if (!fila) {
         const u = usuarioActual()
-        const max = await db.select<{ m: number | null }[]>('SELECT MAX(numero) AS m FROM ingresos_stock')
-        const numero = (max[0]?.m ?? 0) + 1
+        const numero = await proximoNumero(db, 'ingresos_stock') // secuencia de esta caja
         const ahora = new Date().toISOString()
         const res = await db.execute(
           `INSERT INTO ingresos_stock (numero, estado, empleado_id, empleado_nombre, creado_en) VALUES (?, 'abierto', ?, ?, ?)`,

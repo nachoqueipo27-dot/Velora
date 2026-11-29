@@ -1,3 +1,4 @@
+import { numeroVenta } from '../../../lib/ticket/contenido'
 import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { useReporteVentasStore } from '../../../store/reporteVentasStore'
@@ -120,7 +121,7 @@ const Ventas = () => {
               )}
               {ventas.map(v => (
                 <FilaVenta key={v.id} numero={v.numero} columnas={4}>
-                  <td className="px-3 py-2.5 font-mono text-texto">#{String(v.numero).padStart(4, '0')}</td>
+                  <td className="px-3 py-2.5 font-mono text-texto">{numeroVenta(v.numero)}</td>
                   <td className="px-3 py-2.5 text-texto-2">{format(new Date(v.fecha), 'dd/MM/yyyy HH:mm')}</td>
                   <td className="px-3 py-2.5 text-right text-texto-2">{v.cantidadItems}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-texto font-medium">{money(v.totalFinal)}</td>

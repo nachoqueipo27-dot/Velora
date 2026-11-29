@@ -8,6 +8,7 @@
 // La respuesta trae el plan y `desvinculado`: la PC se entera en segundos, no en la validación semanal.
 import { clienteServicio, leerCuerpo, responder, servir } from '../_shared/licencias.ts'
 import { errorEquipo, verificarEquipo } from '../_shared/equipo.ts'
+import { asegurarNroCaja } from '../_shared/cajas.ts'
 
 const MAX_SUBIR = 500
 const MAX_BAJAR = 500
@@ -46,6 +47,10 @@ const [{ data: equiposLic, error: e1 }, { data: locales, error: e2 }] = await Pr
   if (e1) throw e1
   if (e2) throw e2
   const yo = (equiposLic ?? []).find(d => d.id === e.dispositivoId)
+  // 3.8.0: la PC que ya tenía local y todavía no tiene número de caja recibe el primero libre.
+  if (yo?.local_id && !yo.nro_caja) {
+    yo.nro_caja = await asegurarNroCaja(db, e.licenciaId, e.dispositivoId)
+  }
   const cajas = (equiposLic ?? []).map(d => ({ equipo: d.id_equipo, nro_caja: d.nro_caja ?? null, local_id: d.local_id ?? null, nombre: d.alias ?? d.nombre_equipo ?? null }))
   const estado = {
     plan, max_equipos: e.maxEquipos, desvinculado: false, local_id: yo?.local_id ?? null,
