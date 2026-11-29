@@ -13,6 +13,7 @@ import { RESUMEN_VACIO, type ResumenEmpleado } from '../../lib/empleados/resumen
 import { Boton, Pastilla, panel } from '../../components/ui/kit'
 import { ModalEmpleado } from './ModalEmpleado'
 import { mostrarCodigosPin } from './CodigoPin'
+import { AgendaProfesional } from './AgendaProfesional'
 
 const ORDEN_DIAS = [1, 2, 3, 4, 5, 6, 0]
 
@@ -93,6 +94,9 @@ export const FichaEmpleado = ({ onVolver, resumen }: { onVolver: () => void; res
           ? <p className="text-[13px]"><span className="font-mono font-medium">{turnoVigente.entrada} – {turnoVigente.salida}</span> <span className="text-texto-3">({turnoVigente.descripcion})</span></p>
           : <p className="text-[13px] text-texto-3">Sin turno asignado ahora.</p>}
       </section>
+
+      {/* 39b: profesional de la agenda de turnos. */}
+      <AgendaProfesional empleadoId={e.id} nombre={e.nombre} />
 
       <ModalEmpleado open={editar} empleado={e} onClose={() => setEditar(false)} />
     </div>

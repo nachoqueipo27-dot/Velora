@@ -1,3 +1,6 @@
+import { hayProfesionales } from '../../lib/agenda/profesionales'
+import { resumenTurnosHoy } from '../../lib/agenda/turnos'
+import { senasPendientes } from '../../lib/agenda/senas'
 import { conCaja } from '../../lib/numeracion'
 import { contarParaPedir } from '../../lib/quePedir'
 import { useEffect, useState } from 'react'
@@ -42,6 +45,9 @@ const PUNTO: Record<Punto, string> = { acento: 'bg-acento', alerta: 'bg-alerta',
 interface Extras {
   citasHoy: number | null
   proximaCita: string | null
+  /** 39b: turnos de hoy (con profesionales) y señas sin pagar. */
+  turnosHoy: Awaited<ReturnType<typeof resumenTurnosHoy>> | null
+  senas: { pendientes: number; vencidas: number } | null
   cobrarVencidas: { cantidad: number; total: number } | null
   pagarVencidas: number | null
   perdieronMargen: number | null
@@ -60,7 +66,7 @@ interface Extras {
 }
 
 const SIN_EXTRAS: Extras = {
-  citasHoy: null, proximaCita: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
+  citasHoy: null, proximaCita: null, turnosHoy: null, senas: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
   borradores: 0, ordenesParciales: 0, otsEntregaVencida: 0, ingresoAbierto: false, recepcionAbierta: false, quePedir: 0, comparaciones: null, porHora: null,
   stockNegativo: 0, enCamino: [],
 }
@@ -98,6 +104,10 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
              FROM citas WHERE fecha_inicio >= ? AND fecha_inicio <= ?`, [d.toISOString(), desde, hasta])
           nuevo.citasHoy = r?.n ?? 0
           nuevo.proximaCita = r?.proxima ?? null
+          if (await hayProfesionales().catch(() => false)) {
+            nuevo.turnosHoy = await resumenTurnosHoy().catch(e => { console.error('inicio: turnos', e); return null })
+            nuevo.senas = await senasPendientes().catch(() => null)
+          }
         }
         if (verFinanzas) {
           const [deudas, alertas] = await Promise.all([resumenDeudas(), leerRedondeo().then(alertasReposicion)])
@@ -143,6 +153,11 @@ export const VistaGeneral = () => {
   // "Para hacer hoy": lo pendiente, cada uno con su pantalla.
   const tareas: { clave: string; texto: string; punto: Punto; ir: ModuleId; seccion?: string; accion?: () => void }[] = []
   if (avisos) tareas.push({ clave: 'whatsapp', texto: `${plural(avisos, 'aviso', 'avisos')} para mandar por WhatsApp`, punto: 'acento', ir: 'dashboard', accion: () => setBandeja(true) })
+  if (extras.turnosHoy?.cantidad) {
+    const p = extras.turnosHoy.proximo
+    tareas.push({ clave: 'turnos', texto: `${plural(extras.turnosHoy.cantidad, 'turno')} hoy${p ? ` · Próximo: ${p.hora} · ${p.cliente} · ${p.servicio}${p.profesional ? ` con ${p.profesional}` : ''}` : ''}`, punto: 'acento', ir: 'agenda' })
+  }
+  if (extras.senas?.pendientes) tareas.push({ clave: 'senas', texto: `${plural(extras.senas.pendientes, 'seña pendiente', 'señas pendientes')}${extras.senas.vencidas ? ` (${extras.senas.vencidas} con el link vencido: se puede liberar el horario)` : ''}`, punto: extras.senas.vencidas ? 'error' : 'alerta', ir: 'agenda' })
   if (extras.borradores) tareas.push({ clave: 'borradores', texto: `Completar ${plural(extras.borradores, 'producto cargado', 'productos cargados')} como borrador`, punto: 'acento', ir: 'inventario', seccion: 'por-completar' })
   if (extras.ingresoAbierto) tareas.push({ clave: 'ingreso', texto: 'Hay un ingreso de stock sin confirmar', punto: 'alerta', ir: 'inventario' })
   if (extras.recepcionAbierta) tareas.push({ clave: 'recepcion', texto: 'Hay una recepción sin confirmar', punto: 'alerta', ir: 'proveedores' })

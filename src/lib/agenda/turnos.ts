@@ -437,3 +437,15 @@ export function entraEnFranja(e: EnEspera, fecha: string, ini: number): boolean 
 }
 
 export type { Bloqueo }
+
+/** Para Inicio (39b): los turnos de hoy y el próximo ("15:30 · Ana · Corte con Lucía"). */
+export async function resumenTurnosHoy(): Promise<{ cantidad: number; proximo: { hora: string; cliente: string; servicio: string; profesional: string } | null }> {
+  const ahora = local(new Date())
+  const hoy = ahora.slice(0, 10)
+  const ts = (await cargarTurnos(hoy, hoy)).filter(t => ocupa(t) && !t.esCita)
+  const p = ts.find(t => t.inicio >= ahora && ['reservado', 'confirmado'].includes(t.estado))
+  return {
+    cantidad: ts.length,
+    proximo: p ? { hora: aHora(minutosDe(p.inicio)), cliente: (p.clienteNombre ?? 'Sin cliente').split(' ')[0], servicio: p.servicios.map(s => s.nombre).join(' + ') || p.titulo, profesional: (p.empleadoNombre ?? '').split(' ')[0] } : null,
+  }
+}

@@ -8,6 +8,7 @@ import { CardMetrica } from '../../dashboard/components/CardMetrica'
 import { TIPOS_AUSENCIA } from '../../../types/empleados'
 import { PDFReporteRRHH } from '../../../lib/pdf/documentos/PDFReporteRRHH'
 import { Clock, Timer, CalendarX } from 'lucide-react'
+import { ComisionesProfesionales } from './Comisiones'
 
 const LABEL_AUSENCIA = Object.fromEntries(TIPOS_AUSENCIA.map(t => [t.value, t.label]))
 
@@ -69,6 +70,9 @@ const RecursosHumanos = () => {
       <EncabezadoReporte titulo="Recursos humanos" descripcion="Horas trabajadas, horas extra y ausencias del período seleccionado." onPdf={handleDescargar} generando={generando} />
 
       <BarraPeriodo periodo={periodo} />
+
+      {/* 39b: comisiones de los profesionales de la agenda (solo si hubo). */}
+      <ComisionesProfesionales desde={desde} hasta={hasta} />
 
       {/* Horas trabajadas */}
       <div>
