@@ -24,24 +24,26 @@ interface ModalOrdenCompraProps {
   proveedorInicial?: number | null
   /** Orden en borrador para editar (el mismo formulario, cargado con la orden). */
   orden?: OrdenCompra | null
+  /** Productos ya cargados (desde «Qué pedir», 3.5.0): cantidad y costo en pesos. */
+  itemsIniciales?: ItemOrdenInput[]
 }
 
 /** Nueva orden de compra: proveedor, productos (buscador o lector), cantidades y costos. */
-export const ModalOrdenCompra = ({ open, onClose, proveedorInicial, orden }: ModalOrdenCompraProps) => (
+export const ModalOrdenCompra = ({ open, onClose, proveedorInicial, orden, itemsIniciales }: ModalOrdenCompraProps) => (
   <Dialogo abierto={open} titulo={orden ? `Editar la orden #${String(orden.numero).padStart(4, '0')}` : 'Nueva orden de compra'} onCerrar={onClose} ancho="w-[760px]">
-    <Formulario onClose={onClose} proveedorInicial={orden?.proveedorId ?? proveedorInicial ?? null} orden={orden ?? null} />
+    <Formulario onClose={onClose} proveedorInicial={orden?.proveedorId ?? proveedorInicial ?? null} orden={orden ?? null} itemsIniciales={itemsIniciales} />
   </Dialogo>
 )
 
 // Va adentro del diálogo: solo existe (y atiende el lector) mientras está abierto.
-const Formulario = ({ onClose, proveedorInicial, orden }: { onClose: () => void; proveedorInicial: number | null; orden: OrdenCompra | null }) => {
+const Formulario = ({ onClose, proveedorInicial, orden, itemsIniciales }: { onClose: () => void; proveedorInicial: number | null; orden: OrdenCompra | null; itemsIniciales?: ItemOrdenInput[] }) => {
   const { proveedores, crearOrden, actualizarOrden, cargarProveedores, cargarItemsOrden } = useProveedoresStore()
   const ed = useEdicion('proveedores')
   const verCostos = usePermiso('proveedores') === 'editar'
   const { productos, cargarProductos } = useInventarioStore()
 
   const [proveedorId, setProveedorId] = useState<number | ''>(proveedorInicial ?? '')
-  const [items, setItems] = useState<ItemOrdenInput[]>([])
+  const [items, setItems] = useState<ItemOrdenInput[]>(itemsIniciales ?? [])
   const [notas, setNotas] = useState(orden?.notas ?? '')
   const [busqueda, setBusqueda] = useState('')
   const [guardando, setGuardando] = useState(false)

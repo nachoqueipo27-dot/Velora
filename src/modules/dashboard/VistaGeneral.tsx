@@ -1,3 +1,4 @@
+import { contarParaPedir } from '../../lib/quePedir'
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { getDb } from '../../db'
@@ -44,13 +45,15 @@ interface Extras {
   otsEntregaVencida: number
   ingresoAbierto: boolean
   recepcionAbierta: boolean
+  /** Productos que se quedan sin stock antes de que llegue un pedido (Qué pedir, 3.5.0). */
+  quePedir: number
   comparaciones: ComparacionesDelDia | null
   porHora: VentasPorHora | null
 }
 
 const SIN_EXTRAS: Extras = {
   citasHoy: null, proximaCita: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
-  borradores: 0, ordenesParciales: 0, otsEntregaVencida: 0, ingresoAbierto: false, recepcionAbierta: false, comparaciones: null, porHora: null,
+  borradores: 0, ordenesParciales: 0, otsEntregaVencida: 0, ingresoAbierto: false, recepcionAbierta: false, quePedir: 0, comparaciones: null, porHora: null,
 }
 
 /** Lo que Inicio suma de otros módulos (solo si el rol los ve; los cálculos ya existen). */
@@ -67,6 +70,7 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
         if (verInventario) {
           nuevo.borradores = pend.borradores
           nuevo.ingresoAbierto = !!(await useIngresoStore.getState().buscarAbierto().catch(() => null))
+          nuevo.quePedir = (await contarParaPedir().catch(e => { console.error('inicio: qué pedir', e); return null })) ?? 0
         }
         if (verOT) nuevo.otsEntregaVencida = pend.otsEntregaVencida
         if (verProveedores) {
@@ -124,6 +128,7 @@ export const VistaGeneral = () => {
   if (extras.ingresoAbierto) tareas.push({ clave: 'ingreso', texto: 'Hay un ingreso de stock sin confirmar', punto: 'alerta', ir: 'inventario' })
   if (extras.recepcionAbierta) tareas.push({ clave: 'recepcion', texto: 'Hay una recepción sin confirmar', punto: 'alerta', ir: 'proveedores' })
   if (extras.ordenesParciales) tareas.push({ clave: 'oc', texto: `${plural(extras.ordenesParciales, 'orden de compra parcial', 'órdenes de compra parciales')}: falta recibir una parte`, punto: 'alerta', ir: 'proveedores', seccion: 'ordenes' })
+  if (extras.quePedir) tareas.push({ clave: 'que-pedir', texto: `${plural(extras.quePedir, 'producto se queda', 'productos se quedan')} sin stock en los próximos días`, punto: 'alerta', ir: 'inventario', seccion: 'que-pedir' })
   if (data.itemsStockCritico.length) tareas.push({ clave: 'stock', texto: `Reponer ${plural(data.itemsStockCritico.length, 'producto')} con stock bajo`, punto: 'alerta', ir: 'inventario' })
   if (data.presupuestosVencidos) tareas.push({ clave: 'presup', texto: `${plural(data.presupuestosVencidos, 'presupuesto vencido', 'presupuestos vencidos')} sin respuesta`, punto: 'neutro', ir: 'presupuestos' })
   if (data.garantiasProximasVencer) tareas.push({ clave: 'gar', texto: `${plural(data.garantiasProximasVencer, 'garantía', 'garantías')} vence${data.garantiasProximasVencer === 1 ? '' : 'n'} en 7 días o menos`, punto: 'alerta', ir: 'ordenes-trabajo' })

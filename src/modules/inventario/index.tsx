@@ -10,6 +10,7 @@ import { useEdicion } from '../../lib/permisos'
 import { FichaProducto } from './FichaProducto'
 import { ReporteRotacion } from './ReporteRotacion'
 import { InformeRentabilidad } from './InformeRentabilidad'
+import { QuePedir } from './QuePedir'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
 import { usePermiso } from '../../lib/permisos'
 import { useEscaneoEnModulo } from '../../lib/escaneo'
@@ -32,11 +33,12 @@ const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 // Inventario (Inventario.dc.html): cabecera con el resumen y las acciones (Agregar stock,
 // Imprimir etiquetas, Hoja de mostrador, Nuevo producto) y las pestañas de la sección.
 
-type Seccion = 'productos' | 'conjuntos' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad'
+type Seccion = 'productos' | 'conjuntos' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad'
 
 const PESTANAS: { id: Seccion; label: string }[] = [
   { id: 'productos',    label: 'Productos' },
   { id: 'conjuntos',    label: 'Conjuntos' },
+  { id: 'que-pedir',    label: 'Qué pedir' },
   { id: 'ingresos',     label: 'Ingresos' },
   { id: 'etiquetas',    label: 'Etiquetas' },
   { id: 'mostrador',    label: 'Hoja de mostrador' },
@@ -60,6 +62,7 @@ const Inventario = () => {
     const p = useNavigationStore.getState().tomarPedido('inventario')
     if (p?.seccion === 'por-completar') { seleccionarProducto(null); setSeccion('productos'); setFiltroInicial('completar'); setClaveListado(k => k + 1) }
     if (p?.seccion === 'importar') setPedidoImportar(true)
+    if (p?.seccion === 'que-pedir') { seleccionarProducto(null); setSeccion('que-pedir') }
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'
@@ -160,6 +163,7 @@ const Inventario = () => {
       case 'productos':    return <ListadoProductos key={claveListado} tipo="simple" onVer={verFicha} verCostos={verCostos} filtroInicial={filtroInicial}
         onImprimirEtiquetas={ids => irAImprimir(ids.map(productoId => ({ productoId })))} />
       case 'conjuntos':    return <ListadoProductos tipo="conjunto" onVer={verFicha} verCostos={verCostos} />
+      case 'que-pedir':    return <QuePedir />
       case 'ingresos':     return <HistorialIngresos />
       case 'etiquetas':    return <ImprimirEtiquetas key={claveLista} inicial={listaInicial} />
       case 'mostrador':    return <HojaMostrador key={claveLista} inicial={listaInicial} />
