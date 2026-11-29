@@ -1,3 +1,4 @@
+import { alcanceParaEncabezado } from '../../alcance'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -40,7 +41,7 @@ export const PDFReporteRRHH = ({
 }: Props) => (
   <Document>
     <Page size="A4" style={s.pagina}>
-      <Encabezado
+      <Encabezado alcance={alcanceParaEncabezado('reportes')}
         negocio={negocio}
         titulo="REPORTE DE RECURSOS HUMANOS"
         numero={`${format(new Date(desde), 'dd/MM/yyyy')} — ${format(new Date(hasta), 'dd/MM/yyyy')}`}

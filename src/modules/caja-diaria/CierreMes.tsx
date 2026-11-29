@@ -1,3 +1,4 @@
+import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
@@ -28,11 +29,14 @@ export const CierreMes = () => {
   const [confirmar, setConfirmar] = useState(false)
   const [cerrando, setCerrando] = useState(false)
 
+  // Multi-local (3.9.0): el cierre del mes de un local o de todos (con 1 PC no aparece nada).
+  const { alcance, multi, clave } = useAlcance('caja')
+  const claveCierre = !multi ? null : alcance.tipo === 'todos' ? 'todos' : alcance.tipo === 'local' ? alcance.localId : alcance.dispositivoUid
   useEffect(() => { cargarCierresMes() }, [cargarCierresMes])
-  useEffect(() => { setResumen(null) }, [anio, mes])
+  useEffect(() => { setResumen(null) }, [anio, mes, clave])
 
   const yaCerrado = mesYaCerrado(anio, mes)
-  const cierreExistente = cierresMes.find(c => c.anio === anio && c.mes === mes)
+  const cierreExistente = cierresMes.find(c => c.anio === anio && c.mes === mes && (c.alcance ?? null) === claveCierre)
 
   const calcular = async () => {
     setCalculando(true)
@@ -61,7 +65,10 @@ export const CierreMes = () => {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4 p-[18px]">
-      <p className="text-seccion text-texto-2">Consolidado mensual de ingresos, gastos y operaciones.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-seccion text-texto-2">Consolidado mensual de ingresos, gastos y operaciones.</p>
+        <SelectorAlcance pantalla="caja" />
+      </div>
 
       <div className="flex flex-wrap items-end gap-2">
         <label className={etiqueta}>Mes

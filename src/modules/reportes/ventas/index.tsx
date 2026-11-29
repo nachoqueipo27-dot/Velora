@@ -25,7 +25,7 @@ const Ventas = () => {
   const { descargar, generando } = usePDF()
   const {
     cargando, totalFacturado, cantidadVentas, ticketPromedio,
-    topPorCantidad, topPorFacturacion, ventas, totalVentas, cargarReporte, obtenerTodasLasVentas,
+    topPorCantidad, topPorFacturacion, ventas, totalVentas, cargarReporte, obtenerTodasLasVentas, porLocal,
   } = useReporteVentasStore()
 
   const periodo = usePeriodo()
@@ -85,6 +85,28 @@ const Ventas = () => {
         <TopTabla titulo="Top 5 — Más vendidos" items={topPorCantidad} valor={i => `${i.cantidad} ${UNIDAD_ABREVIADA[i.unidadMedida]}`} />
         <TopTabla titulo="Top 5 — Mayor facturación" items={topPorFacturacion} valor={i => money(i.facturacion)} />
       </div>
+
+      {/* Multi-local con "Todos": las ventas y lo más vendido de cada local. */}
+      {porLocal.length > 0 && (
+        <Seccion titulo="Ventas por local" nota="Con «Todos los locales»: el total de cada uno y sus 3 productos que más facturaron">
+          <table className="w-full text-[13px] tabular-nums">
+            <thead><tr className="border-b border-borde text-left font-mono text-etiqueta uppercase text-texto-3">
+              <th className="py-2 font-normal">Local</th><th className="py-2 text-right font-normal">Ventas</th>
+              <th className="py-2 text-right font-normal">Total</th><th className="py-2 pl-4 font-normal">Los que más facturaron</th>
+            </tr></thead>
+            <tbody>
+              {porLocal.map(l => (
+                <tr key={l.local} className="border-b border-borde last:border-0">
+                  <td className="py-2 font-medium">{l.local}</td>
+                  <td className="py-2 text-right font-mono">{l.cantidad}</td>
+                  <td className="py-2 text-right font-mono font-semibold">{money(l.total)}</td>
+                  <td className="py-2 pl-4 text-texto-2">{l.top.length ? l.top.map(t => `${t.nombre} (${money(t.facturacion)})`).join(' · ') : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Seccion>
+      )}
 
       {promos.length > 0 && (
         <Seccion titulo="Promociones" nota="Lo vendido con cada promoción (ya con el descuento) y lo que se descontó">

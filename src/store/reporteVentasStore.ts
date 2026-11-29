@@ -1,4 +1,4 @@
-import { filtroAlcance } from '../lib/alcance'
+import { alcanceEfectivo, esMultilocal, filtroAlcance, useAlcanceStore } from '../lib/alcance'
 import { create } from 'zustand'
 import { getDb } from '../db'
 import type { UnidadMedida } from '../types/inventario'
@@ -22,6 +22,9 @@ export interface ProductoTop {
 
 const PAGE = 10
 
+/** Multi-local con "Todos": ventas y lo más vendido de cada local (3.9.0). */
+export interface VentasDeLocal { local: string; total: number; cantidad: number; top: { nombre: string; facturacion: number }[] }
+
 interface ReporteVentasStore {
   cargando: boolean
   totalFacturado: number
@@ -31,6 +34,7 @@ interface ReporteVentasStore {
   topPorFacturacion: ProductoTop[]
   ventas: VentaResumen[]
   totalVentas: number
+  porLocal: VentasDeLocal[]
 
   cargarReporte: (desde: string, hasta: string, pagina: number) => Promise<void>
   obtenerTodasLasVentas: (desde: string, hasta: string) => Promise<VentaResumen[]>
@@ -49,6 +53,7 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
   topPorFacturacion: [],
   ventas: [],
   totalVentas: 0,
+  porLocal: [],
 
   cargarReporte: async (desde, hasta, pagina) => {
     set({ cargando: true })
@@ -93,6 +98,21 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
         [desde, hasta]
       )
 
+      // Con "Todos" (multi-local): un corte por local con su total y sus 3 más vendidos.
+      const porLocal: VentasDeLocal[] = []
+      const st = useAlcanceStore.getState()
+      if (esMultilocal(st.info) && alcanceEfectivo('reportes', st).tipo === 'todos') {
+        const tot = await db.select<any[]>(
+          `SELECT local_id, SUM(total_final) AS t, COUNT(*) AS n FROM ventas_pos WHERE substr(fecha,1,10) BETWEEN ? AND ? GROUP BY local_id`, [desde, hasta])
+        const tops = await db.select<any[]>(
+          `SELECT v.local_id, i.nombre, SUM(i.subtotal) AS f FROM items_venta_pos i JOIN ventas_pos v ON v.id = i.venta_id
+            WHERE substr(v.fecha,1,10) BETWEEN ? AND ? GROUP BY v.local_id, i.nombre ORDER BY v.local_id, f DESC`, [desde, hasta])
+        for (const l of st.info!.locales) {
+          const t = tot.find(x => x.local_id === l.id)
+          porLocal.push({ local: l.nombre, total: t?.t ?? 0, cantidad: t?.n ?? 0, top: tops.filter(x => x.local_id === l.id).slice(0, 3).map(x => ({ nombre: x.nombre, facturacion: x.f })) })
+        }
+      }
+
       const mapTop = (r: any): ProductoTop => ({
         productoNombre: r.producto_nombre, cantidad: r.cantidad,
         unidadMedida: (r.unidad_medida ?? 'unidad') as UnidadMedida, facturacion: r.facturacion,
@@ -106,6 +126,7 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
         topPorFacturacion: topPorFacturacionRows.map(mapTop),
         ventas: ventasRows.map(mapVenta),
         totalVentas: cantidadVentas,
+        porLocal,
         cargando: false,
       })
     } catch (e) {

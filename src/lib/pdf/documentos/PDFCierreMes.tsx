@@ -1,3 +1,4 @@
+import { alcanceParaEncabezado } from '../../alcance'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, C } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -29,7 +30,7 @@ export const PDFCierreMes = ({ cierre: c, negocio }: Props) => {
   return (
     <Document>
       <Page size="A4" style={s.pagina}>
-        <Encabezado negocio={negocio} titulo={`CIERRE DE MES`} numero={`${MESES[c.mes - 1]} ${c.anio}`} />
+        <Encabezado alcance={alcanceParaEncabezado('caja')} negocio={negocio} titulo={`CIERRE DE MES`} numero={`${MESES[c.mes - 1]} ${c.anio}`} />
 
         <View style={s.seccion}>
           <Text style={s.labelSeccion}>Resumen financiero</Text>

@@ -1,4 +1,4 @@
-import { filtroAlcance } from '../lib/alcance'
+import { alcanceEfectivo, esMultilocal, filtroAlcance, useAlcanceStore } from '../lib/alcance'
 import { create } from 'zustand'
 import { getDb } from '../db'
 import { TIPOS_AUSENCIA, type TipoAusencia } from '../types/empleados'
@@ -66,6 +66,8 @@ interface ReporteRRHHStore {
   ausencias: AusenciaResumen[]
   fichajes: FichajeResumen[]
   totalFichajes: number
+  /** Multi-local con "Todos": horas de cada local (3.9.0). */
+  horasPorLocal: { local: string; horas: number }[]
 
   cargarReporte: (desde: string, hasta: string, pagina: number) => Promise<void>
   obtenerTodosLosFichajes: (desde: string, hasta: string) => Promise<FichajeResumen[]>
@@ -93,6 +95,7 @@ export const useReporteRRHHStore = create<ReporteRRHHStore>((set) => ({
   ausencias: [],
   fichajes: [],
   totalFichajes: 0,
+  horasPorLocal: [],
 
   cargarReporte: async (desde, hasta, pagina) => {
     set({ cargando: true })
@@ -182,7 +185,17 @@ export const useReporteRRHHStore = create<ReporteRRHHStore>((set) => ({
         [desde, hasta]
       )
 
+      // Con "Todos" (multi-local): horas trabajadas de cada local.
+      const horasPorLocal: { local: string; horas: number }[] = []
+      const st = useAlcanceStore.getState()
+      if (esMultilocal(st.info) && alcanceEfectivo('reportes', st).tipo === 'todos') {
+        const filas = await db.select<{ local_id: string; h: number }[]>(
+          `SELECT local_id, COALESCE(SUM(horas_trabajadas), 0) AS h FROM fichajes WHERE substr(fecha,1,10) BETWEEN ? AND ? GROUP BY local_id`, [desde, hasta])
+        for (const l of st.info!.locales) horasPorLocal.push({ local: l.nombre, horas: filas.find(x => x.local_id === l.id)?.h ?? 0 })
+      }
+
       set({
+        horasPorLocal,
         totalHorasTrabajadas, rankingHoras,
         totalMinutosExtra, extrasPorTipo, rankingExtras,
         totalAusencias, ausenciasPorTipo, ausencias: ausenciasRows.map(mapAusencia),

@@ -1,3 +1,4 @@
+import { alcanceEfectivo, esMultilocal, filtroAlcance, filtroGastos, useAlcanceStore } from '../lib/alcance'
 import { create } from 'zustand'
 import { formatearPesos } from '../lib/dinero'
 import { getDb } from '../db'
@@ -50,8 +51,16 @@ const mapCierreMes = (r: any): CierreMes => ({
   id: r.id, anio: r.anio, mes: r.mes, totalIngresos: r.total_ingresos, totalGastos: r.total_gastos,
   margenOperativo: r.margen_operativo, otsCompletadas: r.ots_completadas, otsCanceladas: r.ots_canceladas,
   productoMasVendido: r.producto_mas_vendido ?? null, empleadoDestacado: r.empleado_destacado ?? null,
-  cerradoPor: r.cerrado_por, creadoEn: r.creado_en,
+  cerradoPor: r.cerrado_por, creadoEn: r.creado_en, alcance: r.alcance ?? null,
 })
+
+/** Clave del alcance del cierre de mes (multi-local): 'todos', el local o la caja; null con 1 PC. */
+function claveAlcanceMes(): string | null {
+  const s = useAlcanceStore.getState()
+  if (!esMultilocal(s.info)) return null
+  const a = alcanceEfectivo('caja', s)
+  return a.tipo === 'todos' ? 'todos' : a.tipo === 'local' ? a.localId : a.dispositivoUid
+}
 
 /** Ítems de las ventas del POS indicadas, agrupados por venta (para desplegarlos en la caja). */
 export async function itemsDeVentas(ventaIds: number[]): Promise<Record<number, ItemVentaCaja[]>> {
@@ -111,12 +120,13 @@ interface CajaStore {
 
 async function datosDeMes(db: Awaited<ReturnType<typeof getDb>>, anio: number, mes: number): Promise<DatosComparativo> {
   const prefijo = padMes(anio, mes)
+  const A = await filtroAlcance('caja'), Ag = await filtroGastos('caja') // multi-local; 1 PC: "1"
   const cobros = await db.select<{ total: number | null; n: number }[]>(
     // Los reintegros de devoluciones (monto negativo) restan del total pero no son transacciones.
-    `SELECT SUM(monto) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,7) = ?`, [prefijo]
+    `SELECT SUM(monto) as total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) as n FROM cobros_caja WHERE substr(fecha,1,7) = ? AND ${A}`, [prefijo]
   )
   const gastos = await db.select<{ total: number | null }[]>(
-    `SELECT SUM(monto) as total FROM gastos_operativos WHERE substr(fecha,1,7) = ?`, [prefijo]
+    `SELECT SUM(monto) as total FROM gastos_operativos WHERE substr(fecha,1,7) = ? AND ${Ag}`, [prefijo]
   )
   const ots = await db.select<{ n: number }[]>(
     `SELECT COUNT(*) as n FROM ordenes_trabajo WHERE substr(creado_en,1,7) = ? AND estado IN ('finalizado','entregado')`, [prefijo]
@@ -274,12 +284,14 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
   calcularResumenMes: async (anio, mes) => {
     const db = await getDb()
     const prefijo = padMes(anio, mes)
+    // Multi-local (3.9.0): el cierre del mes es de un local o de todos (alcance de Caja); 1 PC: "1".
+    const A = await filtroAlcance('caja'), Am = await filtroAlcance('caja', 'm'), Ag = await filtroGastos('caja')
 
     const cobros = await db.select<{ total: number | null }[]>(
-      `SELECT SUM(monto) as total FROM cobros_caja WHERE substr(fecha,1,7) = ?`, [prefijo]
+      `SELECT SUM(monto) as total FROM cobros_caja WHERE substr(fecha,1,7) = ? AND ${A}`, [prefijo]
     )
     const gastos = await db.select<{ total: number | null }[]>(
-      `SELECT SUM(monto) as total FROM gastos_operativos WHERE substr(fecha,1,7) = ?`, [prefijo]
+      `SELECT SUM(monto) as total FROM gastos_operativos WHERE substr(fecha,1,7) = ? AND ${Ag}`, [prefijo]
     )
     const totalIngresos = cobros[0]?.total ?? 0
     const totalGastos = gastos[0]?.total ?? 0
@@ -294,7 +306,7 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     const prodTop = await db.select<{ nombre: string; total: number }[]>(
       `SELECT p.nombre as nombre, SUM(m.cantidad) as total
        FROM movimientos_stock m JOIN productos p ON p.id = m.producto_id
-       WHERE m.tipo = 'salida' AND substr(m.fecha,1,7) = ?
+       WHERE m.tipo = 'salida' AND substr(m.fecha,1,7) = ? AND ${Am}
        GROUP BY m.producto_id ORDER BY total DESC LIMIT 1`, [prefijo]
     )
 
@@ -329,17 +341,17 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
       const res = await db.execute(
         `INSERT INTO cierres_mes
          (anio, mes, total_ingresos, total_gastos, margen_operativo, ots_completadas, ots_canceladas,
-          producto_mas_vendido, empleado_destacado, snapshot, cerrado_por, creado_en)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          producto_mas_vendido, empleado_destacado, snapshot, cerrado_por, creado_en, alcance)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [anio, mes, r.totalIngresos, r.totalGastos, r.margenOperativo, r.otsCompletadas, r.otsCanceladas,
-         r.productoMasVendido, r.empleadoDestacado, snapshot, cerradoPor, now]
+         r.productoMasVendido, r.empleadoDestacado, snapshot, cerradoPor, now, claveAlcanceMes()]
       )
       const cierre: CierreMes = {
         id: Number(res.lastInsertId), anio, mes,
         totalIngresos: r.totalIngresos, totalGastos: r.totalGastos, margenOperativo: r.margenOperativo,
         otsCompletadas: r.otsCompletadas, otsCanceladas: r.otsCanceladas,
         productoMasVendido: r.productoMasVendido, empleadoDestacado: r.empleadoDestacado,
-        cerradoPor, creadoEn: now,
+        cerradoPor, creadoEn: now, alcance: claveAlcanceMes(),
       }
       await get().cargarCierresMes()
       await registrarActividad({ modulo: 'Caja Diaria', accion: 'Cerró el mes', detalle: `${mes}/${anio} · margen ${formatearPesos(r.margenOperativo)}` })
@@ -356,7 +368,8 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
     set({ cierresMes: rows.map(mapCierreMes) })
   },
 
-  mesYaCerrado: (anio, mes) => get().cierresMes.some(c => c.anio === anio && c.mes === mes),
+  // Un cierre por mes y por alcance (con 1 PC el alcance es null: como siempre).
+  mesYaCerrado: (anio, mes) => get().cierresMes.some(c => c.anio === anio && c.mes === mes && (c.alcance ?? null) === claveAlcanceMes()),
 
   obtenerDatosComparativo: async (periodo1, periodo2) => {
     const db = await getDb()

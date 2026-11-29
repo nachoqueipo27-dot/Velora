@@ -116,6 +116,8 @@ export interface CierreMes {
   empleadoDestacado: string | null
   cerradoPor: string
   creadoEn: string
+  /** Multi-local (3.9.0): 'todos', el local o la caja del cierre; null con 1 PC. */
+  alcance?: string | null
 }
 
 export interface ResumenMes {

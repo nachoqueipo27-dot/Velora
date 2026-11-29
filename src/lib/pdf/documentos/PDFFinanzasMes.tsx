@@ -1,3 +1,4 @@
+import { alcanceParaEncabezado } from '../../alcance'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s } from '../estilos'
 import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
@@ -33,7 +34,7 @@ export const PDFFinanzasMes = ({ negocio, mes, resumen: r, cuentas, movimientos,
   return (
   <Document>
     <Page size="A4" style={s.pagina}>
-      <Encabezado negocio={negocio} titulo="FINANZAS DEL MES" numero={mes} />
+      <Encabezado alcance={alcanceParaEncabezado('finanzas')} negocio={negocio} titulo="FINANZAS DEL MES" numero={mes} />
       {(cv.leyenda || aclaracion) && (
         <Text style={[s.dato, { marginBottom: 6 }]}>{[cv.leyenda, aclaracion].filter(Boolean).join(' · ')}</Text>
       )}

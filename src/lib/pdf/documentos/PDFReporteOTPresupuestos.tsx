@@ -1,3 +1,4 @@
+import { alcanceParaEncabezado } from '../../alcance'
 import { conCaja } from '../../numeracion'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, colorEstado, C } from '../estilos'
@@ -33,7 +34,7 @@ export const PDFReporteOTPresupuestos = ({
 }: Props) => (
   <Document>
     <Page size="A4" style={s.pagina}>
-      <Encabezado
+      <Encabezado alcance={alcanceParaEncabezado('reportes')}
         negocio={negocio}
         titulo="REPORTE DE ÓRDENES DE TRABAJO Y PRESUPUESTOS"
         numero={`${format(new Date(desde), 'dd/MM/yyyy')} — ${format(new Date(hasta), 'dd/MM/yyyy')}`}

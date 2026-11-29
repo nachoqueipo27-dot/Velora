@@ -25,7 +25,7 @@ const RecursosHumanos = () => {
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
   const {
-    cargando, totalHorasTrabajadas, rankingHoras,
+    cargando, totalHorasTrabajadas, rankingHoras, horasPorLocal,
     totalMinutosExtra, extrasPorTipo, rankingExtras,
     totalAusencias, ausenciasPorTipo, ausencias, fichajes, totalFichajes,
     cargarReporte, obtenerTodosLosFichajes,
@@ -77,6 +77,14 @@ const RecursosHumanos = () => {
           <CardMetrica titulo="Total del período" valor={totalHorasTrabajadas} formato={horas}
             subtitulo="suma de todos los empleados" icono={<Clock size={15} />} />
         </div>
+        {/* Multi-local con "Todos": horas de cada local. */}
+        {horasPorLocal.length > 0 && (
+          <div className="mb-3 flex flex-wrap gap-3 text-[13px]">
+            {horasPorLocal.map(h => (
+              <span key={h.local} className="rounded-pastilla border border-borde bg-superficie px-3 py-1">{h.local}: <span className="font-mono font-medium">{horas(h.horas)}</span></span>
+            ))}
+          </div>
+        )}
         <div className="rounded-panel border border-borde bg-superficie overflow-hidden">
           <table className="w-full text-[13px]">
             <thead><tr className="text-left font-mono text-etiqueta uppercase text-texto-3 border-b border-borde">

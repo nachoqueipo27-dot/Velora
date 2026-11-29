@@ -12,9 +12,11 @@ interface EncabezadoProps {
   negocio: DatosNegocio
   titulo: string
   numero?: string
+  /** Multi-local (3.9.0): de qué local o caja son los números ("Todos los locales", "Local Centro · Caja 2"). */
+  alcance?: string | null
 }
 
-export const Encabezado = ({ negocio, titulo, numero }: EncabezadoProps) => (
+export const Encabezado = ({ negocio, titulo, numero, alcance }: EncabezadoProps) => (
   <View style={s.encabezado}>
     <View style={s.encabezadoIzq}>
       {negocio.logo
@@ -29,6 +31,7 @@ export const Encabezado = ({ negocio, titulo, numero }: EncabezadoProps) => (
     <View style={s.encabezadoDer}>
       <Text style={s.tituloPDF}>{titulo}</Text>
       {numero ? <Text style={s.numeroPDF}>{numero}</Text> : null}
+      {alcance ? <Text style={s.numeroPDF}>{alcance}</Text> : null}
     </View>
   </View>
 )

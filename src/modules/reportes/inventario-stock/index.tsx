@@ -1,3 +1,5 @@
+import { useAlcance } from '../../../components/ui/SelectorAlcance'
+import { useNavigationStore } from '../../../store/navigationStore'
 import { useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { useReporteInventarioStore } from '../../../store/reporteInventarioStore'
@@ -20,6 +22,8 @@ const LABEL_UNIDAD: Record<string, string> = Object.fromEntries(UNIDADES_MEDIDA.
 const PAGE = 10
 
 const InventarioStock = () => {
+  const { alcance: alcanceRep, multi } = useAlcance('reportes')
+  const porLocal = multi && alcanceRep.tipo === 'todos'
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
   const {
@@ -63,6 +67,13 @@ const InventarioStock = () => {
     <div className="flex flex-col gap-5">
       <EncabezadoReporte titulo="Inventario y stock" descripcion="Estado actual del inventario y movimientos de stock del período seleccionado." onPdf={handleDescargar} generando={generando} />
 
+      {/* Multi-local con "Todos": el stock de cada local está en Inventario (37). */}
+      {porLocal && (
+        <p className="rounded-tarjeta border border-borde bg-superficie px-4 py-2.5 text-[13px] text-texto-2">
+          Estos números suman todos los locales. El stock de cada local, con sus avisos, está en{' '}
+          <button type="button" onClick={() => useNavigationStore.getState().pedir({ modulo: 'inventario', seccion: 'locales' })} className="font-medium text-texto underline-offset-2 hover:underline">Inventario → Todos los locales</button>.
+        </p>
+      )}
       {/* Estado actual — foto de ahora mismo, sin filtro de fecha */}
       <div>
         <span className="font-mono text-etiqueta uppercase text-texto-3 mb-2 block">Estado actual</span>
