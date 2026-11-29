@@ -6,6 +6,8 @@
 // Multi-local (37), con la lógica de la app (numeración por caja y stock por local):
 //   vender <producto> <cantidad> · cierre · stock <producto> · traspasar <producto> <cantidad> <local>
 //   recibir <cantidad> · devolver <numeroVenta> <cantidad> · estado
+// Multi-local (38): vender <producto> <cantidad> [forma] · gasto <pesos> [general|<local>] · cerrar <diferencia en pesos>
+//   finanzas <todos|<local>|caja <n>> · mirar · cajero <local pedido> · pdf <todos|<local>>
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -18,6 +20,21 @@ import { hayDisparadores } from '../../src/sync/disparadores'
 import { sqlInsertarMovimiento, sqlMovimientoStock } from '../../src/sync/stock'
 import { paramsVentaPorNumero, proximoNumero, SQL_VENTA_POR_NUMERO } from '../../src/lib/numeracion'
 import { numeroVenta } from '../../src/lib/ticket/contenido'
+import { sqlMovimientoDeCobro, sqlMovimientoDeGasto } from '../../src/lib/finanzas/sql'
+import { resumenFinanzas } from '../../src/lib/finanzas/resumen'
+import { cierresDeTodas, efectivoPorCaja, paraMirar } from '../../src/lib/finanzas/locales'
+import { alcanceEfectivo, alcanceParaEncabezado, filtroAlcance, useAlcanceStore, type Alcance } from '../../src/lib/alcance'
+import { useAuthGlobalStore } from '../../src/store/authGlobalStore'
+
+/** "todos", "Local Centro" o "caja 2" → alcance, con lo que esta PC sabe de las cajas. */
+async function alcanceDe(texto: string): Promise<Alcance> {
+  const info = await useAlcanceStore.getState().cargar()
+  if (texto === 'todos') return { tipo: 'todos' }
+  const m = /^caja (\d)$/i.exec(texto)
+  if (m) { const c = info.cajas.find(x => x.nroCaja === Number(m[1]))!; return { tipo: 'caja', dispositivoUid: c.equipo, localId: c.localId! } }
+  return { tipo: 'local', localId: info.locales.find(l => l.nombre === texto)!.id }
+}
+const $ = (c: number) => (c / 100).toLocaleString('es-AR', { maximumFractionDigits: 2 })
 
 const BASE = 'https://bxciuggdwtzogzscrfyf.supabase.co/functions/v1'
 const [carpeta, comando, ...args] = process.argv.slice(2)
@@ -131,10 +148,12 @@ switch (comando) {
     const n = await proximoNumero(db, 'ventas_pos')
     const total = p.precio * cant
     const caja = `CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END`
+    const forma = args[2] ?? 'efectivo'
     await db.execute(['BEGIN;',
       `INSERT INTO ventas_pos (numero, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en, caja) VALUES (${n}, 'Prueba', ${total}, 0, ${total}, 'efectivo', '${ahora}', '${ahora}', ${caja});`,
       `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, subtotal) VALUES ((SELECT MAX(id) FROM ventas_pos), ${p.id}, 'simple', '${p.nombre}', ${cant}, ${p.precio}, ${total});`,
-      `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, creado_en) VALUES ('${ahora}', ${total}, 'efectivo', 'Venta POS #${n}', (SELECT MAX(id) FROM ventas_pos), '${ahora}');`,
+      `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, creado_en) VALUES ('${ahora}', ${total}, '${forma}', 'Venta POS #${n}', (SELECT MAX(id) FROM ventas_pos), '${ahora}');`,
+      sqlMovimientoDeCobro('last_insert_rowid()', ahora),
       ...sqlMovimientoStock({ productoId: p.id, tipo: 'salida', cantidad: cant, motivo: `Venta POS #${n}`, ahora }, { resta: cant }),
       'COMMIT;'].join('\n'))
     console.log('venta', numeroVenta(n), '· código', 'VTA' + String(n).padStart(6, '0'))
@@ -194,6 +213,62 @@ switch (comando) {
       ...sqlMovimientoStock({ productoId: it.producto_id, tipo: 'entrada', cantidad: cant, motivo: `Devolución #${n}`, ahora }, { suma: cant }),
       'COMMIT;'].join('\n'))
     console.log('devolución de la venta', numeroVenta(v.numero), '(caja de origen', v.dispositivo_uid.slice(0, 8) + ')')
+    break
+  }
+  case 'gasto': {
+    const monto = Math.round(Number(args[0]) * 100)
+    const info = await useAlcanceStore.getState().cargar()
+    const lg = !args[1] ? null : args[1] === 'general' ? 'general' : info.locales.find(l => l.nombre === args[1])!.id
+    await db.execute(['BEGIN;',
+      `INSERT INTO gastos_operativos (fecha, monto, categoria, descripcion, creado_en, local_gasto) VALUES ('${ahora}', ${monto}, 'Servicios', 'Prueba 38', '${ahora}', ${lg ? `'${lg}'` : 'NULL'});`,
+      sqlMovimientoDeGasto('last_insert_rowid()', ahora), 'COMMIT;'].join('\n'))
+    console.log('gasto', $(monto), lg ?? 'de este local')
+    break
+  }
+  case 'cerrar': {
+    // Cierre ciego de esta caja: esperado = el efectivo de sus cobros de hoy; contado = esperado + diferencia.
+    const hoy = ahora.slice(0, 10)
+    const esp = (await db.select<any[]>(`SELECT COALESCE(SUM(monto), 0) AS s FROM cobros_caja WHERE forma_pago = 'efectivo' AND substr(fecha, 1, 10) = ? AND dispositivo_uid = (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1)`, [hoy]))[0].s
+    const dif = Math.round(Number(args[0] ?? 0) * 100)
+    await db.execute(`INSERT INTO cierres_caja (fecha, total_efectivo, cerrado_por, creado_en, efectivo_esperado, efectivo_contado, diferencia_efectivo, dispositivo_uid, local_id)
+      SELECT ?, ?, 'Cajero ' || COALESCE(nro_caja, ''), ?, ?, ?, ?, dispositivo_uid, local_id FROM _sync_estado WHERE id = 1`, [hoy, esp, ahora, esp, esp + dif, dif])
+    console.log('cierre: esperado', $(esp), '· contado', $(esp + dif), '· diferencia', $(dif))
+    break
+  }
+  case 'finanzas': {
+    const hoy = ahora.slice(0, 10)
+    const r = await resumenFinanzas(hoy, hoy, undefined, await alcanceDe(args.join(' ')))
+    console.log(JSON.stringify({ alcance: args.join(' '), ventas: $(r.ventas), comisiones: $(r.comisiones), gastos: $(r.gastos), resultado: $(r.resultado), generales_aparte: $(r.gastosGenerales) }))
+    break
+  }
+  case 'mirar': {
+    useAuthGlobalStore.setState({ usuario: { esAdminGeneral: true } as any })
+    const mes = ahora.slice(0, 7)
+    console.log('CIERRES', JSON.stringify((await cierresDeTodas(mes, { tipo: 'todos' })).map(c => `${c.local} · ${c.caja} · ${c.cajero} · esp ${$(c.esperado)} · cont ${$(c.contado)} · dif ${$(c.diferencia)}`)))
+    const ef = await efectivoPorCaja({ tipo: 'todos' })
+    console.log('EFECTIVO', JSON.stringify(ef.cajas.map(c => `${c.nombre} (${c.local}) ${$(c.saldo)}`)), 'total', $(ef.total))
+    console.log('PARA MIRAR', JSON.stringify((await paraMirar({ tipo: 'todos' })).map(a => a.texto)))
+    break
+  }
+  case 'cajero': {
+    // Un Cajero (no dueño) pide otro local: el filtro se fuerza a su local.
+    await useAlcanceStore.getState().cargar()
+    useAuthGlobalStore.setState({ usuario: { esAdminGeneral: false } as any })
+    useAlcanceStore.getState().elegir('reportes', await alcanceDe(args.join(' ')))
+    const filtro = await filtroAlcance('reportes')
+    const pedido = await alcanceDe(args.join(' '))
+    const delPedido = (await db.select<any[]>(`SELECT COUNT(*) AS n FROM ventas_pos WHERE local_id = ? AND ${filtro}`, [pedido.tipo === 'todos' ? '' : pedido.localId]))[0].n
+    const propias = (await db.select<any[]>(`SELECT COUNT(*) AS n FROM ventas_pos WHERE ${filtro}`))[0].n
+    console.log(JSON.stringify({ pidio: args.join(' '), alcance_efectivo: alcanceEfectivo('reportes'), filtro, ventas_del_local_pedido: delPedido, ventas_que_ve: propias }))
+    break
+  }
+  case 'pdf': {
+    useAuthGlobalStore.setState({ usuario: { esAdminGeneral: true } as any })
+    await useAlcanceStore.getState().cargar()
+    useAlcanceStore.getState().elegir('finanzas', await alcanceDe(args.join(' ')))
+    const hoy = ahora.slice(0, 10)
+    const r = await resumenFinanzas(hoy, hoy, undefined, alcanceEfectivo('finanzas'))
+    console.log(JSON.stringify({ encabezado_pdf: alcanceParaEncabezado('finanzas'), resultado: $(r.resultado), ventas: $(r.ventas) }))
     break
   }
   case 'estado': { console.log(JSON.stringify(await db.select('SELECT dispositivo_uid, local_id, nro_caja, stock_inicial, inicializado FROM _sync_estado'))); break }
