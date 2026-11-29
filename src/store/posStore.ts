@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { sincronizarPronto } from '../sync/motor'
 import { getDb } from '../db'
 import { verificarClaveEmpleado } from '../db/claves'
 import { useSessionStore } from './sessionStore'
@@ -452,6 +453,9 @@ export const usePosStore = create<PosStore>((set, get) => ({
         }
       }
       if (script.length) await ejecutarScript(db, script)
+
+      // Multi-local: la venta sube enseguida (no espera el próximo ciclo).
+      sincronizarPronto()
 
       // Cupón para la próxima compra (Configuración → Ticket): se imprime en este ticket.
       try {

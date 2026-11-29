@@ -1,4 +1,5 @@
 import { getDb } from '../../db'
+import { sincronizarPronto } from '../../sync/motor'
 import { useSessionStore } from '../../store/sessionStore'
 import { registrarActividad } from '../registrarActividad'
 import { exigirEditar } from '../permisos'
@@ -153,6 +154,8 @@ export async function registrarCierre(d: DatosCierre): Promise<{ diferencias: Di
     }
   }
   await ejecutarScript(db, s)
+  // Multi-local: el cierre sube enseguida.
+  sincronizarPronto()
   await registrarActividad({
     modulo: 'Caja Diaria', accion: 'Cerró la caja del día',
     detalle: `${hoy} · contado ${formatearPesos(d.conteo.efectivo)} en efectivo · diferencia ${formatearPesos(dif.efectivo)}${d.motivo ? ` (${d.motivo})` : ''}${retiro > 0 ? ` · retiro ${formatearPesos(retiro)}` : ''}`,

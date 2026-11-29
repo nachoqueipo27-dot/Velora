@@ -9,13 +9,13 @@ export async function getMasterDb() {
     // Mismo respaldo que velora.db: tiene que correr antes de abrir cualquiera de las dos.
     await respaldarSiCambioVersion()
     masterDb = await Database.load('sqlite:velora_master.db')
-    await initMasterSchema()
+    await prepararMaster(masterDb)
   }
   return masterDb
 }
 
-async function initMasterSchema() {
-  const db = masterDb!
+/** Tablas de la base maestra en una conexión abierta (getMasterDb y, desde 3.7.0, las pruebas de la sincronización). */
+export async function prepararMaster(db: Awaited<ReturnType<typeof Database.load>>) {
 
   // Usuarios con acceso al sistema (login único por DNI, 100% local). El primer
   // usuario que completa el onboarding se convierte en Admin General de esta
