@@ -78,6 +78,35 @@ export const tokens = {
     },
   },
 
+  // Agenda de turnos (39b, AgendaDia.dc.html): la paleta que se elige para cada servicio y cada
+  // profesional (se guarda el id con el dato), el rayado de lo que no se puede reservar, el hueco
+  // libre y los estados del turno. Fijos: los usan los estilos en línea de la grilla.
+  agenda: {
+    colores: [
+      { id: 'azul',      punto: '#3E6FB0', fondo: '#EAF0F8', borde: '#C9D7EC', texto: '#2D5590' },
+      { id: 'terracota', punto: '#D9572B', fondo: '#FBEAE3', borde: '#F1C9B8', texto: '#A8401C' },
+      { id: 'verde',     punto: '#2F7D4F', fondo: '#E5F2EA', borde: '#C3E0CE', texto: '#1F5E39' },
+      { id: 'violeta',   punto: '#8A5CB8', fondo: '#F1EAF7', borde: '#DCCBEA', texto: '#5E3A85' },
+      { id: 'ocre',      punto: '#A8781F', fondo: '#F8F0E0', borde: '#E8D4A8', texto: '#7A5510' },
+      { id: 'rosa',      punto: '#B0446B', fondo: '#F7E8EE', borde: '#E9C6D3', texto: '#842F4F' },
+      { id: 'pizarra',   punto: '#5B6676', fondo: '#EEF0F3', borde: '#D3D8E0', texto: '#3F4856' },
+    ],
+    rayado: { a: '#ECE9E3', b: '#F6F4F0' },
+    lineas: '#EFECE6',
+    libre: { borde: '#E3B5A2', fondo: '#FFF8F5', texto: '#A8401C' },
+    ahora: '#D9572B',
+    hecho: { fondo: '#F7F6F3', borde: '#E6E2DA' },
+    estados: {
+      reservado:   { fondo: '#F2EFEA', texto: '#55524B' },
+      confirmado:  { fondo: '#EAF0F8', texto: '#2D5590' },
+      llego:       { fondo: '#E5F2EA', texto: '#1F5E39' },
+      en_atencion: { fondo: '#FBEAE3', texto: '#A8401C' },
+      cobrado:     { fondo: '#EFEDE8', texto: '#55524B' },
+      no_vino:     { fondo: '#F8E6EA', texto: '#9E1F3C' },
+      cancelado:   { fondo: '#F8E6EA', texto: '#9E1F3C' },
+    },
+  },
+
   transicion: {
     rapida: '120ms ease',
     normal: '150ms ease-out',

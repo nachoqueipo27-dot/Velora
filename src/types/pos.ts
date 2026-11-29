@@ -43,7 +43,7 @@ export type DestinoExcedente = 'dinero' | 'saldo'
 export interface ItemCarrito {
   /** En 'libre' (Producto X) es negativo y único dentro del carrito; se guarda como 0. */
   productoId: number
-  tipoItem: 'simple' | 'conjunto' | 'libre'
+  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'libre'
   /** Código escaneado (solo 'libre': un producto que no está en el inventario). */
   codigo?: string
   nombre: string
@@ -68,7 +68,7 @@ export interface ItemVentaPOS {
   ventaId: number
   /** 0 en 'libre' (Producto X). */
   productoId: number
-  tipoItem: 'simple' | 'conjunto' | 'libre'
+  tipoItem: 'simple' | 'conjunto' | 'servicio' | 'libre'
   codigo?: string | null
   nombre: string
   cantidad: number

@@ -27,6 +27,7 @@ import { HojaMostrador } from './etiquetas/HojaMostrador'
 import { useEtiquetasStore, type DestinoEtiquetas, type PedidoItem } from '../../store/etiquetasStore'
 import { Plus, PackagePlus, Tags, ClipboardList, FileDown, FileUp } from 'lucide-react'
 import { TodosLosLocales } from './TodosLosLocales'
+import { Servicios } from './Servicios'
 import { leerInfoCajas } from '../../lib/miCaja'
 
 // Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
@@ -35,11 +36,12 @@ const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 // Inventario (Inventario.dc.html): cabecera con el resumen y las acciones (Agregar stock,
 // Imprimir etiquetas, Hoja de mostrador, Nuevo producto) y las pestañas de la sección.
 
-type Seccion = 'productos' | 'conjuntos' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad' | 'locales'
+type Seccion = 'productos' | 'conjuntos' | 'servicios' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad' | 'locales'
 
 const PESTANAS: { id: Seccion; label: string }[] = [
   { id: 'productos',    label: 'Productos' },
   { id: 'conjuntos',    label: 'Conjuntos' },
+  { id: 'servicios',    label: 'Servicios' },
   { id: 'que-pedir',    label: 'Qué pedir' },
   { id: 'ingresos',     label: 'Ingresos' },
   { id: 'etiquetas',    label: 'Etiquetas' },
@@ -58,6 +60,8 @@ const Inventario = () => {
   }, [])
   const ed = useEdicion('inventario')
   const [nuevo, setNuevo] = useState(false)
+  // Servicios (39b): "Nuevo servicio" abre el editor de la pestaña.
+  const [nuevoServicio, setNuevoServicio] = useState(false)
   const [importar, setImportar] = useState(false)
   // Pedido del onboarding («¿Ya tenés tus productos en un Excel?»): se abre cuando los permisos están listos.
   const [pedidoImportar, setPedidoImportar] = useState(false)
@@ -71,6 +75,7 @@ const Inventario = () => {
     if (p?.seccion === 'importar') setPedidoImportar(true)
     if (p?.seccion === 'que-pedir') { seleccionarProducto(null); setSeccion('que-pedir') }
     if (p?.seccion === 'locales') { seleccionarProducto(null); setSeccion('locales') }
+    if (p?.seccion === 'servicios') { seleccionarProducto(null); setSeccion('servicios') }
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'
@@ -171,6 +176,7 @@ const Inventario = () => {
       case 'productos':    return <ListadoProductos key={claveListado} tipo="simple" onVer={verFicha} verCostos={verCostos} filtroInicial={filtroInicial}
         onImprimirEtiquetas={ids => irAImprimir(ids.map(productoId => ({ productoId })))} />
       case 'conjuntos':    return <ListadoProductos tipo="conjunto" onVer={verFicha} verCostos={verCostos} />
+      case 'servicios':    return <Servicios nuevo={nuevoServicio} onNuevoAbierto={() => setNuevoServicio(false)} />
       case 'que-pedir':    return <QuePedir />
       case 'ingresos':     return <HistorialIngresos />
       case 'etiquetas':    return <ImprimirEtiquetas key={claveLista} inicial={listaInicial} />
@@ -186,7 +192,7 @@ const Inventario = () => {
 
   const enFicha = (seccion === 'productos' || seccion === 'conjuntos') && productoSeleccionado
   const resumen = useMemo(() => {
-    const visibles = productos.filter(p => !p.borrador)
+    const visibles = productos.filter(p => !p.borrador && p.tipo !== 'servicio')
     const valor = visibles.reduce((s, p) => s + (p.tipo === 'simple' && p.stock > 0 ? Math.round(p.stock * p.precioCosto) : 0), 0)
     return { cantidad: visibles.length, valor }
   }, [productos])
@@ -197,8 +203,10 @@ const Inventario = () => {
         <>
           <header className="flex flex-wrap items-end justify-between gap-4 px-1">
             <p className="text-seccion text-texto-2">
+              {seccion === 'servicios' ? 'Los servicios se venden en el punto de venta y se agendan en la Agenda. No llevan stock.' : <>
               {resumen.cantidad} producto{resumen.cantidad === 1 ? '' : 's'}
               {verCostos && <> · valor del stock a costo <span className="font-mono">{formatearPesos(resumen.valor)}</span></>}
+              </>}
             </p>
             <div className="flex flex-wrap gap-2">
               {puedeDarAlta && <Boton onClick={() => void iniciarIngreso()}><PackagePlus size={14} />Agregar stock</Boton>}
@@ -206,7 +214,9 @@ const Inventario = () => {
               <Boton onClick={() => irA('mostrador')}><ClipboardList size={14} />Hoja de mostrador</Boton>
               {puedeDarAlta && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
               <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>
-              <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>
+              {seccion === 'servicios'
+                ? <Boton principal onClick={() => setNuevoServicio(true)} {...ed}><Plus size={14} />Nuevo servicio</Boton>
+                : <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>}
             </div>
           </header>
           <Segmentado etiqueta="Secciones de Inventario" valor={seccion} onCambiar={irA}

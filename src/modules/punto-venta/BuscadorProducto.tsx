@@ -19,7 +19,7 @@ export const BuscadorProducto = ({ aviso }: { aviso?: React.ReactNode }) => {
   const setModule = useNavigationStore(s => s.setModule)
   const [busqueda, setBusqueda] = useState('')
   const [vista, setVista] = useState<Vista>('mas')
-  const [tipo, setTipo] = useState<'simple' | 'conjunto'>('simple')
+  const [tipo, setTipo] = useState<'simple' | 'conjunto' | 'servicio'>('simple')
   const [idsMasVendidos, setIdsMasVendidos] = useState<number[] | null>(null)
 
   useEffect(() => { cargarProductos() }, [cargarProductos])
@@ -72,11 +72,11 @@ export const BuscadorProducto = ({ aviso }: { aviso?: React.ReactNode }) => {
               </div>
               {vista === 'todos' ? (
                 <div role="radiogroup" aria-label="Tipo de producto" className="flex gap-0.5 rounded-control bg-superficie-suave p-0.5">
-                  {(['simple', 'conjunto'] as const).map(t => (
+                  {(['simple', 'conjunto', ...(vendibles.some(p => p.tipo === 'servicio') ? ['servicio' as const] : [])] as const).map(t => (
                     <button key={t} type="button" role="radio" aria-checked={tipo === t} onClick={() => setTipo(t)}
                       className={cn('h-7 rounded-[8px] px-3 text-[12px] transition-colors',
                         tipo === t ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
-                      {t === 'simple' ? 'Simples' : 'Conjuntos'}
+                      {t === 'simple' ? 'Simples' : t === 'conjunto' ? 'Conjuntos' : 'Servicios'}
                     </button>
                   ))}
                 </div>

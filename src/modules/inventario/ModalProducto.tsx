@@ -79,7 +79,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
     if (!open) return
     cargarCategorias()
     if (producto) {
-      setTipo(producto.tipo)
+      setTipo(producto.tipo === 'conjunto' ? 'conjunto' : 'simple')
       setNombre(producto.nombre)
       setDescripcion(producto.descripcion)
       // El form muestra pesos; la base guarda centavos.

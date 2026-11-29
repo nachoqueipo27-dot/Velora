@@ -95,6 +95,7 @@ export const mapProducto = (r: any): Producto => ({
   garantiaMeses: r.garantia_meses ?? null,
   plu: r.plu ?? null,
   unidadMedida: (r.unidad_medida ?? 'unidad') as UnidadMedida,
+  duracionMin: r.duracion_min ?? null,
   activo: r.activo === 1 || r.activo === true,
   borrador: r.borrador === 1,
   creadoEn: r.creado_en,

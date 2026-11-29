@@ -6,7 +6,8 @@ export interface Categoria {
 export interface Producto {
   id: number
   nombre: string
-  tipo: 'simple' | 'conjunto'
+  /** 'servicio' (39b): no lleva stock; se agenda y se vende en el punto de venta. */
+  tipo: 'simple' | 'conjunto' | 'servicio'
   descripcion: string
   categoriaId: number | null
   categoriaNombre: string
@@ -24,6 +25,8 @@ export interface Producto {
   plu: string | null
   unidadMedida: UnidadMedida
   activo: boolean
+  /** Servicio (39b): minutos que ocupa en la agenda (null = la suma de sus partes, o no es servicio). */
+  duracionMin?: number | null
   /** Alta rápida sin completar (sin nombre real o sin precio). Se ve en "Productos por completar". */
   borrador: boolean
   creadoEn: string

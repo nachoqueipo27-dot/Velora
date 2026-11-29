@@ -73,6 +73,12 @@ export const empleados = sqliteTable('empleados', {
   tipoHorario:   text('tipo_horario').default('fijo'), // 'fijo' | 'turno'
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
+  // 39b: profesional de la agenda (atiende turnos), color, orden, comisión general y locales (JSON).
+  atiendeTurnos: integer('atiende_turnos').default(0),
+  colorAgenda:   text('color_agenda'),
+  ordenAgenda:   integer('orden_agenda'),
+  comisionPct:   real('comision_pct'),
+  localesAgenda: text('locales_agenda'),
 }, t => [
   // Solo existe si no había DNI repetidos (ver asegurarDniUnico en index.ts).
   uniqueIndex('ux_empleados_dni').on(t.dni).where(sql`dni IS NOT NULL AND dni <> ''`),
@@ -171,6 +177,15 @@ export const productos = sqliteTable('productos', {
   activo:        integer('activo').default(1),
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
+  // 39b: servicios (tipo 'servicio'): duración, limpieza después, color, recurso y seña.
+  duracionMin:     integer('duracion_min'),
+  preparacionMin:  integer('preparacion_min').default(0),
+  color:           text('color'),
+  recursoId:       integer('recurso_id'),
+  recursoDesdeMin: integer('recurso_desde_min'), // NULL = usa el recurso todo el turno
+  recursoMin:      integer('recurso_min'),
+  senaTipo:        text('sena_tipo').default('no'), // 'no' | 'pct' | 'fijo' | 'total'
+  senaValor:       integer('sena_valor').default(0), // % o centavos
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -494,6 +509,33 @@ export const citas = sqliteTable('citas', {
   actualizadoEn: text('actualizado_en').notNull(),
   // 39: local donde se cargó (NULL con 1 PC o de antes).
   localOrigen:   text('local_origen'),
+})
+
+// ─── Agenda de turnos (39b) ────────────────────────────────────
+// Servicios = productos de tipo 'servicio' (columnas duracion_min… en productos, ver index.ts).
+export const recursosAgenda = sqliteTable('recursos_agenda', {
+  id:           integer('id').primaryKey({ autoIncrement: true }),
+  nombre:       text('nombre').notNull(),
+  tipo:         text('tipo'),
+  localRecurso: text('local_recurso'), // NULL = todos los locales
+  activo:       integer('activo').notNull().default(1),
+  orden:        integer('orden').notNull().default(0),
+  creadoEn:     text('creado_en').notNull(),
+})
+
+export const servicioInsumos = sqliteTable('servicio_insumos', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  servicioId: integer('servicio_id').notNull(),
+  productoId: integer('producto_id').notNull(),
+  cantidad:   real('cantidad').notNull(),
+})
+
+export const servicioProfesionales = sqliteTable('servicio_profesionales', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  servicioId:    integer('servicio_id').notNull(),
+  empleadoId:    integer('empleado_id').notNull(),
+  comisionTipo:  text('comision_tipo').notNull().default('general'), // 'general' | 'pct' | 'fijo'
+  comisionValor: real('comision_valor').notNull().default(0),        // % o centavos
 })
 
 // Avisos por WhatsApp (39): los que se mandaron o se sacaron de la bandeja (los pendientes se

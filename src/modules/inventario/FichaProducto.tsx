@@ -307,7 +307,7 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
           const queda = tipo === 'entrada' ? p.stock + c : tipo === 'salida' ? p.stock - c : c
           if (await autorizar({ accion: 'ajustar_stock', titulo: `Ajustar el stock de ${p.nombre}`, resumen: [`Hay ${cant(p.stock)}`, `Queda en ${cant(queda)}`] })) ajustarStock(p.id, c, tipo, motivo)
         }} />
-      <ModalProducto open={editar} producto={p} tipoInicial={p.tipo} onClose={() => setEditar(false)} />
+      <ModalProducto open={editar} producto={p} tipoInicial={p.tipo === 'conjunto' ? 'conjunto' : 'simple'} onClose={() => setEditar(false)} />
     </div>
   )
 }

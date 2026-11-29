@@ -1104,6 +1104,46 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_avisos_whatsapp_ref ON avisos_whatsapp(tipo, ref_id)`)
 
+  // Agenda de turnos (39b). Un servicio es un producto de tipo 'servicio' (sin stock): sus datos
+  // de agenda son columnas de productos (más abajo). Recursos que se reservan (sillón, camilla,
+  // equipo láser), de un local (local_recurso; NULL = todos).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS recursos_agenda (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre        TEXT NOT NULL,
+      tipo          TEXT,
+      local_recurso TEXT,
+      activo        INTEGER NOT NULL DEFAULT 1,
+      orden         INTEGER NOT NULL DEFAULT 0,
+      creado_en     TEXT NOT NULL
+    )
+  `)
+  // Insumos que descuenta cada servicio al cobrarlo (tintura 60 ml).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS servicio_insumos (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      servicio_id INTEGER NOT NULL,
+      producto_id INTEGER NOT NULL,
+      cantidad    REAL NOT NULL,
+      FOREIGN KEY (servicio_id) REFERENCES productos(id),
+      FOREIGN KEY (producto_id) REFERENCES productos(id)
+    )
+  `)
+  // Quién hace cada servicio y su comisión: 'general' (el % del profesional), 'pct' o 'fijo' (centavos).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS servicio_profesionales (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      servicio_id    INTEGER NOT NULL,
+      empleado_id    INTEGER NOT NULL,
+      comision_tipo  TEXT NOT NULL DEFAULT 'general',
+      comision_valor REAL NOT NULL DEFAULT 0,
+      FOREIGN KEY (servicio_id) REFERENCES productos(id),
+      FOREIGN KEY (empleado_id) REFERENCES empleados(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_servicio_insumos ON servicio_insumos(servicio_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_servicio_profesionales ON servicio_profesionales(servicio_id)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1265,6 +1305,23 @@ async function initSchema(database: Db) {
     `ALTER TABLE ordenes_trabajo ADD COLUMN local_origen TEXT`,
     `ALTER TABLE presupuestos ADD COLUMN local_origen TEXT`,
     `ALTER TABLE citas ADD COLUMN local_origen TEXT`,
+    // 39b (servicios): duración, limpieza después, color, recurso (desde qué minuto y cuántos lo usa;
+    // NULL = el turno entero) y seña ('no' | 'pct' | 'fijo' | 'total'; valor: % o centavos).
+    `ALTER TABLE productos ADD COLUMN duracion_min INTEGER`,
+    `ALTER TABLE productos ADD COLUMN preparacion_min INTEGER DEFAULT 0`,
+    `ALTER TABLE productos ADD COLUMN color TEXT`,
+    `ALTER TABLE productos ADD COLUMN recurso_id INTEGER`,
+    `ALTER TABLE productos ADD COLUMN recurso_desde_min INTEGER`,
+    `ALTER TABLE productos ADD COLUMN recurso_min INTEGER`,
+    `ALTER TABLE productos ADD COLUMN sena_tipo TEXT DEFAULT 'no'`,
+    `ALTER TABLE productos ADD COLUMN sena_valor INTEGER DEFAULT 0`,
+    // 39b (profesionales): atiende turnos, color y orden en la agenda, comisión general (%) y en qué
+    // locales atiende (JSON con ids; NULL = en el de la PC donde se cargó o en todos con 1 PC).
+    `ALTER TABLE empleados ADD COLUMN atiende_turnos INTEGER DEFAULT 0`,
+    `ALTER TABLE empleados ADD COLUMN color_agenda TEXT`,
+    `ALTER TABLE empleados ADD COLUMN orden_agenda INTEGER`,
+    `ALTER TABLE empleados ADD COLUMN comision_pct REAL`,
+    `ALTER TABLE empleados ADD COLUMN locales_agenda TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

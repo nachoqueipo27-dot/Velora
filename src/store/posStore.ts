@@ -19,6 +19,8 @@ import { ticketConfig } from '../lib/ticket/config'
 import { promoMedioPago, promosDelCarrito, usePromosStore, type PromoAplicada } from '../lib/promociones'
 import { sqlMovimientoStock } from '../sync/stock'
 import { proximoNumero } from '../lib/numeracion'
+import { insumosDeServicio } from '../lib/agenda/servicios'
+import { toast } from './toastStore'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -43,7 +45,7 @@ interface PosStore {
   /** Cupón de un ticket anterior aplicado como descuento de la venta (desde 2.8.0). */
   cupon: { codigo: string; pct: number } | null
 
-  agregarProducto: (productoId: number, tipoItem: 'simple' | 'conjunto') => Promise<void>
+  agregarProducto: (productoId: number, tipoItem: Producto['tipo']) => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
   sumarProducto: (producto: Producto, cantidad: number) => void
   /** Etiqueta de balanza (3.5.0): suma el peso y, si la etiqueta trae precio, su importe exacto. */
@@ -129,6 +131,9 @@ const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCar
 // El movimiento primero y después el stock (sync/stock): con 1 PC no baja de 0, como siempre; con
 // multi-local sale de los movimientos de este local y puede quedar negativo (no se bloquea la venta).
 async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId: number, tipoItem: string, cantidad: number, numero: number, now: string) {
+  // Servicio (39b): no tiene stock; descuenta sus insumos ("Consumo de servicio"), en el local de
+  // esta PC. Si falta, avisa pero no frena el cobro.
+  if (tipoItem === 'servicio') { await consumirInsumos(db, productoId, cantidad, `Consumo de servicio · Venta POS #${conCaja(numero, 3)}`, now); return }
   const motivo = `Venta POS #${conCaja(numero, 3)}`
   const salidas: { id: number; cantidad: number }[] = tipoItem === 'conjunto'
     ? (await db.select<any[]>('SELECT componente_id, cantidad FROM conjunto_componentes WHERE conjunto_id = ?', [productoId]))
@@ -139,6 +144,18 @@ async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId:
     const lote = await descontarDeLotes(db, s.id, s.cantidad)
     await ejecutarScript(db, sqlMovimientoStock({ productoId: entero(s.id, 'producto'), tipo: 'salida', cantidad: s.cantidad, motivo, lote: textoSql(lote), ahora: now }, { resta: s.cantidad }))
   }
+}
+
+/** Insumos de un servicio vendido: un movimiento de salida por insumo. Avisa si alguno quedó sin stock. */
+export async function consumirInsumos(db: Awaited<ReturnType<typeof getDb>>, servicioId: number, cantidad: number, motivo: string, now: string): Promise<void> {
+  const faltan: string[] = []
+  for (const i of await insumosDeServicio(servicioId, cantidad)) {
+    const lote = await descontarDeLotes(db, i.productoId, i.cantidad)
+    await ejecutarScript(db, sqlMovimientoStock({ productoId: entero(i.productoId, 'insumo'), tipo: 'salida', cantidad: i.cantidad, motivo, lote: textoSql(lote), ahora: now }, { resta: i.cantidad }))
+    const [p] = await db.select<{ nombre: string; stock: number }[]>('SELECT nombre, stock FROM productos WHERE id = ?', [i.productoId])
+    if (p && p.stock < 0) faltan.push(p.nombre)
+  }
+  if (faltan.length) toast.info(`Sin stock suficiente de ${faltan.join(', ')}: el insumo se descontó igual. Revisá el inventario.`)
 }
 
 export const usePosStore = create<PosStore>((set, get) => ({

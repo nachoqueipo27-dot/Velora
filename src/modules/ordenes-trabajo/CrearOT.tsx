@@ -77,7 +77,7 @@ export const CrearOT = ({ onCreada, onVolver }: CrearOTProps) => {
     if (id === '') return
     const pl = plantillas.find(p => p.id === id)
     const prod = pl?.productoId ? productos.find(p => p.id === pl.productoId) : null
-    if (prod) { setTipoItem(prod.tipo); setProducto({ id: prod.id, nombre: prod.nombre, precio: prod.precio }) }
+    if (prod) { setTipoItem(prod.tipo === 'conjunto' ? 'conjunto' : 'simple'); setProducto({ id: prod.id, nombre: prod.nombre, precio: prod.precio }) }
     if (pl?.descripcion) setDescripcion(pl.descripcion)
   }
 

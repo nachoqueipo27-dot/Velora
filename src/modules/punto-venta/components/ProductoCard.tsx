@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { cn } from '../../../lib/utils'
 import { UNIDAD_ABREVIADA, type Producto } from '../../../types/inventario'
 import { formatearPesos } from '../../../lib/dinero'
+import { textoDuracion } from '../../../lib/agenda/servicios'
 
 interface ProductoCardProps {
   producto: Producto
@@ -12,8 +13,10 @@ interface ProductoCardProps {
 export const ProductoCard = ({ producto, onAgregar }: ProductoCardProps) => {
   const [flash, setFlash] = useState(false)
   const esConjunto = producto.tipo === 'conjunto'
-  const sinStock = !esConjunto && producto.stock === 0
-  const bajo = !esConjunto && !sinStock && producto.stock <= producto.stockMinimo
+  // Servicio (39b): no lleva stock.
+  const esServicio = producto.tipo === 'servicio'
+  const sinStock = !esConjunto && !esServicio && producto.stock === 0
+  const bajo = !esConjunto && !esServicio && !sinStock && producto.stock <= producto.stockMinimo
   const unidad = UNIDAD_ABREVIADA[producto.unidadMedida] ?? ''
 
   const handle = () => {
@@ -36,7 +39,7 @@ export const ProductoCard = ({ producto, onAgregar }: ProductoCardProps) => {
       <span className="mt-auto flex items-baseline justify-between gap-2">
         <span className="font-mono text-[16px] font-semibold tabular-nums">{formatearPesos(producto.precio)}</span>
         <span className={cn('shrink-0 font-mono text-[11px]', sinStock ? 'text-error' : bajo ? 'text-alerta' : 'text-texto-3')}>
-          {esConjunto ? 'Conjunto' : sinStock ? 'Sin stock' : `${bajo ? 'Bajo · ' : ''}${producto.stock} ${unidad}`.trim()}
+          {esServicio ? `Servicio${producto.duracionMin ? ` · ${textoDuracion(producto.duracionMin)}` : ''}` : esConjunto ? 'Conjunto' : sinStock ? 'Sin stock' : `${bajo ? 'Bajo · ' : ''}${producto.stock} ${unidad}`.trim()}
         </span>
       </span>
     </button>

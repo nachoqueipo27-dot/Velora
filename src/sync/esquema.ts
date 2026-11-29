@@ -60,7 +60,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   // ── Catálogo y precios ─────────────────────────────────────────────────────
   categorias: { alcance: 'licencia', natural: ['nombre'] },
   productos: {
-    alcance: 'licencia', fks: { categoria_id: 'categorias' },
+    alcance: 'licencia', fks: { categoria_id: 'categorias', recurso_id: 'recursos_agenda' },
     // El stock es la suma de los movimientos (37); codigo_barras ya no se usa (1.4.0).
     excluir: ['stock', 'codigo_barras'],
     filtro: p => `${p}tipo <> 'libre'`,
@@ -120,6 +120,10 @@ export const ESQUEMA: Record<string, DefTabla> = {
   ot_notas: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo' } },
   garantias: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo', cliente_id: 'clientes', producto_id: 'productos' } },
   citas: { alcance: 'licencia', fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo' } },
+  // Agenda de turnos (39b): servicios (productos), recursos y quién hace cada servicio.
+  recursos_agenda: { alcance: 'licencia' },
+  servicio_insumos: { alcance: 'licencia', fks: { servicio_id: 'productos', producto_id: 'productos' } },
+  servicio_profesionales: { alcance: 'licencia', fks: { servicio_id: 'productos', empleado_id: EMPLEADO }, natural: ['servicio_id', 'empleado_id'] },
   // Avisos por WhatsApp (39): lo enviado en una caja sale de la bandeja de las demás. Si dos PCs
   // mandan el mismo aviso (mismo tipo, referencia y período), queda uno.
   avisos_whatsapp: {

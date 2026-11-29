@@ -83,7 +83,7 @@ export const BuscadorParaLista = ({ productos, onElegir }: { productos: Producto
   const resultados = useMemo(() => {
     const t = q.trim().toLowerCase()
     if (t.length < 2) return []
-    return productos.filter(p => p.activo && (p.nombre.toLowerCase().includes(t) || p.codigoSku.toLowerCase().includes(t))).slice(0, 6)
+    return productos.filter(p => p.activo && p.tipo !== 'servicio' && (p.nombre.toLowerCase().includes(t) || p.codigoSku.toLowerCase().includes(t))).slice(0, 6)
   }, [productos, q])
   return (
     <div className="relative">
