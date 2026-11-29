@@ -2,7 +2,7 @@ import { DIRECCION_VACIA, parsearDireccion, type DireccionMP } from '../../lib/m
 import { CamposDireccionMP, textoDireccionMP } from '../../components/ui/CamposDireccionMP'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { Check, Copy, Info, Monitor, Plus, RefreshCw, WifiOff } from 'lucide-react'
+import { Check, Copy, CopyPlus, Info, Monitor, Plus, RefreshCw, Undo2, WifiOff } from 'lucide-react'
 import { Boton, Dialogo, campo, etiqueta, panel } from '../../components/ui/kit'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
@@ -14,6 +14,10 @@ import {
   ErrorDispositivos, archivarLocal, cambiarLocal, cambiarNroCaja, crearLocal, desvincularDispositivo, listarDispositivos, renombrarDispositivo,
   renombrarLocal, ultimaListaVista, type Dispositivo, type ListaDispositivos,
 } from '../../lib/dispositivos'
+import { getDb } from '../../db'
+import { copiaParaDeshacer, deshacerCopia } from '../../lib/configuracion/copiar'
+import { recargarConfiguracion } from '../../lib/configuracion/app'
+import { AsistenteCopiarConfig } from './CopiarConfiguracion'
 
 // Configuración → Dispositivos (Dispositivos.dc.html, desde 3.6.0). Solo el dueño, y solo con
 // licencia multi-local: las PCs de la licencia, quién las usa ahora y los locales.
@@ -46,6 +50,7 @@ type Filtro = 'todos' | 'uso' | 'sin'
 type Dialogo =
   | { tipo: 'renombrar'; d: Dispositivo } | { tipo: 'local'; d: Dispositivo } | { tipo: 'desvincular'; d: Dispositivo }
   | { tipo: 'nuevo-local' } | { tipo: 'editar-local'; id: string; nombre: string; direccion: string }
+  | { tipo: 'copiar'; d: Dispositivo } | { tipo: 'deshacer' }
 
 /** Licencia de 1 PC: la tarjeta del plan. */
 const PlanUnaPC = () => {
@@ -95,6 +100,10 @@ const PanelDispositivos = () => {
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [copiado, setCopiado] = useState<string | null>(null)
   const sync = useSyncStore()
+  // 38b: la última configuración copiada a esta PC (se puede deshacer durante 7 días).
+  const [copia, setCopia] = useState<{ origen: string; en: string } | null>(null)
+  const leerCopia = useCallback(() => { void getDb().then(copiaParaDeshacer).then(setCopia).catch(() => setCopia(null)) }, [])
+  useEffect(leerCopia, [leerCopia])
 
   const refrescar = useCallback(async () => {
     setCargando(true)
@@ -150,6 +159,17 @@ const PanelDispositivos = () => {
           </button>
         </div>
       </header>
+
+      {copia && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-tarjeta border border-borde bg-superficie px-4 py-3 text-[13px]">
+          <CopyPlus size={15} className="text-texto-2" aria-hidden="true" />
+          <span className="flex-1">
+            Configuración copiada de <span className="font-medium">{copia.origen}</span> · {new Date(copia.en).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.
+            <span className="text-texto-2"> «Deshacer» vuelve a la configuración que tenía esta PC (hasta 7 días).</span>
+          </span>
+          <Boton className="h-8 px-3" onClick={() => setDialogo({ tipo: 'deshacer' })}><Undo2 size={14} />Deshacer</Boton>
+        </div>
+      )}
 
       {sinConexion && (
         <div role="status" className="flex items-center gap-2 rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-3 text-[13px]">
@@ -218,6 +238,7 @@ const PanelDispositivos = () => {
                 <dt className="text-texto-2">Última sincronización</dt><dd className="m-0 text-right">{d.ultima_sync ? haceLegible(d.ultima_sync) : 'todavía no'}</dd>
                 {d.es_esta && <><dt className="text-texto-2">Cambios para subir</dt><dd className="m-0 text-right font-mono">{sync.pendientes}</dd></>}
                 <dt className="text-texto-2">Sistema y versión</dt><dd className="m-0 text-right font-mono">{d.sistema ?? '—'} · {d.version_app ?? '—'}</dd>
+                {!d.es_esta && <><dt className="text-texto-2">Configuración</dt><dd className="m-0 text-right">{d.config_en ? haceLegible(d.config_en).replace(/^hace/, 'de hace').replace(/^ayer/, 'de ayer') : 'todavía no la subió'}</dd></>}
               </dl>
               <div className="flex flex-wrap gap-2">
                 <Boton className="h-9 px-3.5" onClick={() => setDialogo({ tipo: 'renombrar', d })} disabled={sinConexion}>Renombrar</Boton>
@@ -225,6 +246,13 @@ const PanelDispositivos = () => {
                 <Boton className="ml-auto h-9 border-error/30 px-3.5 text-error" onClick={() => setDialogo({ tipo: 'desvincular', d })}
                   disabled={sinConexion || d.es_esta} title={d.es_esta ? 'Esta PC se desvincula desde Licencia y soporte → Pasar la licencia a otra PC' : undefined}>Desvincular</Boton>
               </div>
+              {!d.es_esta && (
+                <div className="flex flex-col gap-1 border-t border-borde pt-3">
+                  <Boton className="h-9 self-start px-3.5" onClick={() => setDialogo({ tipo: 'copiar', d })} disabled={sinConexion || !d.config_en}
+                    title={!d.config_en ? 'Esa PC todavía no subió su configuración' : undefined}><CopyPlus size={14} />Copiar su configuración a esta PC</Boton>
+                  <p className="text-[12px] text-texto-3">Trae su ticket, apariencia, umbrales de caja y demás ajustes, y los adapta a esta PC (impresora, pantalla). Antes se guarda una copia para deshacer.</p>
+                </div>
+              )}
             </article>
           )
         })}
@@ -308,6 +336,27 @@ const PanelDispositivos = () => {
             <p><span className="font-medium">{nombrePC(dialogo.d)}</span> deja de usar la licencia y libera su lugar. La próxima vez que se conecte vuelve a la pantalla de activación.</p>
             <p className="text-texto-2">Sus datos quedan guardados en esa computadora: no se borra nada. Te pide el PIN del dueño.</p>
           </div>
+        </Dialogo>
+      )}
+      {dialogo?.tipo === 'copiar' && (
+        <AsistenteCopiarConfig d={dialogo.d} nombre={`${nombrePC(dialogo.d)}${dialogo.d.local_id && nombreLocal.get(dialogo.d.local_id) ? ` · ${nombreLocal.get(dialogo.d.local_id)}` : ''}`}
+          haceCuanto={haceLegible} onCerrar={() => setDialogo(null)} onListo={leerCopia} />
+      )}
+      {dialogo?.tipo === 'deshacer' && copia && (
+        <Dialogo abierto titulo="Deshacer la configuración copiada" onCerrar={() => setDialogo(null)}
+          acciones={<>
+            <Boton onClick={() => setDialogo(null)}>Cancelar</Boton>
+            <Boton principal onClick={() => void (async () => {
+              try {
+                await deshacerCopia(await getDb())
+                await recargarConfiguracion()
+                await registrarActividad({ modulo: 'Configuración', accion: 'Deshizo la configuración copiada de otra computadora', detalle: copia.origen })
+                toast.success('Esta PC volvió a la configuración que tenía')
+                setDialogo(null); leerCopia()
+              } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo deshacer') }
+            })()}>Deshacer</Boton>
+          </>}>
+          <p className="pb-2 text-[13px]">Esta PC vuelve exactamente a la configuración que tenía antes de copiar la de <span className="font-medium">{copia.origen}</span>. Si después cambiaste a mano alguno de esos ajustes, también vuelve atrás.</p>
         </Dialogo>
       )}
       {dialogo?.tipo === 'nuevo-local' && (
