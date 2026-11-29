@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ModuleId } from '../store/navigationStore'
 import type { ResultadoCodigo } from './codigos'
+import type { EtiquetaPendiente } from './balanza'
 
 // Bus del lector de códigos.
 // useLectorCodigos (montado una vez en Layout) detecta el escaneo, busca el código y emite
@@ -20,6 +21,8 @@ export interface EventoEscaneo {
   modulo: ModuleId
   /** Producto encontrado, o null si el código no está registrado. */
   resultado: ResultadoCodigo | null
+  /** Etiqueta de balanza que no dio un producto (PLU sin cargar o sin precio), desde 3.5.0. */
+  etiqueta?: EtiquetaPendiente | null
 }
 
 export function emitirEscaneo(evento: EventoEscaneo): void {

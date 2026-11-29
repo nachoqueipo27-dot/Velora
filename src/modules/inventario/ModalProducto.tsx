@@ -65,6 +65,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
   const [stockMinimo, setStockMinimo] = useState('')
   const [trazabilidad, setTrazabilidad] = useState<Trazabilidad>('ninguna')
   const [garantiaMeses, setGarantiaMeses] = useState('')
+  const [plu, setPlu] = useState('')
   const [unidadMedida, setUnidadMedida] = useState<UnidadMedida>('unidad')
   const [imagen, setImagen] = useState<string | null>(null)
   const [componentes, setComponentes] = useState<ComponenteInput[]>([])
@@ -91,6 +92,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       setStockMinimo(String(producto.stockMinimo))
       setTrazabilidad(producto.trazabilidad)
       setGarantiaMeses(producto.garantiaMeses != null ? String(producto.garantiaMeses) : '')
+      setPlu(producto.plu ?? '')
       setUnidadMedida(producto.unidadMedida)
       setImagen(producto.imagen)
       if (producto.tipo === 'conjunto') {
@@ -101,7 +103,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
     } else {
       setTipo(tipoInicial); setNombre(''); setDescripcion(''); setPrecio(''); setPrecioCosto('')
       setMonedaCosto('ARS'); setCodigoSku(''); setCategoriaId(''); setStock(''); setStockMinimo('')
-      setTrazabilidad('ninguna'); setUnidadMedida('unidad'); setImagen(null); setComponentes([]); setCodigos([])
+      setTrazabilidad('ninguna'); setUnidadMedida('unidad'); setImagen(null); setComponentes([]); setCodigos([]); setPlu('')
     }
     setNuevaCat(''); setMostrarNuevaCat(false); setTouched(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,6 +154,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
         imagen,
         trazabilidad,
         garantiaMeses: garantiaMeses === '' ? null : Math.max(0, Math.round(Number(garantiaMeses) || 0)),
+        plu: tipo === 'simple' ? plu : null,
         unidadMedida,
         activo: producto?.activo ?? true,
         codigos,
@@ -274,6 +277,11 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
             </Campo>
             <SeccionCodigos productoId={producto?.id ?? null} value={codigos} onChange={setCodigos} disabled={'disabled' in ed} />
             <span className="-mt-1 text-[12px] text-texto-3">Los códigos de barras que lee el lector. Un producto puede tener varios (otro proveedor, pack).</span>
+            {tipo === 'simple' && (unidadMedida === 'kilogramo' || plu !== '') && (
+              <Campo label="Código de balanza (PLU)" ayuda="El número de producto que tiene en la balanza que imprime etiquetas. Al escanear la etiqueta, Velora suma el peso (o el importe) de este producto. Se activa en Configuración → Inventario → Códigos de balanza.">
+                <input value={plu} onChange={e => setPlu(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="Ej.: 00123" className={cn(campo, 'font-mono')} />
+              </Campo>
+            )}
           </Seccion>
 
           <Seccion titulo="Trazabilidad">

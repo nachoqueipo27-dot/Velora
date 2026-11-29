@@ -42,6 +42,8 @@ interface PosStore {
   agregarProducto: (productoId: number, tipoItem: 'simple' | 'conjunto') => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
   sumarProducto: (producto: Producto, cantidad: number) => void
+  /** Etiqueta de balanza (3.5.0): suma el peso y, si la etiqueta trae precio, su importe exacto. */
+  sumarEtiqueta: (producto: Producto, cantidad: number, importe: number | null) => void
   /** "Producto X": código desconocido vendido sin dar de alta. No descuenta stock. */
   agregarLibre: (datos: { descripcion: string; precio: number; codigo: string }) => void
   quitarProducto: (productoId: number) => void
@@ -96,10 +98,10 @@ const descuentoEnCentavos = (bruto: number, valor: number, tipo: 'porcentaje' | 
 // El ahorro de la promoción automática (si hay) también se resta del subtotal del ítem; un
 // descuento manual se puede sumar encima.
 const subtotalItem = (
-  it: { precioUnitario: number; cantidad: number; descuentoItem: number; promo?: { ahorro: number } | null },
+  it: { precioUnitario: number; cantidad: number; descuentoItem: number; promo?: { ahorro: number } | null; importeFijo?: number | null },
   tipo: 'porcentaje' | 'monto',
 ) => {
-  const bruto = porCantidad(it.precioUnitario, it.cantidad)
+  const bruto = it.importeFijo ?? porCantidad(it.precioUnitario, it.cantidad)
   return Math.max(0, bruto - descuentoEnCentavos(bruto, it.descuentoItem, tipo) - (it.promo?.ahorro ?? 0))
 }
 
@@ -172,7 +174,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         // ese ítem para que el cajero escriba/corrija el valor exacto.
         set({ itemEnEdicion: productoId })
       } else {
-        set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, cantidad: i.cantidad + 1 } : i), get().tipoDescuentoGlobal) })
+        set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, cantidad: i.cantidad + 1, importeFijo: i.importeFijo == null ? null : i.importeFijo + i.precioUnitario } : i), get().tipoDescuentoGlobal) })
       }
     } else {
       const nuevo: ItemCarrito = {
@@ -191,11 +193,31 @@ export const usePosStore = create<PosStore>((set, get) => ({
     const n = fraccionable ? Math.max(0.01, cantidad) : Math.max(1, Math.round(cantidad))
     const existe = get().carrito.find(i => i.productoId === prod.id)
     if (existe) {
-      set({ carrito: recomputar(get().carrito.map(i => i.productoId === prod.id ? { ...i, cantidad: i.cantidad + n } : i), get().tipoDescuentoGlobal) })
+      set({ carrito: recomputar(get().carrito.map(i => i.productoId === prod.id
+        ? { ...i, cantidad: i.cantidad + n, importeFijo: i.importeFijo == null ? null : i.importeFijo + porCantidad(i.precioUnitario, n) }
+        : i), get().tipoDescuentoGlobal) })
     } else {
       const nuevo: ItemCarrito = {
         productoId: prod.id, tipoItem: prod.tipo, nombre: prod.nombre, precioUnitario: prod.precio,
         cantidad: n, descuentoItem: 0, subtotal: 0, imagen: prod.imagen, unidadMedida: prod.unidadMedida,
+      }
+      set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
+    }
+  },
+
+  sumarEtiqueta: (prod, cantidad, importe) => {
+    const n = Math.max(0.001, Math.round(cantidad * 1000) / 1000)
+    const existe = get().carrito.find(i => i.productoId === prod.id)
+    if (existe) {
+      // Varias etiquetas del mismo producto: se suman los pesos y los importes.
+      const importeFijo = importe === null ? null : (existe.importeFijo ?? porCantidad(existe.precioUnitario, existe.cantidad)) + importe
+      set({ carrito: recomputar(get().carrito.map(i => i.productoId === prod.id
+        ? { ...i, cantidad: Math.round((i.cantidad + n) * 1000) / 1000, importeFijo: importe === null ? (i.importeFijo == null ? null : i.importeFijo + porCantidad(i.precioUnitario, n)) : importeFijo }
+        : i), get().tipoDescuentoGlobal) })
+    } else {
+      const nuevo: ItemCarrito = {
+        productoId: prod.id, tipoItem: prod.tipo, nombre: prod.nombre, precioUnitario: prod.precio,
+        cantidad: n, descuentoItem: 0, subtotal: 0, imagen: prod.imagen, unidadMedida: prod.unidadMedida, importeFijo: importe,
       }
       set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
     }
@@ -226,7 +248,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       carrito: recomputar(get().carrito.map(i => {
         if (i.productoId !== productoId) return i
         const cantidadFinal = permiteDecimales(i.unidadMedida) ? Math.max(0.01, cantidad) : Math.max(1, Math.round(cantidad))
-        return { ...i, cantidad: cantidadFinal }
+        return { ...i, cantidad: cantidadFinal, importeFijo: null }
       }), get().tipoDescuentoGlobal),
     }),
 
@@ -234,7 +256,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
     set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, descuentoItem: Math.max(0, descuento) } : i), get().tipoDescuentoGlobal) }),
 
   cambiarPrecioItem: (productoId, precio) =>
-    set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, precioUnitario: Math.max(0, Math.round(precio)) } : i), get().tipoDescuentoGlobal) }),
+    set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, precioUnitario: Math.max(0, Math.round(precio)), importeFijo: null } : i), get().tipoDescuentoGlobal) }),
 
   setDescuentoGlobal: (descuento, tipo) =>
     set({ descuentoGlobal: Math.max(0, descuento), tipoDescuentoGlobal: tipo, carrito: recomputar(get().carrito, tipo) }),

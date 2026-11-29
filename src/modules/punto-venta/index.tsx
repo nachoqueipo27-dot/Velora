@@ -25,11 +25,14 @@ import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 import { usePromosStore } from '../../lib/promociones'
 import { useMPStore } from '../../lib/mercadopago'
 import { mostrarGracias } from '../../lib/pantalla/cliente'
+import { BarraEtiquetaBalanza } from '../../components/escaneo/EtiquetaBalanza'
+import type { EtiquetaPendiente } from '../../lib/balanza'
+import type { ResultadoCodigo } from '../../lib/codigos'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
 const PuntoVenta = () => {
-  const { carrito, limpiarCarrito, sumarProducto, agregarLibre, empleadoPOS } = usePosStore()
+  const { carrito, limpiarCarrito, sumarProducto, sumarEtiqueta, agregarLibre, empleadoPOS } = usePosStore()
   const usuario = useSessionStore(s => s.usuario)
   const cajero = empleadoPOS?.nombre ?? usuario?.nombre ?? null
   const lectorVisto = useEscaneoStore(s => s.lectorVisto)
@@ -66,6 +69,7 @@ const PuntoVenta = () => {
   const [alta, setAlta] = useState<string | null>(null)               // panel de alta rápida
   const [productoX, setProductoX] = useState<string | null>(null)     // diálogo "Producto X"
   const [pedirCantidad, setPedirCantidad] = useState<Producto | null>(null) // kg / metros
+  const [etiqueta, setEtiqueta] = useState<EtiquetaPendiente | null>(null) // balanza: PLU sin cargar
 
   /** Suma un producto escaneado: por peso o metro pide la cantidad; un pack suma sus unidades. */
   const sumarEscaneado = useCallback((p: Producto, unidades: number) => {
@@ -75,9 +79,20 @@ const PuntoVenta = () => {
     else sumarProducto(p, unidades)
   }, [sumarProducto])
 
-  useEscaneoEnModulo('punto-venta', ({ codigo, resultado }) => {
+  /** Etiqueta de balanza: directo al carrito (sin preguntar la cantidad); con precio, el subtotal es el de la etiqueta. */
+  const sumarDeBalanza = useCallback((r: ResultadoCodigo) => {
+    const p = r.producto
+    if (!p.activo) { toast.error(`«${p.nombre}» está desactivado`); return }
+    if (p.borrador || p.precio <= 0) { toast.info(`«${p.nombre}» es un borrador sin precio: completalo en Inventario`); return }
+    sumarEtiqueta(p, r.unidades, r.balanza?.trae === 'precio' ? r.balanza.importe : null)
+  }, [sumarEtiqueta])
+
+  useEscaneoEnModulo('punto-venta', ({ codigo, resultado, etiqueta: pendiente }) => {
     setDesconocido(null) // un escaneo nuevo cierra la barra
+    setEtiqueta(null)
+    if (resultado?.balanza) { sumarDeBalanza(resultado); return }
     if (resultado) { sumarEscaneado(resultado.producto, resultado.unidades); return }
+    if (pendiente) { setEtiqueta(pendiente); return }
     // Que Enter y los números vayan a la barra y no a un campo de texto.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     setDesconocido(codigo)
@@ -133,7 +148,12 @@ const PuntoVenta = () => {
         </header>
         <AvisoCambioPendiente />
         <div className="min-h-0 flex-1">
-          <BuscadorProducto aviso={desconocido && (
+          <BuscadorProducto aviso={etiqueta ? (
+            <div className="shrink-0 [&>div]:mb-0">
+              <BarraEtiquetaBalanza pendiente={etiqueta} puedeAsignar={puedeDarAlta} onCerrar={() => setEtiqueta(null)}
+                onAsignado={r => { setEtiqueta(null); sumarDeBalanza(r) }} />
+            </div>
+          ) : desconocido && (
             <div className="shrink-0 [&>div]:mb-0">
               <BarraCodigoDesconocido codigo={desconocido} puedeDarAlta={puedeDarAlta} accionEnter={accionEnter}
                 onElegir={op => void elegir(op)} onCerrar={cerrarBarra} />

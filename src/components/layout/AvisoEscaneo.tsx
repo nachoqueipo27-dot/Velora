@@ -6,6 +6,7 @@ import { usePermiso } from '../../lib/permisos'
 import { formatearPesos } from '../../lib/dinero'
 import { UNIDAD_ABREVIADA } from '../../types/inventario'
 import { X } from 'lucide-react'
+import { textoValor } from '../../lib/balanza'
 
 const DURACION_MS = 6000
 
@@ -28,7 +29,7 @@ export const AvisoEscaneo = () => {
   }, [evento])
 
   if (!evento) return null
-  const { codigo, resultado } = evento
+  const { codigo, resultado, etiqueta } = evento
   const p = resultado?.producto
 
   const darAlta = () => {
@@ -42,7 +43,7 @@ export const AvisoEscaneo = () => {
       className="fixed bottom-12 left-1/2 -translate-x-1/2 z-[900] w-[320px] max-w-[calc(100vw-2rem)] rounded-tarjeta border border-borde bg-superficie p-4 text-cuerpo text-texto shadow-lg">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-etiqueta uppercase text-texto-3">{p ? 'Código escaneado' : 'Código no registrado'}</div>
+          <div className="text-etiqueta uppercase text-texto-3">{resultado?.balanza || etiqueta ? 'Etiqueta de balanza' : p ? 'Código escaneado' : 'Código no registrado'}</div>
           <div className="mt-0.5 font-mono text-[13px] text-texto-2 truncate">{codigo}</div>
         </div>
         <button type="button" onClick={() => setEvento(null)} aria-label="Cerrar aviso"
@@ -58,9 +59,16 @@ export const AvisoEscaneo = () => {
               {p.tipo === 'conjunto' ? 'Conjunto' : `Stock ${p.stock} ${UNIDAD_ABREVIADA[p.unidadMedida] ?? ''}`}
             </span>
           </div>
-          {resultado && resultado.unidades > 1 && (
+          {resultado?.balanza && <div className="text-[12px] text-texto-3">Etiqueta: {textoValor(resultado.balanza)}</div>}
+          {resultado && !resultado.balanza && resultado.unidades > 1 && (
             <div className="text-[12px] text-texto-3">Pack de {resultado.unidades} unidades</div>
           )}
+        </div>
+      ) : etiqueta ? (
+        <div className="mt-3 text-[13px] text-texto-2">
+          {etiqueta.producto
+            ? <>«{etiqueta.producto.nombre}» no tiene precio por kg.</>
+            : <>El producto <span className="font-mono">{etiqueta.etiqueta.pluEtiqueta}</span> no está cargado. Asignale el código de balanza desde el punto de venta o en la ficha del producto.</>}
         </div>
       ) : (
         <div className="mt-3 flex items-center justify-between gap-3">

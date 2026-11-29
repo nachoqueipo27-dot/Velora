@@ -32,6 +32,8 @@ export interface NuevoProducto {
   trazabilidad: Trazabilidad
   /** Meses de garantía; null o sin poner = el general de Configuración → Ticket. */
   garantiaMeses?: number | null
+  /** Código de balanza (PLU, 3.5.0). undefined = no tocar; null o '' = sin PLU. */
+  plu?: string | null
   unidadMedida: UnidadMedida
   activo: boolean
   /** Códigos de barras. undefined = no tocar los que ya tiene. */
@@ -89,6 +91,7 @@ export const mapProducto = (r: any): Producto => ({
   imagen: r.imagen ?? null,
   trazabilidad: (r.trazabilidad ?? 'ninguna') as Trazabilidad,
   garantiaMeses: r.garantia_meses ?? null,
+  plu: r.plu ?? null,
   unidadMedida: (r.unidad_medida ?? 'unidad') as UnidadMedida,
   activo: r.activo === 1 || r.activo === true,
   borrador: r.borrador === 1,
@@ -138,6 +141,21 @@ async function validarCodigos(db: Db, productoId: number | null, codigos: Codigo
     }
   }
   return limpios
+}
+
+/**
+ * PLU de la balanza (3.5.0): solo dígitos, se guarda sin ceros adelante y no puede repetirse.
+ * undefined = no tocar (devuelve undefined). Lanza ErrorValidacion.
+ */
+export async function validarPLU(db: Db, productoId: number | null, plu: string | null | undefined): Promise<string | null | undefined> {
+  if (plu === undefined) return undefined
+  const t = (plu ?? '').trim()
+  if (!t) return null
+  if (!/^\d{1,6}$/.test(t)) throw new ErrorValidacion('El código de balanza (PLU) son solo números, hasta 6.')
+  const n = t.replace(/^0+(?=\d)/, '')
+  const otros = await db.select<{ nombre: string }[]>('SELECT nombre FROM productos WHERE plu = ? AND id <> ? LIMIT 1', [n, productoId ?? -1])
+  if (otros.length) throw new ErrorValidacion(`El código de balanza ${t} ya lo usa «${otros[0].nombre}».`)
+  return n
 }
 
 /** Reemplaza los códigos del producto por los validados. */
@@ -215,13 +233,14 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     const codigos = data.codigos ? await validarCodigos(db, null, data.codigos) : []
+    const plu = await validarPLU(db, null, data.plu)
     const res = await db.execute(
       `INSERT INTO productos
-       (nombre, tipo, descripcion, categoria_id, precio, precio_costo, moneda_costo, codigo_sku, stock, stock_minimo, imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en, garantia_meses)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (nombre, tipo, descripcion, categoria_id, precio, precio_costo, moneda_costo, codigo_sku, stock, stock_minimo, imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en, garantia_meses, plu)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [data.nombre, data.tipo, data.descripcion, data.categoriaId, data.precio, data.precioCosto, data.monedaCosto,
        data.codigoSku, data.stock, data.stockMinimo, data.imagen, data.trazabilidad, data.unidadMedida, data.activo ? 1 : 0,
-       data.borrador ? 1 : 0, now, now, data.garantiaMeses ?? null]
+       data.borrador ? 1 : 0, now, now, data.garantiaMeses ?? null, plu ?? null]
     )
     const id = Number(res.lastInsertId)
     if (data.tipo === 'conjunto') await guardarComponentes(db, id, componentes)
@@ -252,6 +271,7 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     const codigos = data.codigos ? await validarCodigos(db, id, data.codigos) : null
+    const plu = await validarPLU(db, id, data.plu)
     // Un borrador sigue siéndolo hasta que tenga nombre propio y precio.
     const previo = get().productos.find(p => p.id === id)
     const eraBorrador = previo?.borrador ?? false
@@ -259,10 +279,11 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     await db.execute(
       `UPDATE productos SET nombre=?, tipo=?, descripcion=?, categoria_id=?, precio=?, precio_costo=?, moneda_costo=?,
         codigo_sku=?, stock=?, stock_minimo=?, imagen=?, trazabilidad=?, unidad_medida=?, activo=?, borrador=?, actualizado_en=?,
-        garantia_meses=? WHERE id=?`,
+        garantia_meses=?, plu=? WHERE id=?`,
       [data.nombre, data.tipo, data.descripcion, data.categoriaId, data.precio, data.precioCosto, data.monedaCosto,
        data.codigoSku, data.stock, data.stockMinimo, data.imagen, data.trazabilidad, data.unidadMedida, data.activo ? 1 : 0,
-       sigueBorrador ? 1 : 0, now, data.garantiaMeses === undefined ? (previo?.garantiaMeses ?? null) : data.garantiaMeses, id]
+       sigueBorrador ? 1 : 0, now, data.garantiaMeses === undefined ? (previo?.garantiaMeses ?? null) : data.garantiaMeses,
+       plu === undefined ? (previo?.plu ?? null) : plu, id]
     )
     if (data.tipo === 'conjunto') await guardarComponentes(db, id, componentes)
     else await db.execute('DELETE FROM conjunto_componentes WHERE conjunto_id = ?', [id])

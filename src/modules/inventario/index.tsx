@@ -16,6 +16,8 @@ import { useEscaneoEnModulo } from '../../lib/escaneo'
 import { toast } from '../../store/toastStore'
 import { useEscaneoStore } from '../../store/escaneoStore'
 import { AltaRapida } from '../../components/escaneo/AltaRapida'
+import { BarraEtiquetaBalanza } from '../../components/escaneo/EtiquetaBalanza'
+import type { EtiquetaPendiente } from '../../lib/balanza'
 import { useIngresoStore, numeroIngreso, type ResumenIngresoAbierto } from '../../store/ingresoStore'
 import { SesionIngreso } from './ingreso/SesionIngreso'
 import { HistorialIngresos } from './ingreso/HistorialIngresos'
@@ -82,6 +84,7 @@ const Inventario = () => {
   // Lector: código conocido → abre la ficha; desconocido → Alta rápida (si puede editar).
   const puedeDarAlta = usePermiso('inventario') === 'editar'
   const [altaCodigo, setAltaCodigo] = useState<string | null>(null)
+  const [etiqueta, setEtiqueta] = useState<EtiquetaPendiente | null>(null) // balanza: PLU sin cargar
   useEffect(() => { if (pedidoImportar && puedeDarAlta) { setImportar(true); setPedidoImportar(false) } }, [pedidoImportar, puedeDarAlta])
 
   // ─── Agregar stock ────────────────────────────────────────────────────
@@ -103,8 +106,13 @@ const Inventario = () => {
     catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo descartar') }
   }
 
-  useEscaneoEnModulo('inventario', ({ codigo, resultado }) => {
+  useEscaneoEnModulo('inventario', ({ codigo, resultado, etiqueta: pendiente }) => {
     if (enIngreso) return // con la sesión de Agregar stock abierta, el escaneo es de ella
+    setEtiqueta(null)
+    if (!resultado && pendiente) {
+      if (pendiente.producto) { setSeccion('productos'); seleccionarProducto(pendiente.producto) } else setEtiqueta(pendiente)
+      return
+    }
     if (resultado) {
       setSeccion(resultado.producto.tipo === 'conjunto' ? 'conjuntos' : 'productos')
       seleccionarProducto(resultado.producto)
@@ -193,6 +201,10 @@ const Inventario = () => {
         </>
       )}
       <section className="flex min-h-0 flex-1 flex-col">
+        {etiqueta && (
+          <BarraEtiquetaBalanza pendiente={etiqueta} puedeAsignar={puedeDarAlta} onCerrar={() => setEtiqueta(null)}
+            onAsignado={r => { setEtiqueta(null); setSeccion('productos'); seleccionarProducto(r.producto) }} />
+        )}
         {ingresoPendiente && (
           <div className="mb-4 flex flex-wrap items-center gap-3 rounded-tarjeta border border-acento/30 bg-superficie px-4 py-3 text-cuerpo text-texto">
             <span className="flex-[1_1_260px] text-seccion">

@@ -58,6 +58,9 @@ export interface ItemCarrito {
   unidadMedida: UnidadMedida
   /** Promoción automática aplicada (desde 2.9.0); su ahorro ya está restado del subtotal. */
   promo?: { promoId: number; nombre: string; etiqueta: string; ahorro: number } | null
+  /** Etiquetas de balanza con precio (3.5.0): el importe exacto de las etiquetas (centavos), en lugar
+   *  de precio × cantidad. Se borra si el cajero cambia la cantidad o el precio a mano. */
+  importeFijo?: number | null
 }
 
 export interface ItemVentaPOS {

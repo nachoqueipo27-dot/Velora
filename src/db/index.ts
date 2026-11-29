@@ -1162,9 +1162,12 @@ async function initSchema(database: Db) {
     `ALTER TABLE cobros_caja ADD COLUMN mp_verificado INTEGER`,
     `ALTER TABLE cierres_caja ADD COLUMN mp_esperado INTEGER`,
     `ALTER TABLE cierres_caja ADD COLUMN diferencia_mp INTEGER`,
+    // 3.5.0: código de producto de la balanza (PLU), sin ceros adelante. NULL = no se pesa en balanza.
+    `ALTER TABLE productos ADD COLUMN plu TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_productos_plu ON productos(plu)`)
 
   // NOTA sobre productos.stock / movimientos_stock.cantidad / items_venta_pos.cantidad /
   // items_presupuesto.cantidad / items_orden_compra.cantidad / conjunto_componentes.cantidad

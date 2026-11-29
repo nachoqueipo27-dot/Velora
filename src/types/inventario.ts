@@ -20,6 +20,8 @@ export interface Producto {
   trazabilidad: 'ninguna' | 'serie' | 'lote'
   /** Meses de garantía del producto (desde 2.9.0); null = el general de Configuración → Ticket. */
   garantiaMeses: number | null
+  /** Código de producto en la balanza (PLU, desde 3.5.0), sin ceros adelante; null si no se pesa. */
+  plu: string | null
   unidadMedida: UnidadMedida
   activo: boolean
   /** Alta rápida sin completar (sin nombre real o sin precio). Se ve en "Productos por completar". */

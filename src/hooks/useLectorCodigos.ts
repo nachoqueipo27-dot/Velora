@@ -6,6 +6,7 @@ import { capturaActiva, emitirEscaneo } from '../lib/escaneo'
 import { sonarDesconocido, sonarEncontrado } from '../lib/sonidos'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
 import { atenderCodigoDeTicket } from '../lib/ticket/escaneo'
+import { revisarEtiqueta, type EtiquetaPendiente } from '../lib/balanza'
 
 // Lector de códigos global (se monta una vez en Layout).
 //
@@ -46,7 +47,11 @@ function insertarTexto(el: Editable, texto: string) {
   }
 }
 
-async function procesarEscaneo(codigoCrudo: string) {
+/**
+ * Lo que hace un escaneo, venga del lector USB o de la cámara (3.5.0): formulario que lo captura,
+ * código de ticket o producto (con su sonido y el evento `codigo-escaneado`).
+ */
+export async function procesarEscaneo(codigoCrudo: string) {
   const codigo = normalizarCodigo(codigoCrudo)
   if (!codigo) return
   if (!useEscaneoStore.getState().lectorVisto) useEscaneoStore.setState({ lectorVisto: true })
@@ -72,7 +77,12 @@ async function procesarEscaneo(codigoCrudo: string) {
     if (resultado) sonarEncontrado()
     else sonarDesconocido()
   }
-  emitirEscaneo({ codigo, modulo, resultado })
+  // Etiqueta de balanza con un PLU que no está cargado (o sin precio): la pantalla lo avisa.
+  let etiqueta: EtiquetaPendiente | null = null
+  if (!resultado) {
+    try { etiqueta = await revisarEtiqueta(codigo, useEscaneoStore.getState().config.balanza) } catch (e) { console.error('etiqueta de balanza', e) }
+  }
+  emitirEscaneo({ codigo, modulo, resultado, etiqueta })
 }
 
 export function useLectorCodigos(): void {

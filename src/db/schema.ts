@@ -158,6 +158,7 @@ export const productos = sqliteTable('productos', {
   imagen:        text('imagen'),
   trazabilidad:  text('trazabilidad').default('ninguna'), // 'ninguna'|'serie'|'lote'
   garantiaMeses: integer('garantia_meses'), // 2.9.0: null = el general de Configuración → Ticket
+  plu:           text('plu'), // 3.5.0: código de producto de la balanza, sin ceros adelante
   // 'unidad'|'metro'|'kilogramo'|'litro'|'caja' — ver UNIDADES_MEDIDA en types/inventario.ts.
   // Determina si `stock`/cantidades vendidas de este producto aceptan decimales.
   unidadMedida:  text('unidad_medida').notNull().default('unidad'),

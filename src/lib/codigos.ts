@@ -1,6 +1,8 @@
 import { getDb } from '../db'
 import { mapProducto } from '../store/inventarioStore'
 import type { Producto } from '../types/inventario'
+import { cantidadDeEtiqueta, leerEtiqueta, productoPorPLU, type EtiquetaBalanza } from './balanza'
+import { useEscaneoStore } from '../store/escaneoStore'
 
 // Códigos de barras de los productos (tabla productos_codigos).
 // Un producto puede tener varios códigos; un código pertenece a un solo producto.
@@ -20,6 +22,8 @@ export interface ResultadoCodigo {
   /** Cuántas unidades representa el escaneo (un pack de 12 → 12). */
   unidades: number
   codigo: CodigoProducto
+  /** Etiqueta de balanza (3.5.0): `unidades` es el peso; con precio, el subtotal es `balanza.importe`. */
+  balanza?: EtiquetaBalanza
 }
 
 /** Lo que llega del lector o del teclado, sin espacios a los costados. */
@@ -72,7 +76,7 @@ export async function buscarPorCodigo(codigo: string): Promise<ResultadoCodigo |
      WHERE pc.codigo = ? LIMIT 1`,
     [c]
   )
-  if (filas.length === 0) return null
+  if (filas.length === 0) return buscarEtiquetaBalanza(c)
   const f = filas[0]
   const tipo: TipoCodigo = f.pc_tipo === 'pack' ? 'pack' : 'unidad'
   const unidades = tipo === 'pack' ? Math.max(1, Number(f.pc_unidades) || 1) : 1
@@ -81,6 +85,16 @@ export async function buscarPorCodigo(codigo: string): Promise<ResultadoCodigo |
     unidades,
     codigo: { codigo: f.pc_codigo, tipo, unidadesPorPack: unidades },
   }
+}
+
+/** Etiqueta de balanza con el PLU de un producto con precio, o null. */
+async function buscarEtiquetaBalanza(codigo: string): Promise<ResultadoCodigo | null> {
+  const etiqueta = leerEtiqueta(codigo, useEscaneoStore.getState().config.balanza)
+  if (!etiqueta) return null
+  const producto = await productoPorPLU(etiqueta.plu)
+  const cantidad = producto ? cantidadDeEtiqueta(etiqueta, producto) : null
+  if (!producto || cantidad === null) return null
+  return { producto, unidades: cantidad, codigo: { codigo, tipo: 'unidad', unidadesPorPack: 1 }, balanza: etiqueta }
 }
 
 /** Códigos de un producto, en el orden en que se cargaron. */

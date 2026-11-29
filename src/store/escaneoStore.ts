@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { getDb } from '../db'
 import { exigirEditar } from '../lib/permisos'
 import { registrarActividad } from '../lib/registrarActividad'
+import { BALANZA_POR_DEFECTO, type ConfigBalanza } from '../lib/balanza'
 
 // Opciones del lector de códigos. Viven en configuracion → clave 'escaneo' (JSON).
 // Layout las carga al arrancar porque el lector las usa en todas las pantallas.
@@ -13,9 +14,11 @@ export interface EscaneoConfig {
   /** Sonido al escanear (encontrado / desconocido). */
   sonido: boolean
   accionDesconocido: AccionDesconocido
+  /** Códigos de balanza (3.5.0), apagados por defecto. */
+  balanza: ConfigBalanza
 }
 
-export const ESCANEO_DEFAULT: EscaneoConfig = { sonido: true, accionDesconocido: 'opciones' }
+export const ESCANEO_DEFAULT: EscaneoConfig = { sonido: true, accionDesconocido: 'opciones', balanza: BALANZA_POR_DEFECTO }
 
 const CLAVE = 'escaneo'
 
@@ -47,7 +50,10 @@ export const useEscaneoStore = create<EscaneoStore>((set, get) => ({
     const filas = await db.select<{ valor: string }[]>('SELECT valor FROM configuracion WHERE clave = ?', [CLAVE])
     let config = ESCANEO_DEFAULT
     if (filas.length) {
-      try { config = { ...ESCANEO_DEFAULT, ...JSON.parse(filas[0].valor) } } catch { /* valor corrupto: default */ }
+      try {
+        const leido = JSON.parse(filas[0].valor)
+        config = { ...ESCANEO_DEFAULT, ...leido, balanza: { ...BALANZA_POR_DEFECTO, ...(leido?.balanza ?? {}) } }
+      } catch { /* valor corrupto: default */ }
     }
     set({ config })
   },

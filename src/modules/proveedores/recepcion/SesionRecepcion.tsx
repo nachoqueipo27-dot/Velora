@@ -13,7 +13,10 @@ import { Miniaturas } from '../../../components/adjuntos/Miniaturas'
 import { useInventarioStore } from '../../../store/inventarioStore'
 import { useEscaneoStore } from '../../../store/escaneoStore'
 import { useEscaneoEnModulo } from '../../../lib/escaneo'
-import { buscarPorCodigo } from '../../../lib/codigos'
+import { buscarPorCodigo, type ResultadoCodigo } from '../../../lib/codigos'
+import { BarraEtiquetaBalanza } from '../../../components/escaneo/EtiquetaBalanza'
+import type { EtiquetaPendiente } from '../../../lib/balanza'
+import { puede } from '../../../lib/permisos'
 import { crearBorrador } from '../../../lib/altaDesdeEscaneo'
 import { aCentavos, aPesos, formatearPesos, porCantidad } from '../../../lib/dinero'
 import { toast } from '../../../store/toastStore'
@@ -102,6 +105,15 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
     catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo quitar') }
   }
 
+  // Etiqueta de balanza (3.5.0): el peso entra directo, sin la ventana de cantidad.
+  const [etiqueta, setEtiqueta] = useState<EtiquetaPendiente | null>(null)
+  const sumarDeBalanza = async (r: ResultadoCodigo) => {
+    if (r.producto.tipo === 'conjunto') { toast.info('Los conjuntos no llevan stock propio: escaneá sus componentes'); return }
+    setDesconocido(null); setEtiqueta(null)
+    try { await sumar(r.producto, r.unidades); setResaltado(r.producto.id) }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo sumar') }
+  }
+
   const pedirCantidad = (producto: Producto, codigo: string | null, unidadesPack: number | null) => {
     if (producto.tipo === 'conjunto') { toast.info('Los conjuntos no llevan stock propio: escaneá sus componentes'); return }
     setDesconocido(null)
@@ -109,8 +121,10 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
   }
 
   // Con la sesión abierta, los escaneos de Proveedores vienen acá.
-  useEscaneoEnModulo('proveedores', ({ codigo, resultado }) => {
-    setDesconocido(null)
+  useEscaneoEnModulo('proveedores', ({ codigo, resultado, etiqueta: pendiente }) => {
+    setDesconocido(null); setEtiqueta(null)
+    if (resultado?.balanza) { void sumarDeBalanza(resultado); return }
+    if (pendiente) { setEtiqueta(pendiente); return }
     if (resultado) { pedirCantidad(resultado.producto, codigo, resultado.codigo.tipo === 'pack' ? resultado.unidades : null); return }
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     setDesconocido(codigo)
@@ -150,6 +164,7 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
     const texto = busqueda.trim()
     if (!texto) return
     const porCodigo = await buscarPorCodigo(texto)
+    if (porCodigo?.balanza) { setBusqueda(''); void sumarDeBalanza(porCodigo); return }
     if (porCodigo) { setBusqueda(''); pedirCantidad(porCodigo.producto, texto, porCodigo.codigo.tipo === 'pack' ? porCodigo.unidades : null) }
     else if (coincidencias.length === 1) { setBusqueda(''); pedirCantidad(coincidencias[0], null, null) }
   }
@@ -215,6 +230,11 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
           </button>
         </div>
       </header>
+
+      {etiqueta && (
+        <BarraEtiquetaBalanza pendiente={etiqueta} puedeAsignar={puede('inventario', 'editar')} onCerrar={() => setEtiqueta(null)}
+          onAsignado={r => void sumarDeBalanza(r)} />
+      )}
 
       {desconocido && (
         <BarraCodigoDesconocido codigo={desconocido} puedeDarAlta accionEnter={accionEnter} soloAlta
