@@ -5,7 +5,7 @@ import { ArrowLeft, Info } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
 import { usePermiso } from '../../lib/permisos'
-import { linkWhatsApp } from '../../lib/recepcion/reclamo'
+import { abrirWhatsApp, linkWhatsApp } from '../../lib/whatsapp'
 import { estadisticasProveedor, textoDemora, type EstadisticasProveedor } from '../../lib/proveedores/ficha'
 import { useProveedoresStore } from '../../store/proveedoresStore'
 import { useRecepcionStore, numeroOrden, numeroRecepcion, type RecepcionHistorial } from '../../store/recepcionStore'
@@ -70,7 +70,7 @@ export const FichaProveedor = ({ proveedor, onVolver, onVerOrden }: {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={!whatsapp} onClick={() => whatsapp && openUrl(whatsapp).catch(() => toast.error('No se pudo abrir WhatsApp'))}
+          <button type="button" disabled={!whatsapp} onClick={() => whatsapp && abrirWhatsApp(whatsapp).catch(() => toast.error('No se pudo abrir WhatsApp'))}
             title={whatsapp ? undefined : 'Cargá un teléfono válido en el proveedor'}
             className="h-9 rounded-pastilla bg-texto px-3.5 text-cuerpo font-medium text-superficie hover:opacity-90 disabled:opacity-40">WhatsApp</button>
           <button type="button" disabled={!digitos} onClick={() => openUrl(`tel:${digitos}`).catch(() => toast.error('No se pudo iniciar la llamada'))} className={boton}>Llamar</button>

@@ -1232,6 +1232,9 @@ async function initSchema(database: Db) {
     `ALTER TABLE pagos_proveedor ADD COLUMN local_gasto TEXT`,
     // 3.9.0: alcance del cierre de mes ('todos' o el local) para no mezclar.
     `ALTER TABLE cierres_mes ADD COLUMN alcance TEXT`,
+    // 39 (avisos por WhatsApp): si el cliente acepta avisos. NULL = según tenga teléfono (los de
+    // antes y los importados); 0/1 = lo que se marcó en su ficha.
+    `ALTER TABLE clientes ADD COLUMN acepta_avisos INTEGER`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

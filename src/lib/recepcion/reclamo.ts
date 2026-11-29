@@ -50,12 +50,3 @@ export function textoReclamo(r: RecepcionAbierta, lineas: LineaReclamo[], negoci
     `${numeroRecepcion(r.numero)} · ${negocio}. ¡Gracias!`,
   ].join('\n')
 }
-
-/** Link de WhatsApp con el texto (solo dígitos del teléfono; sin código de país se asume Argentina). */
-export function linkWhatsApp(telefono: string, texto: string): string | null {
-  let digitos = telefono.replace(/\D/g, '')
-  if (digitos.length < 8) return null
-  if (digitos.startsWith('0')) digitos = digitos.slice(1)
-  if (!digitos.startsWith('54')) digitos = '549' + digitos
-  return `https://wa.me/${digitos}?text=${encodeURIComponent(texto)}`
-}

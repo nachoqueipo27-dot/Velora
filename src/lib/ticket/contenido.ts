@@ -30,7 +30,7 @@ export interface VentaTicket {
   /** ISO. */
   fecha: string
   cajero: string | null
-  cliente: { nombre: string; telefono: string | null } | null
+  cliente: { nombre: string; telefono: string | null; id?: number | null } | null
   items: ItemTicket[]
   /** Suma de los ítems (centavos). */
   subtotal: number

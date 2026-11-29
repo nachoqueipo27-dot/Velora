@@ -25,6 +25,8 @@ export const clientes = sqliteTable('clientes', {
   actualizadoEn: text('actualizado_en').notNull(),
   // DNI o CUIT (opcional, desde 2.4.0): para buscarlo y, más adelante, facturar.
   documento:     text('documento'),
+  // Avisos por WhatsApp (39): NULL = según tenga teléfono; 0/1 = lo marcado en la ficha.
+  aceptaAvisos:  integer('acepta_avisos'),
 })
 
 export const logComunicaciones = sqliteTable('log_comunicaciones', {

@@ -8,9 +8,14 @@ export interface Cliente {
   notas: string
   /** DNI o CUIT (opcional, '' si no se cargó). */
   documento: string
+  /** Acepta avisos por WhatsApp (39). null = según tenga teléfono (ver aceptaAvisos). */
+  aceptaAvisos: boolean | null
   creadoEn: string
   actualizadoEn: string
 }
+
+/** ¿Se le pueden mandar avisos por WhatsApp? Sin marcar, sí si tiene teléfono. */
+export const aceptaAvisos = (c: Pick<Cliente, 'aceptaAvisos' | 'telefono'>) => c.aceptaAvisos ?? !!c.telefono?.trim()
 
 export type CategoriaCliente =
   | 'General'

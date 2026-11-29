@@ -14,7 +14,8 @@ import { reimprimirVenta, whatsappDeVenta } from '../../components/ticket/Botone
 import { UNIDAD_ABREVIADA, permiteDecimales } from '../../types/inventario'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion, usePermiso } from '../../lib/permisos'
-import { linkWhatsApp } from '../../lib/recepcion/reclamo'
+import { abrirWhatsApp, linkWhatsApp } from '../../lib/whatsapp'
+import { TelefonoInvalido } from '../../components/whatsapp/TelefonoInvalido'
 import { fichaCliente, haceCuanto, type EntradaHistorial, type ResumenFicha, type TipoEntrada } from '../../lib/clientes/resumen'
 import { DeudasCliente } from '../../components/finanzas/DeudasCliente'
 import { SaldoFavorCliente } from '../../components/finanzas/SaldoFavorCliente'
@@ -88,7 +89,7 @@ export const FichaCliente = ({ cliente: c, onCambio, onEditar, onEliminado, onIr
     catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo eliminar') }
   }
 
-  const wa = c.telefono ? linkWhatsApp(c.telefono, '') : null
+  const wa = linkWhatsApp(c.telefono, '')
   const tel = c.telefono.replace(/[^\d+]/g, '')
   const abrir = (url: string, error: string) => { openUrl(url).catch(() => toast.error(error)) }
 
@@ -106,11 +107,13 @@ export const FichaCliente = ({ cliente: c, onCambio, onEditar, onEliminado, onIr
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {wa && <Boton className="h-9" onClick={() => abrir(wa, 'No se pudo abrir WhatsApp')}><MessageCircle size={14} />WhatsApp</Boton>}
+        {wa && <Boton className="h-9" onClick={() => { abrirWhatsApp(wa).catch(() => toast.error('No se pudo abrir WhatsApp')) }}><MessageCircle size={14} />WhatsApp</Boton>}
         {tel && <Boton className="h-9" onClick={() => abrir(`tel:${tel}`, 'No se pudo abrir la llamada')}><Phone size={14} />Llamar</Boton>}
         <Boton className="h-9" onClick={onEditar} {...ed}><Pencil size={14} />Editar</Boton>
         <Boton className="h-9" onClick={onIrLog}><MessageSquare size={14} />Mensajes</Boton>
       </div>
+
+      {c.telefono.trim() && !wa && <TelefonoInvalido chico nombre={c.nombre} telefono={c.telefono} texto="" onCorregir={onEditar} />}
 
       {(c.telefono || c.email || c.direccion || c.documento) && (
         <div className="flex flex-col gap-1 text-[13px] text-texto-2">

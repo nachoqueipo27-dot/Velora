@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { format } from 'date-fns'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { cn } from '../../../lib/utils'
 import { useRecepcionStore, numeroOrden, numeroRecepcion, cantidadOk, type ResultadoRecepcion } from '../../../store/recepcionStore'
 import { useProveedoresStore } from '../../../store/proveedoresStore'
@@ -9,7 +8,9 @@ import { useNavigationStore } from '../../../store/navigationStore'
 import { usePermiso } from '../../../lib/permisos'
 import { useNegocio } from '../../../hooks/useNegocio'
 import { formatearPesos } from '../../../lib/dinero'
-import { lineasReclamo, linkWhatsApp, textoReclamo } from '../../../lib/recepcion/reclamo'
+import { lineasReclamo, textoReclamo } from '../../../lib/recepcion/reclamo'
+import { abrirWhatsApp, linkWhatsApp } from '../../../lib/whatsapp'
+import { TelefonoInvalido, corregirProveedor } from '../../../components/whatsapp/TelefonoInvalido'
 import { PREFIJO_INTERNO } from '../../../lib/codigosInternos'
 import { generarYAbrirPDF } from '../../../lib/pdf/generarPDF'
 import { PDFReclamo } from '../../../lib/pdf/documentos/PDFReclamo'
@@ -134,13 +135,14 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
             <pre className="whitespace-pre-wrap rounded-control bg-fondo p-3 font-sans text-[13px] text-texto">{texto}</pre>
             <div className="flex flex-wrap gap-2">
               {wa && (
-                <button type="button" onClick={() => openUrl(wa).then(() => marcarReclamoEnviado(r.id)).catch(() => toast.error('No se pudo abrir WhatsApp'))}
+                <button type="button" onClick={() => abrirWhatsApp(wa).then(() => marcarReclamoEnviado(r.id)).catch(() => toast.error('No se pudo abrir WhatsApp'))}
                   className="h-10 rounded-pastilla bg-ok px-4 font-medium text-superficie hover:opacity-90">Abrir WhatsApp</button>
               )}
               <button type="button" onClick={() => void copiar()} className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave">Copiar texto para WhatsApp</button>
               <button type="button" onClick={() => void pdfReclamo()} className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave">PDF</button>
             </div>
-            {!wa && <p className="text-[12px] text-texto-3">El proveedor no tiene teléfono cargado: copiá el texto y mandalo vos.</p>}
+            {!wa && <TelefonoInvalido nombre={r.proveedorNombre} telefono={r.proveedorTelefono} texto={texto}
+              onCorregir={() => corregirProveedor(r.proveedorId)} onAbierto={() => void marcarReclamoEnviado(r.id)} />}
           </section>
         )}
 

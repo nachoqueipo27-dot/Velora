@@ -1,6 +1,5 @@
 import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { Download, MessageCircle } from 'lucide-react'
 import { usePresupuestosStore } from '../../store/presupuestosStore'
 import { useNavigationStore } from '../../store/navigationStore'
@@ -9,7 +8,7 @@ import { getDb } from '../../db'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFPresupuesto } from '../../lib/pdf/documentos/PDFPresupuesto'
-import { linkWhatsApp } from '../../lib/recepcion/reclamo'
+import { abrirWhatsApp, linkWhatsApp } from '../../lib/whatsapp'
 import { formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 import { cn } from '../../lib/utils'
@@ -98,13 +97,13 @@ export const DialogoEnviar = ({ presupuesto: p, onCerrar }: { presupuesto: Presu
   const texto = recordar
     ? `Hola ${p.clienteNombre}, te recuerdo el presupuesto ${numeroPresupuesto(p.numero)} de ${negocio.nombre} por ${formatearPesos(p.totalFinal)}${vence ? `, válido hasta el ${vence.toLocaleDateString('es-AR')}` : ''}. ¿Lo pudiste ver?`
     : `Hola ${p.clienteNombre}, te paso el presupuesto ${numeroPresupuesto(p.numero)} de ${negocio.nombre} por ${formatearPesos(p.totalFinal)}${vence ? `, válido hasta el ${vence.toLocaleDateString('es-AR')}` : ''}.`
-  const wa = telefono ? linkWhatsApp(telefono, texto) : null
+  const wa = linkWhatsApp(telefono, texto)
 
   const marcarEnviado = async () => { if (p.estado === 'borrador') await reenviar(p.id) }
   const porWhatsApp = async () => {
     if (!wa) return
     try {
-      await openUrl(wa)
+      await abrirWhatsApp(wa)
       await marcarEnviado()
       onCerrar()
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo abrir WhatsApp') }

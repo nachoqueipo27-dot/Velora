@@ -12,7 +12,7 @@ interface ClientesStore {
   logs: LogComunicacion[]
 
   cargarClientes: () => Promise<void>
-  crearCliente: (data: Omit<Cliente, 'id' | 'creadoEn' | 'actualizadoEn' | 'documento'> & { documento?: string }) => Promise<void>
+  crearCliente: (data: Omit<Cliente, 'id' | 'creadoEn' | 'actualizadoEn' | 'documento' | 'aceptaAvisos'> & { documento?: string; aceptaAvisos?: boolean | null }) => Promise<void>
   actualizarCliente: (id: number, data: Partial<Cliente>) => Promise<void>
   eliminarCliente: (id: number) => Promise<void>
   seleccionarCliente: (cliente: Cliente | null) => void
@@ -42,6 +42,7 @@ export const useClientesStore = create<ClientesStore>((set) => ({
         categoria: r.categoria ?? 'General',
         notas: r.notas ?? '',
         documento: r.documento ?? '',
+        aceptaAvisos: r.acepta_avisos == null ? null : r.acepta_avisos === 1,
         creadoEn: r.creado_en,
         actualizadoEn: r.actualizado_en,
       }))
@@ -56,9 +57,10 @@ export const useClientesStore = create<ClientesStore>((set) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
-      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, documento, creado_en, actualizado_en)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [data.nombre, data.telefono, data.email, data.direccion, data.categoria, data.notas, data.documento?.trim() || null, now, now]
+      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, documento, acepta_avisos, creado_en, actualizado_en)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [data.nombre, data.telefono, data.email, data.direccion, data.categoria, data.notas, data.documento?.trim() || null,
+       data.aceptaAvisos == null ? null : data.aceptaAvisos ? 1 : 0, now, now]
     )
     await registrarActividad({ modulo: 'Clientes', accion: 'Creó un cliente', detalle: data.nombre, entidadTipo: 'cliente', campoNuevo: data })
     const store = useClientesStore.getState()
@@ -75,7 +77,8 @@ export const useClientesStore = create<ClientesStore>((set) => ({
         return `${col} = ?`
       })
       .join(', ')
-    const values = [...Object.values(data), now, id]
+    // Los sí/no van como 0/1 (acepta_avisos).
+    const values = [...Object.values(data).map(v => (typeof v === 'boolean' ? (v ? 1 : 0) : v)), now, id]
     await db.execute(
       `UPDATE clientes SET ${fields}, actualizado_en = ? WHERE id = ?`,
       values

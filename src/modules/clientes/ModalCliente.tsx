@@ -3,6 +3,7 @@ import { cn } from '../../lib/utils'
 import { useClientesStore } from '../../store/clientesStore'
 import { toast } from '../../store/toastStore'
 import { CATEGORIAS_CLIENTE, type Cliente, type CategoriaCliente } from '../../types/clientes'
+import { normalizarTelefono } from '../../lib/whatsapp/telefono'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, campo, etiqueta } from '../../components/ui/kit'
 
@@ -27,6 +28,8 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
   const [categoria, setCategoria] = useState<CategoriaCliente>('General')
   const [notas, setNotas] = useState('')
   const [documento, setDocumento] = useState('')
+  // null = sin tocar: marcada si tiene teléfono.
+  const [acepta, setAcepta] = useState<boolean | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
 
@@ -35,6 +38,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     setNombre(cliente?.nombre ?? ''); setTelefono(cliente?.telefono ?? ''); setEmail(cliente?.email ?? '')
     setDireccion(cliente?.direccion ?? ''); setCategoria(cliente?.categoria ?? 'General'); setNotas(cliente?.notas ?? '')
     setDocumento(cliente?.documento ?? '')
+    setAcepta(cliente?.aceptaAvisos ?? null)
     setTouched(false); setGuardando(false)
   }, [open, cliente])
 
@@ -44,7 +48,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     if (nombreInvalido) { setTouched(true); return }
     setGuardando(true)
     try {
-      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim() }
+      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim(), aceptaAvisos: acepta }
       if (esEdicion && cliente) {
         await actualizarCliente(cliente.id, datos)
         seleccionarCliente({ ...cliente, ...datos })
@@ -75,7 +79,9 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <label className={etiqueta}>Teléfono
             <input value={telefono} onChange={e => setTelefono(e.target.value)} inputMode="tel" placeholder="11 5555-1234" className={cn(campo, 'font-mono')} />
-            <Ayuda>Con él se abre WhatsApp o la llamada desde la ficha. Sin código de país se toma Argentina.</Ayuda>
+            {telefono.trim() && !normalizarTelefono(telefono)
+              ? <span className="text-[12px] text-alerta">No parece un celular válido: poné la característica y el número, por ejemplo 11 5555-1234.</span>
+              : <Ayuda>Con él se abre WhatsApp o la llamada desde la ficha. Sin código de país se toma Argentina.</Ayuda>}
           </label>
           <label className={etiqueta}>Email
             <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="nombre@mail.com" className={campo} />
@@ -95,6 +101,12 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
             {CATEGORIAS_CLIENTE.map(x => <option key={x} value={x}>{x}</option>)}
           </select>
           <Ayuda>Para agrupar y filtrar la lista (por ejemplo, mayoristas o frecuentes).</Ayuda>
+        </label>
+        <label className="flex items-start gap-2.5 text-[13px] text-texto">
+          <input type="checkbox" className="mt-0.5 accent-acento" checked={acepta ?? telefono.trim() !== ''} onChange={e => setAcepta(e.target.checked)} />
+          <span>Acepta avisos por WhatsApp
+            <span className="block text-[12px] text-texto-3">Si está marcada, aparece en «Para avisar hoy» (turnos, órdenes listas, saldos). Desmarcada, nunca se le prepara un aviso.</span>
+          </span>
         </label>
         <label className={etiqueta}>Notas
           <textarea value={notas} onChange={e => setNotas(e.target.value)} rows={3}

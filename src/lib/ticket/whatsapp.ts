@@ -1,6 +1,5 @@
-import { openUrl } from '@tauri-apps/plugin-opener'
 import { formatearPesos } from '../dinero'
-import { linkWhatsApp } from '../recepcion/reclamo'
+import { abrirWhatsApp, anotarEnFicha, linkSinNumero, linkWhatsApp } from '../whatsapp'
 import { useNegocioStore } from '../../store/negocioStore'
 import { ETIQUETA_FORMA } from '../../types/pos'
 import { cantidadTicket, numeroVenta, type VentaTicket } from './contenido'
@@ -31,6 +30,7 @@ export function textoTicket(v: VentaTicket, negocio: string): string {
 /** Abre WhatsApp con el ticket; con el teléfono del cliente si lo tiene (si no, elegís el contacto). */
 export async function enviarPorWhatsApp(v: VentaTicket): Promise<void> {
   const texto = textoTicket(v, useNegocioStore.getState().datos.nombreNegocio)
-  const conTel = v.cliente?.telefono ? linkWhatsApp(v.cliente.telefono, texto) : null
-  await openUrl(conTel ?? `https://wa.me/?text=${encodeURIComponent(texto)}`)
+  const conTel = linkWhatsApp(v.cliente?.telefono, texto)
+  await abrirWhatsApp(conTel ?? linkSinNumero(texto))
+  await anotarEnFicha(v.cliente?.id, `Ticket de la venta ${numeroVenta(v.numero)}`)
 }

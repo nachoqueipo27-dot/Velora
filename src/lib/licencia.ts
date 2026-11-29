@@ -7,6 +7,7 @@ import { verifyAsync } from '@noble/ed25519'
 import { getDb } from '../db'
 import { URL_FUNCIONES } from './funcionesNube'
 import { carpetaDatosPrueba } from '../db/carpetaPrueba'
+import { linkWhatsApp } from './whatsapp'
 
 // Licencia de Velora: una licencia = una PC.
 // - Se activa una sola vez con internet (Edge Function `activar` en Supabase) y se recibe un
@@ -148,11 +149,7 @@ function hoyIso(): string {
 export const fechaCorta = (iso: string | null) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—')
 
 export function linkWhatsAppSoporte(numero: string, texto = 'Hola, te escribo por mi licencia de Velora.'): string | null {
-  let d = numero.replace(/\D/g, '')
-  if (d.length < 8) return null
-  if (d.startsWith('0')) d = d.slice(1)
-  if (!d.startsWith('54')) d = '549' + d
-  return `https://wa.me/${d}?text=${encodeURIComponent(texto)}`
+  return linkWhatsApp(numero, texto)
 }
 
 // ── Token ────────────────────────────────────────────────────────────────────
