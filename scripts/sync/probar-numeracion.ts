@@ -32,6 +32,10 @@ ok(numeroVenta(n2) === 'Caja 2 · N.º 000143', `se ve "${numeroVenta(n2)}"`)
 ok(codigoVenta(n2) === 'VTA2000143', `ticket ${codigoVenta(n2)} (VTA + caja + 6 dígitos)`)
 ok(JSON.stringify(partesNumero(n2)) === '{"caja":2,"numero":143}', 'partes del número')
 ok(conCaja(2 * BASE_CAJA + 15, 4) === '2-0015', 'OT/presupuesto de la caja 2: "2-0015"')
+// Sin número de caja todavía (multi-local recién unida): no se mete en el rango de otra caja.
+await db.execute('UPDATE _sync_estado SET nro_caja = NULL WHERE id = 1')
+ok(await proximoNumero(db, 'ventas_pos') === 143, 'sin número de caja: sigue con los números viejos (no cae en el rango de la caja 2)')
+await db.execute('UPDATE _sync_estado SET nro_caja = 2 WHERE id = 1')
 // La caja 1 (otra PC) hace las suyas sin chocar.
 await venta(BASE_CAJA + 143, 'A')
 ok(await proximoNumero(db, 'ventas_pos') === 2 * BASE_CAJA + 144, 'la caja 1 no cambia la secuencia de la caja 2')

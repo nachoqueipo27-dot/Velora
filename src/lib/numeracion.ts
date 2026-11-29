@@ -31,7 +31,9 @@ export async function proximoNumero(db: Base, tabla: TablaNumerada): Promise<num
   if (![...CON_CAJA, ...POR_CAJA].includes(tabla)) throw new Error('Tabla sin numeración.')
   const caja = await nroCajaDeEstaPc(db)
   if (caja === null) {
-    const f = await db.select<{ m: number | null }[]>(`SELECT MAX(numero) AS m FROM ${tabla}`)
+    // 1 PC (todos los números son menores que 1.000.000: es el MAX + 1 de siempre). Una PC
+    // multi-local que todavía no tiene número de caja no se mete en el rango de otra caja.
+    const f = await db.select<{ m: number | null }[]>(`SELECT MAX(numero) AS m FROM ${tabla} WHERE numero < ${BASE_CAJA}`)
     return (f[0]?.m ?? 0) + 1
   }
   if ((POR_CAJA as readonly string[]).includes(tabla)) {
