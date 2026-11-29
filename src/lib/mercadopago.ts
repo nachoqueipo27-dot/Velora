@@ -297,3 +297,17 @@ export async function reintegrarMP(d: { orderId?: string | null; paymentId?: str
 
 /** Referencia de la venta para Mercado Pago (external_reference: letras, números, guiones). */
 export const refVenta = (prefijo = 'VTA') => `${prefijo}-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+
+// ── Links de pago de las señas (39b) ─────────────────────────────────────────
+
+/** Crea el link de pago (Checkout) de una seña. `ref`: la referencia del turno (su uid). */
+export async function crearLinkPago(d: { monto: number; ref: string; descripcion: string; venceMin: number }): Promise<{ preferenciaId: string; link: string; vence: string }> {
+  const r = await mp<{ preferencia_id: string; link: string; vence: string }>('mp-link-pago', { accion: 'crear', monto: d.monto, ref: d.ref, descripcion: d.descripcion, vence_min: d.venceMin })
+  return { preferenciaId: r.preferencia_id, link: r.link, vence: r.vence }
+}
+
+/** ¿Ya pagaron el link? Si pagó, el pago queda tomado para esta referencia (una sola vez). */
+export async function estadoLinkPago(ref: string): Promise<{ pagado: boolean; vencido?: boolean; paymentId?: string; monto?: number; comision?: number; pagador?: string | null }> {
+  const r = await mp<{ pagado: boolean; vencido?: boolean; payment_id?: string; monto?: number; comision?: number; payer_name?: string | null }>('mp-link-pago', { accion: 'estado', ref })
+  return { pagado: r.pagado, vencido: r.vencido, paymentId: r.payment_id, monto: r.monto, comision: r.comision, pagador: r.payer_name ?? null }
+}

@@ -22,10 +22,10 @@ export interface PagoVenta {
  * Forma de pago guardada en la venta: la del cobro, o si no hubo nada que cobrar,
  * 'saldo_favor' (la pagó el saldo del cliente) o 'cambio' (la cubrió el crédito de una devolución).
  */
-export type FormaVenta = FormaPago | 'saldo_favor' | 'cambio'
+export type FormaVenta = FormaPago | 'saldo_favor' | 'cambio' | 'sena'
 
 export const ETIQUETA_FORMA: Record<string, string> = {
-  efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', qr: 'QR Mercado Pago', saldo_favor: 'Saldo a favor', cambio: 'Cambio',
+  efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', qr: 'QR Mercado Pago', saldo_favor: 'Saldo a favor', cambio: 'Cambio', sena: 'Seña del turno',
 }
 
 /** Crédito de una devolución "Cambio por otro producto" que se descuenta del carrito (centavos). */
@@ -61,7 +61,12 @@ export interface ItemCarrito {
   /** Etiquetas de balanza con precio (3.5.0): el importe exacto de las etiquetas (centavos), en lugar
    *  de precio × cantidad. Se borra si el cajero cambia la cantidad o el precio a mano. */
   importeFijo?: number | null
+  /** Servicio (39b): el profesional que lo hizo (para su comisión). Opcional. */
+  empleadoId?: number | null
 }
+
+/** El turno que se cobra (39b): su seña pagada se descuenta como pago ya hecho. */
+export interface TurnoEnVenta { citaId: number; titulo: string; senaId: number | null; sena: number }
 
 export interface ItemVentaPOS {
   id: number

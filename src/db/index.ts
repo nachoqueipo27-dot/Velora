@@ -1143,6 +1143,93 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_servicio_insumos ON servicio_insumos(servicio_id)`)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_servicio_profesionales ON servicio_profesionales(servicio_id)`)
+  // Turnos (39b): una cita es un turno (columnas estado, origen… en citas, más abajo). Sus servicios,
+  // con quién los hace y el precio y la duración de ese momento. local_origen = el de la cita.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS cita_servicios (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      cita_id         INTEGER NOT NULL,
+      servicio_id     INTEGER,
+      empleado_id     INTEGER,
+      nombre          TEXT NOT NULL,
+      duracion_min    INTEGER NOT NULL,
+      preparacion_min INTEGER NOT NULL DEFAULT 0,
+      precio          INTEGER NOT NULL DEFAULT 0,
+      orden           INTEGER NOT NULL DEFAULT 0,
+      local_origen    TEXT,
+      FOREIGN KEY (cita_id) REFERENCES citas(id),
+      FOREIGN KEY (servicio_id) REFERENCES productos(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_cita_servicios ON cita_servicios(cita_id)`)
+  // Descansos de cada profesional por día de la semana (0 = domingo), "13:00" a "14:00".
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS agenda_descansos (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      empleado_id INTEGER NOT NULL,
+      dia_semana  INTEGER NOT NULL,
+      desde       TEXT NOT NULL,
+      hasta       TEXT NOT NULL,
+      FOREIGN KEY (empleado_id) REFERENCES empleados(id)
+    )
+  `)
+  // Bloqueos puntuales ("Trámite de 10 a 11") de un profesional o de un recurso.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS agenda_bloqueos (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      empleado_id  INTEGER,
+      recurso_id   INTEGER,
+      inicio       TEXT NOT NULL,
+      fin          TEXT NOT NULL,
+      motivo       TEXT,
+      creado_en    TEXT NOT NULL,
+      local_origen TEXT
+    )
+  `)
+  // Lista de espera: quién quiere un turno, para qué servicio, con quién y en qué franja.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS lista_espera (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id   INTEGER,
+      nombre       TEXT NOT NULL,
+      telefono     TEXT,
+      servicio_id  INTEGER,
+      empleado_id  INTEGER,
+      preferencia  TEXT,
+      desde_fecha  TEXT,
+      hasta_fecha  TEXT,
+      franja_desde TEXT,
+      franja_hasta TEXT,
+      estado       TEXT NOT NULL DEFAULT 'esperando',
+      cita_id      INTEGER,
+      creado_en    TEXT NOT NULL,
+      local_origen TEXT
+    )
+  `)
+  // Señas de los turnos: dinero cobrado por adelantado, del turno y del cliente. estado:
+  // 'pendiente' | 'esperando' | 'pagada' | 'aplicada' (descontada al cobrar) | 'devuelta' | 'saldo'
+  // (pasó a saldo a favor) | 'retenida' | 'vencida'. El cobro (cobros_caja.cita_id) la pone en la caja.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS senas_turno (
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      cita_id           INTEGER NOT NULL,
+      cliente_id        INTEGER,
+      monto             INTEGER NOT NULL,
+      forma             TEXT NOT NULL,
+      estado            TEXT NOT NULL DEFAULT 'pendiente',
+      referencia        TEXT,
+      mp_preferencia_id TEXT,
+      link              TEXT,
+      vence_en          TEXT,
+      cobro_caja_id     INTEGER,
+      venta_pos_id      INTEGER,
+      creado_en         TEXT NOT NULL,
+      pagada_en         TEXT,
+      resuelta_en       TEXT,
+      FOREIGN KEY (cita_id) REFERENCES citas(id)
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_senas_turno ON senas_turno(cita_id)`)
 
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
@@ -1322,6 +1409,32 @@ async function initSchema(database: Db) {
     `ALTER TABLE empleados ADD COLUMN orden_agenda INTEGER`,
     `ALTER TABLE empleados ADD COLUMN comision_pct REAL`,
     `ALTER TABLE empleados ADD COLUMN locales_agenda TEXT`,
+    // 39b (turnos): estado ('reservado' | 'confirmado' | 'llego' | 'en_atencion' | 'cobrado' |
+    // 'no_vino' | 'cancelado'), origen ('mostrador' | 'whatsapp' | 'online'), hora de llegada,
+    // cancelación, sobreturno autorizado, serie (turnos repetidos), nota, recurso y cuándo lo usa,
+    // limpieza después, precio de los servicios y la venta que lo cobró. Las citas de antes quedan
+    // como turnos sin servicio ('reservado'), con su OT.
+    `ALTER TABLE citas ADD COLUMN estado TEXT DEFAULT 'reservado'`,
+    `ALTER TABLE citas ADD COLUMN origen TEXT DEFAULT 'mostrador'`,
+    `ALTER TABLE citas ADD COLUMN llegada_en TEXT`,
+    `ALTER TABLE citas ADD COLUMN motivo_cancelacion TEXT`,
+    `ALTER TABLE citas ADD COLUMN cancelado_en TEXT`,
+    `ALTER TABLE citas ADD COLUMN sobreturno INTEGER DEFAULT 0`,
+    `ALTER TABLE citas ADD COLUMN serie_id TEXT`,
+    `ALTER TABLE citas ADD COLUMN nota_profesional TEXT`,
+    `ALTER TABLE citas ADD COLUMN recurso_id INTEGER`,
+    `ALTER TABLE citas ADD COLUMN recurso_desde TEXT`,
+    `ALTER TABLE citas ADD COLUMN recurso_hasta TEXT`,
+    `ALTER TABLE citas ADD COLUMN preparacion_min INTEGER DEFAULT 0`,
+    `ALTER TABLE citas ADD COLUMN precio INTEGER DEFAULT 0`,
+    `ALTER TABLE citas ADD COLUMN venta_pos_id INTEGER`,
+    // 39b: el cobro de una seña (va a "Señas" en Finanzas); la venta de un turno con la seña que
+    // descontó; y en cada item de servicio, el profesional y la comisión calculada al cobrar.
+    `ALTER TABLE cobros_caja ADD COLUMN cita_id INTEGER`,
+    `ALTER TABLE ventas_pos ADD COLUMN cita_id INTEGER`,
+    `ALTER TABLE ventas_pos ADD COLUMN sena_aplicada INTEGER DEFAULT 0`,
+    `ALTER TABLE items_venta_pos ADD COLUMN empleado_id INTEGER`,
+    `ALTER TABLE items_venta_pos ADD COLUMN comision INTEGER DEFAULT 0`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

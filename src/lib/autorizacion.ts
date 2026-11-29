@@ -18,6 +18,7 @@ import { ejecutarScript, entero, textoSql } from './finanzas/sql'
 export type AccionSensible =
   | 'descuento' | 'anular_venta' | 'devolucion_fuera_plazo' | 'ajustar_stock'
   | 'cambiar_precio_pos' | 'vender_sin_stock' | 'borrar_gasto'
+  | 'sobreturno' | 'gestionar_agenda'
 export type NivelAccion = 'puede' | 'autorizacion' | 'no_puede'
 
 export const ACCIONES: { id: AccionSensible; label: string; frase: string; boton: string; ayuda: string }[] = [
@@ -35,6 +36,11 @@ export const ACCIONES: { id: AccionSensible; label: string; frase: string; boton
     ayuda: 'Cobrar más unidades de las que figuran en el inventario.' },
   { id: 'borrar_gasto', label: 'Borrar un gasto', frase: 'borrar gastos', boton: 'Autorizar',
     ayuda: 'Eliminar un gasto cargado en la Caja del día.' },
+  // 39b: agenda de turnos.
+  { id: 'sobreturno', label: 'Dar un sobreturno', frase: 'dar sobreturnos', boton: 'Autorizar sobreturno',
+    ayuda: 'Cargar o mover un turno encima de otro, fuera del horario del profesional o con un recurso ocupado.' },
+  { id: 'gestionar_agenda', label: 'Gestionar la agenda', frase: 'gestionar la agenda', boton: 'Autorizar',
+    ayuda: 'Cargar, mover y cancelar turnos de cualquier profesional. Sin esto, un profesional ve la agenda y solo cambia el estado de sus turnos.' },
 ]
 
 export const NIVELES_ACCION: { id: NivelAccion; label: string }[] = [
@@ -60,6 +66,8 @@ export function nivelesDeFabrica(rol: { nombre: string; esAdmin: boolean }): Rec
   const tipo = rolDeFabrica(rol.nombre)
   return Object.fromEntries(IDS.map(id => [id,
     rol.esAdmin || tipo === 'encargado' ? 'puede'
+      // 39b: gestionar la agenda, de fábrica solo el encargado y el dueño.
+      : id === 'gestionar_agenda' ? 'no_puede'
       : tipo === 'tecnico' ? (id === 'ajustar_stock' ? 'autorizacion' : 'no_puede')
       : 'autorizacion',
   ])) as Record<AccionSensible, NivelAccion>

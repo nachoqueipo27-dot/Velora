@@ -13,7 +13,7 @@ import { TelefonoInvalido, corregirCliente, corregirProveedor } from './Telefono
  * cambiar solo para este envío) y "Abrir WhatsApp". Al abrirlo queda registrado (y en la ficha
  * del cliente). Con un teléfono que no sirve: Corregir o Elegir contacto en WhatsApp.
  */
-export const DialogoAviso = ({ abierto, cargar, onCerrar, onEnviado, extra, antesDeAbrir }: {
+export const DialogoAviso = ({ abierto, cargar, onCerrar, onEnviado, extra, antesDeAbrir, armarTexto }: {
   abierto: boolean
   cargar: () => Promise<Mensaje | null>
   onCerrar: () => void
@@ -23,6 +23,8 @@ export const DialogoAviso = ({ abierto, cargar, onCerrar, onEnviado, extra, ante
   extra?: ReactNode
   /** Antes de abrir WhatsApp (ej. guardar el PDF en Descargas). */
   antesDeAbrir?: () => Promise<void>
+  /** 39b: otro texto a partir del de la plantilla (ej. la confirmación del turno con el link de la seña). */
+  armarTexto?: (plantilla: string, m: Mensaje) => string
 }) => {
   const cfg = useConfigAvisosStore(s => s.cfg)
   const cargarCfg = useConfigAvisosStore(s => s.cargar)
@@ -42,7 +44,7 @@ export const DialogoAviso = ({ abierto, cargar, onCerrar, onEnviado, extra, ante
         const r = await cargar()
         if (!vivo) return
         setM(r)
-        setTexto(r ? textoMensaje(r, c) : '')
+        setTexto(r ? (armarTexto ? armarTexto(textoMensaje(r, c), r) : textoMensaje(r, c)) : '')
       } catch (e) {
         console.error('aviso por WhatsApp', e)
         if (vivo) toast.error('No se pudo preparar el mensaje')

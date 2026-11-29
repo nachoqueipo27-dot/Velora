@@ -44,7 +44,7 @@ export function sqlMovimientoDeCobro(idCobro: string, ahora: string, o: { origen
   return `INSERT INTO movimientos_fin (fecha, cuenta_id, tipo, monto, comision, origen, origen_id, categoria, descripcion, empleado_id, creado_en)
   SELECT c.fecha, COALESCE(m.cuenta_id, ${CUENTA_CAJA}), 'ingreso', c.monto, ${o.sinComision ? '0' : `MAX(0, ${COMISION_SQL})`},
          '${origen}', c.id,
-         ${origen === 'cobro_deuda' ? `'Cobros de deudas'` : `CASE WHEN c.venta_pos_id IS NOT NULL THEN 'Ventas' WHEN c.ot_id IS NOT NULL THEN 'Órdenes de trabajo' ELSE 'Cobros de caja' END`},
+         ${origen === 'cobro_deuda' ? `'Cobros de deudas'` : `CASE WHEN c.cita_id IS NOT NULL THEN 'Señas' WHEN c.venta_pos_id IS NOT NULL THEN 'Ventas' WHEN c.ot_id IS NOT NULL THEN 'Órdenes de trabajo' ELSE 'Cobros de caja' END`},
          c.concepto, c.empleado_id, ${fechaSql(ahora)}
   FROM cobros_caja c LEFT JOIN medios_pago m ON m.forma_pago = c.forma_pago
   WHERE c.id = ${idCobro};`

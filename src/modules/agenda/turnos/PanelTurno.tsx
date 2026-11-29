@@ -1,0 +1,302 @@
+import { useEffect, useState } from 'react'
+import { X } from 'lucide-react'
+import { cn } from '../../../lib/utils'
+import { toast } from '../../../store/toastStore'
+import { tokens } from '../../../lib/tokens'
+import { formatearPesos } from '../../../lib/dinero'
+import { useAgendaTurnos } from '../../../store/agendaTurnosStore'
+import { usePosStore } from '../../../store/posStore'
+import { useNavigationStore } from '../../../store/navigationStore'
+import { colorAgenda, cantidadInsumo, textoDuracion } from '../../../lib/agenda/servicios'
+import { aHoraInput, aMinutos } from '../../../lib/agenda/profesionales'
+import { PASOS, cambiarEstado, duracion, haceCuanto, miEmpleadoId, pasoTolerancia, siguientePaso, ultimaVisita, type Turno } from '../../../lib/agenda/turnos'
+import { avisoTarde, cancelarTurno, crearSena, linkVencido, marcarNoVino, senaACuenta, ETIQUETA_FORMA_SENA, type DestinoSena, type FormaSena } from '../../../lib/agenda/senas'
+import { getDb } from '../../../db'
+import { mensajeDeCita } from '../../../lib/whatsapp/mensajes'
+import { mostrarTelefono } from '../../../lib/whatsapp'
+import { Boton, Dialogo, campo, etiqueta, panel } from '../../../components/ui/kit'
+import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
+import { CobroSena, type PedidoSena } from './CobroSena'
+import { EstadoChip, hora, nombreCorto, serviciosDe } from './comun'
+import type { CambioTurno } from './VistaDia'
+
+// Panel del turno elegido (AgendaDia.dc.html): cliente, avance del turno, servicios con la seña
+// descontada, insumos, última visita, el botón principal que hace avanzar el turno y las acciones
+// (Mover, Recordar por WhatsApp, No vino, Cancelar).
+
+const PRIMARIO: Record<string, string> = {
+  reservado: 'Confirmar turno', confirmado: 'Marcar que llegó', llego: 'Pasar a atención', cobrado: 'Ver la venta', no_vino: 'Reprogramar', cancelado: 'Reprogramar',
+}
+
+export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCita }: {
+  turno: Turno
+  onCerrar: () => void
+  onMover: (t: Turno, c: CambioTurno) => void
+  onReprogramar: (t: Turno) => void
+  onEditarCita: (t: Turno) => void
+}) => {
+  const { config, gestiona, recargar } = useAgendaTurnos()
+  const [insumos, setInsumos] = useState<string>('…')
+  const [ultima, setUltima] = useState<string>('…')
+  const [aviso, setAviso] = useState(false)
+  const [mover, setMover] = useState(false)
+  const [cancelar, setCancelar] = useState(false)
+  const [cobrarSena, setCobrarSena] = useState(false)
+  const [pedido, setPedido] = useState<PedidoSena | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const t = turno
+  const propio = !!t.empleadoId && t.empleadoId === miEmpleadoId()
+  const puede = gestiona || propio
+
+  useEffect(() => {
+    void (async () => {
+      const db = await getDb()
+      const ids = t.servicios.map(s => s.servicioId).filter(Boolean) as number[]
+      if (!ids.length) { setInsumos('Nada del stock'); } else {
+        const f = await db.select<{ nombre: string; cantidad: number; unidad_medida: string | null }[]>(
+          `SELECT p.nombre, i.cantidad, p.unidad_medida FROM servicio_insumos i JOIN productos p ON p.id = i.producto_id WHERE i.servicio_id IN (${ids.join(', ')})`)
+        setInsumos(f.length ? f.map(x => `${x.nombre} ${cantidadInsumo({ cantidad: x.cantidad, unidad: (x.unidad_medida ?? 'unidad') as never })}`).join(' · ') : 'Nada del stock')
+      }
+      if (t.clienteId) { const u = await ultimaVisita(t.clienteId, t.inicio); setUltima(u ? `${haceCuanto(u.fecha)} · ${u.titulo}` : 'Primera vez') } else setUltima('—')
+    })()
+  }, [t.id, t.inicio]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sena = senaACuenta(t)
+  const aCobrar = Math.max(0, t.precio - sena)
+  const idx = PASOS.indexOf(t.estado)
+  const senaPendiente = !!t.sena && ['pendiente', 'esperando', 'vencida'].includes(t.sena.estado)
+
+  const hacer = async (f: () => Promise<void>, ok?: string) => {
+    setOcupado(true)
+    try { await f(); if (ok) toast.success(ok); await recargar() } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo hacer') } finally { setOcupado(false) }
+  }
+  const cobrar = async () => {
+    await usePosStore.getState().cargarTurno(t)
+    useNavigationStore.getState().setModule('punto-venta')
+  }
+  const primario = async () => {
+    if (t.estado === 'cobrado') { useNavigationStore.getState().setModule('caja-diaria'); return }
+    if (t.estado === 'no_vino' || t.estado === 'cancelado') { onReprogramar(t); return }
+    if (t.estado === 'en_atencion') { await cobrar(); return }
+    const s = siguientePaso(t.estado)
+    if (s) await hacer(() => cambiarEstado(t, s))
+  }
+  const textoPrimario = t.estado === 'en_atencion' ? `Cobrar ${formatearPesos(aCobrar)}` : PRIMARIO[t.estado]
+  const tolerancia = pasoTolerancia(t, config.toleranciaNoVino)
+
+  if (t.esCita) {
+    return (
+      <aside aria-label="Cita elegida" className={cn(panel, 'flex flex-col gap-3 p-5')}>
+        <div className="flex items-start justify-between">
+          <div className="font-mono text-etiqueta uppercase text-texto-3">{hora(t.inicio)} a {hora(t.fin)}{t.empleadoNombre ? ` · ${nombreCorto(t.empleadoNombre).toUpperCase()}` : ''}</div>
+          <button type="button" onClick={onCerrar} aria-label="Cerrar" className="text-texto-3 hover:text-texto"><X size={16} /></button>
+        </div>
+        <div className="text-[18px] font-semibold">{t.titulo}</div>
+        {t.clienteNombre && <div className="text-[13px] text-texto-2">{t.clienteNombre}{t.clienteTelefono ? ` · ${mostrarTelefono(t.clienteTelefono)}` : ''}</div>}
+        {t.descripcion && <p className="text-[13px] text-texto-2">{t.descripcion}</p>}
+        {t.otId && <p className="text-[12px] text-texto-3">Vinculada a una orden de trabajo.</p>}
+        <div className="flex flex-wrap gap-2">
+          <Boton onClick={() => onEditarCita(t)}>Editar la cita</Boton>
+          {t.clienteId && <Boton onClick={() => setAviso(true)}>Recordar por WhatsApp</Boton>}
+        </div>
+        {aviso && <DialogoAviso abierto cargar={() => mensajeDeCita(t.id)} onCerrar={() => setAviso(false)} />}
+      </aside>
+    )
+  }
+
+  return (
+    <aside aria-label="Turno elegido" className={cn(panel, 'flex flex-col gap-3.5 p-5')}>
+      <div className="flex items-start justify-between">
+        <div className="font-mono text-etiqueta uppercase text-texto-3">{hora(t.inicio)} a {hora(t.fin)} · {nombreCorto(t.empleadoNombre).toUpperCase()}</div>
+        <button type="button" onClick={onCerrar} aria-label="Cerrar" className="text-texto-3 hover:text-texto"><X size={16} /></button>
+      </div>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate text-[20px] font-semibold tracking-[-0.01em]">{t.clienteNombre ?? 'Sin cliente'}</div>
+          {t.clienteTelefono && <div className="font-mono text-[12.5px] text-texto-2">{mostrarTelefono(t.clienteTelefono)}</div>}
+        </div>
+        <EstadoChip estado={t.estado} grande />
+      </div>
+      {t.sobreturno && <span className="w-fit rounded-pastilla bg-acento-suave px-2 py-0.5 text-[11px] font-medium text-acento-texto">Sobreturno</span>}
+
+      <ol aria-label="Estado del turno" className="grid grid-cols-5 gap-1.5">
+        {PASOS.map((p, i) => (
+          <li key={p} className="flex flex-col gap-1">
+            <span className="h-1 rounded-full" style={{ background: t.estado !== 'no_vino' && t.estado !== 'cancelado' && i <= idx ? tokens.colores.acento : tokens.colores.borde }} />
+            <span className={cn('text-[10.5px]', i === idx ? 'font-semibold text-texto' : 'text-texto-3')}>{['Reservado', 'Confirmado', 'Llegó', 'En atención', 'Cobrado'][i]}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="flex flex-col gap-1.5 rounded-tarjeta bg-fondo p-3">
+        {t.servicios.map(s => (
+          <div key={s.id} className="flex items-center gap-2 text-[13px]">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorAgenda(t.color).punto }} />
+            <span className="flex-1">{s.nombre} · <span className="text-texto-2">{textoDuracion(s.duracionMin)}</span></span>
+            <span className="font-mono">{formatearPesos(s.precio)}</span>
+          </div>
+        ))}
+        <div className="mt-1 flex justify-between border-t border-borde pt-1.5 text-[12.5px] text-texto-2">
+          <span>Seña pagada</span><span className="font-mono">{sena ? `− ${formatearPesos(sena)}` : '—'}</span>
+        </div>
+        <div className="flex justify-between text-[14px] font-semibold"><span>A cobrar</span><span className="font-mono">{formatearPesos(aCobrar)}</span></div>
+        {senaPendiente && (
+          <div className="mt-1 flex items-center justify-between gap-2 rounded-control px-2.5 py-1.5 text-[12px]" style={{ background: tokens.agenda.libre.fondo, color: tokens.agenda.libre.texto }}>
+            <span>{linkVencido(t.sena) ? 'El link de la seña venció sin pago' : t.sena!.estado === 'esperando' ? `Esperando la seña de ${formatearPesos(t.sena!.monto)}` : `Seña pendiente de ${formatearPesos(t.sena!.monto)}`}</span>
+            {puede && <button type="button" className="font-medium underline" onClick={() => setCobrarSena(true)}>Cobrar seña</button>}
+          </div>
+        )}
+        {!t.sena && puede && ['reservado', 'confirmado'].includes(t.estado) && t.precio > 0 && (
+          <button type="button" className="mt-1 w-fit text-[12px] text-texto-2 underline" onClick={() => setCobrarSena(true)}>Cobrar seña</button>
+        )}
+      </div>
+
+      <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
+        <dt className="text-texto-3">Profesional</dt><dd>{t.empleadoNombre ?? '—'}</dd>
+        <dt className="text-texto-3">Horario</dt><dd>{hora(t.inicio)} a {hora(t.fin)}{t.preparacionMin ? ` + ${t.preparacionMin} min de limpieza` : ''}</dd>
+        {t.recursoNombre && <><dt className="text-texto-3">Usa</dt><dd>{t.recursoNombre}{t.recursoDesde ? ` de ${hora(t.recursoDesde)} a ${hora(t.recursoHasta!)}` : ''}</dd></>}
+        <dt className="text-texto-3">Descuenta</dt><dd>{insumos}</dd>
+        <dt className="text-texto-3">Última visita</dt><dd>{ultima}</dd>
+        {t.notaProfesional && <><dt className="text-texto-3">Nota</dt><dd>{t.notaProfesional}</dd></>}
+        {t.llegadaEn && <><dt className="text-texto-3">Llegó</dt><dd>{hora(t.llegadaEn)}</dd></>}
+        {t.motivoCancelacion && <><dt className="text-texto-3">Motivo</dt><dd>{t.motivoCancelacion}</dd></>}
+      </dl>
+
+      {textoPrimario && (puede || t.estado === 'cobrado') && (
+        <button type="button" disabled={ocupado} onClick={() => void primario()}
+          className="h-[46px] rounded-pastilla text-[15px] font-medium text-white disabled:opacity-50"
+          style={{ background: t.estado === 'en_atencion' ? tokens.colores.acento : tokens.colores.texto }}>{textoPrimario}</button>
+      )}
+      {t.estado === 'llego' && puede && <Boton onClick={() => void cobrar()}>Cobrar {formatearPesos(aCobrar)}</Boton>}
+      <div className="grid grid-cols-2 gap-2">
+        {gestiona && !['cobrado'].includes(t.estado) && <Boton onClick={() => setMover(true)}>Mover</Boton>}
+        <Boton onClick={() => setAviso(true)} disabled={!t.clienteId}>Recordar por WhatsApp</Boton>
+        {puede && ['reservado', 'confirmado'].includes(t.estado) && (
+          <Boton disabled={!tolerancia || ocupado} title={tolerancia ? undefined : `Se puede marcar a los ${config.toleranciaNoVino} min de la hora del turno`}
+            onClick={() => void hacer(() => marcarNoVino(t), 'Marcado: no vino')}>No vino</Boton>
+        )}
+        {gestiona && !['cobrado', 'cancelado', 'no_vino'].includes(t.estado) && <Boton peligro onClick={() => setCancelar(true)}>Cancelar turno</Boton>}
+      </div>
+
+      {aviso && <DialogoAviso abierto cargar={() => mensajeDeCita(t.id)} onCerrar={() => setAviso(false)} />}
+      {mover && <DialogoMover turno={t} onCerrar={() => setMover(false)} onMover={c => { setMover(false); onMover(t, c) }} />}
+      {cancelar && <DialogoCancelar turno={t} onCerrar={() => setCancelar(false)} onListo={() => { setCancelar(false); void recargar() }} />}
+      {cobrarSena && <DialogoCobrarSena turno={t} onCerrar={() => setCobrarSena(false)} onCobrar={p => { setCobrarSena(false); setPedido(p) }} />}
+      <CobroSena pedido={pedido} onTerminar={() => { setPedido(null); void recargar() }} />
+    </aside>
+  )
+}
+
+/** Mover: otro día, otra hora u otro profesional (también se arrastra la tarjeta). */
+const DialogoMover = ({ turno, onCerrar, onMover }: { turno: Turno; onCerrar: () => void; onMover: (c: CambioTurno) => void }) => {
+  const { pros } = useAgendaTurnos()
+  const [fecha, setFecha] = useState(turno.inicio.slice(0, 10))
+  const [horaIni, setHoraIni] = useState(turno.inicio.slice(11, 16))
+  const [pro, setPro] = useState<number | null>(turno.empleadoId)
+  const ids = turno.servicios.map(s => s.servicioId).filter(Boolean) as number[]
+  return (
+    <Dialogo abierto titulo="Mover el turno" onCerrar={onCerrar} acciones={<>
+      <Boton onClick={onCerrar}>Cancelar</Boton>
+      <Boton principal onClick={() => onMover({ inicio: `${fecha}T${aHoraInput(aMinutos(horaIni))}:00`, empleadoId: pro })}>Mover</Boton>
+    </>}>
+      <div className="flex flex-col gap-3 pb-2">
+        <div className="grid grid-cols-2 gap-3">
+          <label className={etiqueta}>Día<input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className={campo} /></label>
+          <label className={etiqueta}>Hora<input type="time" step={300} value={horaIni} onChange={e => setHoraIni(e.target.value)} className={campo} /></label>
+        </div>
+        <label className={etiqueta}>Profesional
+          <select value={pro ?? ''} onChange={e => setPro(e.target.value ? Number(e.target.value) : null)} className={campo}>
+            {pros.map(p => { const no = ids.some(id => !p.servicios.includes(id)); return <option key={p.id} value={p.id} disabled={no}>{p.nombre}{no ? ' · no hace este servicio' : ''}</option> })}
+          </select>
+        </label>
+        <p className="text-[12px] text-texto-3">Dura {textoDuracion(duracion(turno))}. Si choca con otro turno, con el horario o con un recurso, se puede dar como sobreturno con autorización.</p>
+      </div>
+    </Dialogo>
+  )
+}
+
+/** Cancelar con motivo y decidir la seña: devolverla, dejarla como saldo a favor o retenerla. */
+const DialogoCancelar = ({ turno, onCerrar, onListo }: { turno: Turno; onCerrar: () => void; onListo: () => void }) => {
+  const { config } = useAgendaTurnos()
+  const pagada = turno.sena?.estado === 'pagada'
+  const tarde = avisoTarde(turno)
+  const sugerido: DestinoSena = !pagada ? 'retener' : config.reglaCancelacion === 'preguntar' ? (tarde ? 'retener' : 'devolver')
+    : tarde ? 'retener' : config.reglaCancelacion === 'saldo_24h' ? 'saldo' : 'devolver'
+  const [motivo, setMotivo] = useState('Avisó que no puede venir')
+  const [otro, setOtro] = useState('')
+  const [destino, setDestino] = useState<string>(sugerido === 'devolver' ? 'devolver_efectivo' : sugerido)
+  const [ocupado, setOcupado] = useState(false)
+  const porMP = pagada && ['qr', 'transferencia', 'link'].includes(turno.sena!.forma)
+  const confirmar = async () => {
+    setOcupado(true)
+    try {
+      const d: DestinoSena | null = pagada ? (destino.startsWith('devolver') ? 'devolver' : destino as DestinoSena) : null
+      await cancelarTurno(turno, motivo === 'otro' ? otro : motivo, d, destino === 'devolver_mp' ? 'mp' : 'efectivo')
+      toast.success('Turno cancelado')
+      onListo()
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cancelar') } finally { setOcupado(false) }
+  }
+  return (
+    <Dialogo abierto titulo="Cancelar el turno" onCerrar={onCerrar} acciones={<>
+      <Boton onClick={onCerrar}>Volver</Boton>
+      <Boton peligro onClick={() => void confirmar()} disabled={ocupado || (motivo === 'otro' && !otro.trim())}>Cancelar turno</Boton>
+    </>}>
+      <div className="flex flex-col gap-3 pb-2">
+        <p className="text-[13px] text-texto-2">{turno.clienteNombre ?? 'Sin cliente'} · {serviciosDe(turno)} · {hora(turno.inicio)}</p>
+        <label className={etiqueta}>Motivo
+          <select value={motivo} onChange={e => setMotivo(e.target.value)} className={campo}>
+            <option>Avisó que no puede venir</option>
+            <option>Se enfermó</option>
+            <option>Lo cancela el local</option>
+            <option>Cargado por error</option>
+            <option value="otro">Otro…</option>
+          </select>
+        </label>
+        {motivo === 'otro' && <input value={otro} onChange={e => setOtro(e.target.value)} placeholder="Escribí el motivo" className={campo} autoFocus />}
+        {pagada && (
+          <label className={etiqueta}>La seña de {formatearPesos(turno.sena!.monto)}
+            <select value={destino} onChange={e => setDestino(e.target.value)} className={campo}>
+              <option value="devolver_efectivo">Devolverla en efectivo (sale de la caja)</option>
+              {porMP && <option value="devolver_mp">Devolverla por Mercado Pago</option>}
+              <option value="saldo" disabled={!turno.clienteId}>Dejarla como saldo a favor del cliente</option>
+              <option value="retener">Retenerla</option>
+            </select>
+            <span className="text-[12px] text-texto-3">{tarde ? 'Avisó con menos de 24 h: por la regla de Configuración → Agenda se sugiere retenerla.' : 'Avisó con más de 24 h de anticipación.'}</span>
+          </label>
+        )}
+      </div>
+    </Dialogo>
+  )
+}
+
+/** Cobrar la seña después (desde el panel o la Lista). */
+export const DialogoCobrarSena = ({ turno, onCerrar, onCobrar }: { turno: Turno; onCerrar: () => void; onCobrar: (p: PedidoSena) => void }) => {
+  const [monto, setMonto] = useState(String((turno.sena?.monto ?? Math.round(turno.precio * 0.3 / 10000) * 10000) / 100))
+  const [forma, setForma] = useState<FormaSena>((turno.sena?.forma as FormaSena) ?? 'efectivo')
+  const [cupon, setCupon] = useState('')
+  const ir = async () => {
+    const m = Math.round((Number(monto.replace(',', '.')) || 0) * 100)
+    if (m <= 0) { toast.error('Poné el monto de la seña.'); return }
+    if (forma === 'tarjeta' && !cupon.trim()) { toast.error('Poné el número de cupón del posnet.'); return }
+    try {
+      const id = await crearSena(turno, m, forma)
+      onCobrar({ turno, senaId: id, monto: m, forma, cupon })
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo crear la seña') }
+  }
+  return (
+    <Dialogo abierto titulo="Cobrar la seña" onCerrar={onCerrar} acciones={<><Boton onClick={onCerrar}>Cancelar</Boton><Boton principal onClick={() => void ir()}>Cobrar</Boton></>}>
+      <div className="flex flex-col gap-3 pb-2">
+        <p className="text-[13px] text-texto-2">{turno.clienteNombre ?? 'Sin cliente'} · {serviciosDe(turno)} · {formatearPesos(turno.precio)}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <label className={etiqueta}>Monto ($)<input value={monto} onChange={e => setMonto(e.target.value)} inputMode="decimal" className={cn(campo, 'font-mono')} /></label>
+          <label className={etiqueta}>Cómo la paga
+            <select value={forma} onChange={e => setForma(e.target.value as FormaSena)} className={campo}>
+              {(Object.keys(ETIQUETA_FORMA_SENA) as FormaSena[]).map(f => <option key={f} value={f}>{ETIQUETA_FORMA_SENA[f]}</option>)}
+            </select>
+          </label>
+        </div>
+        {forma === 'tarjeta' && <label className={etiqueta}>Número de cupón<input value={cupon} onChange={e => setCupon(e.target.value)} inputMode="numeric" className={cn(campo, 'font-mono')} /></label>}
+      </div>
+    </Dialogo>
+  )
+}

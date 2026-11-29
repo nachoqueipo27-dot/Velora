@@ -21,8 +21,9 @@ const db = abrirBase(':memory:')
 ;(globalThis as any).__baseVelora = db
 await prepararBase(db as any)
 // Columnas *_id que no son referencias a otra fila que viaje.
-// (ids de Mercado Pago: son de Mercado Pago, no de otra fila de Velora)
-const NO_SON_FK = new Set(['cobros_caja.mp_payment_id', 'cobros_caja.mp_order_id'])
+// (ids de Mercado Pago: son de Mercado Pago, no de otra fila de Velora; la serie de turnos repetidos
+// es un texto propio de la serie, 39b)
+const NO_SON_FK = new Set(['cobros_caja.mp_payment_id', 'cobros_caja.mp_order_id', 'senas_turno.mp_preferencia_id', 'citas.serie_id'])
 for (const t of TABLAS_SYNC) {
   const def = ESQUEMA[t]
   const cols = (await db.select<{ name: string; type: string; pk: number }[]>(`PRAGMA table_info(${t})`))
@@ -37,7 +38,8 @@ for (const t of TABLAS_SYNC) {
     else if (ESQUEMA[d].alcance === 'local_solo') error(`${t} apunta a ${d}, que no viaja (local_solo).`)
   }
   for (const c of cols) {
-    if (c.pk || !/_id$/.test(c.name) || NO_SON_FK.has(`${t}.${c.name}`) || COLUMNAS_SYNC.includes(c.name)) continue
+    // Las excluidas no viajan: no hace falta traducirlas (39b: cita_id de cobros y ventas).
+    if (c.pk || !/_id$/.test(c.name) || NO_SON_FK.has(`${t}.${c.name}`) || COLUMNAS_SYNC.includes(c.name) || def.excluir?.includes(c.name)) continue
     if (!def.fks?.[c.name]) error(`${t}.${c.name} parece una referencia y no está en fks (o agregala a NO_SON_FK).`)
   }
   if (def.alcance === 'dispositivo' && !(nombres.includes('dispositivo_uid') && nombres.includes('local_id'))) error(`${t} no tiene dispositivo_uid y local_id.`)

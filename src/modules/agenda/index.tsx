@@ -12,6 +12,8 @@ import { VistaSemanal } from './VistaSemanal'
 import { VistaMensual } from './VistaMensual'
 import { ModalCita } from './ModalCita'
 import { idsEnConflicto, superposiciones } from './superposicion'
+import { AgendaTurnos } from './turnos/AgendaTurnos'
+import { hayProfesionales } from '../../lib/agenda/profesionales'
 
 const VISTAS: { id: VistaAgenda; label: string }[] = [
   { id: 'diaria', label: 'Día' },
@@ -27,8 +29,17 @@ function tituloSemana(d: Date): string {
     : `Semana del ${ini.getDate()} de ${nombreMes(ini.getMonth())} al ${fin.getDate()} de ${nombreMes(fin.getMonth())}`
 }
 
-// Agenda (Agenda.dc.html): resumen del período, aviso de superposiciones y la grilla.
+// 39b: con profesionales que atienden turnos, la agenda de turnos (5 vistas). Sin profesionales,
+// las citas como siempre: un comercio que no usa turnos no nota el cambio.
 const Agenda = () => {
+  const [conTurnos, setConTurnos] = useState<boolean | null>(null)
+  useEffect(() => { void hayProfesionales().then(setConTurnos).catch(() => setConTurnos(false)) }, [])
+  if (conTurnos === null) return <div className="h-full bg-fondo" />
+  return conTurnos ? <AgendaTurnos /> : <AgendaCitas />
+}
+
+// Agenda (Agenda.dc.html): resumen del período, aviso de superposiciones y la grilla.
+const AgendaCitas = () => {
   const { vistaActiva, setVista, fechaActiva, citas, recargarRango, citaSeleccionada, seleccionar } = useAgendaStore()
   const ed = useEdicion('agenda')
   const [modal, setModal] = useState<{ open: boolean; fecha: Date | null }>({ open: false, fecha: null })

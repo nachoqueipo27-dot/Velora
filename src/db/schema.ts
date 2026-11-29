@@ -509,6 +509,91 @@ export const citas = sqliteTable('citas', {
   actualizadoEn: text('actualizado_en').notNull(),
   // 39: local donde se cargó (NULL con 1 PC o de antes).
   localOrigen:   text('local_origen'),
+  // 39b: la cita es un turno (las de antes: 'reservado', sin servicios).
+  estado:            text('estado').default('reservado'), // reservado|confirmado|llego|en_atencion|cobrado|no_vino|cancelado
+  origen:            text('origen').default('mostrador'), // mostrador|whatsapp|online
+  llegadaEn:         text('llegada_en'),
+  motivoCancelacion: text('motivo_cancelacion'),
+  canceladoEn:       text('cancelado_en'),
+  sobreturno:        integer('sobreturno').default(0),
+  serieId:           text('serie_id'),
+  notaProfesional:   text('nota_profesional'),
+  recursoId:         integer('recurso_id'),
+  recursoDesde:      text('recurso_desde'),
+  recursoHasta:      text('recurso_hasta'),
+  preparacionMin:    integer('preparacion_min').default(0),
+  precio:            integer('precio').default(0),
+  ventaPosId:        integer('venta_pos_id'),
+})
+
+// Servicios de cada turno (39b), con quién los hace y su precio y duración de ese momento.
+export const citaServicios = sqliteTable('cita_servicios', {
+  id:             integer('id').primaryKey({ autoIncrement: true }),
+  citaId:         integer('cita_id').notNull(),
+  servicioId:     integer('servicio_id'),
+  empleadoId:     integer('empleado_id'),
+  nombre:         text('nombre').notNull(),
+  duracionMin:    integer('duracion_min').notNull(),
+  preparacionMin: integer('preparacion_min').notNull().default(0),
+  precio:         integer('precio').notNull().default(0),
+  orden:          integer('orden').notNull().default(0),
+  localOrigen:    text('local_origen'),
+})
+
+export const agendaDescansos = sqliteTable('agenda_descansos', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  empleadoId: integer('empleado_id').notNull(),
+  diaSemana:  integer('dia_semana').notNull(),
+  desde:      text('desde').notNull(),
+  hasta:      text('hasta').notNull(),
+})
+
+export const agendaBloqueos = sqliteTable('agenda_bloqueos', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  empleadoId:  integer('empleado_id'),
+  recursoId:   integer('recurso_id'),
+  inicio:      text('inicio').notNull(),
+  fin:         text('fin').notNull(),
+  motivo:      text('motivo'),
+  creadoEn:    text('creado_en').notNull(),
+  localOrigen: text('local_origen'),
+})
+
+export const listaEspera = sqliteTable('lista_espera', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  clienteId:   integer('cliente_id'),
+  nombre:      text('nombre').notNull(),
+  telefono:    text('telefono'),
+  servicioId:  integer('servicio_id'),
+  empleadoId:  integer('empleado_id'),
+  preferencia: text('preferencia'),
+  desdeFecha:  text('desde_fecha'),
+  hastaFecha:  text('hasta_fecha'),
+  franjaDesde: text('franja_desde'),
+  franjaHasta: text('franja_hasta'),
+  estado:      text('estado').notNull().default('esperando'), // esperando|asignado|quitado
+  citaId:      integer('cita_id'),
+  creadoEn:    text('creado_en').notNull(),
+  localOrigen: text('local_origen'),
+})
+
+// Señas de los turnos (39b): cobradas por adelantado, del turno y del cliente.
+export const senasTurno = sqliteTable('senas_turno', {
+  id:              integer('id').primaryKey({ autoIncrement: true }),
+  citaId:          integer('cita_id').notNull(),
+  clienteId:       integer('cliente_id'),
+  monto:           integer('monto').notNull(),
+  forma:           text('forma').notNull(), // link|qr|transferencia|efectivo|tarjeta
+  estado:          text('estado').notNull().default('pendiente'), // pendiente|esperando|pagada|aplicada|devuelta|saldo|retenida|vencida
+  referencia:      text('referencia'), // pago de MP o cupón del posnet
+  mpPreferenciaId: text('mp_preferencia_id'),
+  link:            text('link'),
+  venceEn:         text('vence_en'),
+  cobroCajaId:     integer('cobro_caja_id'),
+  ventaPosId:      integer('venta_pos_id'),
+  creadoEn:        text('creado_en').notNull(),
+  pagadaEn:        text('pagada_en'),
+  resueltaEn:      text('resuelta_en'),
 })
 
 // ─── Agenda de turnos (39b) ────────────────────────────────────
@@ -617,6 +702,8 @@ export const cobrosCaja = sqliteTable('cobros_caja', {
   mpPaymentId:  text('mp_payment_id'),
   mpOrderId:    text('mp_order_id'),
   mpVerificado: integer('mp_verificado'),
+  // 39b: seña de un turno (va a "Señas" en Finanzas).
+  citaId: integer('cita_id'),
 })
 
 // ─── Caja diaria ───────────────────────────────────────────────

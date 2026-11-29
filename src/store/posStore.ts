@@ -6,7 +6,8 @@ import { verificarClaveEmpleado } from '../db/claves'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { permiteDecimales } from '../types/inventario'
-import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, PagoVenta, VentaPOS } from '../types/pos'
+import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, PagoVenta, TurnoEnVenta, VentaPOS } from '../types/pos'
+import type { Turno } from '../lib/agenda/turnos'
 import type { Producto } from '../types/inventario'
 import { aCentavos, aplicarPorcentaje, porCantidad } from '../lib/dinero'
 import { exigirEditar } from '../lib/permisos'
@@ -44,6 +45,15 @@ interface PosStore {
   credito: CreditoCambio | null
   /** Cupón de un ticket anterior aplicado como descuento de la venta (desde 2.8.0). */
   cupon: { codigo: string; pct: number } | null
+  /** 39b: el turno que se cobra (servicios, cliente, profesional y la seña ya pagada). */
+  turno: TurnoEnVenta | null
+  /** Carga el turno en la venta: sus servicios con el profesional, el cliente y la seña. */
+  cargarTurno: (t: Turno) => Promise<void>
+  quitarTurno: () => void
+  /** El profesional de un servicio del carrito (venta sin turno: para que cuente la comisión). */
+  setProfesionalItem: (productoId: number, empleadoId: number | null) => void
+  /** Seña del turno que se descuenta (hasta lo que queda después del crédito). */
+  calcularSena: () => number
 
   agregarProducto: (productoId: number, tipoItem: Producto['tipo']) => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
@@ -146,6 +156,27 @@ async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId:
   }
 }
 
+/**
+ * Comisión de cada servicio del carrito (39b), calculada al cobrar: la propia del servicio para
+ * ese profesional (% o monto fijo por unidad) o, si no tiene, el % general del profesional.
+ */
+async function comisionesDe(carrito: ItemCarrito[]): Promise<Map<number, number>> {
+  const res = new Map<number, number>()
+  const servicios = carrito.filter(i => i.tipoItem === 'servicio' && i.empleadoId)
+  if (!servicios.length) return res
+  const db = await getDb()
+  for (const it of servicios) {
+    const [sp] = await db.select<{ comision_tipo: string; comision_valor: number }[]>(
+      'SELECT comision_tipo, comision_valor FROM servicio_profesionales WHERE servicio_id = ? AND empleado_id = ?', [it.productoId, it.empleadoId])
+    const [e] = await db.select<{ comision_pct: number | null }[]>('SELECT comision_pct FROM empleados WHERE id = ?', [it.empleadoId])
+    const c = sp?.comision_tipo === 'fijo' ? Math.round(sp.comision_valor * it.cantidad)
+      : sp?.comision_tipo === 'pct' ? Math.round((it.subtotal * sp.comision_valor) / 100)
+      : e?.comision_pct ? Math.round((it.subtotal * e.comision_pct) / 100) : 0
+    res.set(it.productoId, Math.max(0, c))
+  }
+  return res
+}
+
 /** Insumos de un servicio vendido: un movimiento de salida por insumo. Avisa si alguno quedó sin stock. */
 export async function consumirInsumos(db: Awaited<ReturnType<typeof getDb>>, servicioId: number, cantidad: number, motivo: string, now: string): Promise<void> {
   const faltan: string[] = []
@@ -172,6 +203,22 @@ export const usePosStore = create<PosStore>((set, get) => ({
   saldoUsado: 0,
   credito: null,
   cupon: null,
+  turno: null,
+
+  cargarTurno: async (t) => {
+    const items: ItemCarrito[] = t.servicios
+      .filter(s => (s.servicioId ?? 0) > 0)
+      .map(s => ({
+        productoId: s.servicioId!, tipoItem: 'servicio' as const, nombre: s.nombre, precioUnitario: s.precio, cantidad: 1,
+        descuentoItem: 0, subtotal: s.precio, imagen: null, unidadMedida: 'unidad' as const, empleadoId: s.empleadoId ?? t.empleadoId,
+      }))
+    const pagada = t.sena?.estado === 'pagada'
+    set({ carrito: recomputar(items, get().tipoDescuentoGlobal), descuentoGlobal: 0, cupon: null, saldoUsado: 0,
+      turno: { citaId: t.id, titulo: t.clienteNombre ?? t.titulo, senaId: pagada ? t.sena!.id : null, sena: pagada ? t.sena!.monto : 0 } })
+    if (t.clienteId && t.clienteNombre) await get().setCliente({ id: t.clienteId, nombre: t.clienteNombre })
+  },
+  quitarTurno: () => set({ turno: null }),
+  setProfesionalItem: (productoId, empleadoId) => set({ carrito: get().carrito.map(i => (i.productoId === productoId ? { ...i, empleadoId } : i)) }),
 
   agregarProducto: async (productoId, tipoItem) => {
     const { productos, cargarProductos } = useInventarioStore.getState()
@@ -313,8 +360,9 @@ export const usePosStore = create<PosStore>((set, get) => ({
   // El descuento por medio de pago (si hay) se aplica sobre lo que queda después del descuento de la venta.
   calcularTotal: () => Math.max(0, get().calcularSubtotal() - get().calcularDescuentoGlobal() - (get().calcularPromoMedio()?.ahorro ?? 0)),
   calcularCredito: () => Math.min(get().credito?.monto ?? 0, get().calcularTotal()),
-  calcularSaldo: () => Math.min(get().saldoUsado, get().saldoCliente, Math.max(0, get().calcularTotal() - get().calcularCredito())),
-  calcularACobrar: () => Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSaldo()),
+  calcularSena: () => Math.min(get().turno?.sena ?? 0, Math.max(0, get().calcularTotal() - get().calcularCredito())),
+  calcularSaldo: () => Math.min(get().saldoUsado, get().saldoCliente, Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena())),
+  calcularACobrar: () => Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena() - get().calcularSaldo()),
   calcularExcedente: () => Math.max(0, (get().credito?.monto ?? 0) - get().calcularTotal()),
 
   confirmarVenta: async (opciones = {}) => {
@@ -361,7 +409,11 @@ export const usePosStore = create<PosStore>((set, get) => ({
       // Sin nada que cobrar, la venta queda con la forma que la pagó.
       const pagos: PagoVenta[] = opciones.pagos?.length ? opciones.pagos : [{ forma: get().formaPago, monto: Math.round(aCobrar) }]
       if (aCobrar > 0 && pagos.reduce((t, p) => t + p.monto, 0) !== Math.round(aCobrar)) throw new Error('Los pagos no suman el total a cobrar.')
-      const formaPago: FormaVenta = aCobrar > 0 ? pagos.reduce((a, b) => (b.monto > a.monto ? b : a)).forma : saldo > 0 ? 'saldo_favor' : 'cambio'
+      // 39b: el turno que se cobra y su seña (ya está en la caja: no se cobra de nuevo).
+      const turno = get().turno
+      const senaAplicada = get().calcularSena()
+      const formaPago: FormaVenta = aCobrar > 0 ? pagos.reduce((a, b) => (b.monto > a.monto ? b : a)).forma : saldo > 0 ? 'saldo_favor' : senaAplicada > 0 ? 'sena' : 'cambio'
+      const comisiones = await comisionesDe(carrito)
       const empleado = get().empleadoPOS ?? (() => {
         const u = useSessionStore.getState().usuario
         return u ? { id: u.id, nombre: u.nombre } : null
@@ -372,24 +424,27 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
       const res = await db.execute(
         `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
-                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct, promo_medio, promo_medio_ahorro, caja)
+                                 cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct, promo_medio, promo_medio_ahorro, caja,
+                                 cita_id, sena_aplicada)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                 CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END)`,
+                 CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END, ?, ?)`,
         [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
          cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
          formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null,
-         cupon?.codigo ?? null, cupon?.pct ?? null, promoMedio?.nombre ?? null, promoMedio?.ahorro ?? 0]
+         cupon?.codigo ?? null, cupon?.pct ?? null, promoMedio?.nombre ?? null, promoMedio?.ahorro ?? 0,
+         turno?.citaId ?? null, senaAplicada]
       )
       const ventaId = Number(res.lastInsertId)
 
       for (const it of carrito) {
         const libre = it.tipoItem === 'libre'
         await db.execute(
-          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro, empleado_id, comision)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nombre, it.cantidad, it.precioUnitario,
            descuentoItemGuardado(it.descuentoItem), it.subtotal, tipoDescuentoGlobal, it.codigo ?? null,
-           opciones.series?.[it.productoId]?.trim() || null, it.promo?.etiqueta ? `${it.promo.etiqueta} · ${it.promo.nombre}` : null, it.promo?.ahorro ?? 0]
+           opciones.series?.[it.productoId]?.trim() || null, it.promo?.etiqueta ? `${it.promo.etiqueta} · ${it.promo.nombre}` : null, it.promo?.ahorro ?? 0,
+           it.tipoItem === 'servicio' ? it.empleadoId ?? null : null, it.tipoItem === 'servicio' ? comisiones.get(it.productoId) ?? 0 : 0]
         )
         // "Producto X" no está en el inventario: no descuenta stock.
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)
@@ -434,6 +489,11 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
       // El crédito del cambio queda usado por esta venta.
       if (credito) script.push(sqlUsarCambio(credito.cambioId))
+      // 39b: el turno queda Cobrado (con su venta) y la seña, descontada.
+      if (turno) {
+        script.push(`UPDATE citas SET estado = 'cobrado', venta_pos_id = ${entero(ventaId, 'venta')}, actualizado_en = ${fechaSql(now)} WHERE id = ${entero(turno.citaId, 'turno')};`)
+        if (turno.senaId && senaAplicada > 0) script.push(`UPDATE senas_turno SET estado = 'aplicada', venta_pos_id = ${entero(ventaId, 'venta')}, resuelta_en = ${fechaSql(now)} WHERE id = ${entero(turno.senaId, 'seña')} AND estado = 'pagada';`)
+      }
       // Promociones aplicadas (para los reportes): por promo, lo vendido con ella y lo descontado.
       const porPromo = new Map<number, { nombre: string; vendido: number; ahorro: number }>()
       for (const it of carrito) {
@@ -488,7 +548,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
 
       get().limpiarCarrito()
-      set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null })
+      set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null, turno: null })
       await useInventarioStore.getState().cargarProductos()
       return venta
     } catch (e) {

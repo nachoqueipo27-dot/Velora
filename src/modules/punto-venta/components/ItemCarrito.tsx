@@ -9,6 +9,7 @@ import { autorizar } from '../../../lib/autorizacion'
 import { registrarActividad } from '../../../lib/registrarActividad'
 import { useEdicion } from '../../../lib/permisos'
 import { Boton, Dialogo, campo } from '../../../components/ui/kit'
+import { ProfesionalDelServicio } from './ProfesionalDelServicio'
 
 // Oculta las flechas nativas del <input type="number"> — el propio par +/- ya cumple esa función.
 const sinFlechas = '[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none'
@@ -59,6 +60,7 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
             title="Cambiar el precio en esta venta" className="rounded-control font-mono tabular-nums underline-offset-2 hover:text-texto hover:underline disabled:no-underline">
             {formatearPesos(item.precioUnitario)}{permite ? `/${abrev}` : ' c/u'}
           </button>
+          {item.tipoItem === 'servicio' && <ProfesionalDelServicio item={item} />}
           {item.promo && (
             <span className="rounded-pastilla bg-acento-suave px-2 py-px text-[11px] font-medium text-acento-texto" title={item.promo.nombre}>
               {item.promo.etiqueta} · −{formatearPesos(item.promo.ahorro, { sinCentavosSiCero: true })}

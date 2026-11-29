@@ -4,7 +4,7 @@ import { entero, enteroONull, fechaSql, textoSql } from './finanzas/sql'
 // Saldo a favor de los clientes (tabla saldo_clientes). Cada fila suma (+) o usa (−) saldo, en
 // centavos; el saldo es la suma. No es dinero: no entra ni sale de la caja ni de Finanzas.
 
-export type OrigenSaldo = 'devolucion' | 'venta' | 'ajuste' | 'ot'
+export type OrigenSaldo = 'devolucion' | 'venta' | 'ajuste' | 'ot' | 'sena'
 
 export interface MovimientoSaldo {
   id: number
@@ -19,6 +19,7 @@ export interface MovimientoSaldo {
 
 export const ETIQUETA_ORIGEN_SALDO: Record<OrigenSaldo, string> = {
   devolucion: 'Devolución', venta: 'Usado en una venta', ajuste: 'Ajuste', ot: 'Usado en una orden de trabajo',
+  sena: 'Seña de un turno cancelado',
 }
 
 /** INSERT de un movimiento de saldo, para ir dentro de un script (literales validados). */

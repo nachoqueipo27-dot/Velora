@@ -13,6 +13,8 @@
 //           la que ya existe (evita duplicar "Admin", "efectivo" o un código de barras).
 //  filtro   condición SQL de las filas que viajan (ej. sin el "Producto X" centinela); recibe el
 //           prefijo de las columnas ('' o 'NEW.').
+//  soloSuLocal  columna con el local de la fila (39b): solo se aplica en las PCs de ese local
+//           (NULL = en todas, como con 1 PC o lo de antes). Los turnos de un local no llegan a otro.
 //
 // Un test (scripts/sync/probar-esquema.ts) falla si una tabla de schema.ts no está acá.
 
@@ -32,6 +34,7 @@ export interface DefTabla {
   excluir?: string[]
   natural?: string[]
   filtro?: (prefijo: string) => string
+  soloSuLocal?: string
 }
 
 const EMPLEADO = 'empleados'
@@ -119,11 +122,19 @@ export const ESQUEMA: Record<string, DefTabla> = {
   ot_etiquetas: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo', etiqueta_id: 'etiquetas_ot' } },
   ot_notas: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo' } },
   garantias: { alcance: 'licencia', fks: { ot_id: 'ordenes_trabajo', cliente_id: 'clientes', producto_id: 'productos' } },
-  citas: { alcance: 'licencia', fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo' } },
+  // 39b: una cita es un turno; los turnos (y lo que cuelga de ellos) llegan solo a las PCs de su local.
+  citas: {
+    alcance: 'licencia', soloSuLocal: 'local_origen',
+    fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo', recurso_id: 'recursos_agenda', venta_pos_id: 'ventas_pos' },
+  },
   // Agenda de turnos (39b): servicios (productos), recursos y quién hace cada servicio.
   recursos_agenda: { alcance: 'licencia' },
   servicio_insumos: { alcance: 'licencia', fks: { servicio_id: 'productos', producto_id: 'productos' } },
   servicio_profesionales: { alcance: 'licencia', fks: { servicio_id: 'productos', empleado_id: EMPLEADO }, natural: ['servicio_id', 'empleado_id'] },
+  cita_servicios: { alcance: 'licencia', soloSuLocal: 'local_origen', fks: { cita_id: 'citas', servicio_id: 'productos', empleado_id: EMPLEADO } },
+  agenda_descansos: { alcance: 'licencia', fks: { empleado_id: EMPLEADO } },
+  agenda_bloqueos: { alcance: 'licencia', soloSuLocal: 'local_origen', fks: { empleado_id: EMPLEADO, recurso_id: 'recursos_agenda' } },
+  lista_espera: { alcance: 'licencia', soloSuLocal: 'local_origen', fks: { cliente_id: 'clientes', servicio_id: 'productos', empleado_id: EMPLEADO, cita_id: 'citas' } },
   // Avisos por WhatsApp (39): lo enviado en una caja sale de la bandeja de las demás. Si dos PCs
   // mandan el mismo aviso (mismo tipo, referencia y período), queda uno.
   avisos_whatsapp: {
@@ -138,13 +149,18 @@ export const ESQUEMA: Record<string, DefTabla> = {
   },
 
   // ── Lo que genera cada caja ────────────────────────────────────────────────
-  ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones' } },
-  items_venta_pos: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', producto_id: 'productos' } },
+  // cita_id (39b) no viaja: el turno solo está en las PCs de su local (lo une citas.venta_pos_id).
+  ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones' }, excluir: ['cita_id'] },
+  items_venta_pos: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', producto_id: 'productos', empleado_id: EMPLEADO } },
   venta_promociones: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', promocion_id: 'promociones' } },
   cobros_caja: {
     alcance: 'dispositivo',
     fks: { ot_id: 'ordenes_trabajo', venta_pos_id: 'ventas_pos', empleado_id: EMPLEADO, devolucion_id: 'devoluciones' },
+    // La seña (39b) la une senas_turno.cobro_caja_id (el turno no llega a los otros locales).
+    excluir: ['cita_id'],
   },
+  // Señas de los turnos (39b): las cobra una caja; llegan a las PCs del local del turno.
+  senas_turno: { alcance: 'dispositivo', soloSuLocal: 'local_id', fks: { cita_id: 'citas', cliente_id: 'clientes', cobro_caja_id: 'cobros_caja', venta_pos_id: 'ventas_pos' } },
   devoluciones: { alcance: 'dispositivo', fks: { ot_id: 'ordenes_trabajo', venta_pos_id: 'ventas_pos', cliente_id: 'clientes' } },
   items_devolucion: { alcance: 'dispositivo', fks: { devolucion_id: 'devoluciones', producto_id: 'productos' } },
   aperturas_caja: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cierre_id: 'cierres_caja' } },

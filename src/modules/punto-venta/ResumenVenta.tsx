@@ -19,6 +19,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
     carrito, descuentoGlobal, tipoDescuentoGlobal, formaPago, credito, cliente, saldoCliente, saldoUsado,
     setDescuentoGlobal, setFormaPago, setCredito, setCliente, setSaldoUsado, calcularSubtotal, calcularDescuentoGlobal, calcularTotal,
     calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, cupon, quitarCupon, calcularPromoMedio, calcularAhorroPromos,
+    turno, calcularSena, quitarTurno,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
   // "QR Mercado Pago" aparece con la cuenta conectada (Configuración → Conectores).
@@ -34,12 +35,14 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
   const promoMedio = calcularPromoMedio()
   const ahorro = calcularAhorroPromos()
   const creditoAplicado = calcularCredito()
+  // 39b: la seña del turno que se cobra (pago ya hecho).
+  const sena = calcularSena()
   const saldo = calcularSaldo()
   const aCobrar = calcularACobrar()
   const excedente = calcularExcedente()
   const vacio = carrito.length === 0
   // Lo que todavía se puede pagar con saldo (después del crédito del cambio).
-  const restoParaSaldo = Math.max(0, total - creditoAplicado)
+  const restoParaSaldo = Math.max(0, total - creditoAplicado - sena)
 
   return (
     <div className="flex shrink-0 flex-col gap-2.5 border-t border-borde px-5 py-4">
@@ -131,6 +134,18 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
         </div>
       )}
 
+      {/* 39b: el turno que se cobra; su seña ya está en la caja y se descuenta. */}
+      {turno && (
+        <div className="flex items-center justify-between gap-2 rounded-control border border-acento/30 bg-acento-suave px-3 py-2 text-[13px]">
+          <span className="min-w-0 truncate font-medium">Turno · {turno.titulo}</span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            {sena > 0 && <span className="font-mono tabular-nums">Seña − {formatearPesos(sena)}</span>}
+            <button type="button" onClick={quitarTurno} aria-label="Sacar el turno de la venta" title="El turno no queda cobrado y la seña sigue pagada"
+              className="rounded-control p-0.5 text-texto-3 hover:text-texto"><X size={13} /></button>
+          </span>
+        </div>
+      )}
+
       {promoMedio && (
         <div className="flex justify-between text-seccion text-texto-2">
           <span>{promoMedio.nombre} <span className="text-[12px]">({promoMedio.etiqueta})</span></span>
@@ -148,7 +163,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
           <span className="rounded-pastilla bg-ok-suave px-2.5 py-0.5 text-[12px] font-medium text-ok">Ahorraste {formatearPesos(ahorro)} con las promos</span>
         </div>
       )}
-      {(creditoAplicado > 0 || saldo > 0) && (
+      {(creditoAplicado > 0 || saldo > 0 || sena > 0) && (
         <div className="-mt-1 flex items-baseline justify-between text-seccion">
           <span className="text-texto-2">A cobrar</span>
           <span className="font-mono text-[18px] font-semibold tabular-nums">{formatearPesos(aCobrar)}</span>

@@ -5,6 +5,7 @@
 import { clienteServicio } from '../_shared/licencias.ts'
 import { aHex, cuentaConToken } from '../_shared/mp.ts'
 import { actualizarOrden } from '../_shared/mp-ordenes.ts'
+import { anotarPagoDeLink } from '../_shared/mp-links.ts'
 
 async function firmaValida(req: Request, dataId: string): Promise<boolean> {
   const secreto = Deno.env.get('MP_WEBHOOK_SECRET')
@@ -36,6 +37,8 @@ Deno.serve(async req => {
       const cc = await cuentaConToken(db, { mpUserId: userId })
       if (!cc) return
       if (tipo === 'order') await actualizarOrden(db, cc.token, dataId)
+      // 39b: el pago de un link de seña queda anotado enseguida (la PC lo toma al consultar).
+      if (tipo === 'payment') await anotarPagoDeLink(db, cc.token, dataId)
     } catch (e) { console.error('webhook', e) }
   }
   // Responder rápido (Mercado Pago espera menos de 22 s); el resto sigue en segundo plano.
