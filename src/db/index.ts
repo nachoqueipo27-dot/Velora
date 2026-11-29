@@ -2,6 +2,7 @@ import Database from '@tauri-apps/plugin-sql'
 import { respaldarSiCambioVersion, confirmarVersionInstalada } from './respaldoActualizacion'
 import { aplicarMigraciones, esInstalacionNueva } from './migraciones'
 import { TABLAS_SYNC } from '../sync/esquema'
+import { rutaBase } from './carpetaPrueba'
 
 // Una única conexión SQLite fija — instalación single-tenant (un negocio, un local).
 // Guardamos la PROMESA (no la conexión resuelta) para que llamadas concurrentes
@@ -13,7 +14,7 @@ export function getDb(): Promise<Db> {
     dbPromise = (async () => {
       // Si cambió la versión instalada, copiar las bases antes de abrirlas y migrarlas.
       const respaldos = await respaldarSiCambioVersion()
-      const database = await Database.load('sqlite:velora.db')
+      const database = await Database.load(await rutaBase('velora.db'))
       await prepararBase(database)
       await confirmarVersionInstalada(database, respaldos)
       return database

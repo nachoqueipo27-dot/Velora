@@ -7,6 +7,7 @@ import { toast } from '../../store/toastStore'
 import { esMultilocal, linkWhatsAppSoporte, useLicenciaStore, validarLicencia } from '../../lib/licencia'
 import { confirmarConPinDueno } from '../../lib/autorizacion'
 import { registrarActividad } from '../../lib/registrarActividad'
+import { sincronizar, useSyncStore } from '../../sync/motor'
 import {
   ErrorDispositivos, archivarLocal, cambiarLocal, crearLocal, desvincularDispositivo, listarDispositivos, renombrarDispositivo,
   renombrarLocal, ultimaListaVista, type Dispositivo, type ListaDispositivos,
@@ -90,6 +91,7 @@ const PanelDispositivos = () => {
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [copiado, setCopiado] = useState<string | null>(null)
+  const sync = useSyncStore()
 
   const refrescar = useCallback(async () => {
     setCargando(true)
@@ -136,6 +138,9 @@ const PanelDispositivos = () => {
             <div className="text-[15px] font-semibold">{disps.length} de {max} computadoras</div>
             <div className="text-[12px] text-texto-2">Licencia VLRA-····-{lista?.licencia.clave_final ?? '····'} · Plan multi-local</div>
           </div>
+          <Boton className="h-9 px-3" disabled={sync.fase === 'sincronizando'} onClick={() => void sincronizar().then(() => refrescar())}>
+            {sync.fase === 'sincronizando' ? 'Sincronizando…' : 'Sincronizar ahora'}
+          </Boton>
           <button type="button" onClick={() => void refrescar()} disabled={cargando} aria-label="Refrescar" title="Refrescar"
             className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto disabled:opacity-50">
             <RefreshCw size={15} className={cn(cargando && 'animate-spin')} />
@@ -197,7 +202,8 @@ const PanelDispositivos = () => {
                   <button type="button" onClick={() => copiar(d.id_equipo)} aria-label="Copiar el ID completo" title="Copiar el ID completo"
                     className="rounded-control p-1 text-texto-3 hover:bg-superficie-suave hover:text-texto">{copiado === d.id_equipo ? <Check size={13} /> : <Copy size={13} />}</button>
                 </dd>
-                <dt className="text-texto-2">Último contacto</dt><dd className="m-0 text-right">{d.en_linea ? 'hace unos segundos' : haceLegible(d.ultimo_contacto)}</dd>
+                <dt className="text-texto-2">Última sincronización</dt><dd className="m-0 text-right">{d.ultima_sync ? haceLegible(d.ultima_sync) : 'todavía no'}</dd>
+                {d.es_esta && <><dt className="text-texto-2">Cambios para subir</dt><dd className="m-0 text-right font-mono">{sync.pendientes}</dd></>}
                 <dt className="text-texto-2">Sistema y versión</dt><dd className="m-0 text-right font-mono">{d.sistema ?? '—'} · {d.version_app ?? '—'}</dd>
               </dl>
               <div className="flex flex-wrap gap-2">
@@ -236,7 +242,10 @@ const PanelDispositivos = () => {
                     onClick={() => setDialogo({ tipo: 'editar-local', id: l.id, nombre: l.nombre, direccion: l.direccion ?? '' })}>Renombrar</button>
                   <button type="button" disabled={sinConexion || n > 0} title={n > 0 ? 'Pasá sus computadoras a otro local antes de archivarlo' : undefined}
                     className="text-texto underline-offset-2 hover:underline disabled:opacity-40"
-                    onClick={() => void accion(() => archivarLocal(l.id), `«${l.nombre}» archivado`)}>Archivar</button>
+                    onClick={() => void (async () => {
+                      const pin = await confirmarConPinDueno({ accion: 'archivar_local', titulo: `Archivar «${l.nombre}»` })
+                      if (pin) await accion(() => archivarLocal(l.id, pin), `«${l.nombre}» archivado`)
+                    })()}>Archivar</button>
                 </div>
               </div>
             )
@@ -252,7 +261,7 @@ const PanelDispositivos = () => {
           <Info size={14} className="mt-0.5 shrink-0 text-texto-3" aria-hidden="true" />
           <span>
             Las computadoras de un mismo local van a compartir productos, precios y stock; cada una tiene su propia caja y su propio cierre.
-            La de tu casa es un local más. Por ahora solo se ve quién usa cada PC: la sincronización de ventas y stock llega en la próxima versión.
+            La de tu casa es un local más. Los datos ya viajan entre las PCs; el stock compartido por local y la numeración por caja llegan en la próxima versión.
           </span>
         </div>
       </section>
@@ -263,7 +272,10 @@ const PanelDispositivos = () => {
       )}
       {dialogo?.tipo === 'local' && (
         <DialogoLocal d={dialogo.d} lista={lista} onCerrar={() => setDialogo(null)}
-          onGuardar={id => accion(() => cambiarLocal(dialogo.d.id, id), 'Local cambiado')} />
+          onGuardar={async id => {
+            const pin = await confirmarConPinDueno({ accion: 'cambiar_local_pc', titulo: `Cambiar «${nombrePC(dialogo.d)}» de local` })
+            if (pin) await accion(() => cambiarLocal(dialogo.d.id, id, pin), 'Local cambiado')
+          }} />
       )}
       {dialogo?.tipo === 'desvincular' && (
         <Dialogo abierto titulo="Desvincular la computadora" onCerrar={() => setDialogo(null)} ancho="w-[460px]"
@@ -271,10 +283,10 @@ const PanelDispositivos = () => {
             <Boton onClick={() => setDialogo(null)}>Cancelar</Boton>
             <Boton peligro onClick={() => void (async () => {
               const d = dialogo.d
-              const ok = await confirmarConPinDueno({ accion: 'desvincular_pc', titulo: `Desvincular «${nombrePC(d)}»`, resumen: ['ID del equipo', idCorto(d.id_equipo)] })
-              if (!ok) return
+              const pin = await confirmarConPinDueno({ accion: 'desvincular_pc', titulo: `Desvincular «${nombrePC(d)}»`, resumen: ['ID del equipo', idCorto(d.id_equipo)] })
+              if (!pin) return
               await accion(async () => {
-                await desvincularDispositivo(d.id)
+                await desvincularDispositivo(d.id, pin)
                 await registrarActividad({ modulo: 'Configuración', accion: 'Desvinculó una computadora de la licencia', detalle: `${nombrePC(d)} (${idCorto(d.id_equipo)})` })
               }, `«${nombrePC(d)}» desvinculada: el lugar quedó libre`)
             })()}>Desvincular</Boton>

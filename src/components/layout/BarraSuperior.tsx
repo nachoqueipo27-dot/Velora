@@ -5,6 +5,7 @@ import { useThemeStore } from '../../store/themeStore'
 import { AvisoActualizacion } from './AvisoActualizacion'
 import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoReimprimir } from './AvisoReimprimir'
+import { IndicadorSync } from '../sync/IndicadorSync'
 
 /** Barra superior: título de la pantalla, el buscador global (Ctrl+K) y, a la derecha, los avisos y el tema. */
 export const BarraSuperior = () => {
@@ -23,6 +24,7 @@ export const BarraSuperior = () => {
         <kbd className="shrink-0 rounded-[5px] border border-borde-fuerte bg-fondo px-1.5 py-px font-mono text-[11px] text-texto-2">Ctrl K</kbd>
       </button>
       <div className="flex shrink-0 items-center gap-2">
+        <IndicadorSync />
         <AvisoActualizacion />
         <AvisoLicencia />
         <AvisoReimprimir />

@@ -45,9 +45,11 @@ export const NIVELES_ACCION: { id: NivelAccion; label: string }[] = [
 
 const IDS = ACCIONES.map(a => a.id)
 /** Acciones que solo confirma el dueño con su PIN (no se configuran por rol), desde 3.6.0. */
-export type AccionDueno = 'desvincular_pc'
+export type AccionDueno = 'desvincular_pc' | 'cambiar_local_pc' | 'archivar_local'
 const ACCIONES_DUENO: Record<AccionDueno, { id: AccionDueno; label: string; frase: string; boton: string; ayuda: string }> = {
   desvincular_pc: { id: 'desvincular_pc', label: 'Desvincular una computadora', frase: 'desvincular una computadora de la licencia', boton: 'Desvincular', ayuda: '' },
+  cambiar_local_pc: { id: 'cambiar_local_pc', label: 'Cambiar una computadora de local', frase: 'cambiar una computadora de local', boton: 'Cambiar de local', ayuda: '' },
+  archivar_local: { id: 'archivar_local', label: 'Archivar un local', frase: 'archivar un local', boton: 'Archivar', ayuda: '' },
 }
 const etiqueta = (a: AccionSensible | AccionDueno) => ACCIONES.find(x => x.id === a) ?? ACCIONES_DUENO[a as AccionDueno]
 
@@ -168,7 +170,8 @@ interface Abierto extends Omit<PedidoAutorizacion, 'accion'> {
   soloDueno?: boolean
   quien: string
   autorizadores: Autorizador[]
-  resolver: (autorizo: Autorizador | null) => void
+  /** `pin`: el que se puso (solo lo usa confirmarConPinDueno, para que lo verifique también el servidor). */
+  resolver: (autorizo: Autorizador | null, pin?: string) => void
 }
 
 export const useAutorizacionStore = create<{ abierto: Abierto | null }>(() => ({ abierto: null }))
@@ -208,18 +211,18 @@ export async function autorizar(pedido: PedidoAutorizacion): Promise<{ autorizo:
  * Confirmación con el PIN del dueño para una acción delicada (desde 3.6.0), aunque quien la pide
  * sea el dueño. Abre el mismo diálogo, con los dueños como únicos que pueden confirmar.
  */
-export async function confirmarConPinDueno(pedido: { accion: AccionDueno; titulo: string; resumen?: [string, string] }): Promise<boolean> {
+export async function confirmarConPinDueno(pedido: { accion: AccionDueno; titulo: string; resumen?: [string, string] }): Promise<{ dni: string; pin: string } | null> {
   const master = await getMasterDb()
   const filas = await master.select<{ nombre: string; dni: string }[]>('SELECT nombre, dni FROM usuarios_master WHERE dni IS NOT NULL ORDER BY nombre')
   const lista: Autorizador[] = []
   for (const f of filas) if (await esDueno(f.dni)) lista.push({ dni: f.dni, nombre: f.nombre, rol: 'Dueño' })
-  if (!lista.length) { toast.error('No hay ningún dueño con PIN en esta PC.'); return false }
+  if (!lista.length) { toast.error('No hay ningún dueño con PIN en esta PC.'); return null }
   const quien = useAuthGlobalStore.getState().usuario?.nombre ?? 'Alguien'
-  const ok = await new Promise<Autorizador | null>(resolver => {
-    useAutorizacionStore.setState({ abierto: { ...pedido, soloDueno: true, quien, autorizadores: lista, resolver } })
+  const r = await new Promise<{ a: Autorizador; pin: string } | null>(resolver => {
+    useAutorizacionStore.setState({ abierto: { ...pedido, soloDueno: true, quien, autorizadores: lista, resolver: (a, pin) => resolver(a && pin ? { a, pin } : null) } })
   })
   useAutorizacionStore.setState({ abierto: null })
-  return !!ok
+  return r ? { dni: r.a.dni, pin: r.pin } : null
 }
 
 /** Lo llama el diálogo al autorizar: deja el registro y devuelve el control a quien pidió. */

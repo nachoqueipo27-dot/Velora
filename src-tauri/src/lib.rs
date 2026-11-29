@@ -27,9 +27,29 @@ fn verify_password(password: String, hash_str: String) -> Result<bool, String> {
 // No cambia al reinstalar Velora; sí al formatear o cambiar de computadora.
 #[tauri::command]
 fn id_equipo() -> Result<String, String> {
+    // Solo en desarrollo (3.7.0): VELORA_ID_EQUIPO simula otra PC para probar la sincronización.
+    #[cfg(debug_assertions)]
+    if let Ok(otro) = std::env::var("VELORA_ID_EQUIPO") {
+        let digest = Sha256::digest(format!("velora-prueba:{}", otro).as_bytes());
+        return Ok(digest.iter().map(|b| format!("{:02x}", b)).collect());
+    }
     let uid = machine_uid::get().map_err(|e| e.to_string())?;
     let digest = Sha256::digest(format!("velora:{}", uid).as_bytes());
     Ok(digest.iter().map(|b| format!("{:02x}", b)).collect())
+}
+
+// Solo en desarrollo (3.7.0): VELORA_DATOS_DIR pone las bases en otra carpeta, para tener dos
+// "PCs" en la misma computadora. En release no existe (siempre None).
+#[tauri::command]
+fn carpeta_datos_prueba() -> Option<String> {
+    #[cfg(debug_assertions)]
+    {
+        return std::env::var("VELORA_DATOS_DIR").ok().filter(|d| !d.trim().is_empty());
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        None
+    }
 }
 
 // Nombre de la PC, para reconocerla en la licencia ("CAJA-01"). Vacío si no se conoce.
@@ -67,7 +87,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            greet, hash_password, verify_password, id_equipo, nombre_equipo,
+            greet, hash_password, verify_password, id_equipo, nombre_equipo, carpeta_datos_prueba,
             impresion::listar_impresoras, impresion::imprimir_raw,
             pantalla::listar_monitores, pantalla::abrir_pantalla, pantalla::cerrar_pantalla,
             pantalla::pantallas_abiertas, pantalla::identificar_pantallas

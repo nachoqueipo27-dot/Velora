@@ -18,6 +18,8 @@ export interface Dispositivo {
   version_app: string | null
   activado_en: string
   ultimo_contacto: string | null
+  /** Última sincronización de datos (3.7.0). */
+  ultima_sync: string | null
   local_id: string | null
   usuario_actual: string | null
   rol_actual: string | null
@@ -53,6 +55,9 @@ export function mensajeDispositivos(codigo: string | undefined): string {
     case 'es_esta_pc': return 'No se puede desvincular esta PC desde acá: usá «Pasar la licencia a otra PC» en Licencia y soporte.'
     case 'no_encontrado': return 'No se encontró: puede que otra PC lo haya cambiado. Refrescá la lista.'
     case 'datos_invalidos': return 'Faltan datos o hay alguno mal escrito.'
+    case 'pin_incorrecto': return 'El DNI o el PIN del dueño no coinciden.'
+    case 'pin_bloqueado': return 'Demasiados PIN incorrectos: esperá 5 minutos.'
+    case 'sin_datos_dueno': return 'Todavía no se sincronizaron los datos del dueño. Probá en unos segundos.'
     default: return 'No se pudo completar. Probá de nuevo.'
   }
 }
@@ -88,11 +93,13 @@ export async function ultimaListaVista(): Promise<ListaDispositivos | null> {
 }
 
 export const renombrarDispositivo = (id: number, alias: string) => pedir({ accion: 'renombrar', id, alias })
-export const cambiarLocal = (id: number, localId: string) => pedir({ accion: 'cambiar_local', id, local_id: localId })
-export const desvincularDispositivo = (id: number) => pedir({ accion: 'desvincular', id })
+// Desde 3.7.0 piden el DNI y el PIN del dueño (los verifica también el servidor).
+export interface PinDueno { dni: string; pin: string }
+export const cambiarLocal = (id: number, localId: string, p: PinDueno) => pedir({ accion: 'cambiar_local', id, local_id: localId, ...p })
+export const desvincularDispositivo = (id: number, p: PinDueno) => pedir({ accion: 'desvincular', id, ...p })
 export const crearLocal = (nombre: string, direccion: string) => pedir<{ local: LocalLicencia }>({ accion: 'crear_local', nombre, direccion })
 export const renombrarLocal = (localId: string, nombre: string, direccion: string) => pedir({ accion: 'renombrar_local', local_id: localId, nombre, direccion })
-export const archivarLocal = (localId: string) => pedir({ accion: 'archivar_local', local_id: localId })
+export const archivarLocal = (localId: string, p: PinDueno) => pedir({ accion: 'archivar_local', local_id: localId, ...p })
 
 /** Paso de la activación: el local de esta PC (uno existente o uno nuevo) y su nombre. */
 export function elegirLocalDeEstaPC(datos: { localId: string } | { nuevo: { nombre: string; direccion: string } }, alias: string) {

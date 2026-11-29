@@ -6,6 +6,7 @@ import { readFile, writeFile, exists, remove } from '@tauri-apps/plugin-fs'
 import { verifyAsync } from '@noble/ed25519'
 import { getDb } from '../db'
 import { URL_FUNCIONES } from './funcionesNube'
+import { carpetaDatosPrueba } from '../db/carpetaPrueba'
 
 // Licencia de Velora: una licencia = una PC.
 // - Se activa una sola vez con internet (Edge Function `activar` en Supabase) y se recibe un
@@ -180,7 +181,7 @@ export async function verificarToken(token: string, idEquipo: string): Promise<C
 
 interface Guardado { clave: string; token: string }
 
-async function rutaArchivo() { return join(await appDataDir(), ARCHIVO) }
+async function rutaArchivo() { return join((await carpetaDatosPrueba()) ?? await appDataDir(), ARCHIVO) }
 
 async function leerConfig(clave: string): Promise<string | null> {
   const db = await getDb()

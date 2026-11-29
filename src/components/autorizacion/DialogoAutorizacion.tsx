@@ -46,7 +46,7 @@ export const DialogoAutorizacion = () => {
       const r = await verificarAutorizador(elegido.dni, pin)
       if (!r.ok) { setError(r.mensaje); setPin(''); pinRef.current?.focus(); return }
       await registrarAutorizacion(abierto, elegido, motivo.trim())
-      abierto.resolver(elegido)
+      abierto.resolver(elegido, pin)
     } catch (err) {
       console.error('autorización', err)
       setError('No se pudo verificar el PIN. Probá de nuevo.')
