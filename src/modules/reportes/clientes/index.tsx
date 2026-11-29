@@ -6,7 +6,7 @@ import { usePDF } from '../../../hooks/usePDF'
 import { BarraPeriodo, EncabezadoReporte, Paginador, usePeriodo } from '../comun'
 import { CardMetrica } from '../../dashboard/components/CardMetrica'
 import { PDFReporteClientes } from '../../../lib/pdf/documentos/PDFReporteClientes'
-import { UserPlus, DollarSign, UserX } from 'lucide-react'
+import { UserPlus, DollarSign, UserX, MessageCircle } from 'lucide-react'
 import { formatearPesos } from '../../../lib/dinero'
 
 // Montos en centavos → "$ 1.234,56"
@@ -19,7 +19,7 @@ const Clientes = () => {
   const negocio = useNegocio()
   const { descargar, generando } = usePDF()
   const {
-    cargando, clientesNuevos, totalFacturado, ranking, inactivos, clientes, totalClientes,
+    cargando, clientesNuevos, totalFacturado, ranking, inactivos, clientes, totalClientes, avisos,
     cargarReporte, obtenerTodosLosClientes,
   } = useReporteClientesStore()
 
@@ -61,9 +61,11 @@ const Clientes = () => {
       {/* Clientes nuevos + facturación del período */}
       <div>
         <span className="font-mono text-etiqueta uppercase text-texto-3 mb-2 block">Clientes nuevos</span>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
           <CardMetrica titulo="Altas del período" valor={clientesNuevos} subtitulo="clientes dados de alta" icono={<UserPlus size={15} />} />
           <CardMetrica titulo="Facturado" valor={totalFacturado} formato={money} subtitulo="atribuible a clientes" icono={<DollarSign size={15} />} />
+          <CardMetrica titulo="Avisos enviados en el período" valor={avisos.total} icono={<MessageCircle size={15} />}
+            subtitulo={avisos.porTipo.length ? avisos.porTipo.map(t => `${t.nombre}: ${t.n}`).join(' · ') : 'por WhatsApp, ninguno todavía'} />
         </div>
       </div>
 

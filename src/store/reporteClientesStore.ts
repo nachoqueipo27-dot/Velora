@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { format, subDays } from 'date-fns'
 import { getDb } from '../db'
+import { alcanceEfectivo, useAlcanceStore } from '../lib/alcance'
+import { AVISOS, type TipoAviso } from '../lib/whatsapp/plantillas'
 
 export interface ClienteRanking {
   clienteId: number
@@ -26,6 +28,24 @@ export interface ClienteDetalle {
 }
 
 const PAGE = 10
+
+export interface AvisosEnviados { total: number; porTipo: { tipo: TipoAviso; nombre: string; n: number }[] }
+
+/**
+ * Avisos por WhatsApp enviados en el período (39), por tipo. Multi-local: los del local que se mira
+ * (los avisos saben de qué local es la PC que los mandó, no de qué caja).
+ */
+async function avisosEnviados(desde: string, hasta: string): Promise<AvisosEnviados> {
+  const db = await getDb()
+  if (!useAlcanceStore.getState().info) await useAlcanceStore.getState().cargar()
+  const a = alcanceEfectivo('reportes')
+  const filas = await db.select<{ tipo: TipoAviso; n: number }[]>(
+    `SELECT tipo, COUNT(*) AS n FROM avisos_whatsapp
+     WHERE estado = 'enviado' AND substr(fecha, 1, 10) BETWEEN ? AND ? ${a.tipo === 'todos' ? '' : 'AND local_aviso = ?'}
+     GROUP BY tipo`, a.tipo === 'todos' ? [desde, hasta] : [desde, hasta, a.localId])
+  const porTipo = AVISOS.map(x => ({ tipo: x.id, nombre: x.nombre, n: filas.find(f => f.tipo === x.id)?.n ?? 0 })).filter(x => x.n > 0)
+  return { total: porTipo.reduce((s, x) => s + x.n, 0), porTipo }
+}
 
 // Un cliente se considera inactivo si no registra ninguna operación (OT o presupuesto)
 // en los últimos 90 días. Mismo criterio de constante documentada que DIAS_ESTANCADO
@@ -64,6 +84,7 @@ interface ReporteClientesStore {
   inactivos: ClienteInactivo[]
   clientes: ClienteDetalle[]
   totalClientes: number
+  avisos: AvisosEnviados
 
   cargarReporte: (desde: string, hasta: string, pagina: number) => Promise<void>
   obtenerTodosLosClientes: (desde: string, hasta: string) => Promise<ClienteDetalle[]>
@@ -81,6 +102,7 @@ export const useReporteClientesStore = create<ReporteClientesStore>((set) => ({
   inactivos: [],
   clientes: [],
   totalClientes: 0,
+  avisos: { total: 0, porTipo: [] },
 
   cargarReporte: async (desde, hasta, pagina) => {
     set({ cargando: true })
@@ -154,8 +176,10 @@ export const useReporteClientesStore = create<ReporteClientesStore>((set) => ({
         [desde, hasta, desde, hasta, desde, hasta, desde, hasta]
       )
 
+      const avisos = await avisosEnviados(desde, hasta).catch(e => { console.error('reporte: avisos', e); return { total: 0, porTipo: [] } })
+
       set({
-        clientesNuevos, totalFacturado, ranking, inactivos,
+        clientesNuevos, totalFacturado, ranking, inactivos, avisos,
         clientes: clientesRows.map(mapDetalle), totalClientes,
         cargando: false,
       })
