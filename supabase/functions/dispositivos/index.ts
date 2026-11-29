@@ -9,12 +9,25 @@
 //   renombrar_local { local_id, nombre, direccion }
 //   archivar_local  { local_id, dni, pin }  (solo sin PCs)
 //   nro_caja     { id, nro_caja }       (3.8.0: el número de caja; si otra PC lo tenía, intercambian)
+// Desde 3.9.0: crear_local, renombrar_local y este_equipo (local nuevo) aceptan direccion_mp
+// { calle, numero, localidad, provincia } (la de Mercado Pago, opcional). Al renombrar la PC o
+// cambiar su número, se actualiza el nombre de su caja en Mercado Pago ("Local Centro · Caja 2").
 // Desde 3.7.0, desvincular, cambiar de local y archivar piden DNI y PIN del dueño (los verifica el servidor).
 // Cada acción queda en eventos_licencia.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { clienteServicio, ipDe, leerCuerpo, registrarEvento, responder, servir, texto } from '../_shared/licencias.ts'
 import { errorEquipo, verificarEquipo, verificarPinDueno, type Equipo } from '../_shared/equipo.ts'
 import { asegurarNroCaja, cambiarNroCaja, MAX_NRO_CAJA } from '../_shared/cajas.ts'
+import { renombrarCajaMP } from '../_shared/mp-caja.ts'
+
+/** { calle, numero, localidad, provincia } completa y razonable, o null. */
+function direccionMP(v: unknown): Record<string, string> | null {
+  const d = (v ?? {}) as Record<string, unknown>
+  const r = { calle: texto(d.calle, 80), numero: texto(d.numero, 10), localidad: texto(d.localidad, 80), provincia: texto(d.provincia, 60) }
+  if (!r.calle || !r.numero || !/^\d+[A-Za-z]?$/.test(r.numero) || !r.localidad || !r.provincia) return null
+  return r as Record<string, string>
+}
+const textoDireccion = (d: Record<string, string>) => `${d.calle} ${d.numero}, ${d.localidad}, ${d.provincia}`.slice(0, 120)
 
 const EN_LINEA_MS = 2 * 60_000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -34,8 +47,9 @@ async function dispositivoDeLicencia(db: SupabaseClient, e: Equipo, id: unknown)
   return data
 }
 
-async function crearLocal(db: SupabaseClient, e: Equipo, nombre: string, direccion: string | null) {
-  const { data, error } = await db.from('locales').insert({ licencia_id: e.licenciaId, nombre, direccion }).select('id, nombre, direccion').single()
+async function crearLocal(db: SupabaseClient, e: Equipo, nombre: string, direccion: string | null, mp: Record<string, string> | null = null) {
+  const { data, error } = await db.from('locales').insert({ licencia_id: e.licenciaId, nombre, direccion: direccion ?? (mp ? textoDireccion(mp) : null), direccion_mp: mp })
+    .select('id, nombre, direccion').single()
   if (error) throw error
   return data
 }
@@ -86,7 +100,7 @@ servir(async req => {
       if (!local && nuevo) {
         const nombre = texto(nuevo.nombre, 60)
         if (!nombre) return errorEquipo('datos_invalidos')
-        local = await crearLocal(db, e, nombre, texto(nuevo.direccion, 120))
+        local = await crearLocal(db, e, nombre, texto(nuevo.direccion, 120), direccionMP((nuevo as Record<string, unknown>).direccion_mp))
         await evento('crear_local', { local_id: local.id, nombre })
       }
       if (!local) return errorEquipo('datos_invalidos')
@@ -106,6 +120,7 @@ servir(async req => {
       const { error } = await db.from('dispositivos').update({ alias }).eq('id', d.id)
       if (error) throw error
       await evento('renombrar', { id: d.id, antes: d.alias, alias })
+      await renombrarCajaMP(db, e.licenciaId, d.id).catch(x => console.error('nombre de la caja de MP', x))
       return responder({ ok: true })
     }
 
@@ -136,13 +151,14 @@ servir(async req => {
       if (typeof nro !== 'number' || !Number.isInteger(nro) || nro < 1 || nro > MAX_NRO_CAJA) return errorEquipo('datos_invalidos')
       await cambiarNroCaja(db, e.licenciaId, d.id, nro)
       await evento('nro_caja', { id: d.id, nro_caja: nro })
+      await renombrarCajaMP(db, e.licenciaId, d.id).catch(x => console.error('nombre de la caja de MP', x))
       return responder({ ok: true })
     }
 
     case 'crear_local': {
       const nombre = texto(cuerpo?.nombre, 60)
       if (!nombre) return errorEquipo('datos_invalidos')
-      const local = await crearLocal(db, e, nombre, texto(cuerpo?.direccion, 120))
+      const local = await crearLocal(db, e, nombre, texto(cuerpo?.direccion, 120), direccionMP(cuerpo?.direccion_mp))
       await evento('crear_local', { local_id: local.id, nombre })
       return responder({ ok: true, local })
     }
@@ -151,9 +167,15 @@ servir(async req => {
       const local = await localDeLicencia(db, e, cuerpo?.local_id)
       const nombre = texto(cuerpo?.nombre, 60)
       if (!local || !nombre) return errorEquipo(local ? 'datos_invalidos' : 'no_encontrado')
-      const { error } = await db.from('locales').update({ nombre, direccion: texto(cuerpo?.direccion, 120) }).eq('id', local.id)
+      const mp = direccionMP(cuerpo?.direccion_mp)
+      const { error } = await db.from('locales').update({
+        nombre, direccion: texto(cuerpo?.direccion, 120) ?? (mp ? textoDireccion(mp) : null), ...(mp ? { direccion_mp: mp } : {}),
+      }).eq('id', local.id)
       if (error) throw error
       await evento('renombrar_local', { local_id: local.id, antes: local.nombre, nombre })
+      // El nombre de las cajas de MP de ese local lleva el nombre del local.
+      const { data: pcs } = await db.from('dispositivos').select('id').eq('licencia_id', e.licenciaId).eq('local_id', local.id).is('desvinculado_en', null)
+      for (const pc of pcs ?? []) await renombrarCajaMP(db, e.licenciaId, pc.id).catch(x => console.error('nombre de la caja de MP', x))
       return responder({ ok: true })
     }
 

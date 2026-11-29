@@ -115,6 +115,7 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
     const otraCaja = etiquetaDeOtraCaja(await leerInfoCajas(), { dispositivoUid: v.dispositivo_uid ?? null, localId: v.local_id ?? null, caja: v.caja ?? null })
     return {
       otraCaja,
+      localId: v.local_id && v.local_id !== 'local' ? v.local_id : null,
       tipo: 'pos',
       otId: null,
       ventaPosId: v.id,

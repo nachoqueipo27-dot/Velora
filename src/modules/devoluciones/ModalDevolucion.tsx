@@ -5,7 +5,9 @@ import { useDevolucionesStore, numeroDevolucion } from '../../store/devoluciones
 import { usePosStore } from '../../store/posStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { toast } from '../../store/toastStore'
-import { autorizar } from '../../lib/autorizacion'
+import { autorizar, confirmarConPinDueno } from '../../lib/autorizacion'
+import { leerInfoCajas } from '../../lib/miCaja'
+import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { usePDF } from '../../hooks/usePDF'
 import { useNegocio } from '../../hooks/useNegocio'
 import { PDFDevolucion } from '../../lib/pdf/documentos/PDFDevolucion'
@@ -175,7 +177,20 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
     try {
       // Por Mercado Pago: primero el reintegro en Mercado Pago; si falla, no se registra nada.
       if (resolucion === 'dinero' && forma === 'mp' && cobroMP) {
-        await reintegrarMP({ orderId: cobroMP.orderId, paymentId: cobroMP.orderId ? null : cobroMP.paymentId, monto: totalDevuelto })
+        // Multi-local (3.9.0): el reintegro lo hace una caja del local de la venta; desde otro
+        // local, solo el dueño con su PIN (el servidor también lo verifica).
+        let dueno: { dni: string; pin: string } | undefined
+        const info = await leerInfoCajas()
+        if (origen.localId && info.yo !== 'local' && origen.localId !== info.localId) {
+          if (!useAuthGlobalStore.getState().usuario?.esAdminGeneral) {
+            toast.error('El reintegro por Mercado Pago lo hace una caja del local de la venta (o el dueño, con su PIN). Podés devolver en efectivo.')
+            return
+          }
+          const ok = await confirmarConPinDueno({ accion: 'reintegro_otro_local', titulo: 'Reintegro de una venta de otro local', resumen: [origen.otraCaja ?? 'Otro local', formatearPesos(totalDevuelto)] })
+          if (!ok) return
+          dueno = ok
+        }
+        await reintegrarMP({ orderId: cobroMP.orderId, paymentId: cobroMP.orderId ? null : cobroMP.paymentId, monto: totalDevuelto, dueno })
       }
       const d = await crearDevolucion({
         tipo: origen.tipo,

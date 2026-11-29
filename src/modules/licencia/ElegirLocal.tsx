@@ -1,3 +1,5 @@
+import { DIRECCION_VACIA, direccionCompleta, type DireccionMP } from '../../lib/mercadopago'
+import { CamposDireccionMP, textoDireccionMP } from '../../components/ui/CamposDireccionMP'
 import { useState } from 'react'
 import { terminarActivacion, type LocalLicencia } from '../../lib/licencia'
 import { elegirLocalDeEstaPC } from '../../lib/dispositivos'
@@ -20,7 +22,7 @@ export const ElegirLocal = ({ locales, localId, alias: aliasInicial, onListo }: 
   const listo = onListo ?? terminarActivacion
   const [elegido, setElegido] = useState<string | 'nuevo'>(localId ?? locales[0]?.id ?? 'nuevo')
   const [nombre, setNombre] = useState(locales.length ? '' : 'Local principal')
-  const [direccion, setDireccion] = useState('')
+  const [direccion, setDireccion] = useState<DireccionMP>(DIRECCION_VACIA)
   const [alias, setAlias] = useState(aliasInicial ?? (locales.length ? 'Caja 2' : 'Caja 1'))
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,7 +34,7 @@ export const ElegirLocal = ({ locales, localId, alias: aliasInicial, onListo }: 
     if (!alias.trim()) { setError('Poné un nombre para esta computadora.'); return }
     setGuardando(true); setError(null)
     try {
-      await elegirLocalDeEstaPC(elegido === 'nuevo' ? { nuevo: { nombre: nombre.trim(), direccion: direccion.trim() } } : { localId: elegido }, alias.trim())
+      await elegirLocalDeEstaPC(elegido === 'nuevo' ? { nuevo: { nombre: nombre.trim(), direccion: textoDireccionMP(direccion), ...(direccionCompleta(direccion) ? { direccion_mp: direccion } : {}) } } : { localId: elegido }, alias.trim())
       listo()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo guardar. Probá de nuevo.')
@@ -62,13 +64,11 @@ export const ElegirLocal = ({ locales, localId, alias: aliasInicial, onListo }: 
             <span className="text-[14px] font-medium">Crear local nuevo</span>
           </label>
           {elegido === 'nuevo' && (
-            <div className="grid grid-cols-2 gap-3 pl-1">
+            <div className="flex flex-col gap-3 pl-1">
               <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Nombre
                 <input value={nombre} onChange={e => setNombre(e.target.value)} maxLength={60} placeholder="Local Centro" className={campo} autoFocus />
               </label>
-              <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Dirección (opcional)
-                <input value={direccion} onChange={e => setDireccion(e.target.value)} maxLength={120} placeholder="Av. Siempreviva 742" className={campo} />
-              </label>
+              <CamposDireccionMP valor={direccion} onCambiar={setDireccion} />
             </div>
           )}
         </fieldset>

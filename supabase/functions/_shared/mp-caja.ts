@@ -227,6 +227,13 @@ async function asegurarCajaDePc(db: SupabaseClient, cuenta: CuentaMP, token: str
     // La primera: se adopta la sucursal que ya tenía la cuenta.
     storeId = cuenta.store_id; externoStore = `VELORA${lic}`
   }
+  if (!storeId && !op) {
+    // 3.9.0: si el local tiene su dirección de Mercado Pago (se pide al crearlo), la sucursal se
+    // crea sola, sin pedirla en medio de una venta.
+    const { data: loc } = await db.from('locales').select('nombre, direccion_mp').eq('id', pc.localId).maybeSingle()
+    const d = loc?.direccion_mp as Ubicacion | null | undefined
+    if (d?.calle && d.numero && d.localidad && d.provincia) op = { ubicacion: d, nombre: `Velora · ${loc!.nombre}`.slice(0, 60) }
+  }
   if (!storeId && !op) throw new SinSucursal()
   externoStore ??= `VELORA${lic}L${String(pc.localId).replace(/-/g, '').slice(0, 8).toUpperCase()}`
   if (op) storeId = await guardarSucursalMP(token, uid, storeId, externoStore, op)
@@ -247,9 +254,36 @@ async function asegurarCajaDePc(db: SupabaseClient, cuenta: CuentaMP, token: str
     posId = cuenta.pos_id; externoPos = cuenta.external_pos_id // la primera PC conserva CAJA1
   } else {
     externoPos = `VELORA${lic}PC${pc.dispositivoId}`
-    posId = await posDeSucursal(token, storeId!, externoStore, externoPos, pc.nroCaja ? `Caja ${pc.nroCaja}` : `Caja ${pc.dispositivoId}`)
+    posId = await posDeSucursal(token, storeId!, externoStore, externoPos, await nombreCajaMP(db, pc.dispositivoId))
   }
   const { error: e4 } = await db.from('mp_cajas').insert({ licencia_id: lic, dispositivo_id: pc.dispositivoId, local_id: pc.localId, pos_id: posId, external_pos_id: externoPos })
   if (e4 && e4.code !== '23505') throw e4
   return externoPos
+}
+
+/** "Local Centro · Caja 2" (o el nombre de la PC si todavía no tiene número). */
+async function nombreCajaMP(db: SupabaseClient, dispositivoId: number): Promise<string> {
+  const { data: d } = await db.from('dispositivos').select('*').eq('id', dispositivoId).maybeSingle()
+  const { data: l } = d?.local_id ? await db.from('locales').select('nombre').eq('id', d.local_id).maybeSingle() : { data: null }
+  const caja = d?.nro_caja ? `Caja ${d.nro_caja}` : d?.alias ?? d?.nombre_equipo ?? 'Caja'
+  return (l?.nombre ? `${l.nombre} · ${caja}` : caja).slice(0, 60)
+}
+
+/**
+ * Al renombrar una PC, cambiar su número o renombrar su local: el nombre de su caja en Mercado
+ * Pago. Si la PC no tiene caja de MP o la cuenta no está conectada, no hace nada. Si Mercado Pago
+ * no deja renombrarla, queda el nombre anterior (se registra el error y la caja sigue andando).
+ */
+export async function renombrarCajaMP(db: SupabaseClient, licenciaId: number, dispositivoId: number): Promise<void> {
+  const { data: caja } = await db.from('mp_cajas').select('pos_id').eq('dispositivo_id', dispositivoId).maybeSingle()
+  if (!caja?.pos_id) return
+  const { cuentaConToken } = await import('./mp.ts')
+  const cc = await cuentaConToken(db, { licenciaId })
+  if (!cc) return
+  const nombre = await nombreCajaMP(db, dispositivoId)
+  try {
+    await mpFetch<any>(cc.token, `/pos/${caja.pos_id}`, { method: 'PUT', body: JSON.stringify({ name: nombre }) })
+  } catch (e) {
+    console.error('Mercado Pago no dejó renombrar la caja', caja.pos_id, e instanceof ErrorApiMP ? JSON.stringify(e.cuerpo) : e)
+  }
 }

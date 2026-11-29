@@ -31,6 +31,8 @@ export function mensajeMP(error: string | undefined): string {
     case 'sin_sucursal': return 'Falta la dirección del local para cobrar con QR: cargala en Configuración → Conectores.'
     case 'direccion_rechazada': return 'Mercado Pago no aceptó la dirección. Revisá la localidad y la provincia.'
     case 'datos_invalidos': return 'Faltan datos o hay alguno mal escrito.'
+    case 'pin_incorrecto': return 'El PIN del dueño no es correcto.'
+    case 'pin_bloqueado': return 'El PIN del dueño quedó bloqueado unos minutos por intentos fallidos.'
     case 'otra_caja': return 'Otra caja está esperando el mismo monto desde antes. Confirmá vos de qué venta es.'
     default: return 'No se pudo completar con Mercado Pago. Probá de nuevo.'
   }
@@ -288,8 +290,9 @@ export async function guardarSucursalMP(d: DireccionMP, nombreNegocio: string): 
 }
 
 /** Devolución por Mercado Pago de un cobro con QR (order_id) o de un pago (payment_id). */
-export async function reintegrarMP(d: { orderId?: string | null; paymentId?: string | null; monto: number }): Promise<void> {
-  await mp('mp-reintegrar', { order_id: d.orderId ?? undefined, payment_id: d.paymentId ?? undefined, monto: d.monto })
+/** Multi-local (3.9.0): el reintegro de una venta de otro local lleva el DNI y el PIN del dueño. */
+export async function reintegrarMP(d: { orderId?: string | null; paymentId?: string | null; monto: number; dueno?: { dni: string; pin: string } }): Promise<void> {
+  await mp('mp-reintegrar', { order_id: d.orderId ?? undefined, payment_id: d.paymentId ?? undefined, monto: d.monto, ...(d.dueno ?? {}) })
 }
 
 /** Referencia de la venta para Mercado Pago (external_reference: letras, números, guiones). */

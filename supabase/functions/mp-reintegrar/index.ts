@@ -1,7 +1,10 @@
 // POST { token, id_equipo, order_id?, payment_id?, monto (centavos) } → { ok, reintegrado }
 // Devolución de un cobro con QR (por la orden) o de un pago (por el pago), total o parcial.
-import { clienteServicio, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
-import { ErrorApiMP, cuentaConToken, errorMP, verificarComercio } from '../_shared/mp.ts'
+// Multi-local (3.9.0): solo una caja del mismo local que el cobro; desde otro local, con el DNI y el
+// PIN del dueño (dni, pin). Con 1 PC, como siempre.
+import { clienteServicio, ipDe, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
+import { ErrorApiMP, cuentaConToken, errorMP, pcDelComercio, verificarComercio } from '../_shared/mp.ts'
+import { verificarPinDueno, type Equipo } from '../_shared/equipo.ts'
 import { aMonto, mpFetch } from '../_shared/mp.ts'
 
 servir(async req => {
@@ -14,12 +17,21 @@ servir(async req => {
     const paymentId = texto(cuerpo?.payment_id, 40)
     const monto = Number(cuerpo?.monto)
     if ((!orderId && !paymentId) || !Number.isInteger(monto) || monto <= 0) return errorMP('datos_invalidos')
-    let q = db.from('mp_cobros').select('id, monto, reintegrado, order_id, payment_id').eq('licencia_id', c.licenciaId)
+    let q = db.from('mp_cobros').select('id, monto, reintegrado, order_id, payment_id, dispositivo_id').eq('licencia_id', c.licenciaId)
     q = orderId ? q.eq('order_id', orderId) : q.eq('payment_id', paymentId!)
     const { data: fila, error } = await q.maybeSingle()
     if (error) throw error
     if (!fila) return errorMP('no_encontrado')
     if (fila.reintegrado + monto > fila.monto) return errorMP('datos_invalidos', { detalle: 'Es más de lo que se cobró' })
+    const pc = await pcDelComercio(db, c)
+    if (pc.multilocal && fila.dispositivo_id && fila.dispositivo_id !== pc.dispositivoId) {
+      const { data: origen } = await db.from('dispositivos').select('local_id').eq('id', fila.dispositivo_id).maybeSingle()
+      if (origen?.local_id && origen.local_id !== pc.localId) {
+        // Otro local: solo el dueño, con su PIN (lo verifica el servidor).
+        const rechazo = await verificarPinDueno(db, { licenciaId: c.licenciaId, idEquipo: c.idEquipo } as Equipo, cuerpo?.dni, cuerpo?.pin, ipDe(req))
+        if (rechazo) return rechazo
+      }
+    }
     const cc = await cuentaConToken(db, { licenciaId: c.licenciaId })
     if (!cc) return errorMP('mp_no_conectado')
     const total = fila.reintegrado === 0 && monto === fila.monto

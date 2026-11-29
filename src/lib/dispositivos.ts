@@ -1,3 +1,4 @@
+import { direccionCompleta, type DireccionMP } from './mercadopago'
 import { useEffect, useRef } from 'react'
 import { getVersion } from '@tauri-apps/api/app'
 import { getDb } from '../db'
@@ -102,12 +103,15 @@ export const cambiarNroCaja = (id: number, nro: number) => pedir({ accion: 'nro_
 export interface PinDueno { dni: string; pin: string }
 export const cambiarLocal = (id: number, localId: string, p: PinDueno) => pedir({ accion: 'cambiar_local', id, local_id: localId, ...p })
 export const desvincularDispositivo = (id: number, p: PinDueno) => pedir({ accion: 'desvincular', id, ...p })
-export const crearLocal = (nombre: string, direccion: string) => pedir<{ local: LocalLicencia }>({ accion: 'crear_local', nombre, direccion })
-export const renombrarLocal = (localId: string, nombre: string, direccion: string) => pedir({ accion: 'renombrar_local', local_id: localId, nombre, direccion })
+// 3.9.0: con la dirección de Mercado Pago (opcional; solo se manda completa).
+export const crearLocal = (nombre: string, direccion: string, mp?: DireccionMP | null) =>
+  pedir<{ local: LocalLicencia }>({ accion: 'crear_local', nombre, direccion, ...(mp && direccionCompleta(mp) ? { direccion_mp: mp } : {}) })
+export const renombrarLocal = (localId: string, nombre: string, direccion: string, mp?: DireccionMP | null) =>
+  pedir({ accion: 'renombrar_local', local_id: localId, nombre, direccion, ...(mp && direccionCompleta(mp) ? { direccion_mp: mp } : {}) })
 export const archivarLocal = (localId: string, p: PinDueno) => pedir({ accion: 'archivar_local', local_id: localId, ...p })
 
 /** Paso de la activación: el local de esta PC (uno existente o uno nuevo) y su nombre. */
-export function elegirLocalDeEstaPC(datos: { localId: string } | { nuevo: { nombre: string; direccion: string } }, alias: string) {
+export function elegirLocalDeEstaPC(datos: { localId: string } | { nuevo: { nombre: string; direccion: string; direccion_mp?: DireccionMP } }, alias: string) {
   return pedir({ accion: 'este_equipo', alias, ...('localId' in datos ? { local_id: datos.localId } : { local: datos.nuevo }) })
 }
 

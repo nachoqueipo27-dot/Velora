@@ -80,6 +80,8 @@ export interface OrigenDevolucion {
   items: OrigenItem[]
   /** Multi-local (3.8.0): "Caja 2 · Local Norte" si la venta es de otra caja (null si es de esta). */
   otraCaja?: string | null
+  /** Multi-local (3.9.0): el local de la venta (para el reintegro de Mercado Pago). */
+  localId?: string | null
 }
 
 // ─── Payload para crear una devolución ─────────────────────────

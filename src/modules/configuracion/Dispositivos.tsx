@@ -1,3 +1,5 @@
+import { DIRECCION_VACIA, parsearDireccion, type DireccionMP } from '../../lib/mercadopago'
+import { CamposDireccionMP, textoDireccionMP } from '../../components/ui/CamposDireccionMP'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { Check, Copy, Info, Monitor, Plus, RefreshCw, WifiOff } from 'lucide-react'
@@ -310,11 +312,11 @@ const PanelDispositivos = () => {
       )}
       {dialogo?.tipo === 'nuevo-local' && (
         <DialogoLocalNuevo titulo="Nuevo local" inicial={{ nombre: '', direccion: '' }} onCerrar={() => setDialogo(null)}
-          onGuardar={(n, dir) => accion(() => crearLocal(n, dir), `Local «${n}» creado`)} />
+          onGuardar={(n, dir, mp) => accion(() => crearLocal(n, dir, mp), `Local «${n}» creado`)} />
       )}
       {dialogo?.tipo === 'editar-local' && (
         <DialogoLocalNuevo titulo="Renombrar el local" inicial={{ nombre: dialogo.nombre, direccion: dialogo.direccion }} onCerrar={() => setDialogo(null)}
-          onGuardar={(n, dir) => accion(() => renombrarLocal(dialogo.id, n, dir), 'Local guardado')} />
+          onGuardar={(n, dir, mp) => accion(() => renombrarLocal(dialogo.id, n, dir, mp), 'Local guardado')} />
       )}
     </div>
   )
@@ -350,20 +352,19 @@ const DialogoLocal = ({ d, lista, onCerrar, onGuardar }: { d: Dispositivo; lista
   )
 }
 
-const DialogoLocalNuevo = ({ titulo, inicial, onCerrar, onGuardar }: { titulo: string; inicial: { nombre: string; direccion: string }; onCerrar: () => void; onGuardar: (n: string, d: string) => Promise<void> }) => {
+const DialogoLocalNuevo = ({ titulo, inicial, onCerrar, onGuardar }: { titulo: string; inicial: { nombre: string; direccion: string }; onCerrar: () => void; onGuardar: (n: string, d: string, mp: DireccionMP) => Promise<void> }) => {
   const [nombre, setNombre] = useState(inicial.nombre)
-  const [direccion, setDireccion] = useState(inicial.direccion)
+  // 3.9.0: la dirección con los campos de Mercado Pago (la de antes se separa como se puede).
+  const [direccion, setDireccion] = useState<DireccionMP>(() => (inicial.direccion ? parsearDireccion(inicial.direccion) : DIRECCION_VACIA))
   const [ocupado, setOcupado] = useState(false)
-  const guardar = async () => { if (!nombre.trim()) return; setOcupado(true); await onGuardar(nombre.trim(), direccion.trim()); setOcupado(false) }
+  const guardar = async () => { if (!nombre.trim()) return; setOcupado(true); await onGuardar(nombre.trim(), textoDireccionMP(direccion), direccion); setOcupado(false) }
   return (
     <Dialogo abierto titulo={titulo} onCerrar={onCerrar} acciones={<><Boton onClick={onCerrar}>Cancelar</Boton><Boton principal disabled={!nombre.trim() || ocupado} onClick={() => void guardar()}>Guardar</Boton></>}>
       <div className="flex flex-col gap-3 pb-1">
         <label className={etiqueta}>Nombre
           <input autoFocus value={nombre} onChange={e => setNombre(e.target.value)} maxLength={60} placeholder="Local Centro" className={campo} />
         </label>
-        <label className={etiqueta}>Dirección (opcional)
-          <input value={direccion} onChange={e => setDireccion(e.target.value)} maxLength={120} className={campo} />
-        </label>
+        <CamposDireccionMP valor={direccion} onCambiar={setDireccion} />
       </div>
     </Dialogo>
   )
