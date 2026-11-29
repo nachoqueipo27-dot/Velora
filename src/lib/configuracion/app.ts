@@ -15,6 +15,7 @@ import { useEtiquetasStore } from '../../store/etiquetasStore'
 import { useSeguridadStore } from '../seguridad'
 import { useCodigosStore } from '../codigosCompartidos'
 import { useMPStore } from '../mercadopago'
+import { useConfigAvisosStore } from '../whatsapp/plantillas'
 import { fotoParaPublicar, leerFoto, marcarPublicada, type ContextoPC, type MonitorFoto } from './copiar'
 
 // Copiar la configuración de otra PC (38b), dentro de la app: lo que sabe de esta PC, la foto que
@@ -94,6 +95,7 @@ export async function recargarConfiguracion(): Promise<void> {
     ['seguridad', () => useSeguridadStore.getState().cargar()],
     ['codigos', () => useCodigosStore.getState().cargar()],
     ['mercadopago', () => useMPStore.getState().cargar()],
+    ['avisos', () => useConfigAvisosStore.getState().cargar()],
   ]
   for (const [n, f] of cargas) { try { await f() } catch (e) { console.error('config: recargar', n, e) } }
   void publicarConfig(true)
