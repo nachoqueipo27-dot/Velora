@@ -10,6 +10,7 @@ import { PLANTILLAS, type FormatoEtiqueta } from '../etiquetas/plantillas'
 import { etiquetaCasa, type Casa } from '../finanzas/conversion'
 import type { ConfigBalanza } from '../balanza'
 import type { OpcionesMonitor } from '../pantalla/tipos'
+import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 
 // Catálogo de la configuración (38b): la ÚNICA fuente de verdad de qué se copia de una PC a otra
 // (Configuración → Dispositivos → "Copiar su configuración a esta PC").
@@ -32,7 +33,7 @@ import type { OpcionesMonitor } from '../pantalla/tipos'
 export type Destino = 'copiar' | 'adaptar' | 'nunca'
 
 export type GrupoConfig =
-  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups'
+  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups' | 'avisos'
 
 export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'apariencia', nombre: 'Apariencia' },
@@ -44,6 +45,7 @@ export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'pantalla', nombre: 'Pantalla externa' },
   { id: 'impresoras', nombre: 'Impresoras' },
   { id: 'backups', nombre: 'Backups' },
+  { id: 'avisos', nombre: 'Avisos por WhatsApp' },
 ]
 
 export type Fuente = 'configuracion' | 'configuracion_pdf' | 'configuracion_ticket' | 'localStorage'
@@ -310,6 +312,17 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['limite', 'Backups que se guardan', v => String(v)],
       ['umbralEspacioMB', 'Avisar con poco espacio', v => `${v} MB`],
       ['destinos', 'Carpetas de backup', carpetas, 'adaptar'],
+    ]),
+  },
+
+  // ── Avisos por WhatsApp (39) ───────────────────────────────────────────────
+  {
+    fuente: 'configuracion', clave: CLAVE_AVISOS_WHATSAPP, destino: 'copiar', formato: 'json', porDefecto: AVISOS_POR_DEFECTO,
+    nota: 'Avisos por WhatsApp: los textos de cada aviso, cuáles están activos y los días del aviso de saldo.',
+    ajustes: campos(CLAVE_AVISOS_WHATSAPP, 'avisos', [
+      ['textos', 'Textos de los avisos', v => { const n = Object.keys((v ?? {}) as object).length; return n ? `${n} cambiado${n === 1 ? '' : 's'}` : 'Los de fábrica' }],
+      ['activos', 'Avisos activos', v => { const a = (v ?? {}) as Record<string, boolean>; return `${AVISOS.filter(x => a[x.id] ?? x.activo).length} de ${AVISOS.length}` }],
+      ['diasSaldo', 'Avisar saldos de más de', conUnidad('día')],
     ]),
   },
 

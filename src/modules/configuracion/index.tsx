@@ -27,13 +27,14 @@ import { ConfigTicket } from './ConfigTicket'
 import { ConfigConectores } from './ConfigConectores'
 import { ConfigPantallaExterna } from './ConfigPantallaExterna'
 import { Dispositivos } from './Dispositivos'
+import { ConfigAvisos } from './ConfigAvisos'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
 import { useNavigationStore } from '../../store/navigationStore'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -44,6 +45,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
     { id: 'funciones', titulo: 'Funciones', ayuda: 'Qué módulos aparecen en el menú.' },
     { id: 'general', titulo: 'General', ayuda: 'Opciones que valen para todas las pantallas, como el sonido del lector.' },
     { id: 'apariencia', titulo: 'Apariencia', ayuda: 'Las animaciones de esta computadora: siempre, según Windows o reducidas.' },
+    { id: 'avisos', titulo: 'Avisos por WhatsApp', ayuda: 'Los textos que se preparan para clientes y proveedores (OT lista, turnos, saldos…) y cuáles se avisan.' },
   ]},
   { titulo: 'Punto de venta', items: [
     { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
@@ -126,6 +128,7 @@ const Configuracion = () => {
       case 'conectores': return <ConfigConectores />
       case 'pantalla': return <ConfigPantallaExterna />
       case 'dispositivos': return <Dispositivos />
+      case 'avisos': return <ConfigAvisos />
     }
   }
 
