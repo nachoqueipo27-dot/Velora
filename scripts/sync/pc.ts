@@ -3,6 +3,9 @@
 // Variables: VELORA_CLAVE_PRUEBA (clave de una licencia multi-local de prueba), VELORA_PIN_HASH
 // (hash bcrypt del PIN del dueño de prueba), SIN_INTERNET=1 (simula estar sin conexión).
 // Comandos: init <idSemilla> <dni> · activar <local> · seed · sync · unirse · contar · sql "<sql>" · json "<sql>"
+// Multi-local (37), con la lógica de la app (numeración por caja y stock por local):
+//   vender <producto> <cantidad> · cierre · stock <producto> · traspasar <producto> <cantidad> <local>
+//   recibir <cantidad> · devolver <numeroVenta> <cantidad> · estado
 import { mkdirSync, readFileSync, writeFileSync, copyFileSync, existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
@@ -12,6 +15,9 @@ import { prepararMaster } from '../../src/db/master'
 import { TABLAS_SYNC } from '../../src/sync/esquema'
 import { configurarSync, confirmarUnion, sincronizar, useSyncStore, contarPendientes } from '../../src/sync/motor'
 import { hayDisparadores } from '../../src/sync/disparadores'
+import { sqlInsertarMovimiento, sqlMovimientoStock } from '../../src/sync/stock'
+import { paramsVentaPorNumero, proximoNumero, SQL_VENTA_POR_NUMERO } from '../../src/lib/numeracion'
+import { numeroVenta } from '../../src/lib/ticket/contenido'
 
 const BASE = 'https://bxciuggdwtzogzscrfyf.supabase.co/functions/v1'
 const [carpeta, comando, ...args] = process.argv.slice(2)
@@ -118,6 +124,79 @@ switch (comando) {
     console.log(JSON.stringify(r))
     break
   }
+  case 'vender': {
+    // Como el punto de venta: número de esta caja, venta, ítem, cobro en efectivo y salida de stock.
+    const p = (await db.select<any[]>('SELECT id, nombre, precio FROM productos WHERE nombre LIKE ?', [args[0] + '%']))[0]
+    const cant = Number(args[1])
+    const n = await proximoNumero(db, 'ventas_pos')
+    const total = p.precio * cant
+    const caja = `CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END`
+    await db.execute(['BEGIN;',
+      `INSERT INTO ventas_pos (numero, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en, caja) VALUES (${n}, 'Prueba', ${total}, 0, ${total}, 'efectivo', '${ahora}', '${ahora}', ${caja});`,
+      `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, subtotal) VALUES ((SELECT MAX(id) FROM ventas_pos), ${p.id}, 'simple', '${p.nombre}', ${cant}, ${p.precio}, ${total});`,
+      `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, creado_en) VALUES ('${ahora}', ${total}, 'efectivo', 'Venta POS #${n}', (SELECT MAX(id) FROM ventas_pos), '${ahora}');`,
+      ...sqlMovimientoStock({ productoId: p.id, tipo: 'salida', cantidad: cant, motivo: `Venta POS #${n}`, ahora }, { resta: cant }),
+      'COMMIT;'].join('\n'))
+    console.log('venta', numeroVenta(n), '· código', 'VTA' + String(n).padStart(6, '0'))
+    break
+  }
+  case 'cierre': {
+    // Lo que ve el cierre ciego de esta caja: solo sus cobros.
+    console.log(JSON.stringify(await db.select(`SELECT COUNT(*) AS cobros, SUM(monto) AS total FROM cobros_caja WHERE dispositivo_uid = (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1)`)),
+      '· todas las cajas', JSON.stringify(await db.select('SELECT dispositivo_uid, COUNT(*) AS cobros, SUM(monto) AS total FROM cobros_caja GROUP BY dispositivo_uid')))
+    break
+  }
+  case 'stock': {
+    const p = (await db.select<any[]>('SELECT id, nombre, stock FROM productos WHERE nombre LIKE ?', [args[0] + '%']))[0]
+    const locales = JSON.parse((await db.select<any[]>('SELECT locales FROM _sync_estado WHERE id = 1'))[0].locales ?? '[]') as { id: string; nombre: string }[]
+    const sl = await db.select<any[]>('SELECT local_id, cantidad FROM stock_locales WHERE producto_id = ?', [p.id])
+    const porLocal = Object.fromEntries(locales.map(l => [l.nombre, sl.find(x => x.local_id === l.id)?.cantidad ?? 0]))
+    const negativos = (await db.select<any[]>(`SELECT COUNT(*) AS n FROM productos WHERE tipo = 'simple' AND stock < 0`))[0].n
+    console.log(JSON.stringify({ producto: p.nombre, stock_aca: p.stock, todos_los_locales: porLocal, total: sl.reduce((s, x) => s + x.cantidad, 0), alerta_negativos: negativos }))
+    break
+  }
+  case 'traspasar': {
+    const p = (await db.select<any[]>('SELECT id FROM productos WHERE nombre LIKE ?', [args[0] + '%']))[0]
+    const cant = Number(args[1])
+    const e = (await db.select<any[]>('SELECT local_id, locales FROM _sync_estado WHERE id = 1'))[0]
+    const destino = (JSON.parse(e.locales) as { id: string; nombre: string }[]).find(l => l.nombre === args[2])!
+    await db.execute(['BEGIN;',
+      `INSERT INTO traspasos_stock (producto_id, cantidad, local_origen, local_destino, nota, estado, enviado_por, creado_en) VALUES (${p.id}, ${cant}, '${e.local_id}', '${destino.id}', 'Prueba 37', 'en_camino', 'Prueba', '${ahora}');`,
+      ...sqlMovimientoStock({ productoId: p.id, tipo: 'salida', cantidad: cant, motivo: `Traspaso a ${destino.nombre}`, referenciaId: '(SELECT MAX(id) FROM traspasos_stock)', ahora }, { resta: cant }),
+      'COMMIT;'].join('\n'))
+    console.log('traspaso enviado a', destino.nombre)
+    break
+  }
+  case 'recibir': {
+    const e = (await db.select<any[]>('SELECT local_id FROM _sync_estado WHERE id = 1'))[0]
+    const t = (await db.select<any[]>(`SELECT * FROM traspasos_stock WHERE estado = 'en_camino' AND local_destino = ? ORDER BY id LIMIT 1`, [e.local_id]))[0]
+    if (!t) { console.log('no hay nada en camino a este local'); break }
+    const llego = Number(args[0]), falta = t.cantidad - llego
+    const s = [...sqlMovimientoStock({ productoId: t.producto_id, tipo: 'entrada', cantidad: llego, motivo: 'Traspaso desde Local Centro', referenciaId: String(t.id), ahora, uid: `${t.uid}-e` }, { suma: llego })]
+    if (falta > 0) s.push(sqlInsertarMovimiento({ productoId: t.producto_id, tipo: 'salida', cantidad: falta, motivo: 'Faltante de traspaso desde Local Centro', referenciaId: String(t.id), ahora, uid: `${t.uid}-f` }, { suma: 0 }))
+    s.push(`UPDATE traspasos_stock SET estado = 'recibido', cantidad_recibida = ${llego}, recibido_por = 'Prueba', recibido_en = '${ahora}' WHERE id = ${t.id};`)
+    await db.execute(['BEGIN;', ...s, 'COMMIT;'].join('\n'))
+    console.log('recibido', llego, '· faltante', falta)
+    break
+  }
+  case 'devolver': {
+    // Busca la venta en todas las cajas; el stock vuelve a ESTE local y el dinero sale de ESTA caja.
+    const v = (await db.select<any[]>(`SELECT v.id, v.numero, v.dispositivo_uid FROM ventas_pos v WHERE ${SQL_VENTA_POR_NUMERO}`, paramsVentaPorNumero(Number(args[0]))))[0]
+    if (!v) { console.log('no encontré la venta', args[0]); break }
+    const it = (await db.select<any[]>('SELECT producto_id, nombre, precio_unitario, cantidad FROM items_venta_pos WHERE venta_id = ?', [v.id]))[0]
+    const cant = Number(args[1]), total = it.precio_unitario * cant
+    const n = await proximoNumero(db, 'devoluciones')
+    const idDev = `(SELECT MAX(id) FROM devoluciones WHERE numero = ${n})`
+    await db.execute(['BEGIN;',
+      `INSERT INTO devoluciones (numero, tipo, venta_pos_id, motivo, total_devuelto, procesado_por, fecha, creado_en, resolucion, forma_devolucion) VALUES (${n}, 'pos', ${v.id}, 'Prueba 37', ${total}, 'Prueba', '${ahora}', '${ahora}', 'dinero', 'efectivo');`,
+      `INSERT INTO items_devolucion (devolucion_id, producto_id, nombre, cantidad_original, cantidad_devuelta, precio_unitario, subtotal_devuelto, vuelve_stock) VALUES (${idDev}, ${it.producto_id}, '${it.nombre}', ${it.cantidad}, ${cant}, ${it.precio_unitario}, ${total}, 1);`,
+      `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, devolucion_id, creado_en) VALUES ('${ahora}', ${-total}, 'efectivo', 'Devolución #${n}', ${idDev}, '${ahora}');`,
+      ...sqlMovimientoStock({ productoId: it.producto_id, tipo: 'entrada', cantidad: cant, motivo: `Devolución #${n}`, ahora }, { suma: cant }),
+      'COMMIT;'].join('\n'))
+    console.log('devolución de la venta', numeroVenta(v.numero), '(caja de origen', v.dispositivo_uid.slice(0, 8) + ')')
+    break
+  }
+  case 'estado': { console.log(JSON.stringify(await db.select('SELECT dispositivo_uid, local_id, nro_caja, stock_inicial, inicializado FROM _sync_estado'))); break }
   case 'sql': { await db.execute(args[0]); console.log('ok'); break }
   case 'json': { console.log(JSON.stringify(await db.select(args[0]))); break }
   case 'post': { const c = conf(); console.log(JSON.stringify(await post(args[0], { ...JSON.parse(args[1]), token: c.token, id_equipo: c.id }))); break }
