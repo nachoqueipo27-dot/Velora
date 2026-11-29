@@ -1,4 +1,5 @@
 import { getDb } from '../../db'
+import { codigoCuponAlAzar } from '../cupones'
 import { conCaja } from '../numeracion'
 import { UNIDAD_ABREVIADA, permiteDecimales, type UnidadMedida } from '../../types/inventario'
 import { ESTADOS_OT } from '../../types/ordenesTrabajo'
@@ -179,11 +180,118 @@ export const filas = {
 }
 export type { FilaOT, FilaPresupuesto, FilaCita, FilaSaldo, FilaGarantia }
 
+// ── Agenda de turnos (39c) ──────────────────────────────────────────────────
+
+/** Lo que se ve en la vista previa en lugar del código: se genera recién al mandarlo. */
+export const CUPON_AL_ENVIAR = '[código del cupón]'
+
+const nombreCorto = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] ?? ''
+
+interface FilaTurnoNuevo { id: number; fecha_inicio: string; titulo: string; cliente_id: number; nombre: string; telefono: string | null; profesional: string | null; servicios: string | null }
+
+const SQL_TURNO_NUEVO = `SELECT ci.id, ci.fecha_inicio, ci.titulo, ci.cliente_id, c.nombre, c.telefono, e.nombre AS profesional,
+    (SELECT GROUP_CONCAT(cs.nombre, ' + ') FROM cita_servicios cs WHERE cs.cita_id = ci.id) AS servicios
+  FROM citas ci JOIN clientes c ON c.id = ci.cliente_id LEFT JOIN empleados e ON e.id = ci.empleado_id`
+
+function mensajeTurnoNuevo(f: FilaTurnoNuevo, negocio: Valores, tipo: 'turno_nuevo' | 'lugar_libre' = 'turno_nuevo', refId?: number): Mensaje {
+  const d = new Date(f.fecha_inicio)
+  const servicio = (f.servicios || f.titulo || 'tu turno').toLowerCase()
+  return {
+    tipo, refId: refId ?? f.id, periodo: tipo === 'lugar_libre' ? f.fecha_inicio : '',
+    nombre: f.nombre, telefono: f.telefono ?? '', clienteId: f.cliente_id, proveedorId: null,
+    valores: { ...negocio, cliente: f.nombre, fecha: fechaConDia(d), hora: horaCorta(d), servicio, profesional: nombreCorto(f.profesional) || 'nosotros' },
+    detalle: `${tipo === 'lugar_libre' ? 'Lugar libre' : 'Turno nuevo'} · ${fechaConDia(d)} a las ${horaCorta(d)} · ${f.servicios || f.titulo}${f.profesional ? ` con ${nombreCorto(f.profesional)}` : ''}`,
+  }
+}
+
+/** Confirmación de un turno recién dado (no el recordatorio del día anterior). */
+export async function mensajeDeTurnoNuevo(citaId: number): Promise<Mensaje | null> {
+  const db = await getDb()
+  const [f] = await db.select<FilaTurnoNuevo[]>(`${SQL_TURNO_NUEVO} WHERE ci.id = ?`, [citaId])
+  return f ? mensajeTurnoNuevo(f, await valoresDelNegocio()) : null
+}
+
+/** "Se liberó un lugar": al de la lista de espera, con el turno que se le dio (o el hueco). */
+export async function mensajeDeLugarLibre(esperaId: number, citaId: number): Promise<Mensaje | null> {
+  const db = await getDb()
+  const [f] = await db.select<FilaTurnoNuevo[]>(`${SQL_TURNO_NUEVO} WHERE ci.id = ?`, [citaId])
+  return f ? mensajeTurnoNuevo(f, await valoresDelNegocio(), 'lugar_libre', esperaId) : null
+}
+
+/** Lugar libre para la bandeja: el que espera y el hueco que le sirve. */
+export function mensajeLugarLibreHueco(e: { id: number; clienteId: number; nombre: string; telefono: string | null }, hueco: { inicio: string; servicio: string; profesional: string | null }, negocio: Valores): Mensaje {
+  return mensajeTurnoNuevo({ id: e.id, fecha_inicio: hueco.inicio, titulo: hueco.servicio, cliente_id: e.clienteId, nombre: e.nombre, telefono: e.telefono, profesional: hueco.profesional, servicios: hueco.servicio }, negocio, 'lugar_libre', e.id)
+}
+
+interface FilaClienteAviso { id: number; nombre: string; telefono: string | null }
+
+/** Cumpleaños: el cupón se genera al mandarlo (en la vista previa va CUPON_AL_ENVIAR). */
+export function mensajeCumple(f: FilaClienteAviso, negocio: Valores, hoy: Date, conCupon: boolean): Mensaje {
+  return {
+    tipo: 'cumpleanos', refId: f.id, periodo: String(hoy.getFullYear()),
+    nombre: f.nombre, telefono: f.telefono ?? '', clienteId: f.id, proveedorId: null,
+    valores: { ...negocio, cliente: nombreCorto(f.nombre) || f.nombre, cupon: conCupon ? CUPON_AL_ENVIAR : '' },
+    detalle: `Cumple años hoy${conCupon ? ' · con cupón de regalo' : ''}`,
+  }
+}
+
+export function mensajeTeExtranamos(f: FilaClienteAviso & { ultima: string; cada: number; servicio: string | null; profesional: string | null }, negocio: Valores, hoy: Date): Mensaje {
+  const dias = Math.round((hoy.getTime() - new Date(f.ultima).getTime()) / 86400000)
+  return {
+    tipo: 'te_extranamos', refId: f.id, periodo: diaIso(hoy),
+    nombre: f.nombre, telefono: f.telefono ?? '', clienteId: f.id, proveedorId: null,
+    valores: { ...negocio, cliente: nombreCorto(f.nombre) || f.nombre, servicio: (f.servicio ?? '').toLowerCase(), profesional: nombreCorto(f.profesional) },
+    detalle: `No viene hace ${dias} días (suele venir cada ${f.cada})`,
+  }
+}
+
+export async function mensajeDeTeExtranamos(clienteId: number): Promise<Mensaje | null> {
+  const db = await getDb()
+  const [c] = await db.select<FilaClienteAviso[]>('SELECT id, nombre, telefono FROM clientes WHERE id = ?', [clienteId])
+  if (!c) return null
+  const [u] = await db.select<{ fecha_inicio: string; titulo: string; profesional: string | null }[]>(
+    `SELECT ci.fecha_inicio, ci.titulo, e.nombre AS profesional FROM citas ci LEFT JOIN empleados e ON e.id = ci.empleado_id
+      WHERE ci.cliente_id = ? AND COALESCE(ci.estado, 'reservado') NOT IN ('cancelado', 'no_vino') AND ci.fecha_inicio <= ? ORDER BY ci.fecha_inicio DESC LIMIT 1`, [clienteId, new Date().toISOString().slice(0, 19)])
+  return mensajeTeExtranamos({ ...c, ultima: u?.fecha_inicio ?? new Date().toISOString(), cada: 0, servicio: u?.titulo ?? null, profesional: u?.profesional ?? null }, await valoresDelNegocio(), new Date())
+}
+
+export function mensajePaqueteVence(f: { id: number; cliente_id: number; nombre: string; telefono: string | null; paquete: string; quedan: number; vence_en: string }, negocio: Valores): Mensaje {
+  return {
+    tipo: 'paquete_vence', refId: f.id, periodo: f.vence_en,
+    nombre: f.nombre, telefono: f.telefono ?? '', clienteId: f.cliente_id, proveedorId: null,
+    valores: { ...negocio, cliente: nombreCorto(f.nombre) || f.nombre, sesiones: `${f.quedan} ${f.quedan === 1 ? 'sesión' : 'sesiones'}`, paquete: f.paquete, vence: fechaCorta(fecha(f.vence_en)) },
+    detalle: `${f.paquete} · le quedan ${f.quedan} · vence el ${fechaCorta(fecha(f.vence_en))}`,
+  }
+}
+
+/**
+ * Lo que hay que hacer justo antes de mandar (39c): el cupón de cumpleaños se crea recién ahí y su
+ * código reemplaza CUPON_AL_ENVIAR en el texto. Devuelve el texto listo.
+ */
+export async function textoParaEnviar(m: Mensaje, texto: string, cuponPct: number): Promise<string> {
+  if (m.tipo !== 'cumpleanos' || !texto.includes(CUPON_AL_ENVIAR)) return texto
+  if (!(cuponPct > 0)) return texto.replace(CUPON_AL_ENVIAR, '').replace(/\s{2,}/g, ' ')
+  const db = await getDb()
+  const vence = new Date(); vence.setDate(vence.getDate() + 30); vence.setHours(23, 59, 59, 0)
+  for (let i = 0; i < 5; i++) {
+    const codigo = codigoCuponAlAzar()
+    try {
+      await db.execute('INSERT INTO cupones (codigo, porcentaje, venta_origen_id, vence, creado_en) VALUES (?, ?, NULL, ?, ?)', [codigo, cuponPct, vence.toISOString(), new Date().toISOString()])
+      return texto.split(CUPON_AL_ENVIAR).join(`${codigo} (${cuponPct} % de descuento, vale 30 días)`)
+    } catch (e) { if (i === 4) throw e }
+  }
+  return texto
+}
+
+export const filasTurnos = { SQL_TURNO_NUEVO, turnoNuevo: mensajeTurnoNuevo, cumple: mensajeCumple, teExtranamos: mensajeTeExtranamos, paqueteVence: mensajePaqueteVence }
+export type { FilaTurnoNuevo }
+
 // ── Ejemplo real para la vista previa de Configuración ──────────────────────
 
 const EJEMPLO: Valores = {
   cliente: 'Juan Pérez', equipo: 'Notebook Lenovo', numero: '#0012', estado: 'Finalizado', monto: '$ 45.000', saldo: '$ 18.500',
   fecha: 'jueves 3/12', hora: '10:30', vence: '05/12', detalle: '• 12 Yerba Playadito 1 kg\n• 6 Azúcar Ledesma 1 kg',
+  servicio: 'color + corte', profesional: 'Lucía', cupon: 'VLR7K2QM (15 % de descuento, vale 30 días)', sesiones: '2 sesiones', paquete: 'Depilación láser · 6 sesiones',
 }
 
 /** Valores para la vista previa: el último caso real de ese tipo (o uno inventado si no hay). */

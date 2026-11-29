@@ -155,6 +155,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
       ref_id: { segun: 'tipo', mapa: {
         ot_lista: 'ordenes_trabajo', ot_estado: 'ordenes_trabajo', presupuesto: 'presupuestos', presupuesto_vence: 'presupuestos',
         turno: 'citas', saldo: 'clientes', garantia: 'garantias', pedido_proveedor: 'ordenes_compra',
+        // 39c
+        turno_nuevo: 'citas', cumpleanos: 'clientes', te_extranamos: 'clientes', lugar_libre: 'lista_espera', paquete_vence: 'paquetes_cliente',
       } },
     },
   },

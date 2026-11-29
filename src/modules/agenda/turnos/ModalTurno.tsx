@@ -12,7 +12,7 @@ import { aHora } from '../../../lib/agenda/profesionales'
 import { primerosHuecos, puedenHacer, type Hueco } from '../../../lib/agenda/huecos'
 import { cargarTurno, cargarTurnos, conflictosDe, contextoDelDia, crearTurno, haceCuanto, local, minutosDe, planDe, sacarDeEspera, ultimaVisita, type EnEspera, type OrigenTurno, type Repetir, type Turno } from '../../../lib/agenda/turnos'
 import { crearSena, ETIQUETA_FORMA_SENA, type FormaSena } from '../../../lib/agenda/senas'
-import { mensajeDeCita } from '../../../lib/whatsapp/mensajes'
+import { mensajeDeLugarLibre, mensajeDeTurnoNuevo } from '../../../lib/whatsapp/mensajes'
 import { useMPStore } from '../../../lib/mercadopago'
 import { mostrarTelefono } from '../../../lib/whatsapp'
 import { Boton, campo, etiqueta } from '../../../components/ui/kit'
@@ -404,7 +404,8 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
         if (e) setSenaEstado(e)
         void recargar()
       }} />
-      {aviso !== null && <DialogoAviso abierto cargar={() => mensajeDeCita(aviso)} armarTexto={pl => pl.replace(/de mañana /, '')} onCerrar={() => { setAviso(null); cerrar() }} onEnviado={() => { setAviso(null); cerrar() }} />}
+      {/* 39c: confirmación del turno nuevo; si viene de la lista de espera, "Hay un lugar libre". */}
+      {aviso !== null && <DialogoAviso abierto cargar={() => (inicial?.espera ? mensajeDeLugarLibre(inicial.espera.id, aviso) : mensajeDeTurnoNuevo(aviso))} onCerrar={() => { setAviso(null); cerrar() }} onEnviado={() => { setAviso(null); cerrar() }} />}
     </div>
   )
 }

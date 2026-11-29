@@ -106,7 +106,7 @@ export const ModalPaquete = ({ paquete, onCerrar, onGuardado }: { paquete: Paque
                     {servicios.map(s => <option key={s.id} value={s.id}>{s.nombre} · {textoDuracion(s.duracion)} · {$(s.precio)} c/u</option>)}
                   </select>
                   <select aria-label={`Sesiones de ${l.s?.nombre ?? ''}`} value={l.cantidad} onChange={e => setLinea(i, { cantidad: Number(e.target.value) })} className="h-8 rounded-control border border-borde-fuerte bg-superficie px-2 text-[13px]">
-                    {CANTIDADES.map(n => <option key={n} value={n}>{n} sesión{n === 1 ? '' : 'es'}</option>)}
+                    {CANTIDADES.map(n => <option key={n} value={n}>{n} {n === 1 ? 'sesión' : 'sesiones'}</option>)}
                   </select>
                   <span className="w-24 text-right font-mono">{$((l.s?.precio ?? 0) * l.cantidad)}</span>
                   {tipo === 'combo' && lineas.length > 1 && <button type="button" aria-label={`Quitar ${l.s?.nombre ?? ''}`} onClick={() => setD({ ...d, lineas: d.lineas.filter((_, j) => j !== i) })} className="text-texto-3 hover:text-error"><X size={14} /></button>}

@@ -325,6 +325,7 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['textos', 'Textos de los avisos', v => { const n = Object.keys((v ?? {}) as object).length; return n ? `${n} cambiado${n === 1 ? '' : 's'}` : 'Los de fábrica' }],
       ['activos', 'Avisos activos', v => { const a = (v ?? {}) as Record<string, boolean>; return `${AVISOS.filter(x => a[x.id] ?? x.activo).length} de ${AVISOS.length}` }],
       ['diasSaldo', 'Avisar saldos de más de', conUnidad('día')],
+      ['cuponCumplePct', 'Cupón de cumpleaños', v => (Number(v) ? `${v} %` : 'Sin cupón')],
     ]),
   },
 

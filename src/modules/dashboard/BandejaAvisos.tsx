@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
 import { abrirWhatsApp, linkWhatsApp, mostrarTelefono, normalizarTelefono } from '../../lib/whatsapp'
 import { claveAviso, useBandejaStore } from '../../lib/whatsapp/bandeja'
-import { textoMensaje, type Mensaje } from '../../lib/whatsapp/mensajes'
+import { textoMensaje, textoParaEnviar, type Mensaje } from '../../lib/whatsapp/mensajes'
 import { DEF, useConfigAvisosStore } from '../../lib/whatsapp/plantillas'
 import { registrarAviso } from '../../lib/whatsapp/registro'
 import { Boton, Dialogo, Pastilla, campo } from '../../components/ui/kit'
@@ -47,13 +47,15 @@ export const BandejaAvisos = ({ abierta, onCerrar }: { abierta: boolean; onCerra
     const k = claveAviso(m)
     setOcupado(k)
     try {
+      // 39c: el cupón de cumpleaños se genera recién al mandarlo.
+      const final = estado === 'enviado' && modo !== 'sin' ? await textoParaEnviar(m, texto(m), cfg.cuponCumplePct) : texto(m)
       if (modo === 'abrir') {
-        const link = linkWhatsApp(m.telefono, texto(m))
+        const link = linkWhatsApp(m.telefono, final)
         if (!link) return
         await abrirWhatsApp(link)
       }
       siguiente(k)
-      await registrarAviso(m, estado, estado === 'enviado' ? texto(m) : null, modo === 'sin')
+      await registrarAviso(m, estado, estado === 'enviado' ? final : null, modo === 'sin')
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo abrir WhatsApp')
     } finally { setOcupado(null) }

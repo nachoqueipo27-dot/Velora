@@ -47,7 +47,7 @@ const SesionesPendientes = () => {
   if (!d || !d.sesiones) return null
   return (
     <div className={cn(panel, 'flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 text-[13px]')}>
-      <span><strong className="font-semibold">Sesiones vendidas pendientes de usar:</strong> {d.sesiones} sesión{d.sesiones === 1 ? '' : 'es'} de paquetes</span>
+      <span><strong className="font-semibold">Sesiones vendidas pendientes de usar:</strong> {d.sesiones} {d.sesiones === 1 ? 'sesión' : 'sesiones'} de paquetes</span>
       <span className="font-mono font-semibold">{formatearPesos(d.monto)}</span>
       <span className="w-full text-[12px] text-texto-3">Ya se cobraron y el cliente todavía no las usó (según el valor de cada sesión). Es informativo: no cambia el resultado.</span>
     </div>

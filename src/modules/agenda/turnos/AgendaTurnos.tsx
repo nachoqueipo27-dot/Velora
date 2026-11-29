@@ -12,7 +12,7 @@ import { leerInfoCajas } from '../../../lib/miCaja'
 import { autorizar } from '../../../lib/autorizacion'
 import { useEdicion } from '../../../lib/permisos'
 import { cargarTurno as cargarTurnoPorId, cambiarEstado, cargarTurnos, conflictosDe, contextoDelDia, duracion, local, moverTurno, ocupa, type EstadoTurno, type Turno } from '../../../lib/agenda/turnos'
-import { mensajeDeCita } from '../../../lib/whatsapp/mensajes'
+import { mensajeDeCita, mensajeDeTurnoNuevo } from '../../../lib/whatsapp/mensajes'
 import type { VistaTurnos } from '../../../lib/agenda/config'
 import { Boton, Dialogo, campo, etiqueta, panel } from '../../../components/ui/kit'
 import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
@@ -235,7 +235,8 @@ export const AgendaTurnos = () => {
           <p className="pb-2 text-[13px] text-texto-2">¿Movés solo este turno o también los que siguen de la serie?</p>
         </Dialogo>
       )}
-      {aviso !== null && <DialogoAviso abierto cargar={() => mensajeDeCita(aviso)} onCerrar={() => setAviso(null)} />}
+      {/* La vista Lista ofrece la confirmación del turno (39c). */}
+      {aviso !== null && <DialogoAviso abierto cargar={() => mensajeDeTurnoNuevo(aviso)} onCerrar={() => setAviso(null)} />}
       {manana && <DialogoManana onCerrar={() => setManana(false)} />}
       {cobrarSena && <DialogoCobrarSena turno={cobrarSena} onCerrar={() => setCobrarSena(null)} onCobrar={p => { setCobrarSena(null); setPedido(p) }} />}
       <CobroSena pedido={pedido} onTerminar={() => { setPedido(null); void recargar() }} />

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { abrirWhatsApp, linkWhatsApp, mostrarTelefono, normalizarTelefono } from '../../lib/whatsapp'
-import { textoMensaje, type Mensaje } from '../../lib/whatsapp/mensajes'
+import { textoMensaje, textoParaEnviar, type Mensaje } from '../../lib/whatsapp/mensajes'
 import { DEF, useConfigAvisosStore } from '../../lib/whatsapp/plantillas'
 import { registrarAviso } from '../../lib/whatsapp/registro'
 import { toast } from '../../store/toastStore'
@@ -64,11 +64,13 @@ export const DialogoAviso = ({ abierto, cargar, onCerrar, onEnviado, extra, ante
     onCerrar()
   }
   const abrir = async () => {
-    if (!link) return
+    if (!link || !m) return
     setAbriendo(true)
     try {
       await antesDeAbrir?.()
-      await abrirWhatsApp(link)
+      // 39c: el cupón de cumpleaños se genera recién al mandarlo.
+      const final = await textoParaEnviar(m, texto, cfg.cuponCumplePct)
+      await abrirWhatsApp(linkWhatsApp(m.telefono, final) ?? link)
       await registrar()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo abrir WhatsApp')

@@ -334,7 +334,7 @@ export async function procesarVencimientos(hoy = new Date(), forzar = false): Pr
       if (p.al_vencer === 'saldo') {
         s.push(`INSERT INTO saldo_clientes (cliente_id, fecha, monto, origen, origen_id, nota)
           VALUES (${entero(p.cliente_id, 'cliente')}, ${fechaSql(ahora)}, ${entero(quedan * p.valor_sesion, 'saldo')}, 'paquete', ${entero(p.id, 'paquete')},
-                  ${textoSql(`${quedan} sesión${quedan === 1 ? '' : 'es'} sin usar del paquete ${p.nombre}`)});`)
+                  ${textoSql(`${quedan} ${quedan === 1 ? 'sesión' : 'sesiones'} sin usar del paquete ${p.nombre}`)});`)
       }
       s.push(`UPDATE paquetes_cliente SET estado = 'vencido' WHERE id = ${entero(p.id, 'paquete')};`)
     }

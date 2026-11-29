@@ -13,6 +13,11 @@ import { aplicarFaltaPaquete, guardarPaquete, listarPaquetes, paquetesDeCliente,
 import { datosDe } from '../../src/modules/inventario/paquetes/ModalPaquete'
 import { cargarTurno } from '../../src/lib/agenda/turnos'
 import { saldoDeCliente } from '../../src/lib/saldoClientes'
+import { useNegocioStore, DATOS_NEGOCIO_VACIOS } from '../../src/store/negocioStore'
+import { guardarConfigAvisos, leerConfigAvisos } from '../../src/lib/whatsapp/plantillas'
+import { calcularPendientes } from '../../src/lib/whatsapp/bandeja'
+import { textoMensaje, textoParaEnviar } from '../../src/lib/whatsapp/mensajes'
+import { registrarAviso } from '../../src/lib/whatsapp/registro'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 const $ = (c: number) => (c / 100).toLocaleString('es-AR')
@@ -202,3 +207,51 @@ const pend = await sesionesPendientes()
 ok(pend.sesiones > 0 && pend.monto > 0, `Finanzas: sesiones vendidas pendientes de usar → ${pend.sesiones} ($ ${$(pend.monto)})`)
 
 console.log('Paquetes: ok')
+
+// ── 7. Avisos nuevos: aparecen en la bandeja y no se repiten ────────────────
+useNegocioStore.setState({ datos: { ...DATOS_NEGOCIO_VACIOS, nombreNegocio: 'Estudio Sol' } })
+const cfgA = await leerConfigAvisos()
+await guardarConfigAvisos({ ...cfgA, activos: { ...cfgA.activos, cumpleanos: true }, cuponCumplePct: 10 })
+for (let d = 0; d < 7; d++) await db.execute(`INSERT INTO horarios_fijos (empleado_id, dia_semana, entrada, salida, laborable) VALUES (?, ?, '09:00', '20:00', 1)`, [lucia, d])
+const ahoraB = new Date()
+const enDias = (n: number, h = '10:00') => { const d = new Date(ahoraB); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${h}:00` }
+const de = (lista: Awaited<ReturnType<typeof calcularPendientes>>, tipo: string) => lista.filter(m => m.tipo === tipo)
+// Turno nuevo para dentro de 5 días.
+const tn = await id(`INSERT INTO citas (titulo, cliente_id, empleado_id, fecha_inicio, fecha_fin, color, creado_por, creado_en, actualizado_en, estado, precio)
+  VALUES ('Color', ?, ?, ?, ?, 'terracota', 'Lucía', ?, ?, 'reservado', 2600000)`, [romina, lucia, enDias(5, '15:00'), enDias(5, '16:30'), new Date().toISOString(), new Date().toISOString()])
+await db.execute(`INSERT INTO cita_servicios (cita_id, servicio_id, empleado_id, nombre, duracion_min, precio) VALUES (?, ?, ?, 'Color', 90, 2600000)`, [tn, laser, lucia])
+// Cumpleaños hoy; "hace tiempo que no venís" (3 visitas cada 14 días, la última hace 40); paquete que vence en 10 días.
+const md = enDias(0).slice(5, 10)
+const cumple = await id(`INSERT INTO clientes (nombre, telefono, categoria, creado_en, actualizado_en, fecha_nacimiento) VALUES ('Carla Gómez', '1155550000', 'General', ?, ?, ?)`, [ya, ya, `1992-${md}`])
+const hugo = await id(`INSERT INTO clientes (nombre, telefono, categoria, creado_en, actualizado_en) VALUES ('Hugo Benítez', '1155551111', 'General', ?, ?)`, [ya, ya])
+for (const n of [-68, -54, -40]) await db.execute(`INSERT INTO citas (titulo, cliente_id, empleado_id, fecha_inicio, fecha_fin, color, creado_por, creado_en, actualizado_en, estado) VALUES ('Corte', ?, ?, ?, ?, 'azul', 'Lucía', ?, ?, 'cobrado')`, [hugo, lucia, enDias(n), enDias(n, '10:30'), ya, ya])
+const pcv = await id(`INSERT INTO paquetes_cliente (cliente_id, nombre, precio, sesiones, valor_sesion, forma_pago, regla_falta, al_vencer, comprado_en, vence_en, estado)
+  VALUES (?, 'Depilación láser · 6 sesiones', 15000000, 6, 2500000, 'todo', 'descontar', 'perder', ?, ?, 'activo')`, [cumple, ya, enDias(10).slice(0, 10)])
+// Lista de espera: Romina quiere un facial con cualquiera, hoy o mañana.
+const esp = await id(`INSERT INTO lista_espera (cliente_id, nombre, telefono, servicio_id, estado, creado_en) VALUES (?, 'Romina Sosa', '1152454256', ?, 'esperando', ?)`, [romina, facial, ya])
+let band = await calcularPendientes(ahoraB)
+ok(de(band, 'turno_nuevo').some(m => m.refId === tn && m.valores.servicio === 'color' && m.valores.profesional === 'Lucía'), 'turno nuevo: aparece la confirmación (con el servicio y la profesional)')
+const msgTn = de(band, 'turno_nuevo').find(m => m.refId === tn)!
+ok(textoMensaje(msgTn, await leerConfigAvisos()).includes('para color con Lucía'), `texto: «${textoMensaje(msgTn, await leerConfigAvisos())}»`)
+ok(de(band, 'cumpleanos').some(m => m.clienteId === cumple), 'cumpleaños: aparece Carla (cumple hoy)')
+ok(de(band, 'te_extranamos').some(m => m.clienteId === hugo), 'hace tiempo que no venís: Hugo viene cada 14 días y no vuelve hace 40')
+ok(!de(band, 'te_extranamos').some(m => m.clienteId === romina), 'Romina tiene turno: no se le dice que hace tiempo que no viene')
+ok(de(band, 'paquete_vence').some(m => m.refId === pcv && m.valores.sesiones === '6 sesiones'), 'paquete por vencer: a Carla le quedan 6 y vence en 10 días')
+ok(de(band, 'lugar_libre').some(m => m.refId === esp), 'hay un lugar libre: Romina está en la lista de espera y hay un hueco que le sirve')
+// El cupón del cumpleaños se crea recién al mandarlo.
+const mc = de(band, 'cumpleanos').find(m => m.clienteId === cumple)!
+const cuponesAntes = (await db.select<any[]>('SELECT COUNT(*) AS n FROM cupones'))[0].n
+const final = await textoParaEnviar(mc, textoMensaje(mc, await leerConfigAvisos()), 10)
+ok(/VLR[A-Z0-9]{5} \(10 % de descuento/.test(final) && (await db.select<any[]>('SELECT COUNT(*) AS n FROM cupones'))[0].n === cuponesAntes + 1, `el cupón se crea al mandarlo: «${final}»`)
+for (const m of [msgTn, mc, de(band, 'te_extranamos').find(x => x.clienteId === hugo)!, de(band, 'paquete_vence').find(x => x.refId === pcv)!, de(band, 'lugar_libre').find(x => x.refId === esp)!]) {
+  await registrarAviso(m, 'enviado', 'x')
+}
+band = await calcularPendientes(ahoraB)
+ok(!de(band, 'turno_nuevo').some(m => m.refId === tn) && !de(band, 'cumpleanos').length && !de(band, 'te_extranamos').some(m => m.clienteId === hugo)
+  && !de(band, 'paquete_vence').some(m => m.refId === pcv), 'lo enviado no se repite')
+const en30 = await calcularPendientes(new Date(ahoraB.getTime() + 30 * 86400000))
+ok(!de(en30, 'te_extranamos').some(m => m.clienteId === hugo), '«Hace tiempo que no venís»: no vuelve antes de los 60 días')
+await db.execute('UPDATE clientes SET acepta_avisos = 0 WHERE id = ?', [hugo])
+ok(!de(await calcularPendientes(new Date(ahoraB.getTime() + 70 * 86400000)), 'te_extranamos').some(m => m.clienteId === hugo), 'con «Acepta avisos» desmarcado, nunca')
+
+console.log('Avisos nuevos: ok')

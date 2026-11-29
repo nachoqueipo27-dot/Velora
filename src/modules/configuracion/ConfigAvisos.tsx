@@ -59,6 +59,17 @@ export const ConfigAvisos = () => {
         </p>
       </fieldset>
 
+      <fieldset disabled={!puede} className="m-0 flex flex-col gap-1 rounded-panel border border-borde bg-superficie px-5 py-4">
+        <label className="flex flex-wrap items-center gap-2 text-seccion font-medium">
+          Cupón de regalo en el aviso de cumpleaños
+          <select value={cfg.cuponCumplePct} onChange={e => void guardar({ ...cfg, cuponCumplePct: Number(e.target.value) })} aria-label="Cupón de cumpleaños"
+            className="h-9 rounded-control border border-borde-fuerte bg-superficie px-2 text-[14px] outline-none focus:border-texto">
+            {[0, 5, 10, 15, 20, 25].map(n => <option key={n} value={n}>{n ? `${n} %` : 'Sin cupón'}</option>)}
+          </select>
+        </label>
+        <p className="mt-1 text-[13px] text-texto-2">Al mandar el saludo de cumpleaños se crea un cupón de un solo uso (vale 30 días) y su código va en {'{cupon}'}. Se usa en el punto de venta como los cupones del ticket.</p>
+      </fieldset>
+
       {AVISOS.map(a => (
         <Plantilla key={a.id} def={a} cfg={cfg} puede={puede}
           onActivo={v => void guardar({ ...cfg, activos: { ...cfg.activos, [a.id]: v } })}

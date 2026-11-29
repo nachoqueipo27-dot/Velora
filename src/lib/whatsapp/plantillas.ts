@@ -13,6 +13,8 @@ import { useNegocioStore, type HorarioLocal } from '../../store/negocioStore'
 
 export type TipoAviso =
   | 'ot_lista' | 'ot_estado' | 'presupuesto' | 'presupuesto_vence' | 'turno' | 'saldo' | 'pedido_proveedor' | 'garantia'
+  // 39c: agenda de turnos.
+  | 'turno_nuevo' | 'cumpleanos' | 'te_extranamos' | 'lugar_libre' | 'paquete_vence'
 
 export interface DefAviso {
   id: TipoAviso
@@ -32,6 +34,7 @@ export interface DefAviso {
 export type Variable =
   | 'cliente' | 'negocio' | 'numero' | 'equipo' | 'estado' | 'monto' | 'saldo' | 'fecha' | 'hora'
   | 'direccion' | 'horario' | 'link_resena' | 'vence' | 'detalle'
+  | 'servicio' | 'profesional' | 'cupon' | 'sesiones' | 'paquete'
 
 /** Cómo se escribe cada una en el texto (con tilde y eñe, como la ve el usuario) y qué pone. */
 export const VARIABLES: { id: Variable; escrita: string; ayuda: string }[] = [
@@ -49,6 +52,11 @@ export const VARIABLES: { id: Variable; escrita: string; ayuda: string }[] = [
   { id: 'link_resena', escrita: '{link_reseña}', ayuda: 'Link para dejar una reseña' },
   { id: 'vence', escrita: '{vence}', ayuda: 'Hasta cuándo vale el presupuesto o la garantía' },
   { id: 'detalle', escrita: '{detalle}', ayuda: 'Lo que se pide, renglón por renglón' },
+  { id: 'servicio', escrita: '{servicio}', ayuda: 'Los servicios del turno' },
+  { id: 'profesional', escrita: '{profesional}', ayuda: 'Quién atiende el turno' },
+  { id: 'cupon', escrita: '{cupon}', ayuda: 'El código del cupón de regalo (se genera al mandarlo)' },
+  { id: 'sesiones', escrita: '{sesiones}', ayuda: 'Las sesiones que le quedan del paquete' },
+  { id: 'paquete', escrita: '{paquete}', ayuda: 'El nombre del paquete' },
 ]
 
 const DEL_NEGOCIO: Variable[] = ['negocio', 'direccion', 'horario', 'link_resena']
@@ -102,6 +110,37 @@ export const AVISOS: DefAviso[] = [
     texto: 'Hola {cliente}, te avisamos que la garantía de tu {equipo} vence el {vence}. Si notás algo, traelo antes de esa fecha. Saludos, {negocio}.',
     variables: ['cliente', 'equipo', 'numero', 'vence', ...DEL_NEGOCIO],
   },
+  // 39c: agenda de turnos.
+  {
+    id: 'turno_nuevo', nombre: 'Confirmación de turno nuevo', resumen: 'Confirmación del turno', activo: true, bandeja: true,
+    cuando: 'Al dar un turno («Guardar y avisar por WhatsApp» y la vista Lista) y, si no se mandó, en «Para avisar hoy». Es distinto del recordatorio del día anterior.',
+    texto: 'Hola {cliente}, te esperamos el {fecha} a las {hora} para {servicio} con {profesional}. Saludos, {negocio}.',
+    variables: ['cliente', 'fecha', 'hora', 'servicio', 'profesional', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'cumpleanos', nombre: 'Cumpleaños', resumen: 'Saludo de cumpleaños', activo: false, bandeja: true,
+    cuando: 'El día del cumpleaños del cliente (si lo tiene cargado), en «Para avisar hoy». Con el cupón de regalo de abajo, si lo activás. Apagado de fábrica.',
+    texto: '¡Feliz cumpleaños, {cliente}! Te regalamos un descuento en tu próxima visita con el código {cupon}. Saludos, {negocio}.',
+    variables: ['cliente', 'cupon', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'te_extranamos', nombre: 'Hace tiempo que no venís', resumen: 'Hace tiempo que no viene', activo: true, bandeja: true,
+    cuando: 'Cuando un cliente pasa 1,5 veces lo que suele tardar en volver y no tiene turno, en «Para avisar hoy». Como mucho un aviso cada 60 días.',
+    texto: 'Hola {cliente}, ¡hace un tiempo que no te vemos! Cuando quieras te damos un turno. Saludos, {negocio}.',
+    variables: ['cliente', 'servicio', 'profesional', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'lugar_libre', nombre: 'Hay un lugar libre', resumen: 'Se liberó un lugar', activo: true, bandeja: true,
+    cuando: 'A quien está en la lista de espera, cuando se libera un horario que le sirve («Darle el turno y avisarle» en la vista Día y en «Para avisar hoy»).',
+    texto: 'Hola {cliente}, se liberó un lugar el {fecha} a las {hora} para {servicio} con {profesional}. ¿Te sirve? Respondenos y te lo confirmamos. Saludos, {negocio}.',
+    variables: ['cliente', 'fecha', 'hora', 'servicio', 'profesional', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'paquete_vence', nombre: 'Paquete por vencer', resumen: 'Paquete por vencer', activo: true, bandeja: true,
+    cuando: 'Quince días antes de que venza un paquete al que le quedan sesiones, en «Para avisar hoy».',
+    texto: 'Hola {cliente}, te quedan {sesiones} de tu paquete {paquete}, que vence el {vence}. ¿Te damos un turno? Saludos, {negocio}.',
+    variables: ['cliente', 'sesiones', 'paquete', 'vence', ...DEL_NEGOCIO],
+  },
 ]
 
 export const DEF: Record<TipoAviso, DefAviso> = Object.fromEntries(AVISOS.map(a => [a.id, a])) as Record<TipoAviso, DefAviso>
@@ -117,9 +156,11 @@ export interface ConfigAvisos {
   activos: Partial<Record<TipoAviso, boolean>>
   /** Saldo: días de deuda para avisar y entre un aviso y otro. */
   diasSaldo: number
+  /** 39c, cumpleaños: % del cupón de regalo (0 = sin cupón); vale 30 días. */
+  cuponCumplePct: number
 }
 
-export const AVISOS_POR_DEFECTO: ConfigAvisos = { textos: {}, activos: {}, diasSaldo: 30 }
+export const AVISOS_POR_DEFECTO: ConfigAvisos = { textos: {}, activos: {}, diasSaldo: 30, cuponCumplePct: 0 }
 
 export const textoDe = (c: ConfigAvisos, t: TipoAviso) => c.textos[t] ?? DEF[t].texto
 export const estaActivo = (c: ConfigAvisos, t: TipoAviso) => c.activos[t] ?? DEF[t].activo
@@ -133,6 +174,7 @@ export async function leerConfigAvisos(): Promise<ConfigAvisos> {
       textos: typeof v.textos === 'object' && v.textos ? v.textos : {},
       activos: typeof v.activos === 'object' && v.activos ? v.activos : {},
       diasSaldo: Number.isInteger(v.diasSaldo) && v.diasSaldo >= 1 && v.diasSaldo <= 365 ? v.diasSaldo : AVISOS_POR_DEFECTO.diasSaldo,
+      cuponCumplePct: Number.isFinite(v.cuponCumplePct) && v.cuponCumplePct >= 0 && v.cuponCumplePct <= 50 ? v.cuponCumplePct : 0,
     }
   } catch { return AVISOS_POR_DEFECTO }
 }
@@ -164,7 +206,7 @@ export async function puedeEditarPlantillas(): Promise<boolean> {
 
 export async function guardarConfigAvisos(c: ConfigAvisos): Promise<void> {
   if (!(await puedeEditarPlantillas())) throw new Error('Las plantillas las edita el dueño o el encargado.')
-  const limpio: ConfigAvisos = { textos: {}, activos: {}, diasSaldo: Math.min(365, Math.max(1, Math.round(c.diasSaldo) || 30)) }
+  const limpio: ConfigAvisos = { textos: {}, activos: {}, diasSaldo: Math.min(365, Math.max(1, Math.round(c.diasSaldo) || 30)), cuponCumplePct: Math.min(50, Math.max(0, Math.round(c.cuponCumplePct ?? 0))) }
   for (const a of AVISOS) {
     const t = c.textos[a.id]
     if (typeof t === 'string' && t.trim() && t !== a.texto) limpio.textos[a.id] = t
@@ -221,7 +263,7 @@ export function textoHorario(h: HorarioLocal | null | undefined): string {
 
 export const fechaCorta = (d: Date) => d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })
 export const fechaConDia = (d: Date) => `${DIAS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`
-export const horaCorta = (d: Date) => d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+export const horaCorta = (d: Date) => d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
 export const pesos = (centavos: number) => formatearPesos(centavos, { sinCentavosSiCero: true })
 
 /** Nombre, dirección (la del local de esta PC con multi-local, si la tiene), horario y reseñas. */
