@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Finanzas · todos los locales</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1400px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Finanzas" hint-size="240px,1400px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">NOVIEMBRE 2026 · {{scopeLabel}}</div>
+        <h1 style="margin: 4px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Finanzas</h1>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap">
+        <div role="radiogroup" aria-label="Local" style="display: flex; gap: 4px; background: #E3E0D9; border-radius: 12px; padding: 4px">
+          <sc-for list="{{scopes}}" as="s" hint-placeholder-count="3">
+            <button type="button" role="radio" aria-checked="{{s.checked}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.t}}</button>
+          </sc-for>
+        </div>
+        <div role="radiogroup" aria-label="Ver montos en" style="display: flex; gap: 4px; background: #E3E0D9; border-radius: 12px; padding: 4px">
+          <button type="button" role="radio" aria-checked="true" style="height: 32px; padding: 0 14px; border-radius: 9px; font: inherit; font-size: 13px; border: 1px solid #DDD9D1; background: #FFFFFF; color: #1A1915; font-weight: 500">Nominal</button>
+          <button type="button" role="radio" aria-checked="false" style="height: 32px; padding: 0 14px; border-radius: 9px; font: inherit; font-size: 13px; border: 1px solid transparent; background: transparent; color: #4A4740">Real (IPC)</button>
+          <button type="button" role="radio" aria-checked="false" style="height: 32px; padding: 0 14px; border-radius: 9px; font: inherit; font-size: 13px; border: 1px solid transparent; background: transparent; color: #4A4740">USD</button>
+        </div>
+      </div>
+    </header>
+
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+      <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 16px">
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">{{k.label}}</div>
+          <div style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; font-variant-numeric: tabular-nums">{{k.value}}</div>
+          <div style="font-size: 12px; color: #6B6860; margin-top: 4px">{{k.note}}</div>
+        </div>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{isAll}}" hint-placeholder-val="{{true}}">
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Cada local</h2>
+          <span style="font-size: 12px; color: #6B6860">Tocá un local para ver solo sus números</span>
+        </div>
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+          <thead>
+            <tr style="text-align: left; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #6E6A62">
+              <th style="padding: 8px 10px 8px 0; font-weight: 500">LOCAL</th>
+              <th style="padding: 8px 10px; font-weight: 500; text-align: right">VENDISTE</th>
+              <th style="padding: 8px 10px; font-weight: 500; text-align: right">COMISIONES</th>
+              <th style="padding: 8px 10px; font-weight: 500; text-align: right">GASTOS</th>
+              <th style="padding: 8px 10px; font-weight: 500; text-align: right">RESULTADO</th>
+              <th style="padding: 8px 10px; font-weight: 500; text-align: right">VS. OCTUBRE</th>
+              <th style="padding: 8px 0 8px 10px; font-weight: 500">CAJAS HOY</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
+              <tr style="border-top: 1px solid #F1EEE9">
+                <td style="padding: 12px 10px 12px 0"><button type="button" onClick="{{r.pick}}" style="border: 0; background: transparent; padding: 0; font: inherit; font-weight: 600; color: #1A1915; cursor: pointer; text-decoration: underline; text-decoration-color: #D8D4CC; text-underline-offset: 3px">{{r.n}}</button><div style="font-size: 12px; color: #6B6860">{{r.sub}}</div></td>
+                <td style="padding: 12px 10px; text-align: right; font-variant-numeric: tabular-nums">{{r.v}}</td>
+                <td style="padding: 12px 10px; text-align: right; font-variant-numeric: tabular-nums; color: #55524B">{{r.c}}</td>
+                <td style="padding: 12px 10px; text-align: right; font-variant-numeric: tabular-nums; color: #55524B">{{r.g}}</td>
+                <td style="padding: 12px 10px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600">{{r.r}}</td>
+                <td style="padding: 12px 10px; text-align: right; font-variant-numeric: tabular-nums; color: {{r.tc}}">{{r.t}}</td>
+                <td style="padding: 12px 0 12px 10px">
+                  <sc-for list="{{r.cajas}}" as="c" hint-placeholder-count="2">
+                    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 2px 0"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{c.dot}}"></span>{{c.t}}</div>
+                  </sc-for>
+                </td>
+              </tr>
+            </sc-for>
+            <tr style="border-top: 2px solid #E3E0D9; background: #F7F5F1">
+              <td style="padding: 12px 10px 12px 10px; font-weight: 600">Todos</td>
+              <td style="padding: 12px 10px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums">$ 7.390.000</td>
+              <td style="padding: 12px 10px; text-align: right; font-variant-numeric: tabular-nums">$ 63.900</td>
+              <td style="padding: 12px 10px; text-align: right; font-variant-numeric: tabular-nums">$ 3.010.000</td>
+              <td style="padding: 12px 10px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums">$ 4.316.100</td>
+              <td style="padding: 12px 10px; text-align: right; color: #2F7D4F; font-variant-numeric: tabular-nums">+9%</td>
+              <td style="padding: 12px 0 12px 10px; font-size: 13px; color: #55524B">2 abiertas · 1 cerrada</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </sc-if>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+      <div style="flex: 999 1 540px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">Ventas por semana</h2>
+            <div style="display: flex; gap: 14px; font-size: 12px; color: #55524B">
+              <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #D9572B"></span>Local Centro</span>
+              <span style="display: flex; align-items: center; gap: 6px"><span style="width: 10px; height: 10px; border-radius: 3px; background: #24457A"></span>Local Norte</span>
+            </div>
+          </div>
+          <svg viewBox="0 0 640 200" width="100%" height="200" role="img" aria-label="Ventas por semana de cada local en noviembre" style="margin-top: 12px">
+            <g font-family="Geist Mono, monospace" font-size="11" fill="#6E6A62">
+              <text x="0" y="16">$ 2 M</text><text x="0" y="96">$ 1 M</text><text x="0" y="176">$ 0</text>
+            </g>
+            <g stroke="#F1EEE9"><path d="M48 12H640M48 92H640M48 172H640"/></g>
+            <g>
+              <rect x="80" y="76" width="42" height="96" rx="6" fill="#D9572B"/><rect x="128" y="124" width="42" height="48" rx="6" fill="#24457A"/>
+              <rect x="220" y="60" width="42" height="112" rx="6" fill="#D9572B"/><rect x="268" y="116" width="42" height="56" rx="6" fill="#24457A"/>
+              <rect x="360" y="68" width="42" height="104" rx="6" fill="#D9572B"/><rect x="408" y="112" width="42" height="60" rx="6" fill="#24457A"/>
+              <rect x="500" y="44" width="42" height="128" rx="6" fill="#D9572B"/><rect x="548" y="104" width="42" height="68" rx="6" fill="#24457A"/>
+            </g>
+            <g font-family="Geist Mono, monospace" font-size="11" fill="#6E6A62" text-anchor="middle">
+              <text x="125" y="192">1–7 nov</text><text x="265" y="192">8–14 nov</text><text x="405" y="192">15–21 nov</text><text x="545" y="192">22–28 nov</text>
+            </g>
+          </svg>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">Cierres de caja</h2>
+            <span style="font-size: 12px; color: #6B6860">Contado contra esperado de cada caja</span>
+          </div>
+          <sc-for list="{{closes}}" as="c" hint-placeholder-count="4">
+            <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #F1EEE9; font-size: 13.5px">
+              <div><div style="font-weight: 500">{{c.local}} · {{c.caja}}</div><div style="font-size: 12px; color: #6B6860">{{c.when}} · {{c.who}}</div></div>
+              <div style="font-variant-numeric: tabular-nums; color: #55524B">Esperado {{c.exp}}</div>
+              <div style="font-variant-numeric: tabular-nums; color: #55524B">Contado {{c.cnt}}</div>
+              <span style="font-size: 12.5px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: {{c.bg}}; color: {{c.fg}}; white-space: nowrap">{{c.diff}}</span>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 320px; min-width: 0; max-width: 400px; display: flex; flex-direction: column; gap: 12px">
+        <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px">
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">CUENTAS</div>
+          <sc-for list="{{accounts}}" as="a" hint-placeholder-count="4">
+            <div style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-top: 1px solid #F1EEE9; font-size: 14px; margin-top: 4px"><span>{{a.n}}<span style="display: block; font-size: 12px; color: #6B6860">{{a.s}}</span></span><span style="font-weight: 500; font-variant-numeric: tabular-nums">{{a.v}}</span></div>
+          </sc-for>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #E8C9BB; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 8px">
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #B5441E">PARA MIRAR</div>
+          <div style="font-size: 13.5px; line-height: 1.5; padding: 8px 0; border-top: 1px solid #F1EEE9"><strong style="font-weight: 600">Local Norte:</strong> 6 productos con stock bajo · 2 se terminan esta semana. <span style="color: #C24A22; text-decoration: underline">Ver stock</span></div>
+          <div style="font-size: 13.5px; line-height: 1.5; padding: 8px 0; border-top: 1px solid #F1EEE9"><strong style="font-weight: 600">Local Centro · Caja 2:</strong> faltaron $ 1.800 en el cierre de ayer. Motivo: "vuelto mal dado".</div>
+          <div style="font-size: 13.5px; line-height: 1.5; padding: 8px 0; border-top: 1px solid #F1EEE9"><strong style="font-weight: 600">PC Norte:</strong> sin sincronizar hace 2 h. Los números de Norte pueden estar atrasados.</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { scope: 'todos' }; }
+  renderVals() {
+    const s = this.state.scope;
+    const K = {
+      todos: [['$ 7.390.000', 'Te quedan $ 7.326.100 después de comisiones'], ['$ 63.900', 'Mercado Pago y tarjetas'], ['$ 3.010.000', 'Los dos locales'], ['$ 4.316.100', 'Lo que te quedó entre los dos']],
+      centro: [['$ 4.820.000', 'Te quedan $ 4.778.700 después de comisiones'], ['$ 41.300', 'Mercado Pago y tarjetas'], ['$ 1.960.000', 'Alquiler, sueldos, proveedores'], ['$ 2.818.700', 'Lo que te quedó en el mes']],
+      norte: [['$ 2.570.000', 'Te quedan $ 2.547.400 después de comisiones'], ['$ 22.600', 'Mercado Pago y tarjetas'], ['$ 1.050.000', 'Alquiler, sueldos, proveedores'], ['$ 1.497.400', 'Lo que te quedó en el mes']]
+    }[s];
+    const labels = ['VENDISTE', 'COMISIONES DE COBRO', 'GASTOS DEL MES', 'RESULTADO'];
+    const seg = (on) => 'height: 32px; padding: 0 14px; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; ' + (on ? 'border: 1px solid #DDD9D1; background: #FFFFFF; color: #1A1915; font-weight: 500' : 'border: 1px solid transparent; background: transparent; color: #4A4740');
+    const ALLCLOSES = [
+      { local: 'Local Centro', caja: 'Caja 2', key: 'centro', when: 'Ayer 21:04', who: 'Martín Ruiz', exp: '$ 286.400', cnt: '$ 284.600', diff: 'Faltaron $ 1.800', bg: '#FBF0F2', fg: '#9E1F3C' },
+      { local: 'Local Centro', caja: 'Caja 1', key: 'centro', when: 'Ayer 20:58', who: 'Lucía Fernández', exp: '$ 412.900', cnt: '$ 412.900', diff: 'Cerró justo', bg: '#E5F2EA', fg: '#1F5E39' },
+      { local: 'Local Norte', caja: 'PC Norte', key: 'norte', when: 'Hoy 14:10', who: 'Carla Gómez', exp: '$ 198.300', cnt: '$ 198.700', diff: 'Sobraron $ 400', bg: '#F8EDD8', fg: '#7A4A06' },
+      { local: 'Local Norte', caja: 'PC Norte', key: 'norte', when: 'Ayer 20:40', who: 'Carla Gómez', exp: '$ 233.100', cnt: '$ 233.100', diff: 'Cerró justo', bg: '#E5F2EA', fg: '#1F5E39' }
+    ];
+    return {
+      isAll: s === 'todos',
+      scopeLabel: { todos: 'TODOS LOS LOCALES', centro: 'LOCAL CENTRO', norte: 'LOCAL NORTE' }[s],
+      scopes: [['todos', 'Todos los locales'], ['centro', 'Local Centro'], ['norte', 'Local Norte']].map(([id, t]) => ({ t, checked: s === id ? 'true' : 'false', style: seg(s === id), pick: () => this.setState({ scope: id }) })),
+      kpis: K.map(([value, note], i) => ({ label: labels[i], value, note })),
+      rows: [
+        { n: 'Local Centro', sub: '2 cajas', v: '$ 4.820.000', c: '$ 41.300', g: '$ 1.960.000', r: '$ 2.818.700', t: '+12%', tc: '#2F7D4F', pick: () => this.setState({ scope: 'centro' }), cajas: [{ t: 'Caja 1 · abierta, Lucía', dot: '#2F7D4F' }, { t: 'Caja 2 · abierta, Martín', dot: '#2F7D4F' }] },
+        { n: 'Local Norte', sub: '1 caja', v: '$ 2.570.000', c: '$ 22.600', g: '$ 1.050.000', r: '$ 1.497.400', t: '+4%', tc: '#2F7D4F', pick: () => this.setState({ scope: 'norte' }), cajas: [{ t: 'Cerrada a las 14:10', dot: '#B8B3A9' }] }
+      ],
+      closes: s === 'todos' ? ALLCLOSES : ALLCLOSES.filter(c => c.key === s),
+      accounts: s === 'norte'
+        ? [{ n: 'Efectivo · PC Norte', s: 'En la caja ahora', v: '$ 48.200' }, { n: 'Banco', s: 'Compartida entre locales', v: '$ 1.910.000' }, { n: 'Mercado Pago', s: 'Compartida entre locales', v: '$ 598.300' }]
+        : s === 'centro'
+        ? [{ n: 'Efectivo · Caja 1', s: 'En la caja ahora', v: '$ 184.300' }, { n: 'Efectivo · Caja 2', s: 'En la caja ahora', v: '$ 92.600' }, { n: 'Banco', s: 'Compartida entre locales', v: '$ 1.910.000' }, { n: 'Mercado Pago', s: 'Compartida entre locales', v: '$ 598.300' }]
+        : [{ n: 'Efectivo en las cajas', s: '3 cajas', v: '$ 325.100' }, { n: 'Banco', s: 'Compartida entre locales', v: '$ 1.910.000' }, { n: 'Mercado Pago', s: 'Compartida entre locales', v: '$ 598.300' }, { n: 'Total disponible', s: '', v: '$ 2.833.400' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

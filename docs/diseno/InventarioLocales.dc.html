@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inventario · stock por local</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Inventario" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">248 PRODUCTOS · 2 LOCALES</div>
+        <h1 style="margin: 4px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Inventario</h1>
+      </div>
+      <div role="radiogroup" aria-label="Ver stock de" style="display: flex; gap: 4px; background: #E3E0D9; border-radius: 12px; padding: 4px">
+        <sc-for list="{{scopes}}" as="s" hint-placeholder-count="3">
+          <button type="button" role="radio" aria-checked="{{s.checked}}" onClick="{{s.pick}}" style="{{s.style}}">{{s.t}}</button>
+        </sc-for>
+      </div>
+    </header>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 16px"><div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">STOCK BAJO</div><div style="font-size: 28px; font-weight: 600; margin-top: 8px">{{low}}</div><div style="font-size: 12px; color: #6B6860; margin-top: 4px">{{lowNote}}</div></div>
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 16px"><div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">SIN STOCK</div><div style="font-size: 28px; font-weight: 600; margin-top: 8px">{{out}}</div><div style="font-size: 12px; color: #6B6860; margin-top: 4px">Se puede pasar mercadería de un local a otro</div></div>
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 16px"><div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">VALOR DEL STOCK A COSTO</div><div style="font-size: 28px; font-weight: 600; margin-top: 8px; font-variant-numeric: tabular-nums">{{value}}</div><div style="font-size: 12px; color: #6B6860; margin-top: 4px">Solo lo ve quien puede editar Inventario</div></div>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 6px 20px 14px">
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px">
+        <thead>
+          <tr style="text-align: left; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.06em; color: #6E6A62">
+            <th style="padding: 12px 10px 10px 0; font-weight: 500">PRODUCTO</th>
+            <th style="padding: 12px 10px 10px; font-weight: 500; text-align: right">LOCAL CENTRO</th>
+            <th style="padding: 12px 10px 10px; font-weight: 500; text-align: right">LOCAL NORTE</th>
+            <th style="padding: 12px 10px 10px; font-weight: 500; text-align: right">TOTAL</th>
+            <th style="padding: 12px 0 10px 10px; font-weight: 500">AVISO</th>
+          </tr>
+        </thead>
+        <tbody>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+            <tr style="border-top: 1px solid #F1EEE9">
+              <td style="padding: 12px 10px 12px 0"><div style="font-weight: 500">{{r.n}}</div><div style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #6E6A62">{{r.code}}</div></td>
+              <td style="padding: 12px 10px; text-align: right"><span style="font-family: 'Geist Mono', monospace; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: {{r.cBg}}; color: {{r.cFg}}">{{r.c}}</span></td>
+              <td style="padding: 12px 10px; text-align: right"><span style="font-family: 'Geist Mono', monospace; font-size: 13px; padding: 3px 9px; border-radius: 999px; background: {{r.nBg}}; color: {{r.nFg}}">{{r.no}}</span></td>
+              <td style="padding: 12px 10px; text-align: right; font-family: 'Geist Mono', monospace; font-size: 13px">{{r.t}}</td>
+              <td style="padding: 12px 0 12px 10px; font-size: 13px; color: {{r.aFg}}">{{r.a}}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+    </section>
+
+    <section style="background: #FBEAE3; border-radius: 16px; padding: 16px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 360px; font-size: 14px; line-height: 1.5; color: #5E2410"><strong style="font-weight: 600">Pasar mercadería entre locales:</strong> "Pan lactal grande" se terminó en Norte y en Centro sobran 18. Podés mandar unidades de un local a otro y queda registrado en los dos.</div>
+      <button type="button" style="height: 40px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Pasar 8 a Local Norte</button>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { scope: 'todos' }; }
+  renderVals() {
+    const s = this.state.scope;
+    const tone = (q, min) => q === 0 ? ['#FBF0F2', '#9E1F3C'] : q <= min ? ['#F8EDD8', '#7A4A06'] : ['#F2EFEA', '#3D3A34'];
+    const P = [
+      ['Yerba mate 1 kg', '7790387000012', 42, 6, 10, 'Norte: se termina en 2 días', '#9E1F3C'],
+      ['Pan lactal grande', '7790070012906', 18, 0, 5, 'Norte: sin stock', '#9E1F3C'],
+      ['Gaseosa cola 2,25 L', '7790895000997', 36, 24, 12, '—', '#6B6860'],
+      ['Leche entera 1 L', '7790742000047', 8, 14, 10, 'Centro: stock bajo', '#7A4A06'],
+      ['Arroz largo fino 1 kg', '7790580120014', 25, 19, 8, '—', '#6B6860'],
+      ['Jamón cocido (kg)', 'PLU 00123', 3.4, 1.2, 2, 'Norte: stock bajo', '#7A4A06']
+    ];
+    const fmt = (q) => Number.isInteger(q) ? String(q) : String(q).replace('.', ',') + ' kg';
+    const rows = P.filter(p => s === 'todos' || (s === 'centro' ? p[2] <= p[4] : p[3] <= p[4]) || true).map(([n, code, c, no, min, a, aFg]) => {
+      const [cBg, cFg] = tone(c, min); const [nBg, nFg] = tone(no, min);
+      return { n, code, c: fmt(c), no: fmt(no), t: fmt(Math.round((c + no) * 10) / 10), cBg, cFg, nBg, nFg, a, aFg };
+    });
+    const seg = (on) => 'height: 32px; padding: 0 14px; border-radius: 9px; font: inherit; font-size: 13px; cursor: pointer; ' + (on ? 'border: 1px solid #DDD9D1; background: #FFFFFF; color: #1A1915; font-weight: 500' : 'border: 1px solid transparent; background: transparent; color: #4A4740');
+    const V = { todos: ['9', 'Centro 3 · Norte 6', '2', '$ 6.840.000'], centro: ['3', 'En Local Centro', '0', '$ 4.110.000'], norte: ['6', 'En Local Norte', '2', '$ 2.730.000'] }[s];
+    return {
+      scopes: [['todos', 'Todos los locales'], ['centro', 'Local Centro'], ['norte', 'Local Norte']].map(([id, t]) => ({ t, checked: s === id ? 'true' : 'false', style: seg(s === id), pick: () => this.setState({ scope: id }) })),
+      rows, low: V[0], lowNote: V[1], out: V[2], value: V[3]
+    };
+  }
+}
+</script>
+</body>
+</html>
