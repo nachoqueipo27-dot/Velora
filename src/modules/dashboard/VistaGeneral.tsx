@@ -24,6 +24,8 @@ import { useRecepcionStore } from '../../store/recepcionStore'
 import { Comparacion } from './components/Comparacion'
 import { GraficoVentasHora } from './components/GraficoVentasHora'
 import { formatearPesos } from '../../lib/dinero'
+import { useBandejaStore } from '../../lib/whatsapp/bandeja'
+import { BandejaAvisos } from './BandejaAvisos'
 
 // Inicio (Inicio.dc.html): el resumen del día y "Para hacer hoy", con lo que ya calcula el
 // dashboard (y, si el rol los ve, la caja, la agenda y Finanzas). Cada cosa lleva a su pantalla.
@@ -125,6 +127,12 @@ export const VistaGeneral = () => {
 
   useEffect(() => { if (verCaja) cargarCajaHoy().catch(e => console.error('inicio: caja', e)) }, [verCaja, cargarCajaHoy])
 
+  // Avisos por WhatsApp (39): se calculan al abrir Inicio (y una vez por hora). Los manda cualquiera que vea Inicio.
+  const avisos = useBandejaStore(s => s.pendientes.length)
+  const calcularAvisos = useBandejaStore(s => s.calcular)
+  const [bandeja, setBandeja] = useState(false)
+  useEffect(() => { void calcularAvisos() }, [calcularAvisos])
+
   if (!data) return <div className="p-2 text-[13px] text-texto-3">Cargando…</div>
 
   const verOT = (ot: OrdenTrabajo) => { useOTStore.getState().seleccionar(ot); setModule('ordenes-trabajo') }
@@ -133,7 +141,8 @@ export const VistaGeneral = () => {
   const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n === 1 ? s : p}`
 
   // "Para hacer hoy": lo pendiente, cada uno con su pantalla.
-  const tareas: { clave: string; texto: string; punto: Punto; ir: ModuleId; seccion?: string }[] = []
+  const tareas: { clave: string; texto: string; punto: Punto; ir: ModuleId; seccion?: string; accion?: () => void }[] = []
+  if (avisos) tareas.push({ clave: 'whatsapp', texto: `${plural(avisos, 'aviso', 'avisos')} para mandar por WhatsApp`, punto: 'acento', ir: 'dashboard', accion: () => setBandeja(true) })
   if (extras.borradores) tareas.push({ clave: 'borradores', texto: `Completar ${plural(extras.borradores, 'producto cargado', 'productos cargados')} como borrador`, punto: 'acento', ir: 'inventario', seccion: 'por-completar' })
   if (extras.ingresoAbierto) tareas.push({ clave: 'ingreso', texto: 'Hay un ingreso de stock sin confirmar', punto: 'alerta', ir: 'inventario' })
   if (extras.recepcionAbierta) tareas.push({ clave: 'recepcion', texto: 'Hay una recepción sin confirmar', punto: 'alerta', ir: 'proveedores' })
@@ -189,7 +198,7 @@ export const VistaGeneral = () => {
           {tareas.length === 0 ? (
             <p className="flex items-center gap-2 border-t border-borde py-3 text-seccion text-ok"><CheckCircle2 size={16} /> Todo al día</p>
           ) : tareas.map(t => (
-            <button key={t.clave} type="button" onClick={() => (t.seccion ? pedir({ modulo: t.ir, seccion: t.seccion }) : setModule(t.ir))}
+            <button key={t.clave} type="button" onClick={() => (t.accion ? t.accion() : t.seccion ? pedir({ modulo: t.ir, seccion: t.seccion }) : setModule(t.ir))}
               className="flex w-full items-center gap-3 border-t border-borde py-3 text-left text-seccion text-texto hover:text-texto-2">
               <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', PUNTO[t.punto])} />
               <span className="flex-1">{t.texto}</span>
@@ -235,6 +244,8 @@ export const VistaGeneral = () => {
         <KanbanResumen porEstado={data.otsActivasPorEstado} onVerOT={verOT} onVerTodas={irOTs} />
       </section>
       </div>
+
+      <BandejaAvisos abierta={bandeja} onCerrar={() => setBandeja(false)} />
 
       {/* Carga del equipo */}
       <section className={panel}>

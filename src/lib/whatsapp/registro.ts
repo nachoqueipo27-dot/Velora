@@ -14,14 +14,15 @@ const oyentes = new Set<() => void>()
 /** Para que la bandeja y el contador de Inicio se actualicen después de cada registro. */
 export function alRegistrar(f: () => void): () => void { oyentes.add(f); return () => { oyentes.delete(f) } }
 
-export async function registrarAviso(m: QueAviso, estado: 'enviado' | 'descartado', texto: string | null): Promise<void> {
+/** `sinWhatsApp`: "Ya lo avisé" (se le avisó por otro lado): queda como enviado, sin el texto. */
+export async function registrarAviso(m: QueAviso, estado: 'enviado' | 'descartado', texto: string | null, sinWhatsApp = false): Promise<void> {
   const db = await getDb()
   const ahora = new Date().toISOString()
   await db.execute(
     `INSERT INTO avisos_whatsapp (tipo, ref_id, periodo, cliente_id, proveedor_id, estado, texto, local_aviso, responsable, fecha)
      VALUES (?, ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN}, ?, ?)`,
-    [m.tipo, m.refId, m.periodo, m.clienteId, m.proveedorId, estado, estado === 'enviado' ? texto : null, responsableActual(), ahora])
-  if (estado === 'enviado') await anotarEnFicha(m.clienteId, DEF[m.tipo].resumen)
+    [m.tipo, m.refId, m.periodo, m.clienteId, m.proveedorId, estado, estado === 'enviado' && !sinWhatsApp ? texto : null, responsableActual(), ahora])
+  if (estado === 'enviado') await anotarEnFicha(m.clienteId, DEF[m.tipo].resumen, sinWhatsApp ? 'Avisado por otro medio' : 'WhatsApp')
   for (const f of oyentes) { try { f() } catch { /* nada */ } }
 }
 

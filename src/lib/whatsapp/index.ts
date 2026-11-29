@@ -29,12 +29,12 @@ export const responsableActual = () => useSessionStore.getState().usuario?.nombr
  * Deja el mensaje en las comunicaciones del cliente ("WhatsApp · OT lista para retirar"): se ve
  * en su ficha. No pide permiso de Clientes: mandar avisos lo puede hacer cualquiera. Nunca lanza.
  */
-export async function anotarEnFicha(clienteId: number | null | undefined, resumen: string): Promise<void> {
+export async function anotarEnFicha(clienteId: number | null | undefined, resumen: string, medio = 'WhatsApp'): Promise<void> {
   if (!clienteId) return
   try {
     const db = await getDb()
     const ahora = new Date().toISOString()
     await db.execute('INSERT INTO log_comunicaciones (cliente_id, fecha, responsable, resumen, creado_en) VALUES (?, ?, ?, ?, ?)',
-      [clienteId, ahora, responsableActual(), `WhatsApp · ${resumen}`, ahora])
+      [clienteId, ahora, responsableActual(), `${medio} · ${resumen}`, ahora])
   } catch (e) { console.error('whatsapp: anotar en la ficha', e) }
 }
