@@ -27,6 +27,12 @@ async function monitoresDeEstaPC(): Promise<MonitorFoto[]> {
   return lista.map(m => ({ clave: m.clave, nombre: m.nombre, x: m.x, y: m.y, ancho: m.ancho, alto: m.alto, principal: m.principal }))
 }
 
+/** Los parlantes que informaron las pantallas de esta PC (38c); null si ninguna lo hizo todavía. */
+function salidasDeEstaPC(): string[] | null {
+  const estados = Object.values(usePantallaStore.getState().audio).filter(e => e.conNombres)
+  return estados.length ? [...new Set(estados.flatMap(e => e.salidas.map(x => x.nombre)))] : null
+}
+
 export async function contextoDeEstaPC(): Promise<ContextoPC> {
   const info = await leerInfoCajas()
   return {
@@ -35,6 +41,7 @@ export async function contextoDeEstaPC(): Promise<ContextoPC> {
     impresoras: await listarImpresoras().catch(() => []),
     monitores: await monitoresDeEstaPC(),
     existeCarpeta: ruta => invoke<boolean>('existe_carpeta', { ruta }).catch(() => false),
+    salidasAudio: salidasDeEstaPC(),
   }
 }
 

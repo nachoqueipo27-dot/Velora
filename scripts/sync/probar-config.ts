@@ -1,4 +1,4 @@
-// Prueba de "Copiar la configuración de otra PC" (38b), sin internet (npm run test:sync):
+// Prueba de "Copiar la configuración de otra PC" (38b, y la salida de audio del 38c), sin internet (npm run test:sync):
 //  1. El catálogo (src/lib/configuracion/catalogo.ts) tiene TODAS las claves de configuración del
 //     código (tabla configuracion y localStorage) y todos los campos de sus JSON. Si aparece una
 //     clave nueva sin clasificar, falla (prueba 7).
@@ -13,6 +13,7 @@ import { AJUSTES, CATALOGO, enCatalogo } from '../../src/lib/configuracion/catal
 import { aplicarCopia, cambiosDe, copiaParaDeshacer, deshacerCopia, leerFoto, prepararCopia, valoresActuales, type ContextoPC, type FotoConfig } from '../../src/lib/configuracion/copiar'
 import { useThemeStore } from '../../src/store/themeStore'
 import { cuentaPorDefectoDelGasto } from '../../src/lib/finanzas/gastoSinCaja'
+import { resolverSalida, salidaSugerida } from '../../src/lib/pantalla/audio'
 
 let fallas = 0
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); fallas++ } else console.log('✓ ' + m) }
@@ -193,6 +194,31 @@ const cuentas = [{ id: 1, tipo: 'efectivo' as const }, { id: 2, tipo: 'banco' as
 ok(cuentaPorDefectoDelGasto(cuentas, false) === 2, 'gasto sin caja abierta: Banco preseleccionado')
 ok(cuentaPorDefectoDelGasto(cuentas, true) === 1, 'gasto con la caja abierta: Caja, como siempre')
 ok(cuentaPorDefectoDelGasto([cuentas[0], cuentas[2]], false) === 3, 'sin Banco: Mercado Pago')
+
+// ── 38c: salida de audio de la pantalla externa ──────────────────────────────
+{
+  const lg = 'LG TV (NVIDIA High Definition Audio)'
+  const salidas = [{ id: 'r1', nombre: 'Altavoces (Realtek High Definition Audio)' }, { id: 'h1', nombre: lg }]
+  ok(resolverSalida(null, salidas).id === '' && !resolverSalida(null, salidas).noEsta, '38c: sin elegir, la salida predeterminada de Windows')
+  ok(resolverSalida({ id: 'h1', nombre: lg }, salidas).id === 'h1', '38c: la salida elegida, por id')
+  ok(resolverSalida({ id: 'id-viejo', nombre: lg }, salidas).id === 'h1', '38c: si el id cambió, se encuentra por nombre')
+  const falta = resolverSalida({ id: 'x', nombre: 'Samsung TV (HDMI)' }, salidas)
+  ok(falta.id === '' && falta.noEsta, '38c: si no está conectada, la predeterminada y "El parlante elegido no está conectado"')
+  ok(salidaSugerida(salidas, 'LG TV') === 'h1', '38c: sugerida por el modelo del monitor')
+  ok(salidaSugerida(salidas, null) === 'h1', '38c: sin modelo, la única que parece de un monitor (no la Realtek de la PC)')
+  ok(salidaSugerida([salidas[0]], 'DELL') === null, '38c: sin una clara, no se sugiere nada')
+
+  // Copiar: con o sin sonido y el volumen se copian; la salida se adapta por nombre.
+  const D = await pc({ equipo: 'caja-d', local: 'centro', nro: 4 })
+  const opciones = { uso: 'videos', duplicar: true, orientacion: 'horizontal', letraGrande: false, qrGrande: true, cuponResena: true, pasarAPagos: true, bucle: true, sinSonido: false, volumen: 40, salidaAudio: { id: 'h1-de-A', nombre: lg } }
+  const fotoV: FotoConfig = { ...fotoA, valores: { ...fotoA.valores, 'pantalla_externa.monitores': { 'DELL P2219H|1920x1080': opciones } } }
+  const conLg = cambiosDe(await prepararCopia(D, fotoV, { ...ctxB, salidasAudio: [lg] }))
+  const m1 = (conLg.find(c => c.ajuste.id === 'pantalla_externa.monitores')?.despues as any)?.['SAMSUNG S22|1920x1080']
+  ok(m1?.sinSonido === false && m1?.volumen === 40 && m1?.salidaAudio?.nombre === lg && m1?.salidaAudio?.id === '', '38c: con el mismo parlante en esta PC, se usa por nombre (con sonido y volumen copiados)')
+  const prepSin = await prepararCopia(D, fotoV, { ...ctxB, salidasAudio: ['Altavoces (Realtek High Definition Audio)'] })
+  const m2 = (cambiosDe(prepSin).find(c => c.ajuste.id === 'pantalla_externa.monitores')?.despues as any)?.['SAMSUNG S22|1920x1080']
+  ok(m2?.salidaAudio === null && prepSin.avisos.some(a => a.includes('no está en esta PC')), '38c: sin ese parlante, queda la predeterminada y se avisa')
+}
 
 if (fallas) { console.error(`\n${fallas} prueba(s) fallaron`); process.exit(1) }
 console.log('\nCopiar configuración: todo ok')

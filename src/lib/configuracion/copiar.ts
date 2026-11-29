@@ -40,6 +40,8 @@ export interface ContextoPC {
   impresoras: string[]
   monitores: MonitorFoto[]
   existeCarpeta: (ruta: string) => Promise<boolean>
+  /** Nombres de los parlantes de esta PC (38c), si alguna pantalla ya los informó; null = no se sabe. */
+  salidasAudio?: string[] | null
 }
 
 const CLAVE_PREVIA = 'config_copia_previa'
@@ -136,6 +138,8 @@ export interface Preparacion {
   sinSegundaPantalla: boolean
   carpetasOk: boolean
   direccionDeEsteLocal: { nombre: string; direccion: string | null } | null
+  /** Parlantes de esta PC (38c) para adaptar la salida de audio de cada pantalla; null = no se sabe. */
+  salidasAudio: string[] | null
 }
 
 export const DEJAR = 'dejar'
@@ -223,7 +227,29 @@ export async function prepararCopia(db: BaseConfig, foto: FotoConfig, ctx: Conte
     resueltas.push(`Son de locales distintos: en el ticket quedan la dirección${direccionDeEsteLocal.direccion ? ` de ${direccionDeEsteLocal.nombre}` : ' que tenía'} y el teléfono de esta PC.`)
   }
 
-  return { foto, actual, desconocidos, elecciones, resueltas, avisos, impresoraAuto, monitoresAuto, sinSegundaPantalla, carpetasOk, direccionDeEsteLocal }
+  // Salida de audio (38c): la del mismo nombre si esta PC la tiene; si no, la predeterminada.
+  const salidasAudio = ctx.salidasAudio ?? null
+  const conSalida = [...enUsoOrigen.map(k => mapaOrigen[k])].filter(o => o?.salidaAudio?.nombre)
+  for (const o of conSalida) {
+    const n = o.salidaAudio!.nombre
+    if (salidasAudio === null) resueltas.push(`Salida de audio «${n}»: se busca por nombre en esta PC; si no está, suena por la predeterminada de Windows.`)
+    else if (salidasAudio.includes(n)) resueltas.push(`Salida de audio: se usa «${n}», que también está en esta PC.`)
+    else avisos.push(`El parlante «${n}» no está en esta PC: la pantalla suena por la salida predeterminada de Windows.`)
+  }
+
+  return { foto, actual, desconocidos, elecciones, resueltas, avisos, impresoraAuto, monitoresAuto, sinSegundaPantalla, carpetasOk, direccionDeEsteLocal, salidasAudio }
+}
+
+/**
+ * Sonido de una pantalla copiada (38c): con o sin sonido y el volumen se copian; la salida de audio
+ * se adapta: el id es de la otra PC (se busca por nombre), y si esta PC no tiene ese parlante,
+ * queda la predeterminada.
+ */
+function adaptarSonido(o: OpcionesMonitor, salidas: string[] | null): OpcionesMonitor {
+  const n = o.salidaAudio?.nombre
+  if (!n) return { ...o, salidaAudio: null }
+  if (salidas !== null && !salidas.includes(n)) return { ...o, salidaAudio: null }
+  return { ...o, salidaAudio: { id: '', nombre: n } }
 }
 
 const CON_IMPRESORA = ['ticket_config.ancho', 'ticket_config.pagina', 'ticket_config.qrNativo', 'ticket_config.modo', 'ticket_config.cajon']
@@ -261,14 +287,14 @@ export function cambiosDe(p: Preparacion, elegidas: Record<string, string> = {})
   const mapaOrigen = objeto(v['pantalla_externa.monitores']) as Record<string, OpcionesMonitor>
   if (p.sinSegundaPantalla) {
     const primera = Object.values(mapaOrigen).find(o => o?.uso && o.uso !== 'off')
-    if (primera) poner('pantalla_externa.predeterminadas', { ...primera, uso: 'off' }, 'No hay una segunda pantalla conectada: queda apagada')
+    if (primera) poner('pantalla_externa.predeterminadas', { ...adaptarSonido(primera, p.salidasAudio), uso: 'off' }, 'No hay una segunda pantalla conectada: queda apagada')
   } else {
     const nuevo: Record<string, OpcionesMonitor> = { ...(objeto(p.actual['pantalla_externa.monitores']) as Record<string, OpcionesMonitor>) }
     let cambio = false
     for (const [k, o] of Object.entries(mapaOrigen)) {
       if (!o?.uso || o.uso === 'off') continue
       const destino = p.monitoresAuto[k] ?? elegidas[`monitor:${k}`] ?? p.elecciones.find(e => e.id === `monitor:${k}`)?.porDefecto
-      if (destino && destino !== NO_USAR) { nuevo[destino] = { ...o }; cambio = true }
+      if (destino && destino !== NO_USAR) { nuevo[destino] = adaptarSonido(o, p.salidasAudio); cambio = true }
     }
     if (cambio) poner('pantalla_externa.monitores', nuevo)
   }

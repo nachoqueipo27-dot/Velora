@@ -289,7 +289,7 @@ export const CATALOGO: EntradaCatalogo[] = [
   // ── Pantalla externa ───────────────────────────────────────────────────────
   {
     fuente: 'configuracion', clave: 'pantalla_externa', destino: 'adaptar', formato: 'json', porDefecto: PANTALLA_POR_DEFECTO, camposNunca: ['archivos'],
-    nota: 'Pantalla externa: las preferencias se copian; el monitor se elige en esta PC. Los videos e imágenes (archivos) están en la otra PC y no viajan.',
+    nota: 'Pantalla externa: las preferencias se copian (también con o sin sonido y el volumen de cada pantalla); el monitor y la salida de audio (38c: por nombre, si no está queda la predeterminada) se adaptan a esta PC. Los videos e imágenes (archivos) están en la otra PC y no viajan.',
     ajustes: campos('pantalla_externa', 'pantalla', [
       ['monitores', 'Pantallas en uso', monitores, 'adaptar'],
       ['predeterminadas', 'Preferencias para la próxima pantalla', predeterminadas, 'adaptar'],
