@@ -15,7 +15,7 @@ export const PROBLEMAS: ProblemaAyuda[] = [
     chequeos: [
       { titulo: '¿Está prendida y con papel?', texto: 'La luz verde tiene que estar fija. Si titila, abrí la tapa y fijate el rollo.' },
       { titulo: '¿El papel está del lado correcto?', texto: 'El papel térmico se imprime de un solo lado. Si sale en blanco, dale vuelta al rollo.', prueba: 'ticket', boton: 'Imprimir ticket de prueba' },
-      { titulo: 'Velora busca la impresora', texto: 'Revisa que Windows la vea y que sea la elegida en Configuración → Ticket de venta.', prueba: 'impresora', boton: 'Buscar la impresora' },
+      { titulo: 'Velora busca la impresora', texto: 'Revisa que Windows la vea y que sea la elegida en Configuración → Ticket e impresora.', prueba: 'impresora', boton: 'Buscar la impresora' },
       { titulo: 'Apagala y prendela', texto: 'Si quedaron tickets trabados, apagá la impresora 10 segundos. Si sigue igual, reiniciá la PC. No se pierde ninguna venta.' },
     ],
   },
@@ -43,7 +43,7 @@ export const PROBLEMAS: ProblemaAyuda[] = [
     chequeos: [
       { titulo: '¿Tiene internet esa PC?', texto: 'Mirá el ícono de la nube, arriba a la derecha.' },
       { titulo: 'Forzar la sincronización', texto: 'Velora manda y trae todo lo pendiente.', prueba: 'sincronizar', boton: 'Sincronizar ahora' },
-      { titulo: '¿La licencia de esa PC está activa?', texto: 'Revisalo en Configuración → Dispositivos.', prueba: 'dispositivos', boton: 'Abrir Dispositivos' },
+      { titulo: '¿La licencia de esa PC está activa?', texto: 'Revisalo en Configuración → Locales y computadoras.', prueba: 'dispositivos', boton: 'Abrir Locales y computadoras' },
     ],
   },
   {
@@ -52,7 +52,7 @@ export const PROBLEMAS: ProblemaAyuda[] = [
     chequeos: [
       { titulo: '¿Está conectado?', texto: 'Al enchufarlo hace un pitido.' },
       { titulo: 'Probar el lector', texto: 'Escaneá cualquier código en el cuadro de prueba.', prueba: 'lector', boton: 'Abrir prueba' },
-      { titulo: 'Revisar las opciones del lector', texto: 'Están en Configuración → General.' },
+      { titulo: 'Revisar las opciones del lector', texto: 'Están en Configuración → Mi negocio → Pantalla y sonido.' },
     ],
   },
 ]

@@ -75,7 +75,7 @@ export const AJUSTES: Ajuste[] = [
   { id: 'categorias', grupo: 'productos', titulo: 'Categorías', descripcion: 'Para ordenar, filtrar y aumentar por categoría', soloDueno: false,
     ayuda: 'Las categorías de productos: para ordenar el inventario, filtrar y aumentar precios por categoría.', palabras: 'categorias rubros productos ordenar' },
   { id: 'stock', grupo: 'productos', titulo: 'Stock y vencimientos', descripcion: 'Stock mínimo, alertas y lotes por vencer', soloDueno: false,
-    ayuda: 'Lo que antes estaba en Inventario y Alertas: el stock mínimo por defecto, los avisos y con cuánta anticipación avisar los lotes por vencer.', palabras: 'inventario alertas stock minimo critico lotes vencimiento vencer' },
+    ayuda: 'Lo que antes estaba en Inventario y Alertas: el stock mínimo por defecto, los avisos y con cuánta anticipación avisar los lotes por vencer.', palabras: 'inventario alertas stock minimo critico lotes vencimiento vencer balanza plu codigos' },
   { id: 'online', grupo: 'productos', titulo: 'Ventas online', descripcion: 'Tiendanube, Mercado Libre y Excel', soloDueno: true,
     ayuda: 'Tiendanube y Mercado Libre (stock y ventas online) y la importación y exportación con Excel.', palabras: 'conectores tiendanube mercado libre meli excel importar exportar tienda online' },
 

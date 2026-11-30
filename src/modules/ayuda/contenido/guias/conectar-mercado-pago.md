@@ -6,13 +6,13 @@ roles: dueno
 minutos: 3
 nueva: no
 pantalla: configuracion
-ruta: configuracion/conectores
+ruta: configuracion/cobro
 resumen: Una sola vez, para cobrar con QR y verificar las transferencias.
 ojo: Velora no ve tu clave de Mercado Pago. Podés desconectar cuando quieras con «Desconectar».
 relacionadas: cobrar-qr, cobrar-transferencia
 ---
 
-1. **Abrí los conectores.** Andá a Configuración → Conectores → Mercado Pago. Solo el dueño puede conectar.
+1. **Abrí Formas de cobro.** Andá a Configuración → Vender y cobrar → Formas de cobro. Solo el dueño puede conectar.
 2. **Conectá la cuenta.** Tocá «Conectar la cuenta». Se abre Mercado Pago: entrá con la cuenta del comercio y aceptá. [captura: la página de Mercado Pago para autorizar]
 3. **Volvé a Velora.** Aparece «Mercado Pago conectado» con el nombre de la cuenta.
 4. **Cargá el alias.** Escribilo y tocá «Guardar alias». Sin el alias no se pueden verificar las transferencias.

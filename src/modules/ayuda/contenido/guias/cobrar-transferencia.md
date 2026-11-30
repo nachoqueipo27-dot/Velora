@@ -8,7 +8,7 @@ nueva: no
 pantalla: punto-venta
 ruta: punto-venta
 resumen: Esperar el aviso de la transferencia sin mirar el celular.
-ojo: Para que Velora vea las transferencias, el alias tiene que estar cargado en Configuración → Conectores → Mercado Pago.
+ojo: Para que Velora vea las transferencias, el alias tiene que estar cargado en Configuración → Vender y cobrar → Formas de cobro.
 relacionadas: conectar-mercado-pago, cobrar-qr
 ---
 

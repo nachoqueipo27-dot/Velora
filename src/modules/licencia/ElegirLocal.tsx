@@ -81,7 +81,7 @@ export const ElegirLocal = ({ locales, localId, alias: aliasInicial, onListo }: 
             ))}
           </span>
         </label>
-        <NotaLicencia>Se puede cambiar después en Configuración → Dispositivos (solo el dueño).</NotaLicencia>
+        <NotaLicencia>Se puede cambiar después en Configuración → Locales y computadoras (solo el dueño).</NotaLicencia>
         {error && <p role="alert" className="m-0 rounded-control bg-acento-suave px-3 py-2.5 text-[13px] text-error">{error}</p>}
         <button type="submit" disabled={guardando}
           className="h-[50px] rounded-pastilla bg-texto text-[15px] font-medium text-superficie hover:opacity-90 disabled:opacity-40">

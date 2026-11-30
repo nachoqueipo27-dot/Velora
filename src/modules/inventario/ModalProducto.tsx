@@ -283,7 +283,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
             <SeccionCodigos productoId={producto?.id ?? null} value={codigos} onChange={setCodigos} disabled={'disabled' in ed} />
             <span className="-mt-1 text-[12px] text-texto-3">Los códigos de barras que lee el lector. Un producto puede tener varios (otro proveedor, pack).</span>
             {tipo === 'simple' && (unidadMedida === 'kilogramo' || plu !== '') && (
-              <Campo label="Código de balanza (PLU)" ayuda="El número de producto que tiene en la balanza que imprime etiquetas. Al escanear la etiqueta, Velora suma el peso (o el importe) de este producto. Se activa en Configuración → Inventario → Códigos de balanza.">
+              <Campo label="Código de balanza (PLU)" ayuda="El número de producto que tiene en la balanza que imprime etiquetas. Al escanear la etiqueta, Velora suma el peso (o el importe) de este producto. Se activa en Configuración → Stock y vencimientos → Códigos de balanza.">
                 <input value={plu} onChange={e => setPlu(e.target.value.replace(/\D/g, '').slice(0, 6))} inputMode="numeric" placeholder="Ej.: 00123" className={cn(campo, 'font-mono')} />
               </Campo>
             )}

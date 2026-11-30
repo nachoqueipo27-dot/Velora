@@ -10,3 +10,5 @@ Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda m
 - Documentos: reenviar por WhatsApp con el PDF (guia: reenviar-whatsapp)
 - Todo el mes para el contador en un ZIP (guia: mes-contador)
 - Pantalla completa con F12 y esta Ayuda nueva, con el ? en cada pantalla
+- El menú ordenado por lo que hace cada uno, con menú simple para el mostrador
+- Configuración en 7 grupos, con buscador (guia: conectar-impresora)

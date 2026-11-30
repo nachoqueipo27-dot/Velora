@@ -9,7 +9,7 @@ El número que da ARCA para decir que una factura es válida. Sin CAE, la factur
 
 ## Punto de venta
 tema: arca
-donde: Configuración → Facturación
+donde: Configuración → Vender y cobrar → Facturación ARCA
 El número que va adelante de cada factura (0003-…). En Velora cada caja tiene el suyo.
 
 ## Nota de crédito
@@ -39,7 +39,7 @@ El régimen simple de impuestos: pagás una cuota fija por mes según cuánto fa
 
 ## Certificado
 tema: arca
-donde: Configuración → Facturación
+donde: Configuración → Vender y cobrar → Facturación ARCA
 El archivo que te da ARCA para que Velora pueda facturar a tu nombre. Queda guardado solo en esta PC.
 
 ## Cola de ARCA
@@ -84,7 +84,7 @@ Lo que el cliente te debe por compras que se llevó sin pagar.
 
 ## Alias
 tema: cobros
-donde: Configuración → Conectores → Mercado Pago
+donde: Configuración → Vender y cobrar → Formas de cobro
 El nombre fácil de tu cuenta para que te transfieran (por ejemplo, lucia.peluqueria). Velora lo usa para ver si entró la transferencia.
 
 ## QR
@@ -104,7 +104,7 @@ Lo que gana cada profesional por los servicios que hizo.
 
 ## Paquete de sesiones
 tema: turnos
-donde: Inventario → Paquetes
+donde: Productos y precios → Paquetes
 Varias sesiones de un servicio que el cliente compra juntas, más baratas. Se descuentan una por turno.
 
 ## Hueco libre
@@ -119,7 +119,7 @@ La cantidad debajo de la cual el producto aparece como crítico y Velora te avis
 
 ## Conjunto
 tema: stock
-donde: Inventario → Conjuntos
+donde: Productos y precios → Conjuntos
 Un producto armado con otros (por ejemplo, un combo). No tiene stock propio: se descuentan sus partes.
 
 ## Remito
@@ -139,7 +139,7 @@ Que todas las PC tengan los mismos datos. Velora lo hace sola cada pocos segundo
 
 ## Transferencia entre locales
 tema: locales
-donde: Inventario → Todos los locales
+donde: Productos y precios → Todos los locales
 Mandar mercadería de un local a otro sin venderla.
 
 ## Orden de trabajo
@@ -169,5 +169,5 @@ Cada cuánto viene una clienta: lo que suele tardar entre una visita y otra (mir
 
 ## Tarjeta de sellos
 tema: turnos
-donde: Configuración → Fidelidad, el cobro
+donde: Configuración → Clientes y turnos → Fidelidad, el cobro
 Cada vez que la clienta se hace ese servicio suma un sello; al completar la tarjeta, el siguiente tiene premio (por ejemplo, el corte gratis).

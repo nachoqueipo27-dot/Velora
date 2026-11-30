@@ -8,7 +8,7 @@ nueva: no
 pantalla: devoluciones
 ruta: devoluciones
 resumen: Devolución o cambio de algo que se vendió, con su nota de crédito si estaba facturado.
-ojo: Pasado el plazo para cambios (Configuración → Punto de venta), la venta aparece «Fuera de plazo».
+ojo: Pasado el plazo para cambios (Configuración → Vender y cobrar → Punto de venta), la venta aparece «Fuera de plazo».
 relacionadas: nota-credito, hacer-venta
 ---
 

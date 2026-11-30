@@ -224,7 +224,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
     if (!elegido) { toast.error(manual ? 'Poné el día y la hora.' : 'No hay un horario elegido.'); return }
     const empleadoId = elegido.empleadoId === SIN_PROFESIONAL ? null : elegido.empleadoId
     if (conSena && forma === 'tarjeta' && o.cobrarSena && !cupon.trim()) { toast.error('Poné el número de cupón del posnet.'); return }
-    if (conSena && ['qr', 'transferencia', 'link'].includes(forma) && !cuentaMP && o.cobrarSena) { toast.error('Para cobrar la seña con Mercado Pago, conectá la cuenta en Configuración → Conectores.'); return }
+    if (conSena && ['qr', 'transferencia', 'link'].includes(forma) && !cuentaMP && o.cobrarSena) { toast.error('Para cobrar la seña con Mercado Pago, conectá la cuenta en Configuración → Formas de cobro.'); return }
     setGuardando(true)
     try {
       // Choques (por si cambió algo desde que se buscaron los huecos o es el hueco tocado).

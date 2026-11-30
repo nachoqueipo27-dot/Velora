@@ -12,7 +12,7 @@ ojo: El certificado y su clave quedan guardados solo en esta PC, cifrados. No se
 relacionadas: facturar-empresa, nota-credito
 ---
 
-1. **Abrí Facturación.** Andá a Configuración → Facturación y elegí la factura electrónica de ARCA. Se abre el asistente.
+1. **Abrí Facturación.** Andá a Configuración → Vender y cobrar → Facturación ARCA y elegí la factura electrónica de ARCA. Se abre el asistente.
 2. **CUIT y condición.** Poné el CUIT, la razón social, el domicilio comercial y si sos monotributista o responsable inscripto.
 3. **Pedí el certificado.** Tocá «Pedir certificado»: Velora guarda un pedido. Tocá «Abrir ARCA», entrá con tu clave fiscal y subí ese pedido donde te dice el asistente. [captura: el paso del pedido de certificado]
 4. **Cargá el certificado.** ARCA te da un archivo .crt. Tocá «Cargar certificado» y elegilo.

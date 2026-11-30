@@ -8,7 +8,7 @@ nueva: si
 pantalla: clientes
 ruta: clientes
 resumen: Nuevas, frecuentes, en riesgo y perdidas, y el aviso por WhatsApp a varias juntas.
-ojo: Los avisos van solo a quienes aceptan avisos por WhatsApp, y como mucho uno de fidelidad por semana (o lo que elijas en Configuración → Fidelidad).
+ojo: Los avisos van solo a quienes aceptan avisos por WhatsApp, y como mucho uno de fidelidad por semana (o lo que elijas en Configuración → Clientes y turnos → Fidelidad).
 relacionadas: crear-premio, avisos-whatsapp
 tour: clientes | estados-clientas | El estado de cada clienta | Tocá una tarjeta para ver solo esas clientas.
 tour: clientes | filtros-fidelidad | Filtrá | Por estado, por premio (les toca uno, les falta 1) o por la profesional que prefieren.

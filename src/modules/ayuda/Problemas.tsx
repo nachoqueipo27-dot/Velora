@@ -31,7 +31,7 @@ async function probar(id: IdPrueba): Promise<Resultado | null> {
     case 'impresora': {
       const elegida = (await ticketConfig()).impresora
       const lista = await listarImpresoras()
-      if (!elegida) return { ok: false, texto: 'No hay una impresora elegida. Elegila en Configuración → Ticket de venta.' }
+      if (!elegida) return { ok: false, texto: 'No hay una impresora elegida. Elegila en Configuración → Ticket e impresora.' }
       return lista.includes(elegida)
         ? { ok: true, texto: `Windows ve la impresora «${elegida}» y es la elegida en Velora.` }
         : { ok: false, texto: `Windows no ve «${elegida}». Revisá el cable o la instalación. Impresoras que ve: ${lista.join(', ') || 'ninguna'}.` }
@@ -44,7 +44,7 @@ async function probar(id: IdPrueba): Promise<Resultado | null> {
     }
     case 'cola-arca': nav.pedir({ modulo: 'documentos', seccion: 'cola' }); return null
     case 'ficha-cliente': nav.setModule('clientes'); return null
-    case 'dispositivos': nav.pedir({ modulo: 'configuracion', seccion: 'dispositivos' }); return null
+    case 'dispositivos': nav.pedir({ modulo: 'configuracion', seccion: 'locales' }); return null
     case 'sincronizar': {
       const fase = useSyncStore.getState().fase
       if (fase === 'apagado') return { ok: false, texto: 'Esta PC no sincroniza: la licencia es para una sola computadora.' }

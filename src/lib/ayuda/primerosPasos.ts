@@ -56,7 +56,7 @@ export const PASOS_INICIALES: Record<Rol, PasoInicial[]> = {
     { id: 'productos', titulo: 'Cargar tus productos', detalle: 'A mano o importando un Excel', minutos: 5, guia: 'cargar-producto', ruta: 'inventario', detectar: DETECTORES.productos },
     { id: 'impresora', titulo: 'Conectar la impresora de tickets', detalle: 'Térmica de 58 u 80 mm', minutos: 2, guia: 'conectar-impresora', ruta: 'configuracion/ticket', detectar: DETECTORES.impresora },
     { id: 'usuarios', titulo: 'Crear los usuarios de tu equipo', detalle: 'Cada uno con su PIN y sus permisos', minutos: 3, guia: 'crear-usuarios', ruta: 'configuracion/usuarios', detectar: DETECTORES.usuarios },
-    { id: 'mp', titulo: 'Conectar Mercado Pago', detalle: 'Para cobrar con QR y link de pago', minutos: 3, guia: 'conectar-mercado-pago', ruta: 'configuracion/conectores', detectar: DETECTORES.mp },
+    { id: 'mp', titulo: 'Conectar Mercado Pago', detalle: 'Para cobrar con QR y link de pago', minutos: 3, guia: 'conectar-mercado-pago', ruta: 'configuracion/cobro', detectar: DETECTORES.mp },
     { id: 'venta-cierre', titulo: 'Hacer tu primera venta y el cierre', detalle: 'Una venta de prueba y el cierre de caja', minutos: 4, guia: 'abrir-cerrar-caja', ruta: 'punto-venta', detectar: DETECTORES.ventaYCierre },
     { id: 'arca', titulo: 'Conectar con ARCA para facturar', detalle: 'Certificado y punto de venta', minutos: 8, guia: 'conectar-arca', ruta: 'configuracion/facturacion', detectar: DETECTORES.arca },
     { id: 'avisos', titulo: 'Configurar los avisos por WhatsApp', detalle: 'Recordatorios de turnos y avisos de OT', minutos: 3, guia: 'avisos-whatsapp', ruta: 'configuracion/avisos', detectar: DETECTORES.avisos },

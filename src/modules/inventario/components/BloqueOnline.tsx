@@ -37,7 +37,7 @@ export const BloqueOnline = ({ productoId, version }: { productoId: number; vers
   return (
     <section className="flex flex-col gap-2.5 rounded-panel border border-borde bg-superficie p-[18px] text-seccion">
       <div className="font-mono text-etiqueta uppercase text-texto-3">Online</div>
-      {lista.length === 0 && <p className="text-[13px] text-texto-2">No está publicado en {conectores.map(c => NOMBRE_CONECTOR[c.tipo]).join(' ni en ')}. Se vincula desde Configuración → Conectores.</p>}
+      {lista.length === 0 && <p className="text-[13px] text-texto-2">No está publicado en {conectores.map(c => NOMBRE_CONECTOR[c.tipo]).join(' ni en ')}. Se vincula desde Configuración → Ventas online.</p>}
       {lista.map(v => {
         const pausado = v.pausado || v.estadoOnline === 'pausado'
         return (

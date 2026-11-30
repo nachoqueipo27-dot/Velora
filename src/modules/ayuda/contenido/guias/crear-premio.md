@@ -14,7 +14,7 @@ tour: configuracion/fidelidad | crear-premio | Tocá «Crear premio» | Elegís 
 tour: configuracion/fidelidad | estado-clientas | El estado de cada clienta | Desde cuántas visitas es frecuente y cuándo está en riesgo o perdida, según su propio ritmo.
 ---
 
-1. **Abrí Fidelidad.** Andá a Configuración → Fidelidad y tocá «Crear premio».
+1. **Abrí Fidelidad.** Andá a Configuración → Clientes y turnos → Fidelidad y tocá «Crear premio».
 2. **Elegí el tipo.** Tarjeta de sellos (cada servicio suma uno), puntos (por lo que paga), niveles (por visitas en el año) o cumpleaños. [captura: el editor del premio con la vista previa]
 3. **Completá las opciones.** En una tarjeta de sellos: qué servicio suma, cuántos sellos y cuál es el premio (el mismo servicio gratis, un %, un monto u otro servicio o producto).
 4. **Decidí la comisión.** Si la profesional cobra su comisión completa, la mitad, nada o un monto fijo cuando el servicio es el premio.
