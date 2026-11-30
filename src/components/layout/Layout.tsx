@@ -31,7 +31,6 @@ import { usePantallaCliente } from '../../lib/pantalla/cliente'
 import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 import { ServicioActualizaciones } from '../actualizacion/ServicioActualizaciones'
-import { ServicioConectores } from '../conectores/ServicioConectores'
 import { SoloPrecios } from '../../modules/inventario/SoloPrecios'
 import { limpiarSoporte } from '../../lib/ayuda/soporteArchivos'
 import { ServicioFidelidad } from '../fidelidad/ServicioFidelidad'
@@ -166,7 +165,6 @@ export const Layout = () => {
       <PanelSync />
       {/* Actualizaciones (41): búsqueda, instalación en un momento tranquilo y novedades. */}
       <ServicioActualizaciones />
-      <ServicioConectores />
       <ServicioFidelidad />
       {/* Ayuda (42b): el ? de cada pantalla (F1) y el tour "Mostrarme cómo". */}
       <PanelAyudaPantalla />

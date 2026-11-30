@@ -5,7 +5,6 @@ import { useInventarioStore } from '../../store/inventarioStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { UNIDADES_MEDIDA, UNIDAD_ABREVIADA, permiteDecimales, type ComponenteConjunto, type MovimientoStock } from '../../types/inventario'
 import { LotesProducto } from './components/LotesProducto'
-import { BloqueOnline } from './components/BloqueOnline'
 import { StockBadge } from './components/StockBadge'
 import { CodigosDibujados } from './components/CodigosDibujados'
 import { ModalProducto } from './ModalProducto'
@@ -278,7 +277,6 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
             <LotesProducto productoId={p.id} version={p.actualizadoEn} unidad={unidad} />
           )}
 
-          {(p.tipo === 'simple' || p.tipo === 'conjunto') && <BloqueOnline productoId={p.id} version={p.actualizadoEn} />}
           {/* 42e: el precio en cada lista de precios. */}
           <PreciosPorLista producto={p} />
 

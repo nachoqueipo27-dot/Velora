@@ -60,9 +60,6 @@ export const ESQUEMA: Record<string, DefTabla> = {
   stock_locales: { alcance: 'local_solo' },
   // Fidelidad (42c): visitas, ritmo y estado de cada clienta, calculados en cada PC.
   fidelidad_metricas: { alcance: 'local_solo' },
-  // Conectores (42): la cola de lo que hay que publicar y la actividad son de la PC que procesa.
-  conectores_cola: { alcance: 'local_solo' },
-  conectores_actividad: { alcance: 'local_solo' },
   ayuda_votos: { alcance: 'local_solo' },
 
   // ── Catálogo y precios ─────────────────────────────────────────────────────
@@ -173,19 +170,6 @@ export const ESQUEMA: Record<string, DefTabla> = {
         fid_ritmo: 'clientes', fid_falta_uno: 'clientes', fid_premio: 'clientes', fid_extranamos: 'clientes', fid_cumple: 'clientes', fid_nivel: 'clientes',
       } },
     },
-  },
-
-  // Conectores de tiendas online (42): la configuración, los vínculos y las órdenes que ya se
-  // registraron viajan a todas las PCs (si cambia la PC que procesa, no se registra dos veces la
-  // misma orden). Lo publicado (stock y precio) es de la PC que procesa: no viaja.
-  conectores: { alcance: 'licencia', natural: ['tipo'] },
-  vinculos_online: {
-    alcance: 'licencia', fks: { producto_id: 'productos' }, natural: ['conector', 'externo', 'variante'],
-    excluir: ['stock_publicado', 'precio_publicado', 'publicado_en'],
-  },
-  ventas_online: {
-    alcance: 'licencia', natural: ['conector', 'externo'],
-    fks: { venta_pos_id: 'ventas_pos', devolucion_id: 'devoluciones', cliente_id: 'clientes' },
   },
 
   // Fidelidad (42c): los premios, el historial importado y cada importación viajan a todas las PCs.

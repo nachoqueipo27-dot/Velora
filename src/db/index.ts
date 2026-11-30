@@ -1440,96 +1440,10 @@ async function initSchema(database: Db) {
     ('umbral_identificar_cf', '1000000000', 'Desde este total (centavos) se identifica al consumidor final: $ 10.000.000 (RG 5616/5700).'),
     ('qr_url', 'https://www.arca.gob.ar/fe/qr/?p=', 'Dirección del QR de los comprobantes (RG 4892).')`)
 
-  // Conectores de tiendas online (42): Tiendanube y Mercado Libre. Tablas nuevas (no tocan datos).
-  //  - conectores: uno por plataforma, con su estado ('sin_conectar' | 'vinculando' | 'activo' |
-  //    'desconectado'), las opciones (JSON), de qué locales se publica el stock (JSON con ids; NULL =
-  //    el de la PC que procesa), el stock de seguridad y qué PC procesa (dispositivo_uid).
-  //  - vinculos_online: cada producto o variante (Tiendanube) o publicación o variación (Mercado
-  //    Libre) con el producto de Velora: 'vinculado' | 'revisar' | 'ignorado'. unidades: un pack de 3
-  //    descuenta 3. es_full: Mercado Libre Full (no se publica stock, solo se registran las ventas).
-  //  - ventas_online: cada orden que llegó, con la venta que generó. UNIQUE (conector, externo): una
-  //    orden genera una sola venta.
-  //  - conectores_cola (solo en esta PC): productos con el stock o el precio para publicar. Una fila
-  //    por producto: diez ventas seguidas se publican una sola vez, con el valor final.
-  //  - conectores_actividad (solo en esta PC): lo último que pasó, para la pantalla.
-  await database.execute(`
-    CREATE TABLE IF NOT EXISTS conectores (
-      id              INTEGER PRIMARY KEY AUTOINCREMENT,
-      tipo            TEXT NOT NULL UNIQUE,
-      cuenta          TEXT,
-      cuenta_url      TEXT,
-      estado          TEXT NOT NULL DEFAULT 'sin_conectar',
-      opciones        TEXT,
-      locales_stock   TEXT,
-      stock_seguridad REAL NOT NULL DEFAULT 0,
-      pc_procesa      TEXT,
-      confirmado_en   TEXT,
-      ultima_sync     TEXT,
-      creado_en       TEXT NOT NULL,
-      actualizado_en  TEXT NOT NULL
-    )
-  `)
-  await database.execute(`
-    CREATE TABLE IF NOT EXISTS vinculos_online (
-      id               INTEGER PRIMARY KEY AUTOINCREMENT,
-      conector         TEXT NOT NULL,
-      externo          TEXT NOT NULL,
-      variante         TEXT NOT NULL DEFAULT '',
-      producto_id      INTEGER,
-      nombre_externo   TEXT,
-      sku              TEXT,
-      codigo           TEXT,
-      url              TEXT,
-      estado           TEXT NOT NULL DEFAULT 'revisar',
-      motivo           TEXT,
-      como             TEXT,
-      unidades         REAL NOT NULL DEFAULT 1,
-      es_full          INTEGER NOT NULL DEFAULT 0,
-      stock_online     REAL,
-      precio_online    INTEGER,
-      estado_online    TEXT,
-      pausado          INTEGER NOT NULL DEFAULT 0,
-      stock_publicado  REAL,
-      precio_publicado INTEGER,
-      publicado_en     TEXT,
-      creado_en        TEXT NOT NULL,
-      actualizado_en   TEXT NOT NULL,
-      UNIQUE (conector, externo, variante)
-    )
-  `)
-  await database.execute(`CREATE INDEX IF NOT EXISTS ix_vinculos_online_producto ON vinculos_online(producto_id)`)
-  await database.execute(`
-    CREATE TABLE IF NOT EXISTS ventas_online (
-      id             INTEGER PRIMARY KEY AUTOINCREMENT,
-      conector       TEXT NOT NULL,
-      externo        TEXT NOT NULL,
-      numero_externo TEXT,
-      estado         TEXT NOT NULL,
-      venta_pos_id   INTEGER,
-      devolucion_id  INTEGER,
-      cliente_id     INTEGER,
-      cliente_nombre TEXT,
-      total          INTEGER NOT NULL DEFAULT 0,
-      comision       INTEGER NOT NULL DEFAULT 0,
-      envio          INTEGER NOT NULL DEFAULT 0,
-      facturar       TEXT,
-      vista          INTEGER NOT NULL DEFAULT 0,
-      fecha          TEXT NOT NULL,
-      creado_en      TEXT NOT NULL,
-      actualizado_en TEXT NOT NULL,
-      UNIQUE (conector, externo)
-    )
-  `)
-  await database.execute(`
-    CREATE TABLE IF NOT EXISTS conectores_cola (
-      producto_id  INTEGER PRIMARY KEY,
-      motivo       TEXT,
-      desde        TEXT NOT NULL,
-      cambio_en    TEXT NOT NULL,
-      intentos     INTEGER NOT NULL DEFAULT 0,
-      ultimo_error TEXT
-    )
-  `)
+  // 42f: Tiendanube y Mercado Libre (42) se sacaron de la 4.0. Sus tablas (conectores, vinculos_online,
+  // ventas_online, conectores_cola y conectores_actividad) ya no se crean en las bases nuevas; en las
+  // PC que ya las tienen quedan como están (vacías: nunca se publicó una versión con conectores).
+  // El código está en el historial de git (commits 405318d a 933f1b9).
   // Documentos (42b). Tablas nuevas (no tocan datos):
   //  - documentos_eventos: qué pasó con cada documento (emitido, impreso, reimpreso, enviado por
   //    WhatsApp, guardado en PDF). tipo dice de qué tabla es documento_id (ver sync/esquema).
@@ -1563,15 +1477,6 @@ async function initSchema(database: Db) {
       fecha            TEXT NOT NULL,
       creado_por       TEXT,
       creado_en        TEXT NOT NULL
-    )
-  `)
-  await database.execute(`
-    CREATE TABLE IF NOT EXISTS conectores_actividad (
-      id        INTEGER PRIMARY KEY AUTOINCREMENT,
-      conector  TEXT NOT NULL,
-      tipo      TEXT NOT NULL,
-      texto     TEXT NOT NULL,
-      creado_en TEXT NOT NULL
     )
   `)
 
@@ -2009,20 +1914,12 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_productos_plu ON productos(plu)`)
 
-  // 42 (conectores): cada cambio de stock o de precio de un producto encola "publicar" (solo si hay
-  // un conector activo). Una fila por producto: `desde` es el primer cambio (el orden) y `cambio_en`
-  // el último (si cambia mientras se publica, queda para la vuelta siguiente). Se publica el valor del
-  // momento en que se procesa. También corren con lo que baja de otra caja (multi-local).
-  const ahoraSql = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`
-  const hayConector = `EXISTS (SELECT 1 FROM conectores WHERE estado = 'activo')`
-  const encolar = (pid: string, motivo: string) => `INSERT OR IGNORE INTO conectores_cola (producto_id, motivo, desde, cambio_en) VALUES (${pid}, '${motivo}', ${ahoraSql}, ${ahoraSql});
-      UPDATE conectores_cola SET cambio_en = ${ahoraSql} WHERE producto_id = ${pid};`
-  await database.execute(`CREATE TRIGGER IF NOT EXISTS _conectores_mov AFTER INSERT ON movimientos_stock WHEN ${hayConector}
-    BEGIN ${encolar('NEW.producto_id', 'stock')} END`)
-  await database.execute(`CREATE TRIGGER IF NOT EXISTS _conectores_stock AFTER UPDATE OF stock ON productos WHEN NEW.stock IS NOT OLD.stock AND ${hayConector}
-    BEGIN ${encolar('NEW.id', 'stock')} END`)
-  await database.execute(`CREATE TRIGGER IF NOT EXISTS _conectores_precio AFTER UPDATE OF precio ON productos WHEN NEW.precio IS NOT OLD.precio AND ${hayConector}
-    BEGIN ${encolar('NEW.id', 'precio')} END`)
+  // 42f: sin conectores. Los disparadores que encolaban la publicación de stock y precio, y los de
+  // sincronización de sus tablas, se quitan donde existan (no borran datos).
+  for (const t of ['_conectores_mov', '_conectores_stock', '_conectores_precio',
+    ...['conectores', 'vinculos_online', 'ventas_online'].flatMap(x => [`_sync_${x}_ins`, `_sync_${x}_upd`, `_sync_${x}_del`])]) {
+    await database.execute(`DROP TRIGGER IF EXISTS ${t}`)
+  }
 
   // NOTA sobre productos.stock / movimientos_stock.cantidad / items_venta_pos.cantidad /
   // items_presupuesto.cantidad / items_orden_compra.cantidad / conjunto_componentes.cantidad

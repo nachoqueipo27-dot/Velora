@@ -76,8 +76,8 @@ export const AJUSTES: Ajuste[] = [
     ayuda: 'Las categorías de productos: para ordenar el inventario, filtrar y aumentar precios por categoría.', palabras: 'categorias rubros productos ordenar' },
   { id: 'stock', grupo: 'productos', titulo: 'Stock y vencimientos', descripcion: 'Stock mínimo, alertas y lotes por vencer', soloDueno: false,
     ayuda: 'Lo que antes estaba en Inventario y Alertas: el stock mínimo por defecto, los avisos y con cuánta anticipación avisar los lotes por vencer.', palabras: 'inventario alertas stock minimo critico lotes vencimiento vencer balanza plu codigos' },
-  { id: 'online', grupo: 'productos', titulo: 'Ventas online', descripcion: 'Tiendanube, Mercado Libre y Excel', soloDueno: true,
-    ayuda: 'Tiendanube y Mercado Libre (stock y ventas online) y la importación y exportación con Excel.', palabras: 'conectores tiendanube mercado libre meli excel importar exportar tienda online' },
+  { id: 'online', grupo: 'productos', titulo: 'Importar y exportar con Excel', descripcion: 'Productos, clientes y proveedores desde una planilla', soloDueno: true,
+    ayuda: 'Cargar muchos productos, clientes o proveedores de una vez con una planilla de Excel, y bajar lo cargado a Excel. Cada importación se puede deshacer.', palabras: 'excel planilla importar exportar xlsx csv carga masiva conectores' },
 
   { id: 'dolar', grupo: 'plata', titulo: 'Dólar y precios', descripcion: 'Cotización, costos en USD y redondeo', soloDueno: true,
     ayuda: 'Lo que antes estaba en Finanzas y Monedas y cotización: el dólar preferido, los costos en USD y cómo se redondea el precio sugerido.', palabras: 'dolar usd cotizacion blue oficial mep multimoneda redondeo precio sugerido finanzas' },

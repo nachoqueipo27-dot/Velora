@@ -3,7 +3,6 @@ import { getDb } from '../../db'
 import { getMasterDb } from '../../db/master'
 import { useMPStore } from '../../lib/mercadopago'
 import { useArca } from '../../lib/arca/config'
-import { leerConectores } from '../../lib/conectores/datos'
 import { cotizacionMasReciente, etiquetaCasa, leerDolarPreferido } from '../../lib/finanzas/cotizaciones'
 import { CLAVE_AVISOS_WHATSAPP } from '../../lib/whatsapp/plantillas'
 import { CLAVE_BACKUP_ERROR } from '../../lib/backup'
@@ -42,8 +41,6 @@ export async function leerEstadoInicio(): Promise<EstadoInicio> {
   const avisos = await intentar(async () => (await contar('SELECT COUNT(*) AS n FROM configuracion WHERE clave = ?', [CLAVE_AVISOS_WHATSAPP])) > 0, true)
   if (!avisos) chips.avisos = { texto: 'Elegir', tono: 'falta' }
 
-  const online = await intentar(async () => (await leerConectores()).some(c => c.estado === 'activo'), false)
-  chips.online = online ? { texto: 'Conectado', tono: 'ok' } : { texto: 'Sin conectar', tono: 'neutro' }
 
   const dolar = await intentar(async () => { const casa = await leerDolarPreferido(); const c = await cotizacionMasReciente(casa); return c ? `${etiquetaCasa(casa)} $ ${Math.round(c.venta).toLocaleString('es-AR')}` : null }, null)
   if (dolar) chips.dolar = { texto: dolar, tono: 'neutro' }

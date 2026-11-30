@@ -28,7 +28,7 @@ const ANTES: [string, string, string][] = [ // [id de antes, título de antes, c
   ['apariencia', 'Apariencia', 'ConfigApariencia'], ['avisos', 'Avisos por WhatsApp', 'ConfigAvisos'], ['agenda', 'Agenda', 'ConfigAgenda'],
   ['fidelidad', 'Fidelidad', 'ConfigFidelidad'], ['punto-venta', 'Punto de venta', 'ConfigPuntoVenta'], ['facturacion', 'Facturación', 'ConfigFacturacion'],
   ['motivos', 'Motivos de cancelación', 'MotivosCancelacion'], ['pantalla', 'Pantalla externa', 'ConfigPantallaExterna'],
-  ['conectores', 'Conectores (Tiendanube, Mercado Libre y Excel)', 'VentasOnline'], ['mercadopago', 'Conectores (Mercado Pago)', 'FormasDeCobro'],
+  ['conectores', 'Conectores (Excel)', 'VentasOnline'], ['mercadopago', 'Conectores (Mercado Pago)', 'FormasDeCobro'],
   ['inventario', 'Inventario', 'ConfigInventario'], ['categorias', 'Categorías de productos', 'Categorias'], ['alertas', 'Alertas', 'AlertasGlobales'],
   ['finanzas', 'Finanzas', 'ConfigFinanzas'], ['multimoneda', 'Monedas y cotización', 'Multimoneda'], ['cat-gastos', 'Categorías de gastos', 'CategoriasGastos'],
   ['usuarios', 'Usuarios y permisos', 'UsuariosRoles'], ['empleados', 'Empleados', 'ConfigEmpleados'], ['historial', 'Historial de actividad', 'HistorialActividad'],

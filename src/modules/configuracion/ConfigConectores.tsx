@@ -11,21 +11,14 @@ import {
 } from '../../lib/mercadopago'
 import { useNegocioStore } from '../../store/negocioStore'
 import { Boton, Dialogo, campo, panel } from '../../components/ui/kit'
-import { leerConectores } from '../../lib/conectores/datos'
-import { ConectorTienda } from './conectores/ConectorTienda'
 
-// Configuración → Conectores (Conectores.dc.html). Mercado Pago y Excel (desde 3.4.0); Tiendanube y
-// Mercado Libre (42, ConectorVista.dc.html y ConectoresCarga.dc.html).
-// 42d: Conectores se divide en dos ajustes: "Formas de cobro" (Mercado Pago) y "Ventas online"
-// (Tiendanube, Mercado Libre y Excel). Cada conector funciona igual que antes.
+// Configuración → Conectores (Conectores.dc.html). Mercado Pago y Excel (desde 3.4.0).
+// 42d: Conectores se divide en dos ajustes: "Formas de cobro" (Mercado Pago) e "Importar y exportar
+// con Excel". 42f: las tiendas online se sacaron de la 4.0 (quedan en el historial de git).
 
 // Excel se carga recién al abrir la pestaña (SheetJS pesa).
 const PanelExcel = lazy(() => import('../importar/PanelExcel'))
 
-type Pestana = 'tiendanube' | 'meli' | 'excel'
-const PESTANAS: { id: Pestana; label: string }[] = [
-  { id: 'tiendanube', label: 'Tiendanube' }, { id: 'meli', label: 'Mercado Libre' }, { id: 'excel', label: 'Excel' },
-]
 
 const Ayuda = ({ children }: { children: ReactNode }) => (
   <div className="flex items-start gap-2 rounded-control bg-superficie-suave px-3 py-2.5 text-[12.5px] leading-normal text-texto-2">
@@ -286,32 +279,9 @@ export const FormasDeCobro = () => (
   </div>
 )
 
-/** Ventas online (42d): Tiendanube, Mercado Libre y Excel. */
-export const VentasOnline = () => {
-  const [p, setP] = useState<Pestana>('tiendanube')
-  // 42: el punto de cada pestaña (verde: conectado y sincronizando).
-  const [activos, setActivos] = useState<Set<string>>(new Set())
-  const leerActivos = useCallback(() => { void leerConectores().then(cs => setActivos(new Set(cs.filter(c => c.estado === 'activo').map(c => c.tipo)))) }, [])
-  useEffect(() => { leerActivos() }, [leerActivos, p])
-  const punto = (id: Pestana) => id === 'excel' ? 'bg-texto-3'
-    : activos.has(id === 'tiendanube' ? 'tiendanube' : 'mercadolibre') ? 'bg-ok' : 'bg-borde-fuerte'
-  return (
-    <div className="flex flex-col gap-4 text-cuerpo text-texto">
-      <header>
-        <h2 className="text-titulo font-semibold">Tiendas online y Excel</h2>
-        <p className="text-[12px] text-texto-3">El stock y las ventas de Tiendanube y Mercado Libre, y la importación con Excel.</p>
-      </header>
-      <div role="tablist" aria-label="Ventas online" className="flex flex-wrap gap-1 self-start rounded-[12px] bg-superficie-suave p-1">
-        {PESTANAS.map(t => (
-          <button key={t.id} type="button" role="tab" aria-selected={p === t.id} onClick={() => setP(t.id)}
-            className={cn('flex h-8 items-center gap-2 rounded-[9px] px-3.5 text-[13px]', p === t.id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
-            <span className={cn('h-2 w-2 rounded-full', punto(t.id))} aria-hidden="true" />
-            {t.label}
-          </button>
-        ))}
-      </div>
-      {p === 'excel' ? <Suspense fallback={null}><PanelExcel /></Suspense>
-        : <ConectorTienda key={p} tipo={p === 'tiendanube' ? 'tiendanube' : 'mercadolibre'} />}
-    </div>
-  )
-}
+/** Importar y exportar con Excel (42f: era "Ventas online"; las tiendas online se sacaron de la 4.0). */
+export const VentasOnline = () => (
+  <div className="flex flex-col gap-4 text-cuerpo text-texto">
+    <Suspense fallback={null}><PanelExcel /></Suspense>
+  </div>
+)

@@ -91,9 +91,9 @@ ok(usePosStore.getState().listaId === null, 'después de cobrar, la venta siguie
 await usePosStore.getState().agregarProducto(yerba, 'simple')
 await usePosStore.getState().confirmarVenta({ pagos: [{ forma: 'efectivo', monto: usePosStore.getState().calcularACobrar() }] })
 const hoy = ya.slice(0, 10)
-await useReporteVentasStore.getState().cargarReporte(hoy, hoy, 0, 'todos', mayorista)
+await useReporteVentasStore.getState().cargarReporte(hoy, hoy, 0, mayorista)
 ok(useReporteVentasStore.getState().cantidadVentas === 1, 'Reportes → Ventas filtra por lista: Mayorista, 1 venta')
-await useReporteVentasStore.getState().cargarReporte(hoy, hoy, 0, 'todos', 'minorista')
+await useReporteVentasStore.getState().cargarReporte(hoy, hoy, 0, 'minorista')
 ok(useReporteVentasStore.getState().cantidadVentas === 1, '…y Minorista, la otra')
 
 // ── Otra PC ─────────────────────────────────────────────────────────────────
