@@ -10,6 +10,7 @@ import { useEtiquetasStore } from '../../store/etiquetasStore'
 import { permiteDecimales, type UnidadMedida } from '../../types/inventario'
 import { aportarCodigos } from '../codigosCompartidos'
 import { columnas, type Mapeo } from './campos'
+import { leerIva } from './valores'
 import { sqlActualizarStock, sqlMovimientoStock, sqlRespaldarStock } from '../../sync/stock'
 import type { Tabla } from './leer'
 import { ErrorValor, leerCantidad, leerCodigo, leerPrecio, leerTexto, leerUnidad, normalizar } from './valores'
@@ -46,10 +47,12 @@ export interface FilaProducto {
   categoria: string | null
   unidad: UnidadMedida | null
   descripcion: string | null
+  /** 40: alícuota de IVA ('21', '10.5'… o 'exento'). */
+  iva: string | null
   /** Producto que se actualiza. */
   productoId: number | null
   /** Cambios sobre el existente. */
-  cambios: { precio?: number; costo?: number; stock?: number; agregarCodigo?: string }
+  cambios: { precio?: number; costo?: number; stock?: number; agregarCodigo?: string; iva?: string }
 }
 
 export interface Analisis {
@@ -62,7 +65,7 @@ export interface Analisis {
   categoriasNuevas: string[]
 }
 
-interface Existente { id: number; nombre: string; sku: string; precio: number; costo: number; stock: number; tipo: string }
+interface Existente { id: number; nombre: string; sku: string; precio: number; costo: number; stock: number; tipo: string; alicuota_iva: string | null }
 
 export interface Contexto {
   productos: Map<number, Existente>
@@ -75,15 +78,15 @@ export interface Contexto {
 /** Lo que hay en el inventario, para comparar. */
 export async function contextoProductos(): Promise<Contexto> {
   const db = await getDb()
-  const prods = await db.select<{ id: number; nombre: string; codigo_sku: string | null; precio: number; precio_costo: number | null; stock: number | null; tipo: string }[]>(
-    `SELECT id, nombre, codigo_sku, precio, precio_costo, stock, tipo FROM productos WHERE tipo <> 'libre'`)
+  const prods = await db.select<{ id: number; nombre: string; codigo_sku: string | null; precio: number; precio_costo: number | null; stock: number | null; tipo: string; alicuota_iva: string | null }[]>(
+    `SELECT id, nombre, codigo_sku, precio, precio_costo, stock, tipo, alicuota_iva FROM productos WHERE tipo <> 'libre'`)
   const cods = await db.select<{ codigo: string; producto_id: number }[]>('SELECT codigo, producto_id FROM productos_codigos')
   const cats = await db.select<{ id: number; nombre: string }[]>('SELECT id, nombre FROM categorias')
   const productos = new Map<number, Existente>()
   const porSku = new Map<string, number>()
   const porNombre = new Set<string>()
   for (const p of prods) {
-    productos.set(p.id, { id: p.id, nombre: p.nombre, sku: p.codigo_sku ?? '', precio: p.precio ?? 0, costo: p.precio_costo ?? 0, stock: p.stock ?? 0, tipo: p.tipo })
+    productos.set(p.id, { id: p.id, nombre: p.nombre, sku: p.codigo_sku ?? '', precio: p.precio ?? 0, costo: p.precio_costo ?? 0, stock: p.stock ?? 0, tipo: p.tipo, alicuota_iva: p.alicuota_iva ?? null })
     if (p.codigo_sku?.trim()) porSku.set(p.codigo_sku.trim().toLowerCase(), p.id)
     porNombre.add(normalizar(p.nombre))
   }
@@ -107,7 +110,7 @@ export async function analizarProductos(tabla: Tabla, mapeo: Mapeo, op: Opciones
     const f = tabla.filas[i]
     const fila: FilaProducto = {
       numero: f.numero, estado: 'nuevo', motivo: '', nombre: null, barras: null, sku: null, precio: null, costo: null,
-      stock: null, minimo: null, categoria: null, unidad: null, descripcion: null, productoId: null, cambios: {},
+      stock: null, minimo: null, categoria: null, unidad: null, descripcion: null, iva: null, productoId: null, cambios: {},
     }
     try {
       fila.nombre = leerTexto(celda(f, 'nombre'), 120)
@@ -120,6 +123,7 @@ export async function analizarProductos(tabla: Tabla, mapeo: Mapeo, op: Opciones
       fila.costo = leerPrecio(celda(f, 'costo'), 'costo')
       fila.stock = leerCantidad(celda(f, 'stock'), 'stock')
       fila.minimo = leerCantidad(celda(f, 'minimo'), 'stock mínimo')
+      fila.iva = leerIva(celda(f, 'iva'))
       if (fila.barras && /^20\d{6,}$/.test(fila.barras)) throw new ErrorValor(`el código ${fila.barras} empieza con 20: está reservado para la balanza`)
     } catch (e) {
       if (!(e instanceof ErrorValor)) throw e
@@ -167,6 +171,7 @@ export async function analizarProductos(tabla: Tabla, mapeo: Mapeo, op: Opciones
       if (x.costo !== null && x.costo !== p.costo) { x.cambios.costo = x.costo; partes.push('costo') }
       if (op.existentes === 'precio_stock' && x.stock !== null && p.tipo === 'simple' && x.stock !== p.stock) { x.cambios.stock = x.stock; partes.push('stock') }
       if (x.barras && porBarras === null) { x.cambios.agregarCodigo = x.barras; partes.push('código de barras') }
+      if (x.iva !== null && x.iva !== (p.alicuota_iva ?? null)) { x.cambios.iva = x.iva; partes.push('IVA') }
       if (!partes.length) { x.estado = 'saltea'; x.motivo = `ya existe («${p.nombre}»): sin cambios`; continue }
       x.estado = 'actualiza'
       x.motivo = `ya existía («${p.nombre}»): ${partes.join(', ')} ${partes.length === 1 ? 'actualizado' : 'actualizados'}`
@@ -282,10 +287,10 @@ export async function importarProductos(analisis: Analisis, op: OpcionesProducto
     const cat = f.categoria ? catId.get(normalizar(f.categoria)) ?? 'NULL' : 'NULL'
     s.push(
       `INSERT INTO productos (nombre, tipo, descripcion, categoria_id, precio, precio_costo, moneda_costo, codigo_sku, stock, stock_minimo,
-         imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en)
+         imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en, alicuota_iva)
        VALUES (${textoSql(f.nombre)}, 'simple', ${textoSql(f.descripcion ?? '')}, ${cat}, ${entero(f.precio, 'precio')}, ${entero(f.costo ?? 0, 'costo')}, 'ARS',
          ${textoSql(f.sku ?? '')}, ${real(f.stock ?? 0, 'stock')}, ${entero(Math.round(f.minimo ?? 0), 'mínimo')}, NULL, 'ninguna', ${textoSql(unidad)}, 1, 0,
-         ${fechaSql(ahora)}, ${fechaSql(ahora)});`,
+         ${fechaSql(ahora)}, ${fechaSql(ahora)}, ${textoSql(f.iva)});`,
       item('producto', 'last_insert_rowid()', 'creado'),
     )
     if (codigo) {
@@ -322,6 +327,10 @@ export async function importarProductos(analisis: Analisis, op: OpcionesProducto
     if (set.length || antes.stock !== undefined) {
       if (!set.length) set.push(`actualizado_en = ${fechaSql(ahora)}`)
       s.push(`UPDATE productos SET ${set.join(', ')}, actualizado_en = ${fechaSql(ahora)} WHERE id = ${id};`, item('producto', String(id), 'actualizado', antes))
+    }
+    // 40: la alícuota de IVA (no se deshace con la importación: es un dato fiscal).
+    if (f.cambios.iva !== undefined) {
+      s.push(`UPDATE productos SET alicuota_iva = ${textoSql(f.cambios.iva)} WHERE id = ${id};`)
     }
     if (f.cambios.agregarCodigo) {
       s.push(`INSERT INTO productos_codigos (producto_id, codigo, tipo, unidades_por_pack, creado_en) VALUES (${id}, ${textoSql(f.cambios.agregarCodigo)}, 'unidad', 1, ${fechaSql(ahora)});`,

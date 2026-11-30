@@ -27,6 +27,8 @@ export const CAMPOS: Record<TipoImportacion, Campo[]> = {
     { id: 'categoria', etiqueta: 'Categoría', sinonimos: ['categoria', 'rubro', 'familia', 'seccion', 'grupo', 'departamento', 'linea', 'subrubro'] },
     { id: 'unidad', etiqueta: 'Unidad', sinonimos: ['unidad', 'unidad de medida', 'um', 'u m', 'medida', 'se vende por', 'unidad medida'] },
     { id: 'minimo', etiqueta: 'Stock mínimo', sinonimos: ['minimo', 'stock minimo', 'stock min', 'min', 'punto de pedido', 'reposicion', 'stock de seguridad'] },
+    // 40 (ARCA): la alícuota de IVA del producto (21, 10,5, 27, 5, 2,5, 0 o exento).
+    { id: 'iva', etiqueta: 'IVA', sinonimos: ['iva', 'alicuota', 'alicuota iva', 'alicuota de iva', 'tasa iva', 'iva %', 'porcentaje iva'] },
   ],
   clientes: [
     { id: 'nombre', etiqueta: 'Nombre', obligatorio: true, sinonimos: ['nombre', 'cliente', 'nombre y apellido', 'apellido y nombre', 'razon social', 'nombre completo', 'denominacion'] },

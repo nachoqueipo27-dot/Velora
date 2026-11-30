@@ -1,3 +1,6 @@
+import { ALICUOTAS } from '../../lib/arca/tipos'
+import { getDb } from '../../db'
+import { registrarActividad } from '../../lib/registrarActividad'
 import { useEffect, useMemo, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useInventarioStore } from '../../store/inventarioStore'
@@ -121,7 +124,21 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [productos, tipo])
 
-  const eligiendo = filtro === 'sincodigo' && puedeEditar
+  // 40 (ARCA): cambiar la alícuota de IVA de varios productos a la vez.
+  const [ivaLote, setIvaLote] = useState<string | null>(null)
+  const eligiendo = (filtro === 'sincodigo' || ivaLote !== null) && puedeEditar
+  const aplicarIva = async () => {
+    if (ivaLote === null || !seleccion.size) return
+    try {
+      const db = await getDb()
+      const ids = [...seleccion].map(Number).filter(Number.isInteger)
+      await db.execute(`UPDATE productos SET alicuota_iva = ?, actualizado_en = ? WHERE id IN (${ids.join(', ')})`, [ivaLote || null, new Date().toISOString()])
+      await registrarActividad({ modulo: 'Inventario', accion: 'Cambió el IVA de varios productos', detalle: `${ids.length} productos · ${ivaLote ? ALICUOTAS.find(a => a.id === ivaLote)?.t : 'la de siempre'}` })
+      toast.success(`IVA cambiado en ${ids.length} producto${ids.length === 1 ? '' : 's'}`)
+      setIvaLote(null); setSeleccion(new Set())
+      void useInventarioStore.getState().cargarProductos()
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo cambiar el IVA') }
+  }
   const n = (c: number) => (c ? ` · ${c}` : '')
   const opciones: { id: FiltroLista; label: string }[] = [
     { id: 'todos', label: 'Todos' },
@@ -168,6 +185,7 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
               <option value="Todas">Todas las categorías</option>
               {categorias.map(c => <option key={c.id} value={c.nombre}>{c.nombre}</option>)}
             </select>
+            {puedeEditar && ivaLote === null && <Boton className="h-9" onClick={() => setIvaLote('21')} title="Cambiar la alícuota de IVA de varios productos">IVA en lote</Boton>}
             <select value={estado} onChange={e => setEstado(e.target.value as Estado)} aria-label="Estado" className={cn(campo, 'h-9 w-auto')}>
               <option value="todos">Activos e inactivos</option>
               <option value="activos">Solo activos</option>
@@ -182,7 +200,21 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
           </div>
         </div>
 
-        {eligiendo && (
+        {ivaLote !== null && puedeEditar && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-borde bg-fondo px-[18px] py-3">
+            <span className="flex-[1_1_260px] text-[13px] text-texto-2">Elegí los productos y la alícuota de IVA con la que se facturan en ARCA.</span>
+            <select value={ivaLote} onChange={e => setIvaLote(e.target.value)} aria-label="Alícuota de IVA" className={cn(campo, 'h-[34px] w-auto')}>
+              <option value="">La de siempre (Configuración)</option>
+              {ALICUOTAS.map(a => <option key={a.id} value={a.id}>{a.t}</option>)}
+            </select>
+            <Boton className="h-[34px] px-3.5" onClick={() => setSeleccion(seleccion.size === filtrados.length ? new Set() : new Set(filtrados.map(p => p.id)))}>
+              {seleccion.size === filtrados.length && filtrados.length > 0 ? 'Quitar selección' : 'Elegir todos'}
+            </Boton>
+            <Boton principal className="h-[34px] px-3.5" onClick={() => void aplicarIva()} disabled={seleccion.size === 0}>Aplicar a {seleccion.size}</Boton>
+            <Boton className="h-[34px] px-3.5" onClick={() => { setIvaLote(null); setSeleccion(new Set()) }}>Cancelar</Boton>
+          </div>
+        )}
+        {eligiendo && ivaLote === null && (
           <div className="flex flex-wrap items-center gap-3 border-b border-borde bg-fondo px-[18px] py-3">
             <span className="flex-[1_1_260px] text-[13px] text-texto-2">
               Elegí los productos y Velora les genera un código interno (29…) para imprimir en etiquetas.

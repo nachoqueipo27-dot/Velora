@@ -83,6 +83,19 @@ export function leerUnidad(c: Celda | undefined): UnidadMedida | null {
   throw new ErrorValor(`unidad "${t}" desconocida (usá unidad, kg, metro, litro o caja)`)
 }
 
+/** 40: "21", "10,5 %", "0,105", "Exento"… → la alícuota de IVA de Velora. Lanza si no la reconoce. */
+export function leerIva(c: Celda | undefined): string | null {
+  const t = leerTexto(c)
+  if (!t) return null
+  const n = normalizar(t)
+  if (/^(exento|exenta|ex|e)$/.test(n)) return 'exento'
+  let v = Number(t.replace('%', '').replace(',', '.').trim())
+  if (Number.isFinite(v) && v > 0 && v < 1) v = Math.round(v * 1000) / 10
+  const ok = ['21', '10.5', '27', '5', '2.5', '0'].find(a => Number(a) === v)
+  if (!ok) throw new ErrorValor(`IVA "${t}" desconocido (usá 21, 10,5, 27, 5, 2,5, 0 o exento)`)
+  return ok
+}
+
 /** Minúsculas, sin acentos y con un solo espacio entre palabras. */
 export function normalizar(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9/]+/g, ' ').trim()

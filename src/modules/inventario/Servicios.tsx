@@ -1,3 +1,5 @@
+import { ALICUOTAS } from '../../lib/arca/tipos'
+import { getDb } from '../../db'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Copy, Plus, X } from 'lucide-react'
 import { cn } from '../../lib/utils'
@@ -54,6 +56,8 @@ export const Servicios = ({ nuevo, onNuevoAbierto }: { nuevo: boolean; onNuevoAb
   const [d, setD] = useState<DatosServicio>(VACIO)
   const [precio, setPrecio] = useState('')
   const [guardando, setGuardando] = useState(false)
+  // 40 (ARCA): alícuota de IVA del servicio ('' = la de Configuración → Facturación).
+  const [iva, setIva] = useState('')
 
   const cargar = useCallback(async () => {
     const [s, p, r, m] = await Promise.all([listarServicios(), quienesAtienden(), listarRecursos(), serviciosDelMes()])
@@ -65,7 +69,7 @@ export const Servicios = ({ nuevo, onNuevoAbierto }: { nuevo: boolean; onNuevoAb
   }, [cargar]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (nuevo) { setSel('nuevo'); setD(VACIO); setPrecio(''); onNuevoAbierto() } }, [nuevo, onNuevoAbierto])
 
-  const elegir = (s: Servicio) => { setSel(s.id); setD(deServicio(s)); setPrecio(String(aPesos(s.precio))) }
+  const elegir = (s: Servicio) => { setSel(s.id); setD(deServicio(s)); setPrecio(String(aPesos(s.precio))); setIva(productos.find(p => p.id === s.id)?.alicuotaIva ?? '') }
   const actual = typeof sel === 'number' ? servicios.find(s => s.id === sel) ?? null : null
   const insumosPosibles = useMemo(() => productos.filter(p => p.tipo === 'simple' && p.activo && !p.borrador), [productos])
   const otros = servicios.filter(s => s.id !== sel && s.partes.length === 0)
@@ -75,6 +79,8 @@ export const Servicios = ({ nuevo, onNuevoAbierto }: { nuevo: boolean; onNuevoAb
     setGuardando(true)
     try {
       const id = await guardarServicio({ ...d, precio: aCentavos(Number(precio.replace(',', '.')) || 0) }, typeof sel === 'number' ? sel : null)
+      await (await getDb()).execute('UPDATE productos SET alicuota_iva = ? WHERE id = ?', [iva || null, id])
+      void useInventarioStore.getState().cargarProductos()
       const lista = await cargar()
       const s = lista.find(x => x.id === id)
       if (s) elegir(s)
@@ -279,6 +285,14 @@ export const Servicios = ({ nuevo, onNuevoAbierto }: { nuevo: boolean; onNuevoAb
             )}
             <span className="text-[12px] text-texto-3">Un recurso (sillón de lavado, camilla, equipo láser) no se reserva dos veces a la vez. Se cargan en Configuración → Agenda.</span>
           </div>
+
+          <label className={etiqueta}>IVA del servicio
+            <select value={iva} onChange={e => setIva(e.target.value)} className={campo}>
+              <option value="">La de siempre</option>
+              {ALICUOTAS.map(a => <option key={a.id} value={a.id}>{a.t}</option>)}
+            </select>
+            <span className="text-[12px] text-texto-3">La alícuota con la que se factura en ARCA. «La de siempre» usa la de Configuración → Facturación.</span>
+          </label>
 
           <div className="flex flex-col gap-2 rounded-tarjeta bg-superficie-suave/60 p-3">
             <label className={etiqueta}>Seña al reservar

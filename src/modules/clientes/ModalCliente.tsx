@@ -1,3 +1,5 @@
+import { CONDICIONES_RECEPTOR } from '../../lib/arca/tipos'
+import { cuitValido, soloDigitos } from '../../lib/arca/cuit'
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useClientesStore } from '../../store/clientesStore'
@@ -28,6 +30,9 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
   const [categoria, setCategoria] = useState<CategoriaCliente>('General')
   const [notas, setNotas] = useState('')
   const [documento, setDocumento] = useState('')
+  // 40 (ARCA): tipo de documento y condición frente al IVA.
+  const [tipoDoc, setTipoDoc] = useState<number>(96)
+  const [condicionIva, setCondicionIva] = useState<number>(5)
   // null = sin tocar: marcada si tiene teléfono.
   const [acepta, setAcepta] = useState<boolean | null>(null)
   // 39c: cumpleaños (día y mes; el año es opcional).
@@ -42,6 +47,8 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     setNombre(cliente?.nombre ?? ''); setTelefono(cliente?.telefono ?? ''); setEmail(cliente?.email ?? '')
     setDireccion(cliente?.direccion ?? ''); setCategoria(cliente?.categoria ?? 'General'); setNotas(cliente?.notas ?? '')
     setDocumento(cliente?.documento ?? '')
+    setTipoDoc(cliente?.tipoDoc ?? (soloDigitos(cliente?.documento ?? '').length === 11 ? 80 : 96))
+    setCondicionIva(cliente?.condicionIva ?? 5)
     setAcepta(cliente?.aceptaAvisos ?? null)
     const fn = cliente?.fechaNacimiento ?? ''
     setCumpleAnio(fn && !fn.startsWith('1900') ? fn.slice(0, 4) : ''); setCumpleMes(fn ? String(Number(fn.slice(5, 7))) : ''); setCumpleDia(fn ? String(Number(fn.slice(8, 10))) : '')
@@ -54,7 +61,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     if (nombreInvalido) { setTouched(true); return }
     setGuardando(true)
     try {
-      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim(), aceptaAvisos: acepta,
+      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim(), tipoDoc: documento.trim() ? tipoDoc : null, condicionIva, aceptaAvisos: acepta,
         fechaNacimiento: cumpleDia && cumpleMes ? `${/^\d{4}$/.test(cumpleAnio) ? cumpleAnio : '1900'}-${cumpleMes.padStart(2, '0')}-${cumpleDia.padStart(2, '0')}` : null }
       if (esEdicion && cliente) {
         await actualizarCliente(cliente.id, datos)
@@ -95,9 +102,22 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
             <Ayuda>Opcional. Para mandarle presupuestos o comprobantes.</Ayuda>
           </label>
         </div>
-        <label className={etiqueta}>DNI o CUIT
-          <input value={documento} onChange={e => setDocumento(e.target.value)} inputMode="numeric" placeholder="30.123.456 o 20-30123456-7" className={cn(campo, 'font-mono')} />
-          <Ayuda>Opcional. Sirve para buscarlo y, más adelante, para facturar.</Ayuda>
+        <div className="grid grid-cols-[110px_1fr] gap-2">
+          <label className={etiqueta}>Documento
+            <select value={tipoDoc} onChange={e => setTipoDoc(Number(e.target.value))} className={campo}>
+              <option value={96}>DNI</option><option value={86}>CUIL</option><option value={80}>CUIT</option>
+            </select>
+          </label>
+          <label className={etiqueta}>Número
+            <input value={documento} onChange={e => { setDocumento(e.target.value); if (soloDigitos(e.target.value).length === 11 && tipoDoc === 96) setTipoDoc(80) }} inputMode="numeric" placeholder="30.123.456 o 20-30123456-7" className={cn(campo, 'font-mono')} />
+          </label>
+        </div>
+        {tipoDoc !== 96 && documento.trim() && !cuitValido(documento) && <span className="-mt-2 text-[12px] text-error">El número no es un CUIT/CUIL válido (revisá el último dígito).</span>}
+        <label className={etiqueta}>Condición frente al IVA
+          <select value={condicionIva} onChange={e => setCondicionIva(Number(e.target.value))} className={campo}>
+            {CONDICIONES_RECEPTOR.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+          </select>
+          <Ayuda>Opcional. Para buscarlo y para facturarle con ARCA: con su CUIT y su condición sale la factura que corresponde.</Ayuda>
         </label>
         <div className={etiqueta}>Cumpleaños
           <div className="flex gap-2">

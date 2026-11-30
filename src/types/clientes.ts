@@ -8,6 +8,9 @@ export interface Cliente {
   notas: string
   /** DNI o CUIT (opcional, '' si no se cargó). */
   documento: string
+  /** 40 (ARCA): tipo de documento (80 CUIT, 86 CUIL, 96 DNI) y condición frente al IVA (códigos de ARCA). */
+  tipoDoc?: number | null
+  condicionIva?: number | null
   /** Acepta avisos por WhatsApp (39). null = según tenga teléfono (ver aceptaAvisos). */
   aceptaAvisos: boolean | null
   /** 39c: cumpleaños ('YYYY-MM-DD', opcional; año 1900 = no se sabe). */

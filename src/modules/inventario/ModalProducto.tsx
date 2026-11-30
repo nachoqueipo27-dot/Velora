@@ -1,3 +1,4 @@
+import { ALICUOTAS } from '../../lib/arca/tipos'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { cn } from '../../lib/utils'
 import { useInventarioStore, type ComponenteInput, type NuevoProducto } from '../../store/inventarioStore'
@@ -65,6 +66,8 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
   const [stockMinimo, setStockMinimo] = useState('')
   const [trazabilidad, setTrazabilidad] = useState<Trazabilidad>('ninguna')
   const [garantiaMeses, setGarantiaMeses] = useState('')
+  // 40 (ARCA): '' = la de Configuración → Facturación.
+  const [alicuotaIva, setAlicuotaIva] = useState('')
   const [plu, setPlu] = useState('')
   const [unidadMedida, setUnidadMedida] = useState<UnidadMedida>('unidad')
   const [imagen, setImagen] = useState<string | null>(null)
@@ -92,6 +95,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       setStockMinimo(String(producto.stockMinimo))
       setTrazabilidad(producto.trazabilidad)
       setGarantiaMeses(producto.garantiaMeses != null ? String(producto.garantiaMeses) : '')
+      setAlicuotaIva(producto.alicuotaIva ?? '')
       setPlu(producto.plu ?? '')
       setUnidadMedida(producto.unidadMedida)
       setImagen(producto.imagen)
@@ -154,6 +158,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
         imagen,
         trazabilidad,
         garantiaMeses: garantiaMeses === '' ? null : Math.max(0, Math.round(Number(garantiaMeses) || 0)),
+        alicuotaIva: alicuotaIva || null,
         plu: tipo === 'simple' ? plu : null,
         unidadMedida,
         activo: producto?.activo ?? true,
@@ -292,6 +297,14 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
             </Campo>
             <Campo label="Meses de garantía" ayuda="Sale en el ticket con el número de serie (garantía impresa). Vacío: usa el general de Configuración → Ticket.">
               <input value={garantiaMeses} onChange={e => setGarantiaMeses(e.target.value.replace(/\D/g, '').slice(0, 3))} inputMode="numeric" placeholder="General" className={cn(campo, 'font-mono')} />
+            </Campo>
+          </Seccion>
+          <Seccion titulo="Facturación">
+            <Campo label="IVA" ayuda="La alícuota con la que se factura en ARCA. «La de siempre» usa la de Configuración → Facturación.">
+              <select value={alicuotaIva} onChange={e => setAlicuotaIva(e.target.value)} className={campo}>
+                <option value="">La de siempre</option>
+                {ALICUOTAS.map(a => <option key={a.id} value={a.id}>{a.t}</option>)}
+              </select>
             </Campo>
           </Seccion>
         </div>

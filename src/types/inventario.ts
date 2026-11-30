@@ -21,6 +21,8 @@ export interface Producto {
   trazabilidad: 'ninguna' | 'serie' | 'lote'
   /** Meses de garantía del producto (desde 2.9.0); null = el general de Configuración → Ticket. */
   garantiaMeses: number | null
+  /** 40 (ARCA): alícuota de IVA propia ('21', '10.5'… 'exento'); null = la de Configuración → Facturación. */
+  alicuotaIva?: string | null
   /** Código de producto en la balanza (PLU, desde 3.5.0), sin ceros adelante; null si no se pesa. */
   plu: string | null
   unidadMedida: UnidadMedida
