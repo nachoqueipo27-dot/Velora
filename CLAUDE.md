@@ -23,6 +23,7 @@ Supabase (proyecto "Velora") se usa para licencias, la base compartida de códig
 - Las tablas se crean en `src/db/index.ts` (`CREATE TABLE IF NOT EXISTS`) y se describen en `src/db/schema.ts`. Los dos tienen que quedar coincidiendo.
 - Hay clientes usando Velora con datos reales: todo cambio de estructura debe ser una migración que conserve los datos, correr una sola vez y estar dentro de una transacción.
 - Antes de migrar, la app ya hace una copia de las bases cuando cambia la versión (`src/db/respaldoActualizacion.ts`). No la rompas.
+- Migraciones de Supabase (`supabase/migrations/`): cada una nueva lleva un número posterior a la última del repo (hoy `20261211120000`), aunque la fecha real sea anterior, para que no quede fuera de orden. Si se aplica con la herramienta de Supabase, que el registro quede con ese mismo número.
 
 ## Dinero
 - Todos los montos en pesos se guardan como ENTEROS en centavos (desde el prompt de centavos en adelante). Nunca `float` para plata.
