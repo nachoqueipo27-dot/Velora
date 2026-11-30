@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatearPesos, porCantidad } from '../../lib/dinero'
 import type { Producto } from '../../types/inventario'
 import { Foto } from './components/Foto'
+import { escribirPeso, FIN_RAFAGA_MS, kgDe, PESO_INICIAL, teclaPeso, type EstadoPeso } from './tecladoPeso'
 
 // "Cuánto pesa" (42e, PosNuevo.dc.html vista "peso"): un producto por kg sin etiqueta de balanza.
 // El peso se escribe a mano (no hay balanza conectada): con el teclado de la pantalla o el de la PC,
 // en kg con hasta 3 decimales, y el precio se calcula en vivo. Enter agrega; Esc cancela.
-// Una etiqueta de balanza escaneada no pasa por acá: entra sola con su peso.
+// Una etiqueta de balanza escaneada no pasa por acá: entra sola con su peso. Si se escanea con esta
+// ventana abierta, se cierra sin agregar nada y la etiqueta se procesa como siempre (tecladoPeso.ts).
 
 const TECLAS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫']
 
@@ -17,28 +19,29 @@ export const DialogoPeso = ({ producto, precio, onCerrar, onConfirmar }: {
   onCerrar: () => void
   onConfirmar: (kg: number) => void
 }) => {
+  // El estado va en una ref (las teclas del lector llegan más rápido que los renders) y se copia al render.
+  const estado = useRef<EstadoPeso>(PESO_INICIAL)
   const [texto, setTexto] = useState('')
-  const kg = Number((texto || '0').replace(',', '.'))
-  const valido = Number.isFinite(kg) && kg > 0
+  const kg = kgDe(texto)
+  const valido = kg > 0
 
-  const tecla = (t: string) => setTexto(s => {
-    if (t === '⌫') return s.slice(0, -1)
-    if (t === ',') return s.includes(',') ? s : (s || '0') + ','
-    const [, dec] = s.split(',')
-    if (dec !== undefined && dec.length >= 3) return s // hasta 3 decimales
-    if (s === '0') return t
-    return s.length >= 7 ? s : s + t
-  })
-  const agregar = () => { if (valido) onConfirmar(Math.round(kg * 1000) / 1000) }
+  const tecla = (t: string) => { estado.current = { ...estado.current, texto: escribirPeso(estado.current.texto, t) }; setTexto(estado.current.texto) }
+  const agregar = () => { const k = kgDe(estado.current.texto); if (k > 0) onConfirmar(k) }
 
-  // El teclado de la PC también.
+  // El teclado de la PC también. Una ráfaga del lector cierra la ventana sin agregar.
+  const cierre = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(cierre.current), [])
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); tecla(e.key) }
-      else if (e.key === ',' || e.key === '.') { e.preventDefault(); tecla(',') }
-      else if (e.key === 'Backspace') { e.preventDefault(); tecla('⌫') }
-      else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); agregar() }
-      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onCerrar() }
+      const { estado: nuevo, accion } = teclaPeso(estado.current, e.key, performance.now())
+      if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter' || e.key === 'Escape') e.preventDefault()
+      // El Enter y el Esc no siguen a la pantalla de atrás (el Enter del lector ya lo frena el lector).
+      if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation()
+      estado.current = nuevo
+      setTexto(nuevo.texto)
+      if (nuevo.rafaga) { clearTimeout(cierre.current); cierre.current = setTimeout(onCerrar, FIN_RAFAGA_MS) }
+      if (accion === 'agregar') agregar()
+      else if (accion === 'cerrar') onCerrar()
     }
     window.addEventListener('keydown', f, true)
     return () => window.removeEventListener('keydown', f, true)

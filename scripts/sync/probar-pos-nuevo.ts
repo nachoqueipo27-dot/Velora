@@ -17,6 +17,7 @@ import { facturarVenta, letraParaReceptor, propuestaAlCobrar, receptorDeCliente,
 import { RECEPTOR_CF } from '../../src/lib/arca/emitir'
 import { tipoCbte } from '../../src/lib/arca/tipos'
 import { sugerirComprobante } from '../../src/modules/punto-venta/comprobante'
+import { PESO_INICIAL, teclaPeso, kgDe, type EstadoPeso } from '../../src/modules/punto-venta/tecladoPeso'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 const db = abrirBase(':memory:')
@@ -54,6 +55,23 @@ await micro()
 ok(item(gaseosa).cantidad === 7, 'un pack suma sus unidades')
 S().deshacerAgregado()
 ok(item(gaseosa).cantidad === 1 && S().ultimoAgregado === null, 'Deshacer saca lo último que se agregó')
+
+// ── "Cuánto pesa" y el lector (43) ──────────────────────────────────────────
+// Teclas con su momento (ms). Devuelve el texto, si se agregó (y con qué kg) y si se cerró.
+const teclear = (teclas: [string, number][]) => {
+  let e: EstadoPeso = PESO_INICIAL, agregado: number | null = null, cerrada = false
+  for (const [k, t] of teclas) { const r = teclaPeso(e, k, t); e = r.estado; if (r.accion === 'agregar') agregado = kgDe(e.texto); if (r.accion === 'cerrar') cerrada = true }
+  return { e, agregado, cerrada }
+}
+const persona = teclear([['1', 1000], [',', 1300], ['2', 1550], ['5', 1800], ['Enter', 2200]])
+ok(persona.agregado === 1.25 && !persona.e.rafaga, 'a mano: 1,25 kg y Enter agrega 1,25 kg')
+// El lector manda 13 dígitos a ~5 ms y Enter: con la ventana abierta no entra ningún peso.
+const codigo = '2001234012508'
+const lector = teclear([...[...codigo].map((c, i) => [c, 5000 + i * 5] as [string, number]), ['Enter', 5000 + codigo.length * 5 + 10]])
+ok(lector.agregado === null && lector.e.rafaga && lector.e.texto === '', 'escáner con "Cuánto pesa" abierta: se descartan los dígitos (también el 1º) y el Enter no agrega')
+const mezcla = teclear([['0', 100], ['5', 400], ...[...codigo].map((c, i) => [c, 9000 + i * 4] as [string, number]), ['Enter', 9100]])
+ok(mezcla.agregado === null && mezcla.e.texto === '', '…aunque ya hubiera un peso a medio escribir (no queda nada armado con el código)')
+ok(teclear([['Escape', 10]]).cerrada, 'Esc cierra')
 
 // ── Línea: descuento y nota ─────────────────────────────────────────────────
 S().actualizarDescuentoItem(gaseosa, 5)
