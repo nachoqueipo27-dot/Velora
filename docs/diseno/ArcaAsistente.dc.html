@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Conectar con ARCA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+@keyframes ar-spin{to{transform:rotate(360deg)}}
+.ar-spin{animation:ar-spin 1s linear infinite}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Configuración" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+    <header style="padding: 8px 4px 0">
+      <div style="font-size: 13px; color: #6B6860">← Configuración · Facturación</div>
+      <h1 style="margin: 6px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Conectar con ARCA</h1>
+      <p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Se hace una sola vez. Tu certificado queda guardado en esta PC y las facturas salen a nombre de tu comercio.</p>
+    </header>
+
+    <div style="display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap">
+      <ol aria-label="Pasos" style="list-style: none; margin: 0; padding: 0; flex: 0 0 250px; display: flex; flex-direction: column; gap: 4px">
+        <sc-for list="{{pasos}}" as="p" hint-placeholder-count="5">
+          <li>
+            <button type="button" onClick="{{p.pick}}" aria-current="{{p.cur}}" style="{{p.style}}">
+              <span style="{{p.circ}}">{{p.n}}</span>
+              <span style="text-align: left"><span style="display: block; font-size: 14px; font-weight: 600">{{p.t}}</span><span style="display: block; font-size: 12px; color: #6B6860; margin-top: 1px">{{p.sub}}</span></span>
+            </button>
+          </li>
+        </sc-for>
+      </ol>
+
+      <section aria-label="Paso actual" style="flex: 1 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 26px 28px; display: flex; flex-direction: column; gap: 18px">
+
+        <sc-if value="{{p1}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">PASO 1 DE 5</div>
+            <h2 style="margin: 0; font-size: 21px; font-weight: 600">Datos fiscales del comercio</h2>
+            <p style="margin: 0; font-size: 14px; color: #55524B">Son los que van a salir impresos en cada factura. Velora no aparece en ningún comprobante.</p>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">CUIT
+              <input value="27-31458902-6" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-family: 'Geist Mono', monospace; font-size: 15px; color: #1A1915">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Razón social
+              <input value="Fernández Lucía Andrea" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: #1A1915">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Condición frente al IVA
+              <select value="{{cond}}" onChange="{{cambiarCond}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                <option value="mono">Monotributo</option>
+                <option value="ri">Responsable inscripto</option>
+                <option value="exento">IVA exento</option>
+              </select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Ingresos brutos
+              <input value="27-31458902-6 · Convenio local" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: #1A1915">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Inicio de actividades
+              <input type="date" value="2019-03-01" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: #1A1915">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Domicilio comercial
+              <input value="Av. Corrientes 1234, CABA" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: #1A1915">
+            </label>
+          </div>
+          <div style="background: #F7F5F1; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: #33312C">{{condTxt}}</div>
+        </sc-if>
+
+        <sc-if value="{{p2}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">PASO 2 DE 5</div>
+            <h2 style="margin: 0; font-size: 21px; font-weight: 600">Pedí tu certificado en ARCA</h2>
+            <p style="margin: 0; font-size: 14px; color: #55524B">Velora ya preparó el pedido. Lo subís a ARCA con tu clave fiscal y ARCA te devuelve el certificado.</p>
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px; border: 1px solid #E3E0D9; border-radius: 14px; padding: 14px 16px">
+            <span style="width: 42px; height: 42px; border-radius: 12px; background: #FBEAE3; color: #A8401C; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+            <div style="flex: 1"><div style="font-size: 14.5px; font-weight: 600">pedido-certificado-velora.csr</div><div style="font-size: 12.5px; color: #6B6860">Lo generó Velora en esta PC. La clave privada nunca sale de acá.</div></div>
+            <button type="button" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer">Guardar archivo</button>
+          </div>
+          <ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5">
+            <li>Entrá a ARCA con tu clave fiscal (nivel 3) y abrí <strong style="font-weight: 600">Administración de Certificados Digitales</strong>. Si no lo tenés, agregalo desde "Adherir servicio".</li>
+            <li>Tocá <strong style="font-weight: 600">Agregar alias</strong>, escribí <span style="font-family: 'Geist Mono', monospace; background: #F2EFEA; padding: 1px 6px; border-radius: 5px">velora</span> y subí el archivo que guardaste.</li>
+            <li>Descargá el certificado que te da ARCA (termina en <span style="font-family: 'Geist Mono', monospace">.crt</span>).</li>
+            <li>En <strong style="font-weight: 600">Administrador de Relaciones</strong>, asociá ese alias al servicio <strong style="font-weight: 600">Facturación Electrónica</strong>.</li>
+          </ol>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <a href="#" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13.5px; color: #1A1915; text-decoration: none; display: inline-flex; align-items: center">Abrir ARCA</a>
+            <a href="#" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13.5px; color: #1A1915; text-decoration: none; display: inline-flex; align-items: center">Ver el paso a paso con imágenes</a>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{p3}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">PASO 3 DE 5</div>
+            <h2 style="margin: 0; font-size: 21px; font-weight: 600">Cargá el certificado</h2>
+            <p style="margin: 0; font-size: 14px; color: #55524B">El archivo .crt que te dio ARCA.</p>
+          </div>
+          <div style="border: 1.5px dashed #C9C4BA; border-radius: 16px; padding: 30px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; background: #FBFAF7">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#55524B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <div style="font-size: 15px; font-weight: 600">Arrastrá el archivo acá</div>
+            <button type="button" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">o buscalo en la PC</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; background: #E5F2EA; border: 1px solid #C3E0CE; border-radius: 12px; padding: 12px 14px; font-size: 13.5px">
+            <span style="width: 28px; height: 28px; border-radius: 50%; background: #2F7D4F; color: #FFFFFF; display: flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+            <span><strong style="font-weight: 600">velora.crt</strong> · a nombre de CUIT 27-31458902-6 · vence el 29/11/2028. Coincide con el pedido.</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{p4}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">PASO 4 DE 5</div>
+            <h2 style="margin: 0; font-size: 21px; font-weight: 600">Punto de venta</h2>
+            <p style="margin: 0; font-size: 14px; color: #55524B">Tiene que ser uno de tipo "web services", distinto del que usás en la página de ARCA.</p>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Punto de venta para Velora
+            <select value="{{pv}}" onChange="{{cambiarPv}}" style="height: 46px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+              <option value="3">0003 · RECE para aplicativo y web services · Av. Corrientes 1234</option>
+              <option value="1">0001 · Factura en línea · no sirve para Velora</option>
+              <option value="nuevo">Todavía no tengo uno…</option>
+            </select>
+          </label>
+          <div style="{{pvCaja}}">{{pvTxt}}</div>
+          <div style="font-size: 13px; color: #55524B">Velora leyó tus puntos de venta de ARCA. Último comprobante en el 0003: <strong style="color: #1A1915; font-weight: 600">Factura C 0003-00000000</strong> (nunca se usó).</div>
+          <details open style="border: 1px solid #E3E0D9; border-radius: 14px; padding: 14px 16px; background: #FBFAF7">
+            <summary style="font-size: 14px; font-weight: 600; cursor: pointer">¿Qué es el punto de venta?</summary>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 12px; font-size: 13.5px; line-height: 1.55; color: #33312C">
+              <p style="margin: 0">Es un número que ARCA le da a cada lugar o sistema desde el que facturás. Va adelante del número de factura: en <strong style="font-weight: 600">Factura C <span style="font-family: 'Geist Mono', monospace; background: #FBEAE3; color: #A8401C; padding: 1px 5px; border-radius: 5px">0003</span>-00000419</strong>, el 0003 es el punto de venta y 00000419 es la factura número 419 de ese punto de venta.</p>
+              <p style="margin: 0"><strong style="font-weight: 600">Para qué sirve:</strong> cada punto de venta lleva su propia numeración, así las facturas no se pisan. Si facturás a mano desde la página de ARCA y también desde Velora, cada uno cuenta por separado.</p>
+              <p style="margin: 0"><strong style="font-weight: 600">Por qué Velora necesita uno propio:</strong> ARCA tiene tipos distintos. Los de <em>Factura en línea</em> o <em>Comprobantes en línea</em> son para facturar a mano en la página de ARCA (casi todos los comercios ya tienen el 0001 así). Para facturar desde un sistema hace falta uno de tipo <em>web services</em>, y ARCA no deja usar uno para el otro.</p>
+              <div>
+                <div style="font-weight: 600; margin-bottom: 6px">Cómo se crea (2 minutos, una sola vez):</div>
+                <ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px">
+                  <li>Entrá a ARCA con tu clave fiscal.</li>
+                  <li>Abrí <strong style="font-weight: 600">Administración de puntos de venta y domicilios</strong>.</li>
+                  <li>Tocá <strong style="font-weight: 600">Agregar</strong>, elegí un número libre (por ejemplo el 3) y en el sistema elegí <strong style="font-weight: 600">RECE para aplicativo y web services</strong>.</li>
+                  <li>Elegí el domicilio del local y confirmá. Después tocá <strong style="font-weight: 600">Volver a leer</strong> acá.</li>
+                </ol>
+              </div>
+              <p style="margin: 0"><strong style="font-weight: 600">Con varios locales:</strong> lo ideal es uno por local o por caja (por ejemplo, 0003 para el Local Centro y 0004 para el Local Norte), así cada uno numera por separado.</p>
+            </div>
+          </details>
+          <button type="button" style="align-self: flex-start; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Volver a leer los puntos de venta</button>
+        </sc-if>
+
+        <sc-if value="{{p5}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">PASO 5 DE 5</div>
+            <h2 style="margin: 0; font-size: 21px; font-weight: 600">Probar la conexión</h2>
+            <p style="margin: 0; font-size: 14px; color: #55524B">Velora pide autorización a ARCA sin emitir ninguna factura.</p>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; gap: 12px; font-size: 14px; border: 1px solid #ECE9E3; border-radius: 12px; padding: 11px 14px">
+                <span style="{{c.ic}}"><sc-if value="{{c.ok}}" hint-placeholder-val="{{true}}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></sc-if></span>
+                <span style="flex: 1">{{c.t}}</span>
+                <span style="font-size: 12.5px; color: #6B6860">{{c.d}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <sc-if value="{{listo}}" hint-placeholder-val="{{false}}">
+            <div style="background: #E5F2EA; border: 1px solid #C3E0CE; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+              <div style="font-size: 16px; font-weight: 600; color: #1F5E39">Listo, ya podés facturar desde Velora</div>
+              <div style="font-size: 13.5px; color: #33312C">Vas a emitir <strong style="font-weight: 600">{{tipo}}</strong> desde el punto de venta 0003. Elegí en Configuración cuándo facturar.</div>
+            </div>
+          </sc-if>
+        </sc-if>
+
+        <div style="display: flex; justify-content: space-between; gap: 10px; border-top: 1px solid #ECE9E3; padding-top: 16px; margin-top: auto">
+          <button type="button" onClick="{{atras}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915; cursor: pointer">Atrás</button>
+          <button type="button" onClick="{{seguir}}" style="height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{seguirTxt}}</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"paso":{"editor":"enum","options":["1","2","3","4","5","5ok"],"default":"1"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); const p = String(props.paso ?? '1'); this.state = { paso: Number(p.replace('ok', '')) || 1, cond: 'mono', pv: '3', probado: p === '5ok' }; }
+  renderVals() {
+    const P = [['Datos fiscales', 'CUIT y condición'], ['Pedir certificado', 'En ARCA, con tu clave'], ['Cargar certificado', 'El archivo .crt'], ['Punto de venta', 'Tipo web services'], ['Probar conexión', 'Y listo']];
+    const s = this.state.paso;
+    const ok = this.state.probado;
+    return {
+      pasos: P.map(([t, sub], i) => {
+        const n = i + 1, hecho = n < s || (n === 5 && ok), cur = n === s;
+        return { t, sub, n: hecho ? '✓' : String(n), cur: cur ? 'step' : 'false', pick: () => this.setState({ paso: n }),
+          style: 'width: 100%; display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; border: 0; font: inherit; color: #1A1915; cursor: pointer; background: ' + (cur ? '#FFFFFF' : 'transparent') + (cur ? '; box-shadow: 0 1px 2px rgba(26,25,21,.06)' : ''),
+          circ: 'width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; ' + (hecho ? 'background: #2F7D4F; color: #FFFFFF' : cur ? 'background: #D9572B; color: #FFFFFF' : 'background: #E3E0D9; color: #55524B') };
+      }),
+      p1: s === 1, p2: s === 2, p3: s === 3, p4: s === 4, p5: s === 5,
+      cond: this.state.cond, cambiarCond: (e) => this.setState({ cond: e.target.value }),
+      condTxt: { mono: 'Como monotributista vas a emitir Factura C. No se discrimina IVA.', ri: 'Como responsable inscripto vas a emitir Factura A a otros inscriptos y Factura B a consumidores finales, con el IVA discriminado y la leyenda de Transparencia Fiscal.', exento: 'Como exento vas a emitir Factura C.' }[this.state.cond],
+      tipo: this.state.cond === 'ri' ? 'Facturas A y B' : 'Facturas C',
+      pv: this.state.pv, cambiarPv: (e) => this.setState({ pv: e.target.value }),
+      pvTxt: this.state.pv === '3' ? 'Perfecto: el 0003 es de tipo web services y está activo.' : this.state.pv === '1' ? 'Ese punto de venta es de "Factura en línea": ARCA no deja usarlo desde un sistema. Elegí otro o creá uno nuevo.' : 'Creá uno en ARCA → Administración de puntos de venta y domicilios → Agregar → "RECE para aplicativo y web services". Después tocá "Volver a leer".',
+      pvCaja: 'border-radius: 12px; padding: 12px 14px; font-size: 13.5px; ' + (this.state.pv === '3' ? 'background: #E5F2EA; border: 1px solid #C3E0CE; color: #1F5E39' : 'background: #FFF8F5; border: 1px solid #F1C9B8; color: #33312C'),
+      checks: [['Certificado válido', 'vence 29/11/2028'], ['Autorización de ARCA (WSAA)', 'token por 12 h'], ['Servicio de facturación', 'wsfev1 responde'], ['Punto de venta 0003', 'último número: 0']].map(([t, d]) => ({ t, d: ok ? d : '—', ok,
+        ic: 'width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; ' + (ok ? 'background: #2F7D4F' : 'border: 2px solid #E3E0D9') })),
+      listo: ok,
+      atras: () => this.setState({ paso: Math.max(1, s - 1) }),
+      seguirTxt: s < 5 ? 'Seguir' : ok ? 'Terminar' : 'Probar conexión',
+      seguir: () => { if (s < 5) this.setState({ paso: s + 1 }); else this.setState({ probado: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

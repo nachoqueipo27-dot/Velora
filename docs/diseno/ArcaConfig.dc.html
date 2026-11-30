@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Configuración · Facturación</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Configuración" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="padding: 8px 4px 0">
+      <div style="font-size: 13px; color: #6B6860">← Configuración</div>
+      <h1 style="margin: 6px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Facturación</h1>
+    </header>
+
+    <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Qué comprobante entrega Velora
+          <select value="{{modo}}" onChange="{{cambiarModo}}" style="height: 46px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+            <option value="velora">Ticket de Velora (no fiscal)</option>
+            <option value="arca">Factura electrónica de ARCA</option>
+          </select>
+        </label>
+        <sc-if value="{{esArca}}" hint-placeholder-val="{{true}}">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cuándo facturar
+            <select value="{{cuando}}" onChange="{{cambiarCuando}}" style="height: 46px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+              <option value="siempre">En todas las ventas</option>
+              <option value="preguntar">Preguntar en cada venta</option>
+              <option value="pide">Solo cuando el cliente la pide</option>
+              <option value="medios">Según el medio de pago</option>
+            </select>
+          </label>
+        </sc-if>
+      </div>
+      <div style="background: #F7F5F1; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: #33312C">{{modoTxt}}</div>
+      <sc-if value="{{porMedio}}" hint-placeholder-val="{{false}}">
+        <div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px">
+          <sc-for list="{{medios}}" as="m" hint-placeholder-count="5">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">{{m.n}}
+              <select style="height: 38px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13px; background: #FFFFFF; color: #1A1915"><option>{{m.v}}</option><option>{{m.o}}</option></select>
+            </label>
+          </sc-for>
+        </div>
+      </sc-if>
+    </section>
+
+    <sc-if value="{{esArca}}" hint-placeholder-val="{{true}}">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: #2F7D4F"></span>
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">Conectado con ARCA</h2>
+          </div>
+          <dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px">
+            <dt style="color: #6B6860">CUIT</dt><dd style="margin: 0; text-align: right; font-family: 'Geist Mono', monospace">27-31458902-6</dd>
+            <dt style="color: #6B6860">Condición</dt><dd style="margin: 0; text-align: right">Monotributo · Factura C</dd>
+            <dt style="color: #6B6860">Punto de venta</dt><dd style="margin: 0; text-align: right; font-family: 'Geist Mono', monospace">0003</dd>
+            <dt style="color: #6B6860">Última factura</dt><dd style="margin: 0; text-align: right; font-family: 'Geist Mono', monospace">C 0003-00000418</dd>
+            <dt style="color: #6B6860">Certificado</dt><dd style="margin: 0; text-align: right">vence 29/11/2028</dd>
+          </dl>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto">
+            <button type="button" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Probar conexión</button>
+            <button type="button" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Cambiar datos</button>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Tope del Monotributo</h2>
+          <div style="font-size: 13px; color: #55524B">Categoría D · facturado en los últimos 12 meses</div>
+          <div style="height: 10px; background: #F2EFEA; border-radius: 5px; overflow: hidden"><div style="height: 100%; width: 82%; background: #D9572B; border-radius: 5px"></div></div>
+          <div style="display: flex; justify-content: space-between; font-size: 13px"><strong style="font-weight: 600">82 %</strong><span style="color: #55524B">[TOPE DE TU CATEGORÍA]</span></div>
+          <div style="background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; line-height: 1.45">A este ritmo llegás al tope en marzo. Hablalo con tu contador para la recategorización.</div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Pendientes de ARCA</h2>
+          <div style="font-size: 13px; color: #55524B">Ventas cobradas sin internet o con ARCA caído. Se emiten solas al volver.</div>
+          <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 28px; font-weight: 600">2</span><span style="font-size: 13px; color: #55524B">facturas en cola · la más vieja hace 6 min</span></div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto">
+            <button type="button" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 12.5px; cursor: pointer">Reintentar ahora</button>
+            <button type="button" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Ver detalle</button>
+          </div>
+        </section>
+      </div>
+
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">Cómo se arma cada factura</h2>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; font-weight: 500">Comprobantes que aparecen al cobrar <span style="font-weight: 400; color: #6B6860">· según tu condición en ARCA (monotributo: clase C)</span></span>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <sc-for list="{{tipos}}" as="t" hint-placeholder-count="5">
+              <label style="display: flex; align-items: center; gap: 8px; border: 1px solid #E3E0D9; border-radius: 12px; padding: 9px 12px; font-size: 13.5px; cursor: pointer; background: #FFFFFF">
+                <input type="checkbox" checked="{{t.on}}" onChange="{{t.toggle}}" style="width: 16px; height: 16px; accent-color: #D9572B">
+                <span><strong style="font-weight: 600">{{t.n}}</strong> <span style="color: #6B6860; font-family: 'Geist Mono', monospace; font-size: 12px">{{t.cod}}</span></span>
+              </label>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Comprobante por defecto
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Factura C · cód. 011</option><option>Recibo C · cód. 015</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">IVA por defecto de los productos
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>21 %</option><option>10,5 %</option><option>27 %</option><option>5 %</option><option>2,5 %</option><option>0 %</option><option>Exento</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cliente por defecto
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Consumidor final</option><option>Pedir siempre los datos</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Al devolver una venta facturada
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Hacer la nota de crédito sola</option><option>Preguntar antes</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Concepto de los servicios
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Productos y servicios</option><option>Solo productos</option><option>Solo servicios</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Señas de la agenda
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Facturar al cobrar el turno</option><option>Facturar al cobrar la seña</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Enviar la factura
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Imprimirla en la térmica</option><option>Imprimir y ofrecer WhatsApp</option><option>Solo por WhatsApp (PDF)</option></select>
+          </label>
+        </div>
+      </section>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { modo: 'arca', cuando: 'preguntar', tipos: { f: true, nc: true, nd: false, rec: true, fce: false } }; }
+  renderVals() {
+    const m = this.state.modo, c = this.state.cuando;
+    const txt = m === 'velora' ? 'Se imprime el ticket de siempre, con la leyenda "Documento no válido como factura". Velora no se conecta con ARCA.' : {
+      siempre: 'Cada venta se factura sola al cobrar. Si no hay internet, la factura queda en cola y se emite al volver.',
+      preguntar: 'Al cobrar aparece "Factura / Ticket de Velora", con Factura marcada. Un toque para cambiar.',
+      pide: 'Se entrega el ticket de Velora salvo que el cajero elija Factura al cobrar. También se puede facturar después desde la venta.',
+      medios: 'Elegí qué entregar según cómo paga el cliente.'
+    }[c];
+    return {
+      modo: m, cuando: c, esArca: m === 'arca', porMedio: m === 'arca' && c === 'medios', modoTxt: txt,
+      cambiarModo: (e) => this.setState({ modo: e.target.value }),
+      tipos: [['f', 'Factura C', '011'], ['nc', 'Nota de crédito C', '013'], ['nd', 'Nota de débito C', '012'], ['rec', 'Recibo C', '015'], ['fce', 'Factura de Crédito MiPyME C', '211']].map(([k, n, cod]) => ({ n, cod, on: !!this.state.tipos[k], toggle: () => this.setState({ tipos: { ...this.state.tipos, [k]: !this.state.tipos[k] } }) })),
+      cambiarCuando: (e) => this.setState({ cuando: e.target.value }),
+      medios: [['Efectivo', 'Preguntar', 'Factura'], ['Tarjeta', 'Factura', 'Preguntar'], ['QR Mercado Pago', 'Factura', 'Preguntar'], ['Transferencia', 'Factura', 'Preguntar'], ['Cuenta corriente', 'Preguntar', 'Factura']].map(([n, v, o]) => ({ n, v, o }))
+    };
+  }
+}
+</script>
+</body>
+</html>

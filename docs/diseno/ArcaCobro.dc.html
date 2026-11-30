@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cobro con factura de ARCA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+@keyframes ac-spin{to{transform:rotate(360deg)}}
+.ac-spin{animation:ac-spin .9s linear infinite}
+</style>
+</helmet>
+<div style="min-height: 1100px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+    <div>
+      <h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Cobrar con factura de ARCA</h1>
+      <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">A la izquierda, lo que ve el cajero. A la derecha, el ticket que sale de la térmica.</p>
+    </div>
+    <label style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 6px 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font-size: 13px; color: #55524B">Ver como comercio
+      <select value="{{cond}}" onChange="{{cambiarCond}}" style="height: 32px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #1A1915; cursor: pointer"><option value="mono">Monotributista</option><option value="ri">Responsable inscripto</option></select>
+    </label>
+  </div>
+
+  <div style="display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-start">
+    <section role="dialog" aria-label="Cobro" style="flex: 1 1 520px; max-width: 620px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 18px 50px rgba(26,25,21,.14); overflow: hidden">
+      <div style="padding: 20px 24px; border-bottom: 1px solid #ECE9E3; display: flex; justify-content: space-between; align-items: baseline">
+        <div>
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">VENTA · CAJA 1</div>
+          <div style="font-size: 20px; font-weight: 600; margin-top: 4px">Confirmar cobro</div>
+        </div>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 26px; font-weight: 500">$ 34.000</div>
+      </div>
+      <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 16px">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Medio de pago
+            <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>QR Mercado Pago</option><option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Comprobante
+            <select value="{{comp}}" onChange="{{cambiarComp}}" style="height: 44px; border: 2px solid #D9572B; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 500; background: #FFF8F5; color: #1A1915; cursor: pointer">
+              <sc-for list="{{grupos}}" as="g" hint-placeholder-count="4">
+                <optgroup label="{{g.l}}">
+                  <sc-for list="{{g.ops}}" as="o" hint-placeholder-count="3">
+                    <option value="{{o.v}}">{{o.t}}</option>
+                  </sc-for>
+                </optgroup>
+              </sc-for>
+            </select>
+          </label>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cliente
+            <select value="{{cliModo}}" onChange="{{cambiarCliModo}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+              <option value="cf">Consumidor final</option>
+              <option value="datos">Con datos del cliente</option>
+            </select>
+          </label>
+          <sc-if value="{{conAsociado}}" hint-placeholder-val="{{false}}">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">{{asocLabel}}
+              <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                <option>{{letraSola}} 0003-00000412 · 25/11 · $ 34.000</option>
+                <option>{{letraSola}} 0003-00000398 · 21/11 · $ 12.000</option>
+              </select>
+            </label>
+          </sc-if>
+          <sc-if value="{{conPeriodo}}" hint-placeholder-val="{{false}}">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Fecha de vencimiento de pago
+              <input type="date" value="2026-12-28" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; color: #1A1915">
+            </label>
+          </sc-if>
+        </div>
+        <div style="font-size: 12.5px; color: #6B6860; margin-top: -6px">{{ayudaTipo}}</div>
+
+        <sc-if value="{{conDatos}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; flex-direction: column; gap: 10px; border: 1px solid #E3E0D9; border-radius: 14px; padding: 14px">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">CUIT o DNI del cliente
+                <input value="30-71583920-4" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-family: 'Geist Mono', monospace; font-size: 14px; color: #1A1915">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Condición frente al IVA
+                <select value="{{condCli}}" onChange="{{cambiarCondCli}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+                  <option value="ri">Responsable inscripto</option>
+                  <option value="mono">Monotributo</option>
+                  <option value="exento">IVA exento</option>
+                  <option value="cf">Consumidor final</option>
+                </select>
+              </label>
+            </div>
+            <div style="font-size: 13px; color: #33312C">Razón social: <strong style="font-weight: 600">Estudio Gómez &amp; Asociados SRL</strong> · Av. Santa Fe 2100, CABA <span style="color: #6B6860">(guardado en el cliente)</span></div>
+          </div>
+        </sc-if>
+
+        <div style="{{estadoCaja}}">
+          <sc-if value="{{pidiendo}}" hint-placeholder-val="{{false}}">
+            <span class="ac-spin" style="width: 22px; height: 22px; border-radius: 50%; border: 3px solid #F1C9B8; border-top-color: #D9572B; flex-shrink: 0"></span>
+          </sc-if>
+          <sc-if value="{{hecho}}" hint-placeholder-val="{{false}}">
+            <span style="width: 26px; height: 26px; border-radius: 50%; background: #2F7D4F; color: #FFFFFF; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></span>
+          </sc-if>
+          <div style="flex: 1">
+            <div style="font-size: 14px; font-weight: 600">{{estadoTit}}</div>
+            <div style="font-size: 12.5px; color: #55524B; margin-top: 2px">{{estadoSub}}</div>
+          </div>
+        </div>
+
+        <button type="button" onClick="{{cobrar}}" style="height: 50px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer">{{botonTxt}}</button>
+      </div>
+    </section>
+
+    <section aria-label="Ticket impreso" style="flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 10px">
+      <div style="width: 300px; background: #FFFFFF; box-shadow: 0 10px 30px rgba(26,25,21,.12); padding: 18px 16px 22px; font-family: 'Geist Mono', monospace; font-size: 11px; line-height: 1.45; color: #111111; display: flex; flex-direction: column; gap: 8px">
+        <div style="text-align: center">
+          <div style="font-size: 13px; font-weight: 600">PELUQUERÍA LUCÍA</div>
+          <div>Fernández Lucía Andrea</div>
+          <div>CUIT 27-31458902-6</div>
+          <div>Av. Corrientes 1234, CABA</div>
+          <div>IIBB 27-31458902-6 · Inicio act. 01/03/2019</div>
+          <div>{{condTicket}}</div>
+        </div>
+        <div style="border-top: 1px dashed #999999"></div>
+        <sc-if value="{{fiscal}}" hint-placeholder-val="{{true}}">
+          <div style="text-align: center">
+            <div style="font-size: 16px; font-weight: 600">{{letra}}</div>
+            <div style="font-size: 12px; font-weight: 600">{{nombreTipo}} · COD. {{codigo}}</div>
+            <div>N° 0003-{{numero}}</div>
+            <div>Fecha 28/11/2026 15:42</div>
+          </div>
+          <div style="border-top: 1px dashed #999999"></div>
+          <div>{{receptor}}</div>
+          <div style="border-top: 1px dashed #999999"></div>
+        </sc-if>
+        <sc-if value="{{noFiscal}}" hint-placeholder-val="{{false}}">
+          <div style="text-align: center; font-weight: 600">TICKET · VTA1000419</div>
+          <div style="text-align: center">28/11/2026 15:42</div>
+          <div style="border-top: 1px dashed #999999"></div>
+        </sc-if>
+        <sc-for list="{{items}}" as="i" hint-placeholder-count="3">
+          <div style="display: flex; justify-content: space-between; gap: 8px"><span>{{i.n}}</span><span>{{i.p}}</span></div>
+          <sc-if value="{{i.conIva}}" hint-placeholder-val="{{false}}"><div style="color: #555555">  IVA {{i.iva}}</div></sc-if>
+        </sc-for>
+        <div style="border-top: 1px dashed #999999"></div>
+        <sc-for list="{{totales}}" as="t" hint-placeholder-count="2">
+          <div style="display: flex; justify-content: space-between; font-weight: {{t.w}}; font-size: {{t.s}}"><span>{{t.n}}</span><span>{{t.v}}</span></div>
+        </sc-for>
+        <div>Pagó con QR Mercado Pago</div>
+        <sc-if value="{{transp}}" hint-placeholder-val="{{false}}">
+          <div style="border-top: 1px dashed #999999"></div>
+          <div style="font-weight: 600">Régimen de Transparencia Fiscal al Consumidor (Ley 27.743)</div>
+          <div style="display: flex; justify-content: space-between"><span>IVA contenido</span><span>$ 5.900,83</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Otros imp. nac. indirectos</span><span>$ 0,00</span></div>
+        </sc-if>
+        <sc-if value="{{fiscal}}" hint-placeholder-val="{{true}}">
+          <div style="border-top: 1px dashed #999999"></div>
+          <div style="display: flex; gap: 10px; align-items: center">
+            <div aria-label="Código QR de ARCA" role="img" style="width: 84px; height: 84px; flex-shrink: 0; background-image: repeating-linear-gradient(0deg, #111 0 4px, transparent 4px 8px), repeating-linear-gradient(90deg, #111 0 4px, transparent 4px 9px); background-blend-mode: multiply; border: 6px solid #111111; box-sizing: border-box"></div>
+            <div>
+              <div>CAE {{cae}}</div>
+              <div>Vto. CAE 08/12/2026</div>
+              <div style="margin-top: 4px">Comprobante autorizado por ARCA</div>
+            </div>
+          </div>
+        </sc-if>
+        <sc-if value="{{noFiscal}}" hint-placeholder-val="{{false}}">
+          <div style="text-align: center; margin-top: 4px">Documento no válido como factura</div>
+        </sc-if>
+        <div style="text-align: center; margin-top: 4px">¡Gracias por tu compra!</div>
+      </div>
+      <div style="font-size: 12px; color: #6B6860; max-width: 300px; text-align: center">Ningún dato de Velora en el comprobante. El QR es el oficial de ARCA (abre la verificación del comprobante).</div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { cond: 'mono', comp: '11', cliModo: 'cf', condCli: 'ri', fase: 'lista' }; }
+  renderVals() {
+    const ri = this.state.cond === 'ri';
+    const T = {
+      '01': ['A', 'Factura A', 'fac'], '02': ['A', 'Nota de débito A', 'nd'], '03': ['A', 'Nota de crédito A', 'nc'], '04': ['A', 'Recibo A', 'rec'],
+      '06': ['B', 'Factura B', 'fac'], '07': ['B', 'Nota de débito B', 'nd'], '08': ['B', 'Nota de crédito B', 'nc'], '09': ['B', 'Recibo B', 'rec'],
+      '11': ['C', 'Factura C', 'fac'], '12': ['C', 'Nota de débito C', 'nd'], '13': ['C', 'Nota de crédito C', 'nc'], '15': ['C', 'Recibo C', 'rec'],
+      '51': ['M', 'Factura M', 'fac'], '201': ['A', 'Factura de Crédito Electrónica MiPyME A', 'fce'], '206': ['B', 'Factura de Crédito Electrónica MiPyME B', 'fce'], '211': ['C', 'Factura de Crédito Electrónica MiPyME C', 'fce']
+    };
+    const grupos = ri ? [
+      { l: 'Facturas', ops: ['06', '01', '51'] }, { l: 'Notas de crédito', ops: ['08', '03'] }, { l: 'Notas de débito', ops: ['07', '02'] }, { l: 'Recibos', ops: ['09', '04'] }, { l: 'Factura de Crédito MiPyME', ops: ['206', '201'] }
+    ] : [
+      { l: 'Facturas', ops: ['11'] }, { l: 'Notas de crédito y débito', ops: ['13', '12'] }, { l: 'Recibos', ops: ['15'] }, { l: 'Factura de Crédito MiPyME', ops: ['211'] }
+    ];
+    let comp = this.state.comp;
+    const validos = grupos.flatMap(g => g.ops).concat(['velora']);
+    if (!validos.includes(comp)) comp = ri ? '06' : '11';
+    const fiscal = comp !== 'velora';
+    const t = T[comp] || ['', 'Ticket', 'fac'];
+    const letraSola = t[0];
+    const codigo = String(comp).padStart(3, '0');
+    const discrimina = letraSola === 'A' || letraSola === 'M';
+    const exigeDatos = discrimina || t[2] === 'fce';
+    const cliModo = exigeDatos ? 'datos' : this.state.cliModo;
+    const f = this.state.fase;
+    const pidiendo = fiscal && f === 'pidiendo', hecho = fiscal && f === 'ok';
+    const items = [['Color', 26000], ['Corte', 12000], ['Combo', -4000]];
+    const neto = (v) => (v / 1.21);
+    const $ = (n) => '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const condCliTxt = { ri: 'IVA Responsable inscripto', mono: 'Responsable Monotributo', exento: 'IVA Sujeto exento', cf: 'Consumidor final' }[this.state.condCli];
+    return {
+      cond: this.state.cond, comp, condCli: this.state.condCli,
+      cambiarCond: (e) => this.setState({ cond: e.target.value, fase: 'lista' }),
+      cambiarComp: (e) => this.setState({ comp: e.target.value, fase: 'lista' }),
+      grupos: grupos.map(g => ({ l: g.l, ops: g.ops.map(v => ({ v, t: T[v][1] + ' · cód. ' + v.padStart(3, '0') })) })).concat([{ l: 'Sin ARCA', ops: [{ v: 'velora', t: 'Ticket de Velora (no fiscal)' }] }]),
+      cliModo, cambiarCliModo: (e) => this.setState({ cliModo: e.target.value, fase: 'lista' }),
+      nombreTipo: t[1].toUpperCase(),
+      conAsociado: t[2] === 'nc' || t[2] === 'nd',
+      asocLabel: t[2] === 'nc' ? 'Factura que se anula o corrige' : 'Factura a la que se le suma',
+      conPeriodo: t[2] === 'fce',
+      ayudaTipo: !fiscal ? 'No se informa a ARCA.' : { fac: discrimina ? 'Va al CUIT de un responsable inscripto, con el IVA discriminado.' : 'Para consumidor final o, con datos, a cualquier cliente.', nc: 'Para devoluciones, descuentos o anular una factura. Velora la hace sola en cada devolución.', nd: 'Para sumar un importe a una factura ya emitida (por ejemplo, un recargo).', rec: 'Para dejar constancia de un cobro, por ejemplo de cuenta corriente.', fce: 'Obligatoria cuando una MiPyME le vende a una empresa grande por encima del monto que fija ARCA. Necesita fecha de vencimiento de pago.' }[t[2]],
+      cambiarCondCli: (e) => this.setState({ condCli: e.target.value, fase: 'lista' }),
+      conDatos: cliModo === 'datos',
+      fiscal, noFiscal: !fiscal, pidiendo, hecho,
+      letra: letraSola, letraSola, codigo,
+      numero: hecho ? '00000419' : '0000041?',
+      cae: hecho ? '76482913052847' : '—',
+      condTicket: ri ? 'IVA Responsable inscripto' : 'Responsable Monotributo',
+      receptor: cliModo === 'datos' ? 'Cliente: Estudio Gómez & Asociados SRL · CUIT 30-71583920-4 · ' + condCliTxt : 'A CONSUMIDOR FINAL',
+      items: items.map(([n, p]) => ({ n, p: discrimina ? $(neto(p)) : $(p), conIva: discrimina, iva: '21 % · ' + $(p - neto(p)) })),
+      totales: discrimina ? [{ n: 'Neto gravado', v: $(neto(34000)), w: '400', s: '11px' }, { n: 'IVA 21 %', v: $(34000 - neto(34000)), w: '400', s: '11px' }, { n: 'TOTAL', v: '$ 34.000,00', w: '600', s: '13px' }] : [{ n: 'TOTAL', v: '$ 34.000,00', w: '600', s: '13px' }],
+      transp: fiscal && ri && letraSola === 'B',
+      estadoCaja: 'display: flex; align-items: center; gap: 12px; border-radius: 14px; padding: 12px 14px; ' + (hecho ? 'background: #E5F2EA; border: 1px solid #C3E0CE' : pidiendo ? 'background: #FFF8F5; border: 1px solid #F1C9B8' : 'background: #F7F5F1; border: 1px solid #EAE6DF'),
+      estadoTit: !fiscal ? 'Se entrega el ticket de Velora' : hecho ? t[1] + ' 0003-00000419 autorizada' : pidiendo ? 'Pidiendo autorización a ARCA…' : 'Se va a emitir ' + t[1],
+      estadoSub: !fiscal ? 'No se informa a ARCA. Se puede facturar después desde la venta.' : hecho ? 'CAE 76482913052847 · se imprimió y quedó guardada en la venta.' : pidiendo ? 'Suele tardar 1 o 2 segundos. Si no hay internet, se cobra igual y la factura queda en cola.' : (discrimina ? 'Con el IVA discriminado, al CUIT del cliente.' : cliModo === 'datos' ? 'Con los datos del cliente.' : 'A consumidor final. No hace falta pedir DNI por debajo de $ 10.000.000.'),
+      botonTxt: hecho ? 'Nueva venta' : 'Cobrar $ 34.000',
+      cobrar: () => { if (!fiscal) return; if (f === 'lista') this.setState({ fase: 'pidiendo' }); else if (f === 'pidiendo') this.setState({ fase: 'ok' }); else this.setState({ fase: 'lista' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
