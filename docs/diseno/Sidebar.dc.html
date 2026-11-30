@@ -30,7 +30,11 @@ body{margin:0}
     </div>
   </sc-for>
   <div style="flex-grow: 1"></div>
-  <a href="#" style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: 14px; color: #55524B; text-decoration: none">Configuración</a>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <sc-for list="{{bottom}}" as="it" hint-placeholder-count="2">
+      <a href="#" style="{{it.style}}"><span style="{{it.dot}}"></span><span>{{it.name}}</span></a>
+    </sc-for>
+  </div>
   <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
     <div style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500">
       <span style="width: 8px; height: 8px; border-radius: 50%; background: #2F7D4F"></span>Caja abierta
@@ -44,7 +48,7 @@ body{margin:0}
   </div>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["Inicio","Punto de venta","Caja","Inventario","Finanzas","Configuración"],"default":"Punto de venta"},"$preview":{"width":240,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["Inicio","Punto de venta","Caja","Inventario","Finanzas","Documentos","Ayuda","Configuración"],"default":"Punto de venta"},"$preview":{"width":240,"height":900}}'>
 class Component extends DCLogic {
   renderVals() {
     const active = this.props.active ?? 'Punto de venta';
@@ -61,8 +65,9 @@ class Component extends DCLogic {
       groups: [
         { label: 'OPERACIÓN', items: ['Inicio', 'Punto de venta', 'Caja', 'Devoluciones', 'Agenda', 'Órdenes de trabajo', 'Presupuestos'].map(mk) },
         { label: 'STOCK', items: ['Inventario', 'Recepción', 'Proveedores', 'Lista de precios'].map(mk) },
-        { label: 'GESTIÓN', items: ['Finanzas', 'Clientes', 'Empleados', 'Reportes'].map(mk) }
-      ]
+        { label: 'GESTIÓN', items: ['Finanzas', 'Clientes', 'Empleados', 'Reportes', 'Documentos'].map(mk) }
+      ],
+      bottom: ['Ayuda', 'Configuración'].map(mk)
     };
   }
 }

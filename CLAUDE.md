@@ -34,6 +34,7 @@ Supabase (proyecto "Velora") se usa para licencias, la base compartida de códig
 - Colores, radios y tipografías solo desde los tokens (`src/lib/tokens.ts` + `tailwind.config.js`). Nada de hex sueltos en componentes nuevos.
 - Las pantallas de referencia están en `docs/diseno/*.dc.html` (abrilas como texto: son HTML). Copiá su estructura y textos; no inventes pantallas.
 - Cada opción de Configuración lleva debajo una línea de ayuda que explica qué hace.
+- Si un prompt cambia una pantalla, actualizá su guía en `src/modules/ayuda/contenido/`, su texto en `pantallas/` y los `data-ayuda` de sus tours.
 
 ## Seguridad
 - PIN y contraseñas siempre con hash (bcrypt), nunca `btoa`.
