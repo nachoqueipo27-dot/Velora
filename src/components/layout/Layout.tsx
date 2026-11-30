@@ -32,6 +32,7 @@ import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 import { ServicioActualizaciones } from '../actualizacion/ServicioActualizaciones'
 import { ServicioConectores } from '../conectores/ServicioConectores'
+import { ServicioFidelidad } from '../fidelidad/ServicioFidelidad'
 
 // Importar todos los módulos
 import Dashboard from '../../modules/dashboard'
@@ -160,6 +161,7 @@ export const Layout = () => {
       {/* Actualizaciones (41): búsqueda, instalación en un momento tranquilo y novedades. */}
       <ServicioActualizaciones />
       <ServicioConectores />
+      <ServicioFidelidad />
       {/* Ayuda (42b): el ? de cada pantalla (F1) y el tour "Mostrarme cómo". */}
       <PanelAyudaPantalla />
       <TourAyuda />

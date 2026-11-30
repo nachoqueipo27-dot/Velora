@@ -21,6 +21,10 @@ import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
 import { faltaConsentimiento } from '../../../lib/clientes/fichaTurnos'
 import { CobroSena, type PedidoSena } from './CobroSena'
 import { hora, nombreCorto } from './comun'
+import { resumenClienta, type ResumenClienta } from '../../../lib/fidelidad/clienta'
+import { premioParaTurno } from '../../../lib/fidelidad/cobro'
+import { useAlcanceStore } from '../../../lib/alcance'
+import { Chip, ChipEstado } from '../../../components/fidelidad/ChipEstado'
 
 // Nuevo turno (TurnoNuevo.dc.html): cliente con alta rápida, servicios (con ✕ y "+ Agregar otro
 // servicio…"), duración, limpieza y precio calculados, profesional ("Cualquiera (N pueden)"),
@@ -91,6 +95,9 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
   const [diaM, setDiaM] = useState('')
   const [horaM, setHoraM] = useState('')
   const [durM, setDurM] = useState(30)
+  // 42c: fidelidad de la clienta (etiquetas) y si este turno es "el gratis" de su tarjeta.
+  const [fid, setFid] = useState<ResumenClienta | null>(null)
+  const [premio, setPremio] = useState<Awaited<ReturnType<typeof premioParaTurno>>>(null)
 
   // Al abrir: lo que trae el hueco tocado o la lista de espera.
   useEffect(() => {
@@ -150,6 +157,22 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
       setUltima(u ? `${haceCuanto(u.fecha)} · ${u.titulo}` : 'Primera vez')
     })()
   }, [cliente])
+  useEffect(() => {
+    setFid(null)
+    if (!cliente) return
+    let vivo = true
+    void resumenClienta(cliente.id).then(r => { if (vivo) setFid(r) }).catch(e => console.error('fidelidad del turno', e))
+    return () => { vivo = false }
+  }, [cliente])
+  // 42c: si el servicio es el premio listo de su tarjeta, el turno es "el gratis": sin seña.
+  useEffect(() => {
+    setPremio(null)
+    if (!cliente || !elegidos.length || guardado) return
+    let vivo = true
+    void premioParaTurno(cliente.id, elegidos, useAlcanceStore.getState().info?.localId ?? null)
+      .then(p => { if (vivo) { setPremio(p); if (p) setOpSena('no') } }).catch(e => console.error('premio del turno', e))
+    return () => { vivo = false }
+  }, [cliente, elegidos.join(',')]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Los primeros huecos libres (o el hueco que se tocó, primero).
   const buscar = async (desde: Date, sumar = false) => {
@@ -222,6 +245,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
         clienteId: cliente?.id ?? null, servicioIds: elegidos, empleadoId, inicio: elegido.inicio,
         titulo: sel.length ? undefined : titulo.trim(), duracionMin: sel.length ? undefined : durM,
         notaProfesional: nota, origen, repetir: REPETIR.find(r => r.id === repetir)?.r ?? null, sobreturno,
+        premioProgramaId: premio?.programaId ?? null,
       })
       if (inicial?.espera) await sacarDeEspera(inicial.espera.id, id)
       const t = await cargarTurno(id)
@@ -285,6 +309,13 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
                     <input value={telefono} onChange={e => setTelefono(e.target.value)} inputMode="tel" placeholder="Teléfono (para avisarle por WhatsApp)" className={cn(campo, 'h-8 w-60')} />
                     {ultima && <span>Última visita: {ultima}</span>}
                   </span>)}
+              {cliente && fid && (fid.estado || fid.nivel || fid.ritmo) && (
+                <span className="flex flex-wrap gap-1.5" data-ayuda="fidelidad-turno">
+                  <ChipEstado estado={fid.estado} />
+                  {fid.nivel && <Chip className="bg-alerta-suave text-alerta">{fid.nivel.nombre}</Chip>}
+                  {fid.ritmo && <Chip className="bg-superficie-suave text-texto-2">Viene cada {Math.round(fid.ritmo)} días</Chip>}
+                </span>
+              )}
             </div>
 
             {sinConsentimiento.length > 0 && (
@@ -330,6 +361,12 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
               </select>
             </label>
 
+            {premio && (
+              <p className="flex items-start gap-2.5 rounded-tarjeta border border-ok/30 bg-ok-suave px-3.5 py-3 text-[13.5px] text-ok">
+                <span aria-hidden="true" className="text-[18px] leading-none">🎁</span>
+                <span><strong className="font-semibold">Este {sel.find(x => x.id === elegidos[0])?.nombre.toLowerCase() ?? 'servicio'} es el gratis</strong> ({Math.min(premio.tiene, premio.total)} de {premio.total} sellos). No se le pide seña y queda marcado en la agenda.</span>
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-3" data-ayuda="sena-turno">
               <label className={etiqueta}>Seña
                 <select value={opSena} disabled={!!guardado && senaEstado !== 'pendiente'} onChange={e => setOpSena(e.target.value as OpcionSena)} className={campo}>

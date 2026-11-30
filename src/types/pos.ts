@@ -1,3 +1,4 @@
+import type { PremioEnLinea } from '../lib/fidelidad/cobro'
 import type { UnidadMedida } from './inventario'
 
 /** 'qr': QR de Mercado Pago por el monto (desde 3.0.0). */
@@ -69,10 +70,12 @@ export interface ItemCarrito {
   sesion?: { paqueteClienteId: number; nombre: string; restan: number; valorSesion: number; usar: boolean } | null
   /** 39c: venta de un paquete: cómo se paga (mitad y mitad o a cuenta: una parte va a la cuenta corriente). */
   formaPaquete?: 'todo' | 'mitad' | 'cuenta'
+  /** 42c: premio de fidelidad usado en la línea (bonificación); su ahorro ya está restado del subtotal. */
+  premio?: PremioEnLinea | null
 }
 
 /** El turno que se cobra (39b): su seña pagada se descuenta como pago ya hecho. */
-export interface TurnoEnVenta { citaId: number; titulo: string; senaId: number | null; sena: number }
+export interface TurnoEnVenta { citaId: number; titulo: string; senaId: number | null; sena: number; premioProgramaId?: number | null }
 
 export interface ItemVentaPOS {
   id: number

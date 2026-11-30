@@ -49,7 +49,8 @@ export const rayado = `repeating-linear-gradient(135deg, ${tokens.agenda.rayado.
 export const nombreCorto = (n: string | null | undefined) => (n ?? '').trim().split(/\s+/)[0] ?? ''
 
 /** Texto de los servicios del turno ("Color + corte"), o el título de la cita. */
-export const serviciosDe = (t: Turno) => (t.servicios.length ? t.servicios.map(s => s.nombre).join(' + ') : t.titulo)
+// 42c: 🎁 = el turno es "el gratis" de la tarjeta de sellos de la clienta (el premio se usa al cobrar).
+export const serviciosDe = (t: Turno) => (t.premioProgramaId ? '🎁 ' : '') + (t.servicios.length ? t.servicios.map(s => s.nombre).join(' + ') : t.titulo)
 
 // ── Arrastrar para mover o estirar ────────────────────────────────────────────
 

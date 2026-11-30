@@ -75,6 +75,8 @@ export interface Turno {
   sena: SenaTurno | null
   /** 39c: nota técnica (fórmula, tiempos), para la ficha del cliente. */
   notaTecnica: string | null
+  /** 42c: el turno es "el gratis" de esa tarjeta de sellos (no se pide seña; se marca con 🎁). */
+  premioProgramaId: number | null
   /** 39d: el local del turno (null: cargado con 1 PC, se ve en todos). */
   localOrigen: string | null
   /** Sin servicios: una cita de las de antes (o una cita suelta, como la de una OT). */
@@ -141,6 +143,7 @@ function mapTurno(f: any, servicios: any[], s: any | null): Turno {
     sena: s ? { id: s.id, monto: s.monto, forma: s.forma, estado: s.estado, link: s.link ?? null, venceEn: s.vence_en ?? null, referencia: s.referencia ?? null, pagadaEn: s.pagada_en ?? null } : null,
     esCita: servicios.length === 0,
     notaTecnica: f.nota_tecnica ?? null,
+    premioProgramaId: f.premio_programa_id ?? null,
     localOrigen: f.local_origen ?? null,
   }
 }
@@ -267,6 +270,8 @@ export interface DatosTurno {
   local?: string | null
   /** 39e: sin servicios (solo título, como las citas de antes), cuánto dura. */
   duracionMin?: number
+  /** 42c: el turno es "el gratis" de esa tarjeta de sellos (solo el primero de una serie). */
+  premioProgramaId?: number | null
 }
 
 /** Las fechas de un turno repetido (la primera incluida; tope 52 veces). */
@@ -304,11 +309,12 @@ export async function crearTurno(d: DatosTurno): Promise<number> {
     const rh = plan.recurso ? sumarMin(inicio, plan.recurso.hasta) : null
     const s: string[] = [
       `INSERT INTO citas (titulo, cliente_id, empleado_id, ot_id, fecha_inicio, fecha_fin, descripcion, color, creado_por, creado_en, actualizado_en, local_origen,
-                          estado, origen, sobreturno, serie_id, nota_profesional, recurso_id, recurso_desde, recurso_hasta, preparacion_min, precio)
+                          estado, origen, sobreturno, serie_id, nota_profesional, recurso_id, recurso_desde, recurso_hasta, preparacion_min, precio, premio_programa_id)
        VALUES (${textoSql(d.titulo?.trim() || plan.titulo)}, ${enteroONull(d.clienteId, 'cliente')}, ${enteroONull(d.empleadoId, 'profesional')}, ${enteroONull(d.otId ?? null, 'OT')},
                ${textoSql(inicio)}, ${textoSql(fin)}, ${textoSql(d.descripcion?.trim() || null)}, ${textoSql(plan.color)}, ${textoSql(usuario())}, ${textoSql(ahora)}, ${textoSql(ahora)}, ${lugar},
                'reservado', ${textoSql(d.origen ?? 'mostrador')}, ${d.sobreturno ? 1 : 0}, ${textoSql(serie)}, ${textoSql(d.notaProfesional?.trim() || null)},
-               ${enteroONull(plan.recursoId, 'recurso')}, ${textoSql(rd)}, ${textoSql(rh)}, ${entero(plan.preparacionMin, 'limpieza')}, ${entero(plan.precio, 'precio')});`,
+               ${enteroONull(plan.recursoId, 'recurso')}, ${textoSql(rd)}, ${textoSql(rh)}, ${entero(plan.preparacionMin, 'limpieza')}, ${entero(plan.precio, 'precio')},
+               ${primero ? 'NULL' : enteroONull(d.premioProgramaId ?? null, 'premio')});`,
       ...plan.partes.map((p, i) => `INSERT INTO cita_servicios (cita_id, servicio_id, empleado_id, nombre, duracion_min, preparacion_min, precio, orden, local_origen)
         VALUES ((SELECT MAX(id) FROM citas), ${entero(p.servicioId, 'servicio')}, ${enteroONull(d.empleadoId, 'profesional')}, ${textoSql(p.nombre)}, ${entero(p.duracionMin, 'duración')},
                 ${entero(p.preparacionMin, 'limpieza')}, ${entero(p.precio, 'precio')}, ${i}, ${lugar});`),

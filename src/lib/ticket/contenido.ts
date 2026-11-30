@@ -65,6 +65,8 @@ export interface ExtrasTicket {
   reimpresion?: boolean
   /** Días para cambios (Configuración → Punto de venta). */
   plazoCambioDias: number
+  /** 42c: tarjeta de sellos, puntos y nivel de la clienta (cada bloque: el título y sus renglones). */
+  fidelidad?: string[][]
 }
 
 const $ = (c: number) => formatearPesos(c, { sinCentavosSiCero: true })
@@ -118,6 +120,15 @@ function vencimientoGarantia(fecha: string, meses: number): string {
   return fechaCorta(d.toISOString())
 }
 
+/** 42c: la tarjeta de fidelidad (título en negrita y sus renglones, centrados). */
+export function bloquesFidelidad(fidelidad: string[][] | undefined): Bloque[] {
+  if (!fidelidad?.length) return []
+  const b: Bloque[] = [{ tipo: 'separador' }]
+  for (const bloque of fidelidad) bloque.forEach((t, i) => b.push({ tipo: 'texto', texto: t, alinear: 'centro', ...(i === 0 ? { negrita: true } : {}) }))
+  b.push({ tipo: 'separador' })
+  return b
+}
+
 /** ¿Esta venta lleva el QR de reseña? (todas, o una de cada N) */
 export const llevaResena = (cfg: TicketConfig, neg: Pick<NegocioTicket, 'linkResenas'>, numero: number) =>
   cfg.resena && !!neg.linkResenas.trim() && numero % Math.max(1, cfg.resenaCada) === 0
@@ -169,6 +180,8 @@ export function armarTicketVenta(v: VentaTicket, cfg: TicketConfig, neg: Negocio
   b.push({ tipo: 'espacio' }, { tipo: 'barras', datos: codigoVenta(v.numero) },
     { tipo: 'texto', texto: 'Escaneá para cambios o devoluciones', alinear: 'centro', gris: true })
 
+  // 42c: la tarjeta de fidelidad de la clienta (los premios con "Mostrarlo en el ticket").
+  b.push(...bloquesFidelidad(extras.fidelidad))
   if (v.cuponNuevo) {
     b.push({ tipo: 'espacio' }, {
       tipo: 'recuadro', bloques: [

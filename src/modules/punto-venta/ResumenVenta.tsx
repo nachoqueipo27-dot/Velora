@@ -10,6 +10,7 @@ import { useEdicion } from '../../lib/permisos'
 import { aCentavos, aPesos } from '../../lib/dinero'
 import { ElegirCliente } from '../../components/ui/ElegirCliente'
 import { DialogoCambioASaldo, type CambioAConvertir } from './CambiosPendientes'
+import { PremiosFidelidad } from './PremiosFidelidad'
 
 interface ResumenVentaProps { onConfirmar: () => void }
 
@@ -102,6 +103,8 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
             </span>
           </div>
         ))}
+        {/* 42c: premios de fidelidad de la clienta. */}
+        {cliente && <PremiosFidelidad />}
       </div>
 
       {/* Crédito de un cambio (Devolución → Cambio por otro producto) */}

@@ -74,6 +74,11 @@ export const ItemCarrito = ({ item }: { item: TItemCarrito }) => {
               {item.formaPaquete === 'mitad' ? 'La mitad queda en la cuenta corriente' : 'Queda en la cuenta corriente'}
             </span>
           )}
+          {item.premio && item.premio.ahorro > 0 && (
+            <span className="rounded-pastilla bg-ok-suave px-2 py-px text-[11px] font-medium text-ok" title={item.premio.nombre}>
+              🎁 {item.premio.nombre} · −{formatearPesos(item.premio.ahorro, { sinCentavosSiCero: true })}
+            </span>
+          )}
           {item.promo && (
             <span className="rounded-pastilla bg-acento-suave px-2 py-px text-[11px] font-medium text-acento-texto" title={item.promo.nombre}>
               {item.promo.etiqueta} · −{formatearPesos(item.promo.ahorro, { sinCentavosSiCero: true })}

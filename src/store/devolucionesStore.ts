@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { sqlFidelidadDeDevolucion } from '../lib/fidelidad/cobro'
+import { despuesDeVenta } from '../lib/fidelidad/procesos'
 import { getDb } from '../db'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
@@ -204,7 +206,19 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
         // El crédito del cambio queda guardado hasta que se use en una venta (o pase a saldo a favor).
         script.push(sqlCambioPendiente({ devolucionIdSql: idDev, monto: totalDevuelto, clienteId: data.clienteId, fecha: now }))
       }
+      // 42c: lo que sumó en fidelidad cada línea devuelta se resta y el premio usado vuelve.
+      if (data.tipo === 'pos' && data.ventaPosId) {
+        const [v] = await db.select<{ total_final: number }[]>('SELECT total_final FROM ventas_pos WHERE id = ?', [data.ventaPosId])
+        // Devolución de toda la venta (anulación): también vuelven los premios de las líneas en $ 0.
+        const toda = !!v && totalDevuelto >= v.total_final
+        const ids = toda ? (await db.select<{ producto_id: number }[]>('SELECT producto_id FROM items_venta_pos WHERE venta_id = ?', [data.ventaPosId])).map(x => x.producto_id) : items.map(it => it.productoId)
+        script.push(...sqlFidelidadDeDevolucion({
+          ventaPosId: data.ventaPosId, productoIds: ids.filter(id => id > 0), devolucionIdSql: idDev,
+          proporcion: v?.total_final ? totalDevuelto / v.total_final : 1, usuario: usuarioActual(), ahora: now,
+        }))
+      }
       await ejecutarScript(db, script)
+      if (data.tipo === 'pos' && data.clienteId) void despuesDeVenta(data.clienteId)
 
       const fila = (await db.select<any[]>('SELECT * FROM devoluciones WHERE numero = ? AND dispositivo_uid = (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) ORDER BY id DESC LIMIT 1', [numero]))[0]
       const devolucionId = Number(fila.id)

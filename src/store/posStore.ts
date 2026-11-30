@@ -24,6 +24,9 @@ import { insumosDeServicio } from '../lib/agenda/servicios'
 import { toast } from './toastStore'
 import { condicionesDeVenta, diferidoPorUnidad, sesionDisponible, sqlSesion, sqlVentaPaquetes } from '../lib/agenda/paquetes'
 import { exigirCobrarAca } from '../lib/agenda/localTurnos'
+import { ahorroPremio, asignarPremios, comisionConPremio, datosFidelidad, ofertasDe, sqlFidelidadDeVenta, usarPremio, type DatosFidelidad, type LineaCobro } from '../lib/fidelidad/cobro'
+import { despuesDeVenta } from '../lib/fidelidad/procesos'
+import { useAlcanceStore } from '../lib/alcance'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -62,6 +65,11 @@ interface PosStore {
   ofrecerSesiones: () => Promise<void>
   /** 39c: lo que queda en la cuenta corriente por paquetes en mitad y mitad o a cuenta. */
   calcularDiferido: () => number
+  /** 42c: premios de la clienta elegida y los que se usan en esta venta (programas, en orden). */
+  fidelidad: { datos: DatosFidelidad; usados: number[] } | null
+  /** 42c: usar un premio (si no se suma con otros, los saca) o dejar de usarlo. */
+  usarPremioFidelidad: (programaId: number) => void
+  quitarPremioFidelidad: (programaId: number) => void
 
   agregarProducto: (productoId: number, tipoItem: Producto['tipo']) => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
@@ -121,7 +129,7 @@ const descuentoEnCentavos = (bruto: number, valor: number, tipo: 'porcentaje' | 
 
 // El ahorro de la promoción automática (si hay) también se resta del subtotal del ítem; un
 // descuento manual se puede sumar encima.
-const subtotalItem = (
+const netoSinPremio = (
   it: { precioUnitario: number; cantidad: number; descuentoItem: number; promo?: { ahorro: number } | null; importeFijo?: number | null },
   tipo: 'porcentaje' | 'monto',
 ) => {
@@ -130,6 +138,15 @@ const subtotalItem = (
   const bruto = it.importeFijo ?? porCantidad(it.precioUnitario, it.cantidad)
   return Math.max(0, bruto - descuentoEnCentavos(bruto, it.descuentoItem, tipo) - (it.promo?.ahorro ?? 0))
 }
+// 42c: el premio de fidelidad (bonificación de la línea) va después de todo lo demás.
+const subtotalItem = (it: Parameters<typeof netoSinPremio>[0] & { premio?: ItemCarrito['premio'] }, tipo: 'porcentaje' | 'monto') => {
+  const neto = netoSinPremio(it, tipo)
+  return neto - ahorroPremio(neto, it.premio)
+}
+
+/** 42c: las líneas del carrito con su importe antes del premio (para calcular los premios). */
+export const lineasCobro = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): LineaCobro[] =>
+  items.filter(i => i.tipoItem !== 'libre').map(i => ({ productoId: i.productoId, tipoItem: i.tipoItem, nombre: i.nombre, neto: netoSinPremio(i, tipo) }))
 
 /**
  * 39d: lo que se cobra de verdad por unidad de un ítem: su subtotal (con su descuento y la promoción
@@ -153,9 +170,14 @@ const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCar
       categoriaId: productos.find(p => p.id === i.productoId)?.categoriaId ?? null,
     })), promos)
   }
-  return items.map(i => {
-    const promo = i.tipoItem === 'libre' ? null : mapa.get(i.productoId) ?? null
-    return { ...i, promo, subtotal: subtotalItem({ ...i, promo }, tipo) }
+  const conPromo = items.map(i => ({ ...i, promo: i.tipoItem === 'libre' ? null : mapa.get(i.productoId) ?? null }))
+  // 42c: premios de fidelidad de la clienta elegida (los que se eligieron, si siguen valiendo).
+  const fid = usePosStore.getState().fidelidad
+  const premios = fid ? asignarPremios(ofertasDe(fid.datos, lineasCobro(conPromo, tipo)), fid.usados) : new Map()
+  return conPromo.map(i => {
+    const p = premios.get(i.productoId)
+    const premio = p ? { ...p, ahorro: ahorroPremio(netoSinPremio(i, tipo), p) } : null
+    return { ...i, premio, subtotal: subtotalItem({ ...i, premio }, tipo) }
   })
 }
 
@@ -194,12 +216,31 @@ async function comisionesDe(carrito: ItemCarrito[]): Promise<Map<number, number>
     const [e] = await db.select<{ comision_pct: number | null }[]>('SELECT comision_pct FROM empleados WHERE id = ?', [it.empleadoId])
     // 39c: con una sesión de paquete, sobre el valor de la sesión (el del paquete, ese día).
     const base = it.sesion?.usar ? it.sesion.valorSesion * it.cantidad : it.subtotal
-    const c = sp?.comision_tipo === 'fijo' ? Math.round(sp.comision_valor * it.cantidad)
-      : sp?.comision_tipo === 'pct' ? Math.round((base * sp.comision_valor) / 100)
-      : e?.comision_pct ? Math.round((base * e.comision_pct) / 100) : 0
+    const normal = (b: number) => sp?.comision_tipo === 'fijo' ? Math.round(sp.comision_valor * it.cantidad)
+      : sp?.comision_tipo === 'pct' ? Math.round((b * sp.comision_valor) / 100)
+      : e?.comision_pct ? Math.round((b * e.comision_pct) / 100) : 0
+    // 42c: con un premio, según el premio (completa o mitad: sobre el precio de lista; nada; monto fijo).
+    const c = it.premio && !it.sesion?.usar
+      ? comisionConPremio(it.premio, it.importeFijo ?? porCantidad(it.precioUnitario, it.cantidad), it.cantidad, normal)
+      : normal(base)
     res.set(it.productoId, Math.max(0, c))
   }
   return res
+}
+
+/** 42c: carga los premios de la clienta; el nivel se aplica solo y, si el turno es "el gratis", su premio. */
+async function cargarFidelidad(clienteId: number): Promise<void> {
+  const s = usePosStore
+  try {
+    const datos = await datosFidelidad(clienteId, useAlcanceStore.getState().info?.localId ?? null)
+    if (s.getState().cliente?.id !== clienteId) return
+    const ofertas = ofertasDe(datos, lineasCobro(s.getState().carrito, s.getState().tipoDescuentoGlobal))
+    let usados = ofertas.filter(o => o.automatico).map(o => o.programaId)
+    const delTurno = s.getState().turno?.premioProgramaId
+    if (delTurno && ofertas.some(o => o.programaId === delTurno && o.listo)) usados = usarPremio(ofertas, usados, delTurno)
+    s.setState({ fidelidad: { datos, usados } })
+    s.setState({ carrito: recomputar(s.getState().carrito, s.getState().tipoDescuentoGlobal) })
+  } catch (e) { console.error('fidelidad de la clienta', e) }
 }
 
 /** Insumos de un servicio vendido: un movimiento de salida por insumo. Avisa si alguno quedó sin stock. */
@@ -229,6 +270,21 @@ export const usePosStore = create<PosStore>((set, get) => ({
   credito: null,
   cupon: null,
   turno: null,
+  fidelidad: null,
+
+  usarPremioFidelidad: (programaId) => {
+    const fid = get().fidelidad
+    if (!fid) return
+    const ofertas = ofertasDe(fid.datos, lineasCobro(get().carrito, get().tipoDescuentoGlobal))
+    set({ fidelidad: { ...fid, usados: usarPremio(ofertas, fid.usados, programaId) } })
+    set({ carrito: recomputar(get().carrito, get().tipoDescuentoGlobal) })
+  },
+  quitarPremioFidelidad: (programaId) => {
+    const fid = get().fidelidad
+    if (!fid) return
+    set({ fidelidad: { ...fid, usados: fid.usados.filter(id => id !== programaId) } })
+    set({ carrito: recomputar(get().carrito, get().tipoDescuentoGlobal) })
+  },
 
   cargarTurno: async (t) => {
     // 39d: el turno de otro local se cobra en una caja de ese local (la venta es de esa caja).
@@ -241,7 +297,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }))
     const pagada = t.sena?.estado === 'pagada'
     set({ carrito: recomputar(items, get().tipoDescuentoGlobal), descuentoGlobal: 0, cupon: null, saldoUsado: 0,
-      turno: { citaId: t.id, titulo: t.clienteNombre ?? t.titulo, senaId: pagada ? t.sena!.id : null, sena: pagada ? t.sena!.monto : 0 } })
+      turno: { citaId: t.id, titulo: t.clienteNombre ?? t.titulo, senaId: pagada ? t.sena!.id : null, sena: pagada ? t.sena!.monto : 0, premioProgramaId: t.premioProgramaId ?? null } })
     if (t.clienteId && t.clienteNombre) await get().setCliente({ id: t.clienteId, nombre: t.clienteNombre })
     await get().ofrecerSesiones()
   },
@@ -384,9 +440,13 @@ export const usePosStore = create<PosStore>((set, get) => ({
   },
 
   setCliente: async (cliente) => {
-    set({ cliente, saldoCliente: 0, saldoUsado: 0 })
+    const cambia = get().cliente?.id !== cliente?.id
+    set({ cliente, saldoCliente: 0, saldoUsado: 0, ...(cambia ? { fidelidad: null } : {}) })
+    if (cambia) set({ carrito: recomputar(get().carrito, get().tipoDescuentoGlobal) })
     void get().ofrecerSesiones()
     if (!cliente) return
+    // 42c: sus premios. El nivel se aplica solo; si el turno es "el gratis", su premio también.
+    if (cambia) await cargarFidelidad(cliente.id)
     try {
       const saldo = await saldoDeCliente(cliente.id)
       if (get().cliente?.id === cliente.id) set({ saldoCliente: Math.max(0, saldo) })
@@ -488,15 +548,20 @@ export const usePosStore = create<PosStore>((set, get) => ({
       )
       const ventaId = Number(res.lastInsertId)
 
+      // 42c: cada línea con su uid desde el alta (los sellos de fidelidad se cuentan por línea).
+      const uids = new Map<number, string>()
       for (const it of carrito) {
         const libre = it.tipoItem === 'libre'
+        const uid = crypto.randomUUID()
+        uids.set(it.productoId, uid)
         await db.execute(
-          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro, empleado_id, comision)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro, empleado_id, comision, premio_programa_id, premio_ahorro, uid)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nombre, it.cantidad, it.precioUnitario,
            descuentoItemGuardado(it.descuentoItem), it.subtotal, tipoDescuentoGlobal, it.codigo ?? null,
            opciones.series?.[it.productoId]?.trim() || null, it.promo?.etiqueta ? `${it.promo.etiqueta} · ${it.promo.nombre}` : null, it.promo?.ahorro ?? 0,
-           it.tipoItem === 'servicio' ? it.empleadoId ?? null : null, it.tipoItem === 'servicio' ? comisiones.get(it.productoId) ?? 0 : 0]
+           it.tipoItem === 'servicio' ? it.empleadoId ?? null : null, it.tipoItem === 'servicio' ? comisiones.get(it.productoId) ?? 0 : 0,
+           it.premio?.programaId ?? null, it.premio?.ahorro ?? 0, uid]
         )
         // "Producto X" no está en el inventario: no descuenta stock.
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)
@@ -555,6 +620,16 @@ export const usePosStore = create<PosStore>((set, get) => ({
         }
       }
       void diferido
+      // 42c: sellos, premios usados y puntos de la clienta (con los premios que había al elegirla).
+      const fid = get().fidelidad
+      if (cliente && fid && fid.datos.clienteId === cliente.id) {
+        script.push(...sqlFidelidadDeVenta({
+          ventaIdSql: String(entero(ventaId, 'venta')), clienteId: cliente.id, programas: fid.datos.programas,
+          local: useAlcanceStore.getState().info?.localId ?? null, usuario: empleado?.nombre ?? null, ahora: now,
+          lineas: carrito.filter(i => i.tipoItem !== 'libre').map(i => ({ uid: uids.get(i.productoId)!, productoId: i.productoId, tipoItem: i.tipoItem, subtotal: i.subtotal, premio: i.premio })),
+          subtotalVenta: subtotal, totalVenta: totalFinal,
+        }))
+      }
       // 39b: el turno queda Cobrado (con su venta) y la seña, descontada.
       if (turno) {
         script.push(`UPDATE citas SET estado = 'cobrado', venta_pos_id = ${entero(ventaId, 'venta')}, actualizado_en = ${fechaSql(now)} WHERE id = ${entero(turno.citaId, 'turno')};`)
@@ -614,7 +689,9 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
 
       get().limpiarCarrito()
-      set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null, turno: null })
+      set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null, turno: null, fidelidad: null })
+      // 42c: visitas, ritmo, estado y nivel de la clienta (no frena la venta si falla).
+      if (cliente) await despuesDeVenta(cliente.id)
       await useInventarioStore.getState().cargarProductos()
       return venta
     } catch (e) {

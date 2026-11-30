@@ -4,7 +4,8 @@ import { PDFTicket } from '../pdf/documentos/PDFTicket'
 import { leerDiasDevolucion } from '../plazoDevolucion'
 import { aEscPos, bytesAbrirCajon, type Bloque } from './escpos'
 import { ticketConfig, type TicketConfig } from './config'
-import { armarTicketCambio, armarTicketCierre, armarTicketOT, armarTicketVenta, ventaDeEjemplo, type CierreTicket, type VentaTicket } from './contenido'
+import { armarTicketCambio, armarTicketCierre, armarTicketOT, armarTicketVenta, ventaDeEjemplo, type CierreTicket, type ExtrasTicket, type VentaTicket, bloquesFidelidad } from './contenido'
+import { lineasTicketFidelidad } from '../fidelidad/clienta'
 import { negocioParaTicket } from './logo'
 import { ventaParaTicket } from './datos'
 import { imprimirBytes, mensajeDeError } from './impresora'
@@ -28,7 +29,7 @@ async function enviar(bloques: Bloque[], cfg: TicketConfig, opciones: { cajon?: 
   }
 }
 
-async function extras(reimpresion: boolean) {
+async function extras(reimpresion: boolean): Promise<ExtrasTicket> {
   let plazo = 30
   try { plazo = await leerDiasDevolucion() } catch { /* el de siempre */ }
   return { reimpresion, plazoCambioDias: plazo }
@@ -39,6 +40,8 @@ export async function bloquesDeVenta(v: VentaTicket, opciones: { reimpresion?: b
   const cfg = await ticketConfig()
   const neg = await negocioParaTicket(cfg.ancho)
   const ex = await extras(!!opciones.reimpresion)
+  // 42c: la tarjeta de fidelidad de la clienta (como quedó después de esta venta).
+  if (v.cliente?.id) { try { ex.fidelidad = await lineasTicketFidelidad(v.cliente.id) } catch (e) { console.error('fidelidad en el ticket', e) } }
   const bloques = armarTicketVenta(v, cfg, neg, ex)
   if (opciones.conCambio) bloques.push({ tipo: 'corte' }, ...armarTicketCambio(v, cfg, neg, ex))
   return { bloques, cfg }
@@ -58,6 +61,8 @@ export async function imprimirVenta(ventaId: number, opciones: { reimpresion?: b
   if (fac && fac.estado !== 'rechazado') {
     const { bloquesFiscales } = await import('../arca/facturar')
     const bloques = await bloquesFiscales(fac, { reimpresion: opciones.reimpresion })
+    // 42c: la tarjeta de fidelidad de la clienta, también con factura.
+    if (v.cliente?.id && !opciones.reimpresion) { try { bloques.push(...bloquesFidelidad(await lineasTicketFidelidad(v.cliente.id))) } catch (e) { console.error('fidelidad en el ticket', e) } }
     const conCambioF = opciones.conCambio ?? (!opciones.reimpresion && cfg.regalo === 'siempre')
     if (conCambioF) { const neg = await negocioParaTicket(cfg.ancho); bloques.push({ tipo: 'corte' }, ...armarTicketCambio(v, cfg, neg, await extras(false))) }
     const cajonF = !opciones.reimpresion && cfg.cajon && v.formaPago === 'efectivo' && v.cobrado > 0

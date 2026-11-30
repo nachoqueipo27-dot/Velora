@@ -124,7 +124,9 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
       setCobroMP(null)
       if (aviso) toast.info(aviso)
       // 40: la venta ya está registrada; la factura va después (si ARCA no responde, queda en cola).
-      if (venta && comprobante && comprobante.tipo !== 'ticket') {
+      // 42c: una venta en $ 0 (todo con premios) no se factura.
+      if (venta && comprobante && comprobante.tipo !== 'ticket' && venta.totalFinal <= 0) toast.info('Venta en $ 0 (premio): no se factura.')
+      else if (venta && comprobante && comprobante.tipo !== 'ticket') {
         try {
           const c = await facturarVenta(venta.id, comprobante.tipo, comprobante.receptor)
           if (c.estado === 'autorizado') toast.success(`${nombreComprobante(c)} autorizada`)

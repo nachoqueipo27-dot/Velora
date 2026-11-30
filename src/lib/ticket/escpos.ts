@@ -60,6 +60,8 @@ const TABLA_850: Record<string, number> = {
 // Lo que no está en la tabla y tiene un equivalente simple.
 const REEMPLAZOS: Record<string, string> = {
   '–': '-', '—': '-', '‒': '-', '“': '"', '”': '"', '‘': "'", '’': "'", '…': '...', '→': '->', '•': '·',
+  // 42c: la tarjeta de sellos del ticket.
+  '●': '*', '○': 'o', '🎁': 'PREMIO',
   ' ': ' ', ' ': ' ',
 }
 const NUMERO_PAGINA: Record<PaginaCodigos, number> = { pc858: 19, pc850: 2 }
