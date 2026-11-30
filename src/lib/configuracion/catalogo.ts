@@ -435,6 +435,7 @@ export const CATALOGO: EntradaCatalogo[] = [
   NUNCA('localStorage', 'velora-session', 'Sesión de esta PC.'),
   NUNCA('localStorage', 'velora-onboarding', 'Estado de la configuración inicial.'),
   NUNCA('localStorage', 'velora-menu-contraido', 'Menú contraído: depende del tamaño de la pantalla de esta PC.'),
+  NUNCA('localStorage', 'velora-ayuda-pasos', 'Primeros pasos de Ayuda tildados a mano en esta PC (42b).'),
   NUNCA('localStorage', 'velora.alcance.*', 'Local o caja que se eligió mirar en cada pantalla.'),
 ]
 // Lo que no está en la tabla configuracion tampoco viaja: id de equipo, local, número de caja y el
