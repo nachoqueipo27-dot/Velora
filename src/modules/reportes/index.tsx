@@ -11,11 +11,13 @@ import OTPresupuestos from './ot-presupuestos'
 import ClientesReporte from './clientes'
 import RecursosHumanos from './recursos-humanos'
 import TurnosReporte from './turnos'
+import ReporteArca from './facturacion-arca'
+import { factura, useArca } from '../../lib/arca/config'
 import { GraficoBarras, RANGOS, usePeriodo, type RangoId } from './comun'
 import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
 import { DobleLlave } from '../../components/autorizacion/DobleLlave'
 
-type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'turnos' | 'recursos-humanos'
+type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'turnos' | 'recursos-humanos' | 'facturacion-arca'
 
 const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; descripcion: string }[] = [
   { id: 'ventas', titulo: 'Ventas', numero: 'ventas', descripcion: 'Total facturado, ticket promedio, los más vendidos y cada venta con su detalle.' },
@@ -30,6 +32,7 @@ const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; desc
 const COMPONENTE: Record<Reporte, () => React.ReactElement> = {
   'ventas': Ventas, 'caja-finanzas': CajaFinanzas, 'inventario-stock': InventarioStock,
   'ot-presupuestos': OTPresupuestos, 'clientes': ClientesReporte, 'turnos': TurnosReporte, 'recursos-humanos': RecursosHumanos,
+  'facturacion-arca': ReporteArca,
 }
 
 // Reportes (Reportes.dc.html): índice con el número principal de cada reporte en el período y
@@ -43,6 +46,10 @@ const Reportes = () => {
   const [doce, setDoce] = useState<{ meses: MesVentas[]; leyenda: string } | null>(null)
   // Multi-local (3.9.0): de qué local o caja (lib/alcance). Con 1 PC no aparece ni cambia nada.
   const { alcance, multi, clave } = useAlcance('reportes')
+  // 40b: Facturación ARCA, solo con el comercio conectado.
+  const arca = useArca()
+  useEffect(() => { if (!arca.listo) void arca.cargar() }, [arca.listo]) // eslint-disable-line react-hooks/exhaustive-deps
+  const conArca = arca.listo && factura(arca.conexion, arca.facturacion)
 
   useEffect(() => { numerosDelIndice(periodo.desde, periodo.hasta).then(setNumeros).catch(e => console.error('índice de reportes', e)) }, [periodo.desde, periodo.hasta, clave])
   useEffect(() => { ventasDoceMeses().then(setDoce).catch(e => console.error('ventas 12 meses', e)) }, [clave])
@@ -95,6 +102,14 @@ const Reportes = () => {
       </section>
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {conArca && (
+          <article className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
+            <div className="font-mono text-etiqueta uppercase text-texto-3">Facturación ARCA</div>
+            <div className="text-[20px] font-semibold tracking-[-0.01em]">{arca.fiscal.condicion === 'ri' ? 'IVA y Libro IVA' : 'Monotributo'}</div>
+            <div className="flex-grow text-[13px] leading-snug text-texto-2">Lo facturado, notas de crédito, IVA o tope del monotributo, la numeración, lo cobrado sin factura y el cruce con Mis Comprobantes.</div>
+            <div className="mt-1.5 flex gap-2"><Boton className="h-[34px] px-3.5" onClick={() => setAbierto('facturacion-arca')}>Ver</Boton></div>
+          </article>
+        )}
         {TARJETAS.filter(t => verFinanzas || t.id !== 'caja-finanzas').map(t => (
           <article key={t.id} className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
             <div className="font-mono text-etiqueta uppercase text-texto-3">{t.titulo}</div>

@@ -377,10 +377,12 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['concepto', 'Concepto', de({ auto: 'Según la venta', productos: 'Productos', servicios: 'Servicios' })],
       ['senas', 'Señas de la agenda', de({ turno: 'Al cobrar el turno', sena: 'Al cobrar la seña' })],
       ['envio', 'Enviar la factura', de({ imprimir: 'Imprimir', imprimir_whatsapp: 'Imprimir y WhatsApp', whatsapp: 'Solo WhatsApp' })],
+      ['categoriaMono', 'Categoría del Monotributo', v => (v ? `Categoría ${v}` : 'Sin elegir')],
     ]),
   },
   NUNCA('configuracion', CLAVE_CONEXION, 'Conexión de esta PC con ARCA (su certificado y su punto de venta): cada caja tiene los suyos.'),
   NUNCA('configuracion', CLAVE_TICKET, 'Autorización de ARCA de esta PC (dura 12 h).'),
+  NUNCA('configuracion', 'monotributo_categorias', 'Topes del Monotributo bajados de internet (se vuelven a bajar).'),
   NUNCA('configuracion', CLAVE_CONDICIONES, 'Lo que ARCA respondió sobre las condiciones de IVA (se vuelve a pedir).'),
 
   // ── Nunca: de esta PC o estado ─────────────────────────────────────────────

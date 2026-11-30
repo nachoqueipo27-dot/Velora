@@ -11,6 +11,7 @@ import { colaArca, corregirYReintentar, descartar, procesarCola, ultimosComproba
 import { imprimirComprobante } from '../../../lib/arca/facturar'
 import { pdfComprobante } from '../../../lib/arca/pdf'
 import { BotonesNota } from '../../punto-venta/NotaManual'
+import { CATEGORIAS } from '../../../lib/arca/monotributo'
 import { nombreComprobante } from '../../../lib/arca/ticket'
 import { diasParaVencer, estadoCertificado, fechaVence, type EstadoCertificado } from '../../../lib/arca/certificado'
 import { dummy, ticketDeAcceso, ultimoAutorizado } from '../../../lib/arca/servicio'
@@ -199,6 +200,11 @@ export const ConfigFacturacion = () => {
               )
             })}
           </div>
+          {fiscal.condicion === 'mono' && (
+            <Opcion titulo="Categoría del Monotributo" ayuda="La que tenés hoy. Con ella, Reportes → Facturación ARCA muestra cuánto te queda hasta el tope y cuándo lo alcanzás.">
+              {sel(fact.categoriaMono, v => void cambiar({ categoriaMono: v }), [['', 'Elegí…'], ...CATEGORIAS.map(c => [c, `Categoría ${c}`] as [string, string])], 'w-40')}
+            </Opcion>
+          )}
           <Opcion titulo="Comprobante por defecto" ayuda="El que aparece elegido al cobrar.">
             {sel(String(tipoPorDefecto(fiscal, fact)), v => void cambiar({ porDefecto: Number(v) }), habilitados.map(t => [String(t), `${tipoCbte(t)?.nombre} · cód. ${codigo3(t)}`]))}
           </Opcion>
