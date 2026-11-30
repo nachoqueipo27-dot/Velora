@@ -86,7 +86,7 @@ export const Emitidos = ({ ir, estadoInicial }: { ir: (v: Vista) => void; estado
           </label>
         )}
       </section>
-      <section aria-label="Documentos emitidos" className={cn(panel, 'overflow-x-auto')}>
+      <section aria-label="Documentos emitidos" data-ayuda="lista-emitidos" className={cn(panel, 'overflow-x-auto')}>
         <table className="w-full min-w-[860px] border-collapse text-[14px]">
           <thead><tr className="text-left font-mono text-[11px] tracking-[0.05em] text-texto-3">
             <th scope="col" className="w-10 py-3 pl-4"><span className="sr-only">Elegir</span>

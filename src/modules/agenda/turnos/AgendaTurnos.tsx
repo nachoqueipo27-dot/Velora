@@ -195,7 +195,7 @@ export const AgendaTurnos = () => {
             </label>
           )}
           {vista === 'dia' && gestiona && <Boton onClick={() => setModal({})} {...ed}>Primer hueco libre</Boton>}
-          {gestiona && <Boton principal onClick={() => setModal({})} {...ed}><Plus size={14} />Nuevo turno</Boton>}
+          {gestiona && <Boton principal onClick={() => setModal({})} {...ed} data-ayuda="nuevo-turno"><Plus size={14} />Nuevo turno</Boton>}
         </div>
       </header>
 

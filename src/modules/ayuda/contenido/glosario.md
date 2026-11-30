@@ -1,0 +1,163 @@
+# En palabras simples
+
+Cada palabra: "## Palabra", después "tema:" (caja, cobros, arca, turnos, stock, locales, documentos, general), "donde:" (dónde se ve en Velora) y el texto.
+
+## CAE
+tema: arca
+donde: cada factura, abajo
+El número que da ARCA para decir que una factura es válida. Sin CAE, la factura no vale.
+
+## Punto de venta
+tema: arca
+donde: Configuración → Facturación
+El número que va adelante de cada factura (0003-…). En Velora cada caja tiene el suyo.
+
+## Nota de crédito
+tema: arca
+donde: Documentos, Devoluciones
+Un comprobante que anula o descuenta una factura ya hecha.
+
+## Nota de débito
+tema: arca
+donde: Documentos → Emitidos
+Un comprobante que suma un recargo a una factura ya hecha.
+
+## Condición frente al IVA
+tema: arca
+donde: ficha del cliente
+Si el cliente es consumidor final, monotributista o responsable inscripto. Define qué factura le corresponde.
+
+## Factura A, B y C
+tema: arca
+donde: el punto de venta y Documentos
+La A es de un responsable inscripto a otro (o a una empresa). La B, de un responsable inscripto a un consumidor final. La C la hacen los monotributistas a cualquiera.
+
+## Monotributo
+tema: arca
+donde: Reportes → Facturación ARCA
+El régimen simple de impuestos: pagás una cuota fija por mes según cuánto facturás. Velora te avisa si te acercás al tope de tu categoría.
+
+## Certificado
+tema: arca
+donde: Configuración → Facturación
+El archivo que te da ARCA para que Velora pueda facturar a tu nombre. Queda guardado solo en esta PC.
+
+## Cola de ARCA
+tema: arca
+donde: Documentos, Inicio
+Las facturas que esperan para salir porque no había internet o ARCA no respondía. Se mandan solas cuando vuelve la conexión.
+
+## Libro IVA
+tema: arca
+donde: Documentos → Para el contador
+La lista de todo lo que facturaste y compraste en el mes, en el formato que pide ARCA. Es para el contador.
+
+## Arqueo
+tema: caja
+donde: Caja
+Contar la plata que hay en el cajón y compararla con lo que dice Velora.
+
+## Cierre ciego
+tema: caja
+donde: Caja → Cerrar
+El cajero cuenta sin ver cuánto debería haber. Así el control es más justo.
+
+## Fondo
+tema: caja
+donde: Caja → Abrir caja y Cierre de caja
+La plata con la que arranca la caja para dar vuelto. Al cerrar, decidís cuánto queda para mañana.
+
+## Venta en espera
+tema: caja
+donde: Punto de venta
+Una venta a medias que guardás para atender a otro cliente y retomarla después.
+
+## Saldo a favor
+tema: caja
+donde: ficha del cliente, Devoluciones
+Plata que el cliente tiene a su favor en el comercio y usa en su próxima compra.
+
+## Cuenta corriente
+tema: caja
+donde: ficha del cliente, Finanzas
+Lo que el cliente te debe por compras que se llevó sin pagar.
+
+## Alias
+tema: cobros
+donde: Configuración → Conectores → Mercado Pago
+El nombre fácil de tu cuenta para que te transfieran (por ejemplo, lucia.peluqueria). Velora lo usa para ver si entró la transferencia.
+
+## QR
+tema: cobros
+donde: Punto de venta
+El cuadradito que el cliente escanea con el celular para pagar. Velora confirma el pago sola.
+
+## Seña
+tema: turnos
+donde: Agenda → Nuevo turno
+Una parte del precio que el cliente paga antes para reservar el turno.
+
+## Comisión
+tema: turnos
+donde: Reportes → Turnos
+Lo que gana cada profesional por los servicios que hizo.
+
+## Paquete de sesiones
+tema: turnos
+donde: Inventario → Paquetes
+Varias sesiones de un servicio que el cliente compra juntas, más baratas. Se descuentan una por turno.
+
+## Hueco libre
+tema: turnos
+donde: Agenda
+Un horario sin turnos en el que el profesional trabaja. Tocalo para cargar un turno.
+
+## Stock mínimo
+tema: stock
+donde: ficha del producto
+La cantidad debajo de la cual el producto aparece como crítico y Velora te avisa que hay que pedir.
+
+## Conjunto
+tema: stock
+donde: Inventario → Conjuntos
+Un producto armado con otros (por ejemplo, un combo). No tiene stock propio: se descuentan sus partes.
+
+## Remito
+tema: stock
+donde: Proveedores, Documentos
+El papel que acompaña la mercadería: dice qué se entregó, sin precios de factura.
+
+## Orden de compra
+tema: stock
+donde: Proveedores
+El pedido que le hacés a un proveedor. Cuando llega la mercadería, se recibe contra esa orden.
+
+## Sincronizar
+tema: locales
+donde: arriba, el ícono de la nube
+Que todas las PC tengan los mismos datos. Velora lo hace sola cada pocos segundos.
+
+## Transferencia entre locales
+tema: locales
+donde: Inventario → Todos los locales
+Mandar mercadería de un local a otro sin venderla.
+
+## Orden de trabajo
+tema: general
+donde: Órdenes de trabajo
+Un trabajo para un cliente (un arreglo, un pedido especial) que avanza por estados hasta que se entrega.
+
+## Presupuesto
+tema: general
+donde: Presupuestos, Documentos
+Lo que le cotizás a un cliente antes de hacer el trabajo. Cuando lo aprueba, pasa a orden.
+
+## PIN
+tema: general
+donde: la pantalla de entrada
+Tu número secreto de 4 a 6 cifras para entrar a Velora y autorizar.
+
+## SKU
+tema: stock
+donde: ficha del producto, el buscador
+Un código propio del comercio para cada producto, para encontrarlo rápido aunque no tenga código de barras.

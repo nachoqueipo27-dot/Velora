@@ -1,6 +1,6 @@
 import { paramsVentaPorNumero, SQL_VENTA_POR_NUMERO } from '../../lib/numeracion'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Package, Receipt, Search, Truck, User, X } from 'lucide-react'
+import { LifeBuoy, Package, Receipt, Search, Truck, User, X } from 'lucide-react'
 import { BotonCamara } from '../escaneo/BotonCamara'
 import { getDb } from '../../db'
 import { cn } from '../../lib/utils'
@@ -18,19 +18,23 @@ import { BotonesVenta } from '../ticket/BotonesVenta'
 import { toast } from '../../store/toastStore'
 import { UNIDAD_ABREVIADA } from '../../types/inventario'
 import type { ItemVentaCaja } from '../../types/caja'
+import { buscarAyuda } from '../../modules/ayuda/contenido'
+import { abrirAyuda } from '../../modules/ayuda/store'
 
 // Buscador global (barra superior y Ctrl+K): productos (nombre, SKU o código), clientes, ventas
 // (por número) y proveedores. Cada grupo aparece solo si el rol ve ese módulo. Enter abre el
 // primero (o el marcado con las flechas). Escanear con el lector abre el producto.
+// 42b: también la Ayuda (guías, problemas y palabras), al final y sin internet.
 
-type Tipo = 'producto' | 'cliente' | 'venta' | 'proveedor'
-interface Resultado { tipo: Tipo; id: number; titulo: string; detalle: string; extra?: string; numero?: number }
+type Tipo = 'producto' | 'cliente' | 'venta' | 'proveedor' | 'ayuda'
+interface Resultado { tipo: Tipo; id: number; titulo: string; detalle: string; extra?: string; numero?: number; /** Ayuda: 'guia:id', 'problemas:id' o 'glosario:palabra'. */ ayuda?: string }
 
 const GRUPOS: { tipo: Tipo; label: string; icono: typeof Package }[] = [
   { tipo: 'producto', label: 'Productos', icono: Package },
   { tipo: 'cliente', label: 'Clientes', icono: User },
   { tipo: 'venta', label: 'Ventas', icono: Receipt },
   { tipo: 'proveedor', label: 'Proveedores', icono: Truck },
+  { tipo: 'ayuda', label: 'Ayuda', icono: LifeBuoy },
 ]
 
 import { numeroVenta } from '../../lib/ticket/contenido' // "Caja 2 · N.º 000142" con multi-local
@@ -79,6 +83,16 @@ async function buscar(q: string): Promise<Resultado[]> {
     const filas = await db.select<any[]>(
       `SELECT id, nombre, rubro, telefono FROM proveedores WHERE nombre LIKE ? OR rubro LIKE ? ORDER BY nombre LIMIT 5`, [texto, texto])
     for (const p of filas) res.push({ tipo: 'proveedor', id: p.id, titulo: p.nombre, detalle: [p.rubro, p.telefono].filter(Boolean).join(' · ') })
+  }
+  // Ayuda: las guías que mejor coinciden, un problema y una palabra (sin internet).
+  if (puede('ayuda', 'ver') && !numero) {
+    const a = buscarAyuda(q)
+    const items = [
+      ...a.guias.slice(0, 3).map(({ guia: g }) => ({ titulo: g.titulo, detalle: `Guía · ${g.minutos} min`, ayuda: `guia:${g.id}` })),
+      ...a.problemas.slice(0, 1).map(({ problema: p }) => ({ titulo: p.titulo, detalle: 'Algo no anda', ayuda: `problemas:${p.id}` })),
+      ...a.glosario.slice(0, 1).map(({ palabra: p }) => ({ titulo: p.palabra, detalle: 'En palabras simples', ayuda: `glosario:${p.palabra}` })),
+    ]
+    items.forEach((it, i) => res.push({ tipo: 'ayuda', id: i, ...it }))
   }
   return res
 }
@@ -163,6 +177,12 @@ export const BuscadorGlobal = () => {
           cerrarBuscador()
           nav.pedir({ modulo: 'proveedores', seccion: 'ficha', id: r.id })
           break
+        case 'ayuda': {
+          cerrarBuscador()
+          const [seccion, ...resto] = (r.ayuda ?? '').split(':')
+          abrirAyuda(seccion, resto.join(':'))
+          break
+        }
       }
     } catch (e) {
       console.error('buscador: abrir', e)
@@ -188,7 +208,7 @@ export const BuscadorGlobal = () => {
           <Search size={18} className="shrink-0 text-texto-3" aria-hidden="true" />
           <span className="sr-only">Buscar</span>
           <input ref={input} value={q} onChange={e => setQ(e.target.value)}
-            placeholder="Producto, código, cliente, venta (#124) o proveedor"
+            placeholder="Producto, código, cliente, venta (#124), proveedor o ayuda"
             className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-texto-3" />
           <BotonCamara soloIcono className="h-8 px-2.5" />
           <kbd className="rounded-[5px] border border-borde-fuerte bg-fondo px-1.5 py-px font-mono text-[11px] text-texto-2">Esc</kbd>

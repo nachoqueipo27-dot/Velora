@@ -6,6 +6,9 @@ import { rutaBase } from './carpetaPrueba'
 let masterDb: Awaited<ReturnType<typeof Database.load>> | null = null
 
 export async function getMasterDb() {
+  // Solo en desarrollo: las pruebas de scripts/sync usan su base de node:sqlite (en el build no existe).
+  type Base = NonNullable<typeof masterDb>
+  if (import.meta.env.DEV && (globalThis as { __baseMaster?: Base }).__baseMaster) return (globalThis as { __baseMaster?: Base }).__baseMaster!
   if (!masterDb) {
     // Mismo respaldo que velora.db: tiene que correr antes de abrir cualquiera de las dos.
     await respaldarSiCambioVersion()

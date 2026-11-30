@@ -7,10 +7,12 @@ import { AvisoVersionLista, BotonBackup } from './BotonesBarra'
 import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoReimprimir } from './AvisoReimprimir'
 import { IndicadorSync } from '../sync/IndicadorSync'
+import { BotonAyudaPantalla } from '../../modules/ayuda/PanelPantalla'
 
 /**
  * Barra superior: título de la pantalla, el buscador global (Ctrl+K) y, a la derecha, los avisos,
- * la versión nueva lista (41), el backup inmediato (dueño), "Actualizar datos" (↻, F5) y el tema.
+ * la versión nueva lista (41), el backup inmediato (dueño), "Actualizar datos" (↻, F5), el tema y el ?
+ * de Ayuda de esta pantalla (42b, también F1).
  * Ya no hay barra de abajo: el usuario y "Cerrar sesión" están en el menú lateral.
  */
 export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
@@ -41,6 +43,7 @@ export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
           className="ml-1 rounded-control p-2 text-texto-3 transition-colors hover:bg-superficie hover:text-texto">
           {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
         </button>
+        <BotonAyudaPantalla />
       </div>
     </header>
   )

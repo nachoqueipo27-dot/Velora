@@ -28,6 +28,11 @@ export async function copiarArchivo(ruta: string): Promise<boolean> {
   try { await invoke('copiar_archivo_portapapeles', { ruta }); return true } catch (e) { console.error('portapapeles', e); return false }
 }
 
+/** Varios archivos juntos en el portapapeles (Soporte: captura y diagnóstico). false si no se pudo. */
+export async function copiarArchivos(rutas: string[]): Promise<boolean> {
+  try { await invoke('copiar_archivos_portapapeles', { rutas }); return true } catch (e) { console.error('portapapeles', e); return false }
+}
+
 /** Abre el Explorador con el archivo seleccionado. */
 export async function mostrarEnCarpeta(ruta: string): Promise<void> {
   try { await revealItemInDir(ruta) } catch (e) { console.error('mostrar en la carpeta', e) }

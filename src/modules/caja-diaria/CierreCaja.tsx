@@ -148,7 +148,7 @@ export const CierreCaja = () => {
   // ── Contar ────────────────────────────────────────────────────────────────
   if (paso === 'contar') {
     return (
-      <div className="flex max-w-3xl flex-col gap-4 p-[18px]">
+      <div className="flex max-w-3xl flex-col gap-4 p-[18px]" data-ayuda="conteo-caja">
         <div>
           <h3 className="text-[15px] font-semibold">Contá la caja</h3>
           <p className="mt-0.5 text-[13px] text-texto-2">Cargá lo que contás y lo que dicen tus apps y el posnet. Velora no muestra cuánto debería haber: lo compara cuando confirmás.</p>
@@ -284,7 +284,7 @@ export const CierreCaja = () => {
 
       <div className="flex justify-end gap-2">
         <Boton onClick={() => setPaso('contar')} disabled={cerrando}>Volver a contar</Boton>
-        <Boton principal onClick={() => void cerrar()} disabled={cerrando || fondoInvalido || faltaMotivo} {...ed}><Lock size={14} />{cerrando ? 'Cerrando…' : 'Cerrar caja'}</Boton>
+        <Boton principal onClick={() => void cerrar()} disabled={cerrando || fondoInvalido || faltaMotivo} {...ed} data-ayuda="cerrar-caja"><Lock size={14} />{cerrando ? 'Cerrando…' : 'Cerrar caja'}</Boton>
       </div>
     </div>
   )

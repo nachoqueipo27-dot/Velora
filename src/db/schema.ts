@@ -808,6 +808,14 @@ export const conectoresActividad = sqliteTable('conectores_actividad', {
   creadoEn: text('creado_en').notNull(),
 })
 
+// "¿Te sirvió esta guía?" de Ayuda (42b). Solo en esta PC.
+export const ayudaVotos = sqliteTable('ayuda_votos', {
+  id:       integer('id').primaryKey({ autoIncrement: true }),
+  guia:     text('guia').notNull(),
+  util:     integer('util').notNull(), // 1 = sí, 0 = no
+  creadoEn: text('creado_en').notNull(),
+})
+
 // Servicios de cada turno (39b), con quién los hace y su precio y duración de ese momento.
 export const citaServicios = sqliteTable('cita_servicios', {
   id:             integer('id').primaryKey({ autoIncrement: true }),

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
 import { useAtajosStore } from '../../store/atajosStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import { useEdicion } from '../../lib/permisos'
 import { RegistroCobros } from './RegistroCobros'
 import { GastosOperativos } from './GastosOperativos'
@@ -42,6 +43,12 @@ const CajaDiaria = () => {
   const ve = usePuedoVerDiferencias()
 
   useEffect(() => { cargarCajaHoy() }, [cargarCajaHoy])
+  // Pedidos desde afuera (Ayuda: "Llevarme ahí" y el tour): abrir una pestaña.
+  const pedido = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('caja-diaria')
+    if (p && PESTANAS.some(t => t.id === p.seccion)) setSeccion(p.seccion as Seccion)
+  }, [pedido])
   const { apertura, cargar: cargarApertura } = useAperturaStore()
   useEffect(() => { cargarApertura().catch(e => console.error('apertura', e)) }, [cargarApertura])
   const horaApertura = apertura ? new Date(apertura.abiertaEn).toLocaleTimeString('es-AR', { hour: 'numeric', minute: '2-digit' }) : ''
@@ -69,8 +76,8 @@ const CajaDiaria = () => {
             Registrar gasto <kbd className="rounded-[4px] bg-superficie-suave px-1.5 font-mono text-[11px] text-texto-2">F4</kbd>
           </Boton>
           {!apertura && !diaYaCerrado
-            ? <Boton principal onClick={() => void pedirApertura()} {...ed}>Abrir caja</Boton>
-            : <Boton principal onClick={() => setSeccion('cierre')} disabled={diaYaCerrado}>Cerrar caja</Boton>}
+            ? <Boton principal onClick={() => void pedirApertura()} {...ed} data-ayuda="caja-abrir-cerrar">Abrir caja</Boton>
+            : <Boton principal onClick={() => setSeccion('cierre')} disabled={diaYaCerrado} data-ayuda="caja-abrir-cerrar">Cerrar caja</Boton>}
         </div>
       </header>
 

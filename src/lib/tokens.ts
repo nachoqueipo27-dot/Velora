@@ -107,6 +107,9 @@ export const tokens = {
     },
   },
 
+  // Vista previa de un mensaje de WhatsApp (42b, Ayuda → Soporte): los colores de WhatsApp, fijos.
+  whatsapp: { fondo: '#ECE5DD', burbuja: '#DCF8C6', texto: '#1A1915' },
+
   transicion: {
     rapida: '120ms ease',
     normal: '150ms ease-out',

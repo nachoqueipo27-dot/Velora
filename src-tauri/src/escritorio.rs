@@ -1,6 +1,7 @@
 // Escritorio de Windows (42b):
 //  - copiar_archivo_portapapeles: deja un archivo en el portapapeles COMO ARCHIVO (CF_HDROP), así se
 //    pega con Ctrl V en WhatsApp (wa.me no puede adjuntar). Lo usan Documentos y Soporte.
+//  - copiar_archivos_portapapeles: lo mismo con varios archivos juntos (Soporte: captura y diagnóstico).
 //  - capturar_ventana: la captura de la ventana de Velora (solo esa ventana), en PNG, para soporte.
 
 #[tauri::command]
@@ -10,11 +11,27 @@ pub fn copiar_archivo_portapapeles(ruta: String) -> Result<(), String> {
     }
     #[cfg(windows)]
     {
-        return portapapeles::copiar(&ruta);
+        return portapapeles::copiar(&[ruta]);
     }
     #[cfg(not(windows))]
     {
         let _ = ruta;
+        Err("Solo en Windows.".into())
+    }
+}
+
+#[tauri::command]
+pub fn copiar_archivos_portapapeles(rutas: Vec<String>) -> Result<(), String> {
+    if rutas.is_empty() || rutas.iter().any(|r| !std::path::Path::new(r).is_file()) {
+        return Err("No se encontró el archivo.".into());
+    }
+    #[cfg(windows)]
+    {
+        return portapapeles::copiar(&rutas);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = rutas;
         Err("Solo en Windows.".into())
     }
 }
@@ -42,8 +59,14 @@ mod portapapeles {
 
     const CF_HDROP: u32 = 15;
 
-    pub fn copiar(ruta: &str) -> Result<(), String> {
-        let ancha: Vec<u16> = ruta.encode_utf16().chain([0u16, 0u16]).collect();
+    /// CF_HDROP: las rutas separadas por un 0 y la lista terminada en otro 0.
+    pub fn copiar(rutas: &[String]) -> Result<(), String> {
+        let mut ancha: Vec<u16> = Vec::new();
+        for r in rutas {
+            ancha.extend(r.encode_utf16());
+            ancha.push(0);
+        }
+        ancha.push(0);
         let cabecera = std::mem::size_of::<DROPFILES>();
         let tam = cabecera + ancha.len() * 2;
         unsafe {

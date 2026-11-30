@@ -180,7 +180,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
       )}
 
       {/* Forma de pago */}
-      <div role="radiogroup" aria-label="Forma de pago" className={cn('mt-1 grid gap-1 rounded-[12px] bg-superficie-suave p-1', formas.length > 3 ? 'grid-cols-2' : 'grid-cols-3', !vacio && aCobrar === 0 && 'opacity-40')}>
+      <div role="radiogroup" aria-label="Forma de pago" data-ayuda="forma-pago" className={cn('mt-1 grid gap-1 rounded-[12px] bg-superficie-suave p-1', formas.length > 3 ? 'grid-cols-2' : 'grid-cols-3', !vacio && aCobrar === 0 && 'opacity-40')}>
         {formas.map(f => (
           <button key={f.value} type="button" role="radio" aria-checked={formaPago === f.value} onClick={() => setFormaPago(f.value)}
             className={cn('h-9 truncate rounded-[9px] px-1 text-[13px] transition-colors',
@@ -193,7 +193,7 @@ export const ResumenVenta = ({ onConfirmar }: ResumenVentaProps) => {
       <DialogoCambioASaldo cambio={aSaldo} onCerrar={() => setASaldo(null)}
         onListo={() => { setASaldo(null); setQuitarCredito(false); setCredito(null) }} />
 
-      <button type="button" onClick={onConfirmar} disabled={vacio} {...ed}
+      <button type="button" onClick={onConfirmar} disabled={vacio} {...ed} data-ayuda="boton-cobrar"
         className="mt-1 flex h-[52px] w-full items-center justify-center gap-2.5 rounded-pastilla bg-texto text-[15px] font-medium text-superficie transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
         {vacio ? 'Cobrar' : <>Cobrar <span className="font-mono tabular-nums">{formatearPesos(aCobrar)}</span></>}
         <kbd className="rounded-[4px] bg-texto-2 px-1.5 py-px font-mono text-[11px] text-superficie">F2</kbd>

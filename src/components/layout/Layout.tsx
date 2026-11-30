@@ -50,7 +50,9 @@ import Devoluciones from '../../modules/devoluciones'
 import Finanzas from '../../modules/finanzas'
 import Documentos from '../../modules/documentos'
 import Configuracion from '../../modules/configuracion'
-import Uso from '../../modules/uso'
+import Ayuda from '../../modules/ayuda'
+import { TourAyuda } from '../../modules/ayuda/Tour'
+import { PanelAyudaPantalla } from '../../modules/ayuda/PanelPantalla'
 
 const MODULE_COMPONENTS = {
   'dashboard':       Dashboard,
@@ -69,7 +71,7 @@ const MODULE_COMPONENTS = {
   'finanzas':        Finanzas,
   'documentos':      Documentos,
   'configuracion':   Configuracion,
-  'ayuda':           Uso,
+  'ayuda':           Ayuda,
 }
 
 export const Layout = () => {
@@ -89,7 +91,7 @@ export const Layout = () => {
 
   // Lector de códigos de barras: uno solo para toda la app, con sus opciones (sonido, etc.).
   useLectorCodigos()
-  // Ctrl+K (buscador), F2 (cobrar), F4 (gasto) y Ctrl+L (bloquear).
+  // Ctrl+K (buscador), F1 (ayuda de la pantalla), F2 (cobrar), F4 (gasto) y Ctrl+L (bloquear).
   useAtajosGlobales()
   // Bloqueo por inactividad (Configuración → General). Bloqueada, la app queda inerte debajo.
   useBloqueoInactividad()
@@ -158,6 +160,9 @@ export const Layout = () => {
       {/* Actualizaciones (41): búsqueda, instalación en un momento tranquilo y novedades. */}
       <ServicioActualizaciones />
       <ServicioConectores />
+      {/* Ayuda (42b): el ? de cada pantalla (F1) y el tour "Mostrarme cómo". */}
+      <PanelAyudaPantalla />
+      <TourAyuda />
       <ToastContainer />
     </div>
   )

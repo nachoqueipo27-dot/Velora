@@ -61,6 +61,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   // Conectores (42): la cola de lo que hay que publicar y la actividad son de la PC que procesa.
   conectores_cola: { alcance: 'local_solo' },
   conectores_actividad: { alcance: 'local_solo' },
+  ayuda_votos: { alcance: 'local_solo' },
 
   // ── Catálogo y precios ─────────────────────────────────────────────────────
   categorias: { alcance: 'licencia', natural: ['nombre'] },

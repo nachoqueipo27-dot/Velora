@@ -1,0 +1,58 @@
+import type { Problema } from '../../../lib/ayuda/buscar'
+
+// "Algo no anda" (42b): cada problema con sus chequeos, de a uno. Las pruebas (`prueba`) llaman a
+// funciones reales de Velora (modules/ayuda/Problemas.tsx). Un chequeo sin prueba va sin botón.
+
+export type IdPrueba = 'ticket' | 'impresora' | 'transferencia' | 'cola-arca' | 'ficha-cliente' | 'sincronizar' | 'dispositivos' | 'lector'
+
+export interface Chequeo { titulo: string; texto: string; prueba?: IdPrueba; boton?: string }
+export interface ProblemaAyuda extends Problema { opcion: string; chequeos: Chequeo[] }
+
+export const PROBLEMAS: ProblemaAyuda[] = [
+  {
+    id: 'impresora', titulo: 'La impresora no imprime', opcion: 'La impresora no imprime',
+    resumen: 'Ticket en blanco, no sale nada o sale cortado.', palabras: 'ticket ticketera térmica papel blanco imprimir',
+    chequeos: [
+      { titulo: '¿Está prendida y con papel?', texto: 'La luz verde tiene que estar fija. Si titila, abrí la tapa y fijate el rollo.' },
+      { titulo: '¿El papel está del lado correcto?', texto: 'El papel térmico se imprime de un solo lado. Si sale en blanco, dale vuelta al rollo.', prueba: 'ticket', boton: 'Imprimir ticket de prueba' },
+      { titulo: 'Velora busca la impresora', texto: 'Revisa que Windows la vea y que sea la elegida en Configuración → Ticket de venta.', prueba: 'impresora', boton: 'Buscar la impresora' },
+      { titulo: 'Apagala y prendela', texto: 'Si quedaron tickets trabados, apagá la impresora 10 segundos. Si sigue igual, reiniciá la PC. No se pierde ninguna venta.' },
+    ],
+  },
+  {
+    id: 'transferencia', titulo: 'No llega la transferencia', opcion: 'No llega la transferencia',
+    resumen: 'El cliente dice que transfirió y Velora no lo ve.', palabras: 'alias mercado pago banco cobro pago transferí',
+    chequeos: [
+      { titulo: '¿Pasaron más de 5 minutos?', texto: 'A veces el banco tarda en avisar.' },
+      { titulo: 'Velora revisa Mercado Pago', texto: 'Busca las transferencias que entraron en la última hora.', prueba: 'transferencia', boton: 'Buscar ahora' },
+      { titulo: '¿El cliente mandó al alias correcto?', texto: 'Mostrale el alias de la pantalla de cobro o de la pantalla externa.' },
+    ],
+  },
+  {
+    id: 'arca', titulo: 'ARCA rechazó la factura', opcion: 'ARCA rechazó la factura',
+    resumen: 'Una factura o nota de crédito quedó rechazada o en cola.', palabras: 'factura rechazada cae nota credito cola afip error',
+    chequeos: [
+      { titulo: 'Leer el motivo', texto: 'Está en el comprobante, en Documentos → Emitidos (filtro «En cola de ARCA»).', prueba: 'cola-arca', boton: 'Ver la cola de ARCA' },
+      { titulo: 'Completar el dato del cliente', texto: 'Muchas veces falta la condición frente al IVA o el CUIT en la ficha del cliente.', prueba: 'ficha-cliente', boton: 'Abrir la ficha' },
+      { titulo: 'Reintentar la factura', texto: 'En el comprobante, tocá «Reintentar». Velora la vuelve a mandar con el mismo número.' },
+    ],
+  },
+  {
+    id: 'sync', titulo: 'Una PC no sincroniza', opcion: 'Una PC no sincroniza',
+    resumen: 'Los datos no aparecen en la otra caja o en el otro local.', palabras: 'sincronizar nube local caja datos otra computadora',
+    chequeos: [
+      { titulo: '¿Tiene internet esa PC?', texto: 'Mirá el ícono de la nube, arriba a la derecha.' },
+      { titulo: 'Forzar la sincronización', texto: 'Velora manda y trae todo lo pendiente.', prueba: 'sincronizar', boton: 'Sincronizar ahora' },
+      { titulo: '¿La licencia de esa PC está activa?', texto: 'Revisalo en Configuración → Dispositivos.', prueba: 'dispositivos', boton: 'Abrir Dispositivos' },
+    ],
+  },
+  {
+    id: 'lector', titulo: 'El lector de códigos no lee', opcion: 'El lector de códigos no lee',
+    resumen: 'Escaneás y no pasa nada, o aparece otro producto.', palabras: 'escaner escáner lector código barras pistola',
+    chequeos: [
+      { titulo: '¿Está conectado?', texto: 'Al enchufarlo hace un pitido.' },
+      { titulo: 'Probar el lector', texto: 'Escaneá cualquier código en el cuadro de prueba.', prueba: 'lector', boton: 'Abrir prueba' },
+      { titulo: 'Revisar las opciones del lector', texto: 'Están en Configuración → General.' },
+    ],
+  },
+]

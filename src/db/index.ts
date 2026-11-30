@@ -1575,6 +1575,16 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // 42b: "¿Te sirvió esta guía?" de Ayuda. Solo en esta PC (no se sincroniza).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS ayuda_votos (
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,
+      guia      TEXT NOT NULL,
+      util      INTEGER NOT NULL,
+      creado_en TEXT NOT NULL
+    )
+  `)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)

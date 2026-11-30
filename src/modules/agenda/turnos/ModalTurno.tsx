@@ -330,7 +330,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
               </select>
             </label>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3" data-ayuda="sena-turno">
               <label className={etiqueta}>Seña
                 <select value={opSena} disabled={!!guardado && senaEstado !== 'pendiente'} onChange={e => setOpSena(e.target.value as OpcionSena)} className={campo}>
                   <option value="no">Sin seña</option>
@@ -438,7 +438,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-borde px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-borde px-6 py-4" data-ayuda="guardar-turno">
           <Boton onClick={() => void guardar()} disabled={guardando}>{guardado ? 'Listo' : 'Guardar'}</Boton>
           <Boton principal onClick={() => void guardar({ avisar: true })} disabled={guardando}>{guardado ? 'Avisar por WhatsApp' : 'Guardar y avisar por WhatsApp'}</Boton>
         </div>

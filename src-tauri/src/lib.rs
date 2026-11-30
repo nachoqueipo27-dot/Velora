@@ -102,7 +102,7 @@ pub fn run() {
             pantalla::pantallas_abiertas, pantalla::identificar_pantallas,
             arca::arca_generar_pedido, arca::arca_pedido, arca::arca_cargar_certificado, arca::arca_estado,
             arca::arca_firmar_tra, arca::arca_borrar, arca::arca_soap,
-            escritorio::copiar_archivo_portapapeles, escritorio::capturar_ventana
+            escritorio::copiar_archivo_portapapeles, escritorio::copiar_archivos_portapapeles, escritorio::capturar_ventana
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

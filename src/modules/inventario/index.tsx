@@ -81,6 +81,8 @@ const Inventario = () => {
     if (p?.seccion === 'que-pedir') { seleccionarProducto(null); setSeccion('que-pedir') }
     if (p?.seccion === 'locales') { seleccionarProducto(null); setSeccion('locales') }
     if (p?.seccion === 'servicios') { seleccionarProducto(null); setSeccion('servicios') }
+    // 42b: "Llevarme ahí" de la Ayuda.
+    if (p?.seccion === 'etiquetas' || p?.seccion === 'paquetes') { seleccionarProducto(null); setSeccion(p.seccion) }
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'

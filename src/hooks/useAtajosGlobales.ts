@@ -6,6 +6,7 @@ import { toast } from '../store/toastStore'
 import { puede } from '../lib/permisos'
 import { useCajaStore } from '../store/cajaStore'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
+import { useAyudaStore } from '../modules/ayuda/store'
 
 // Atajos de teclado de toda la app (se monta una vez en Layout):
 //  - Ctrl+K: buscador global (también con el foco en un campo: no escribe nada).
@@ -13,6 +14,7 @@ import { useAuthGlobalStore } from '../store/authGlobalStore'
 //  - F4: formulario de gasto de Caja.
 //  - F8: en el Punto de venta, poner la venta en espera.
 //  - Ctrl+L: bloquear Velora (la venta en curso sigue ahí).
+//  - F1: la ayuda de esta pantalla (el ?), también escribiendo (42b).
 // Con Velora bloqueada no actúa ninguno.
 // F2 y F4 no actúan mientras se escribe en un campo de texto (salvo F2 en el POS) ni con un
 // diálogo abierto.
@@ -42,6 +44,12 @@ export function useAtajosGlobales(): void {
         return
       }
       if (e.ctrlKey || e.altKey || e.metaKey) return
+
+      if (e.key === 'F1') {
+        e.preventDefault()
+        if (!useAyudaStore.getState().tour) useAyudaStore.getState().alternarPanel()
+        return
+      }
 
       if (e.key === 'F2') {
         e.preventDefault()
