@@ -29,13 +29,14 @@ import { ConfigPantallaExterna } from './ConfigPantallaExterna'
 import { Dispositivos } from './Dispositivos'
 import { ConfigAvisos } from './ConfigAvisos'
 import { ConfigAgenda } from './ConfigAgenda'
+import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
 import { useNavigationStore } from '../../store/navigationStore'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos' | 'agenda'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos' | 'agenda' | 'facturacion'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -51,6 +52,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
   ]},
   { titulo: 'Punto de venta', items: [
     { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
+    { id: 'facturacion', titulo: 'Facturación', ayuda: 'Ticket de Velora o factura electrónica de ARCA: la conexión, cuándo facturar y los comprobantes en cola.' },
     { id: 'motivos', titulo: 'Motivos de cancelación', ayuda: 'Las razones que se eligen al cancelar una venta u orden.' },
     { id: 'pantalla', titulo: 'Pantalla externa', ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.' },
     { id: 'conectores', titulo: 'Conectores', ayuda: 'Mercado Pago (QR y transferencias verificadas). Tiendanube, Mercado Libre y Excel, próximamente.' },
@@ -132,6 +134,7 @@ const Configuracion = () => {
       case 'dispositivos': return <Dispositivos />
       case 'avisos': return <ConfigAvisos />
       case 'agenda': return <ConfigAgenda />
+      case 'facturacion': return <ConfigFacturacion />
     }
   }
 

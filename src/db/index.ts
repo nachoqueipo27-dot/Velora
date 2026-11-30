@@ -1368,6 +1368,78 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_fotos_cliente ON fotos_cliente(cliente_id)`)
 
+  // Facturación electrónica de ARCA (40). Cada comprobante que se pide a ARCA, con su estado:
+  // 'pendiente' (en cola: sin internet o ARCA caído), 'autorizado' (con CAE), 'rechazado' (con el
+  // motivo, para corregir y reintentar) o 'descartado'. Vinculado a la venta, el turno, la OT, el
+  // cobro o la devolución. La respuesta de ARCA se guarda completa. numero_pedido: el número que se
+  // pidió la última vez (si la respuesta no llegó, se consulta antes de pedir otro).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS comprobantes_arca (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      entorno          TEXT NOT NULL,
+      tipo_cbte        INTEGER NOT NULL,
+      pto_vta          INTEGER NOT NULL,
+      numero           INTEGER,
+      numero_pedido    INTEGER,
+      fecha            TEXT NOT NULL,
+      concepto         INTEGER NOT NULL,
+      doc_tipo         INTEGER NOT NULL,
+      doc_nro          TEXT NOT NULL,
+      condicion_iva_receptor INTEGER NOT NULL,
+      receptor_nombre  TEXT,
+      receptor_domicilio TEXT,
+      imp_total        INTEGER NOT NULL,
+      imp_neto         INTEGER NOT NULL,
+      imp_iva          INTEGER NOT NULL,
+      imp_op_ex        INTEGER NOT NULL DEFAULT 0,
+      imp_no_gravado   INTEGER NOT NULL DEFAULT 0,
+      iva_json         TEXT,
+      items_json       TEXT NOT NULL,
+      asociado_id      INTEGER,
+      venta_pos_id     INTEGER,
+      cita_id          INTEGER,
+      ot_id            INTEGER,
+      cobro_caja_id    INTEGER,
+      devolucion_id    INTEGER,
+      estado           TEXT NOT NULL DEFAULT 'pendiente',
+      cae              TEXT,
+      cae_vto          TEXT,
+      observaciones    TEXT,
+      errores          TEXT,
+      respuesta        TEXT,
+      intentos         INTEGER NOT NULL DEFAULT 0,
+      ultimo_intento   TEXT,
+      creado_en        TEXT NOT NULL,
+      autorizado_en    TEXT
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_comprobantes_arca_venta ON comprobantes_arca(venta_pos_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_comprobantes_arca_estado ON comprobantes_arca(estado)`)
+  // Qué caja usa cada punto de venta de ARCA (40): viaja a todas las PCs para que dos cajas no
+  // elijan el mismo (la numeración chocaría). equipo = dispositivo_uid de la PC.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS arca_puntos_venta (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      pto_vta        INTEGER NOT NULL UNIQUE,
+      equipo         TEXT NOT NULL,
+      nombre_caja    TEXT,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  // Parámetros fiscales que cambian por resolución (no fijos en el código): el umbral para
+  // identificar al consumidor final, el dominio del QR, etc.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS parametros_fiscales (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      clave       TEXT NOT NULL UNIQUE,
+      valor       TEXT NOT NULL,
+      descripcion TEXT
+    )
+  `)
+  await database.execute(`INSERT OR IGNORE INTO parametros_fiscales (clave, valor, descripcion) VALUES
+    ('umbral_identificar_cf', '1000000000', 'Desde este total (centavos) se identifica al consumidor final: $ 10.000.000 (RG 5616/5700).'),
+    ('qr_url', 'https://www.arca.gob.ar/fe/qr/?p=', 'Dirección del QR de los comprobantes (RG 4892).')`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1568,6 +1640,12 @@ async function initSchema(database: Db) {
     // 39b: el cobro de una seña (va a "Señas" en Finanzas); la venta de un turno con la seña que
     // descontó; y en cada item de servicio, el profesional y la comisión calculada al cobrar.
     `ALTER TABLE cobros_caja ADD COLUMN cita_id INTEGER`,
+    // 40 (ARCA): alícuota de IVA de cada producto ('21', '10.5', '27', '5', '2.5', '0', 'exento';
+    // NULL = la de Configuración → Facturación) y datos fiscales del cliente (el número va en
+    // documento: tipo 80 CUIT, 86 CUIL, 96 DNI; condición de IVA con los códigos de ARCA).
+    `ALTER TABLE productos ADD COLUMN alicuota_iva TEXT`,
+    `ALTER TABLE clientes ADD COLUMN tipo_doc INTEGER`,
+    `ALTER TABLE clientes ADD COLUMN condicion_iva INTEGER`,
     `ALTER TABLE ventas_pos ADD COLUMN cita_id INTEGER`,
     `ALTER TABLE ventas_pos ADD COLUMN sena_aplicada INTEGER DEFAULT 0`,
     `ALTER TABLE items_venta_pos ADD COLUMN empleado_id INTEGER`,

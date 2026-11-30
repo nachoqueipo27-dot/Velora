@@ -31,10 +31,22 @@ serde_json = "1"
 bcrypt = "0.15"
 # Licencias: id fijo de la PC (hash del id de la máquina).
 machine-uid = "0.5"
-sha2 = "0.10"
+sha2 = { version = "0.10", features = ["oid"] }
+# Facturación electrónica de ARCA (40): clave RSA, CSR, certificado y firma CMS en Rust puro
+# (RustCrypto, sin OpenSSL) y HTTPS con el TLS de Windows (schannel).
+rsa = { version = "0.9", features = ["sha2"] }
+x509-cert = { version = "0.2", features = ["builder", "pem"] }
+cms = { version = "0.2", features = ["builder"] }
+der = { version = "0.7", features = ["pem", "alloc", "oid"] }
+spki = { version = "0.7", features = ["alloc", "pem"] }
+const-oid = "0.9"
+rand = "0.8"
+base64 = "0.22"
+ureq = { version = "2", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
 
 # Impresión directa de tickets (ESC/POS por el spooler de Windows, tipo de dato RAW).
 # Win32_Devices_Display (38c): el modelo de cada monitor ("LG TV") para sugerir su parlante.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Printing", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Devices_Display"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Printing", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Devices_Display"] }
 

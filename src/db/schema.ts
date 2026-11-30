@@ -29,6 +29,9 @@ export const clientes = sqliteTable('clientes', {
   aceptaAvisos:  integer('acepta_avisos'),
   // 39c: cumpleaños (opcional, 'YYYY-MM-DD'; año 1900 = no se sabe).
   fechaNacimiento: text('fecha_nacimiento'),
+  // 40 (ARCA): tipo de documento (80 CUIT, 86 CUIL, 96 DNI) y condición frente al IVA (códigos de ARCA).
+  tipoDoc:       integer('tipo_doc'),
+  condicionIva:  integer('condicion_iva'),
 })
 
 // Ficha técnica del cliente (39c): una fila por cambio (la vigente es la última).
@@ -290,6 +293,8 @@ export const productos = sqliteTable('productos', {
   recursoMin:      integer('recurso_min'),
   senaTipo:        text('sena_tipo').default('no'), // 'no' | 'pct' | 'fijo' | 'total'
   senaValor:       integer('sena_valor').default(0), // % o centavos
+  // 40 (ARCA): '21' | '10.5' | '27' | '5' | '2.5' | '0' | 'exento'; NULL = la de Configuración.
+  alicuotaIva:     text('alicuota_iva'),
   requiereConsentimiento: integer('requiere_consentimiento').default(0), // 39c
 })
 
@@ -633,6 +638,61 @@ export const citas = sqliteTable('citas', {
   ventaPosId:        integer('venta_pos_id'),
   notaTecnica:       text('nota_tecnica'), // 39c
   atencionEn:        text('atencion_en'),  // 39c: cuándo pasó a En atención
+})
+
+// ─── Facturación electrónica de ARCA (40) ──────────────────────
+export const comprobantesArca = sqliteTable('comprobantes_arca', {
+  id:                   integer('id').primaryKey({ autoIncrement: true }),
+  entorno:              text('entorno').notNull(), // 'produccion' | 'homologacion'
+  tipoCbte:             integer('tipo_cbte').notNull(),
+  ptoVta:               integer('pto_vta').notNull(),
+  numero:               integer('numero'),
+  numeroPedido:         integer('numero_pedido'),
+  fecha:                text('fecha').notNull(), // 'YYYYMMDD'
+  concepto:             integer('concepto').notNull(),
+  docTipo:              integer('doc_tipo').notNull(),
+  docNro:               text('doc_nro').notNull(),
+  condicionIvaReceptor: integer('condicion_iva_receptor').notNull(),
+  receptorNombre:       text('receptor_nombre'),
+  receptorDomicilio:    text('receptor_domicilio'),
+  impTotal:             integer('imp_total').notNull(),
+  impNeto:              integer('imp_neto').notNull(),
+  impIva:               integer('imp_iva').notNull(),
+  impOpEx:              integer('imp_op_ex').notNull().default(0),
+  impNoGravado:         integer('imp_no_gravado').notNull().default(0),
+  ivaJson:              text('iva_json'),
+  itemsJson:            text('items_json').notNull(),
+  asociadoId:           integer('asociado_id'),
+  ventaPosId:           integer('venta_pos_id'),
+  citaId:               integer('cita_id'),
+  otId:                 integer('ot_id'),
+  cobroCajaId:          integer('cobro_caja_id'),
+  devolucionId:         integer('devolucion_id'),
+  estado:               text('estado').notNull().default('pendiente'), // pendiente|autorizado|rechazado|descartado
+  cae:                  text('cae'),
+  caeVto:               text('cae_vto'),
+  observaciones:        text('observaciones'),
+  errores:              text('errores'),
+  respuesta:            text('respuesta'),
+  intentos:             integer('intentos').notNull().default(0),
+  ultimoIntento:        text('ultimo_intento'),
+  creadoEn:             text('creado_en').notNull(),
+  autorizadoEn:         text('autorizado_en'),
+})
+
+export const arcaPuntosVenta = sqliteTable('arca_puntos_venta', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  ptoVta:        integer('pto_vta').notNull().unique(),
+  equipo:        text('equipo').notNull(), // dispositivo_uid de la PC
+  nombreCaja:    text('nombre_caja'),
+  actualizadoEn: text('actualizado_en').notNull(),
+})
+
+export const parametrosFiscales = sqliteTable('parametros_fiscales', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  clave:       text('clave').notNull().unique(),
+  valor:       text('valor').notNull(),
+  descripcion: text('descripcion'),
 })
 
 // Servicios de cada turno (39b), con quién los hace y su precio y duración de ese momento.

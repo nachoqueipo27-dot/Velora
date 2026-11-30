@@ -3,6 +3,7 @@ use bcrypt::{hash, verify, DEFAULT_COST};
 use sha2::{Digest, Sha256};
 
 mod impresion;
+mod arca;
 mod pantalla;
 
 use tauri::{Manager, WindowEvent};
@@ -97,7 +98,9 @@ pub fn run() {
             greet, hash_password, verify_password, id_equipo, nombre_equipo, carpeta_datos_prueba, existe_carpeta,
             impresion::listar_impresoras, impresion::imprimir_raw,
             pantalla::listar_monitores, pantalla::abrir_pantalla, pantalla::cerrar_pantalla,
-            pantalla::pantallas_abiertas, pantalla::identificar_pantallas
+            pantalla::pantallas_abiertas, pantalla::identificar_pantallas,
+            arca::arca_generar_pedido, arca::arca_pedido, arca::arca_cargar_certificado, arca::arca_estado,
+            arca::arca_firmar_tra, arca::arca_borrar, arca::arca_soap
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

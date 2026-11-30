@@ -12,6 +12,7 @@ import type { ConfigBalanza } from '../balanza'
 import type { OpcionesMonitor } from '../pantalla/tipos'
 import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
+import { CLAVE_CONDICIONES, CLAVE_CONEXION, CLAVE_FACTURACION, CLAVE_FISCAL, CLAVE_TICKET, FACTURACION_FABRICA, FISCAL_VACIO } from '../arca/config'
 
 // Catálogo de la configuración (38b): la ÚNICA fuente de verdad de qué se copia de una PC a otra
 // (Configuración → Dispositivos → "Copiar su configuración a esta PC").
@@ -34,7 +35,7 @@ import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
 export type Destino = 'copiar' | 'adaptar' | 'nunca'
 
 export type GrupoConfig =
-  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups' | 'avisos' | 'agenda'
+  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups' | 'avisos' | 'agenda' | 'facturacion'
 
 export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'apariencia', nombre: 'Apariencia' },
@@ -48,6 +49,7 @@ export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'backups', nombre: 'Backups' },
   { id: 'avisos', nombre: 'Avisos por WhatsApp' },
   { id: 'agenda', nombre: 'Agenda' },
+  { id: 'facturacion', nombre: 'Facturación' },
 ]
 
 export type Fuente = 'configuracion' | 'configuracion_pdf' | 'configuracion_ticket' | 'localStorage'
@@ -345,6 +347,41 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['reglaCancelacion', 'Seña cuando cancelan', v => (v === 'saldo_24h' ? 'Saldo a favor con 24 h' : 'Devolverla con 24 h')],
     ]),
   },
+
+  // ── Facturación de ARCA (40) ───────────────────────────────────────────────
+  {
+    fuente: 'configuracion', clave: CLAVE_FISCAL, destino: 'copiar', formato: 'json', porDefecto: FISCAL_VACIO,
+    nota: 'Datos fiscales del comercio (CUIT, razón social, condición de IVA, IIBB, domicilio): son los mismos en todas las cajas.',
+    ajustes: campos(CLAVE_FISCAL, 'facturacion', [
+      ['cuit', 'CUIT del comercio'],
+      ['razonSocial', 'Razón social'],
+      ['condicion', 'Condición frente al IVA', de({ mono: 'Monotributo', ri: 'Responsable inscripto', exento: 'IVA exento' })],
+      ['fantasia', 'Nombre de fantasía'],
+      ['iibb', 'Ingresos brutos'],
+      ['inicioActividades', 'Inicio de actividades'],
+      ['domicilio', 'Domicilio comercial'],
+    ]),
+  },
+  {
+    fuente: 'configuracion', clave: CLAVE_FACTURACION, destino: 'copiar', formato: 'json', porDefecto: FACTURACION_FABRICA,
+    nota: 'Qué comprobante se entrega, cuándo facturar y cómo se arma cada factura.',
+    ajustes: campos(CLAVE_FACTURACION, 'facturacion', [
+      ['modo', 'Qué comprobante entrega Velora', de({ velora: 'Ticket de Velora', arca: 'Factura de ARCA' }), 'adaptar'],
+      ['cuando', 'Cuándo facturar', de({ siempre: 'En todas las ventas', preguntar: 'Preguntar', pide: 'Cuando la pide', medios: 'Según el medio' })],
+      ['ivaDefecto', 'IVA por defecto', v => `${v} %`],
+      ['ncDevolucion', 'Nota de crédito al devolver', de({ sola: 'Sola', preguntar: 'Preguntar' })],
+      ['porMedio', 'Qué entregar según el medio de pago', v => `${Object.keys((v ?? {}) as object).length} medios`],
+      ['tipos', 'Comprobantes que aparecen al cobrar', v => `${((v ?? []) as unknown[]).length || 'Los de fábrica'}`],
+      ['porDefecto', 'Comprobante por defecto', v => (v ? `Código ${v}` : 'El de fábrica')],
+      ['clienteDefecto', 'Cliente por defecto', de({ cf: 'Consumidor final', datos: 'Pedir los datos' })],
+      ['concepto', 'Concepto', de({ auto: 'Según la venta', productos: 'Productos', servicios: 'Servicios' })],
+      ['senas', 'Señas de la agenda', de({ turno: 'Al cobrar el turno', sena: 'Al cobrar la seña' })],
+      ['envio', 'Enviar la factura', de({ imprimir: 'Imprimir', imprimir_whatsapp: 'Imprimir y WhatsApp', whatsapp: 'Solo WhatsApp' })],
+    ]),
+  },
+  NUNCA('configuracion', CLAVE_CONEXION, 'Conexión de esta PC con ARCA (su certificado y su punto de venta): cada caja tiene los suyos.'),
+  NUNCA('configuracion', CLAVE_TICKET, 'Autorización de ARCA de esta PC (dura 12 h).'),
+  NUNCA('configuracion', CLAVE_CONDICIONES, 'Lo que ARCA respondió sobre las condiciones de IVA (se vuelve a pedir).'),
 
   // ── Nunca: de esta PC o estado ─────────────────────────────────────────────
   NUNCA('configuracion', 'licencia_token', 'Token de la licencia de esta PC (secreto).'),
