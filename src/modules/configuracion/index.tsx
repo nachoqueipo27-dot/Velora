@@ -56,7 +56,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
     { id: 'facturacion', titulo: 'Facturación', ayuda: 'Ticket de Velora o factura electrónica de ARCA: la conexión, cuándo facturar y los comprobantes en cola.' },
     { id: 'motivos', titulo: 'Motivos de cancelación', ayuda: 'Las razones que se eligen al cancelar una venta u orden.' },
     { id: 'pantalla', titulo: 'Pantalla externa', ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.' },
-    { id: 'conectores', titulo: 'Conectores', ayuda: 'Mercado Pago (QR y transferencias verificadas). Tiendanube, Mercado Libre y Excel, próximamente.' },
+    { id: 'conectores', titulo: 'Conectores', ayuda: 'Mercado Pago (QR y transferencias verificadas), Tiendanube y Mercado Libre (stock y ventas online) y Excel.' },
   ]},
   { titulo: 'Inventario', items: [
     { id: 'inventario', titulo: 'Inventario', ayuda: 'Con cuántos días de anticipación avisar los lotes por vencer.' },

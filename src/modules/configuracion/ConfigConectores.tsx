@@ -10,10 +10,12 @@ import {
   parsearDireccion, useMPStore, type DireccionMP,
 } from '../../lib/mercadopago'
 import { useNegocioStore } from '../../store/negocioStore'
-import { Boton, Dialogo, Pastilla, campo, panel } from '../../components/ui/kit'
+import { Boton, Dialogo, campo, panel } from '../../components/ui/kit'
+import { leerConectores } from '../../lib/conectores/datos'
+import { ConectorTienda } from './conectores/ConectorTienda'
 
 // Configuración → Conectores (Conectores.dc.html). Mercado Pago y Excel (desde 3.4.0); Tiendanube y
-// Mercado Libre siguen "Próximamente".
+// Mercado Libre (42, ConectorVista.dc.html y ConectoresCarga.dc.html).
 
 // Excel se carga recién al abrir la pestaña (SheetJS pesa).
 const PanelExcel = lazy(() => import('../importar/PanelExcel'))
@@ -273,6 +275,13 @@ const MercadoPago = () => {
 
 export const ConfigConectores = () => {
   const [p, setP] = useState<Pestana>('mp')
+  const mpConectado = useMPStore(s => s.cuenta.conectada)
+  // 42: el punto de cada pestaña (verde: conectado y sincronizando).
+  const [activos, setActivos] = useState<Set<string>>(new Set())
+  const leerActivos = useCallback(() => { void leerConectores().then(cs => setActivos(new Set(cs.filter(c => c.estado === 'activo').map(c => c.tipo)))) }, [])
+  useEffect(() => { leerActivos() }, [leerActivos, p])
+  const punto = (id: Pestana) => id === 'mp' ? (mpConectado ? 'bg-ok' : 'bg-borde-fuerte') : id === 'excel' ? 'bg-texto-3'
+    : activos.has(id === 'tiendanube' ? 'tiendanube' : 'mercadolibre') ? 'bg-ok' : 'bg-borde-fuerte'
   return (
     <div className="flex flex-col gap-4 text-cuerpo text-texto">
       <header>
@@ -282,17 +291,15 @@ export const ConfigConectores = () => {
       <div role="tablist" aria-label="Conectores" className="flex flex-wrap gap-1 self-start rounded-[12px] bg-superficie-suave p-1">
         {PESTANAS.map(t => (
           <button key={t.id} type="button" role="tab" aria-selected={p === t.id} onClick={() => setP(t.id)}
-            className={cn('h-8 rounded-[9px] px-3.5 text-[13px]', p === t.id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
+            className={cn('flex h-8 items-center gap-2 rounded-[9px] px-3.5 text-[13px]', p === t.id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
+            <span className={cn('h-2 w-2 rounded-full', punto(t.id))} aria-hidden="true" />
             {t.label}
           </button>
         ))}
       </div>
-      {p === 'mp' ? <MercadoPago /> : p === 'excel' ? <Suspense fallback={null}><PanelExcel /></Suspense> : (
-        <section className={cn(panel, 'flex items-center justify-between gap-3 p-5')}>
-          <span className="text-[13px] text-texto-2">{PESTANAS.find(t => t.id === p)?.label}: llega en una próxima versión.</span>
-          <Pastilla>Próximamente</Pastilla>
-        </section>
-      )}
+      {p === 'mp' ? <MercadoPago />
+        : p === 'excel' ? <Suspense fallback={null}><PanelExcel /></Suspense>
+        : <ConectorTienda key={p} tipo={p === 'tiendanube' ? 'tiendanube' : 'mercadolibre'} />}
     </div>
   )
 }

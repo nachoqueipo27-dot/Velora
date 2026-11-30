@@ -113,6 +113,22 @@ export async function vinculosDeProducto(productoId: number): Promise<Vinculo[]>
   return f.map(mapVinculo)
 }
 
+/** Stock de seguridad online propio del producto (null = el del conector). Se vuelve a publicar. */
+export async function guardarSeguridadProducto(productoId: number, valor: number | null): Promise<void> {
+  if (valor !== null && (!Number.isFinite(valor) || valor < 0)) throw new Error('El stock de seguridad tiene que ser 0 o más.')
+  const db = await getDb()
+  const ahora = new Date().toISOString()
+  await db.execute('UPDATE productos SET stock_seguridad_online = ?, actualizado_en = ? WHERE id = ?', [valor, ahora, productoId])
+  await db.execute(`INSERT OR IGNORE INTO conectores_cola (producto_id, motivo, desde, cambio_en) VALUES (?, 'seguridad', ?, ?)`, [productoId, ahora, ahora])
+  await db.execute(`INSERT OR IGNORE INTO conectores_cola (producto_id, motivo, desde, cambio_en) SELECT conjunto_id, 'seguridad', ?, ? FROM conjunto_componentes WHERE componente_id = ?`, [ahora, ahora, productoId])
+}
+
+export async function seguridadProducto(productoId: number): Promise<number | null> {
+  const db = await getDb()
+  const [r] = await db.select<{ s: number | null }[]>('SELECT stock_seguridad_online AS s FROM productos WHERE id = ?', [productoId])
+  return r?.s ?? null
+}
+
 /** Los 4 números de la pantalla del conector. */
 export async function resumenConector(conector: TipoConector): Promise<{ vinculados: number; total: number; revisar: number; ventasHoy: number; totalHoy: number; pausados: number; packs: number }> {
   const db = await getDb()

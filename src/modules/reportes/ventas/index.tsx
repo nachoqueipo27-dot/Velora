@@ -8,7 +8,8 @@ import { BarraPeriodo, EncabezadoReporte, FilaVenta, GraficoBarras, Paginador, S
 import { ventasEnElTiempo, type PuntoSerie } from '../../../lib/reportes/series'
 import { CardMetrica } from '../../dashboard/components/CardMetrica'
 import { PDFReporteVentas } from '../../../lib/pdf/documentos/PDFReporteVentas'
-import type { ProductoTop } from '../../../store/reporteVentasStore'
+import { NOMBRE_CANAL, type CanalVentas, type ProductoTop } from '../../../store/reporteVentasStore'
+import { Segmentado } from '../../../components/ui/kit'
 import { UNIDAD_ABREVIADA } from '../../../types/inventario'
 import { DollarSign, ShoppingCart, Receipt } from 'lucide-react'
 import { formatearPesos } from '../../../lib/dinero'
@@ -25,27 +26,30 @@ const Ventas = () => {
   const { descargar, generando } = usePDF()
   const {
     cargando, totalFacturado, cantidadVentas, ticketPromedio,
-    topPorCantidad, topPorFacturacion, ventas, totalVentas, cargarReporte, obtenerTodasLasVentas, porLocal,
+    topPorCantidad, topPorFacturacion, ventas, totalVentas, cargarReporte, obtenerTodasLasVentas, porLocal, porCanal,
   } = useReporteVentasStore()
 
   const periodo = usePeriodo()
   const { desde, hasta } = periodo
   const [pagina, setPagina] = useState(0)
+  // 42: canal (local / Tiendanube / Mercado Libre). El filtro aparece si hay ventas online.
+  const [canal, setCanal] = useState<CanalVentas>('todos')
+  const hayOnline = porCanal.some(c => c.canal !== 'local') || canal !== 'todos'
   const [serie, setSerie] = useState<{ porMes: boolean; puntos: PuntoSerie[] } | null>(null)
   // Promociones: cuánto se vendió con cada una y cuánto se descontó (desde 2.9.0).
   const [promos, setPromos] = useState<ResultadoPromo[]>([])
   useEffect(() => { ventasEnElTiempo(desde, hasta).then(setSerie).catch(() => setSerie(null)) }, [desde, hasta])
 
-  useEffect(() => { cargarReporte(desde, hasta, pagina) }, [desde, hasta, pagina, cargarReporte])
+  useEffect(() => { cargarReporte(desde, hasta, pagina, canal) }, [desde, hasta, pagina, canal, cargarReporte])
 
-  // Al cambiar el período, vuelve a la primera página.
-  useEffect(() => { setPagina(0) }, [desde, hasta])
+  // Al cambiar el período o el canal, vuelve a la primera página.
+  useEffect(() => { setPagina(0) }, [desde, hasta, canal])
   useEffect(() => { resultadosPromociones(desde.slice(0, 10), hasta.slice(0, 10)).then(setPromos).catch(() => setPromos([])) }, [desde, hasta])
 
   const totalPaginas = Math.max(1, Math.ceil(totalVentas / PAGE))
 
   const handleDescargar = async () => {
-    const ventasCompletas = await obtenerTodasLasVentas(desde, hasta)
+    const ventasCompletas = await obtenerTodasLasVentas(desde, hasta, canal)
     const r = await descargar(
       <PDFReporteVentas
         negocio={negocio}
@@ -65,6 +69,11 @@ const Ventas = () => {
       <EncabezadoReporte titulo="Reporte de ventas" descripcion="Métricas y detalle de ventas del Punto de Venta en el período seleccionado." onPdf={handleDescargar} generando={generando} deshabilitado={cantidadVentas === 0} />
 
       <BarraPeriodo periodo={periodo} />
+
+      {hayOnline && (
+        <Segmentado etiqueta="Canal" valor={canal} onCambiar={setCanal} chico
+          opciones={[{ id: 'todos', label: 'Todos' }, { id: 'local', label: 'Local' }, { id: 'tiendanube', label: 'Tiendanube' }, { id: 'mercadolibre', label: 'Mercado Libre' }]} />
+      )}
 
       {/* Métricas */}
       <div className="grid grid-cols-3 gap-3">
@@ -108,6 +117,31 @@ const Ventas = () => {
         </Seccion>
       )}
 
+      {/* 42: corte por canal (el local y cada tienda online). */}
+      {porCanal.some(c => c.canal !== 'local') && (
+        <Seccion titulo="Ventas por canal" nota="El local y cada tienda online, por separado">
+          <table className="w-full text-[13px] tabular-nums">
+            <thead><tr className="border-b border-borde text-left font-mono text-etiqueta uppercase text-texto-3">
+              <th className="py-2 font-normal">Canal</th><th className="py-2 text-right font-normal">Ventas</th>
+              <th className="py-2 text-right font-normal">Total</th><th className="py-2 text-right font-normal">Del total</th>
+            </tr></thead>
+            <tbody>
+              {porCanal.map(c => {
+                const todo = porCanal.reduce((t, x) => t + x.total, 0)
+                return (
+                  <tr key={c.canal} className="border-b border-borde last:border-0">
+                    <td className="py-2 font-medium">{NOMBRE_CANAL[c.canal] ?? c.canal}</td>
+                    <td className="py-2 text-right font-mono">{c.cantidad}</td>
+                    <td className="py-2 text-right font-mono font-semibold">{money(c.total)}</td>
+                    <td className="py-2 text-right font-mono text-texto-2">{todo > 0 ? `${Math.round((c.total / todo) * 100)}%` : '—'}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </Seccion>
+      )}
+
       {promos.length > 0 && (
         <Seccion titulo="Promociones" nota="Lo vendido con cada promoción (ya con el descuento) y lo que se descontó">
           <table className="w-full text-[13px] tabular-nums">
@@ -143,7 +177,7 @@ const Ventas = () => {
               )}
               {ventas.map(v => (
                 <FilaVenta key={v.id} numero={v.numero} columnas={4}>
-                  <td className="px-3 py-2.5 font-mono text-texto">{numeroVenta(v.numero)}</td>
+                  <td className="px-3 py-2.5 font-mono text-texto">{numeroVenta(v.numero)}{v.canal && <span className="ml-2 rounded-pastilla bg-superficie-suave px-1.5 py-0.5 font-sans text-[11px] text-texto-2">{NOMBRE_CANAL[v.canal] ?? v.canal}</span>}</td>
                   <td className="px-3 py-2.5 text-texto-2">{format(new Date(v.fecha), 'dd/MM/yyyy HH:mm')}</td>
                   <td className="px-3 py-2.5 text-right text-texto-2">{v.cantidadItems}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-texto font-medium">{money(v.totalFinal)}</td>

@@ -182,22 +182,12 @@ async function facturarSiCorresponde(db: Base, c: Conector, o: OrdenOnline, vent
   if (!ventaId) return
   let decision: 'si' | 'no' | 'preguntar' = 'no'
   try {
-    const { leerConexion, leerFacturacion, factura, leerFiscal, tipoPorDefecto } = await import('../arca/config')
+    const { leerConexion, leerFacturacion, factura } = await import('../arca/config')
     const [con, fac] = await Promise.all([leerConexion(), leerFacturacion()])
     if (factura(con, fac)) {
       const online = fac.online ?? 'preguntar'
       if (online === 'preguntar') decision = 'preguntar'
-      else if (online === 'factura') {
-        const { facturarVenta, receptorDeCliente, letraParaReceptor } = await import('../arca/facturar')
-        const { RECEPTOR_CF } = await import('../arca/emitir')
-        const { TIPOS_CBTE } = await import('../arca/tipos')
-        const fiscal = await leerFiscal()
-        const receptor = (await receptorDeCliente(clienteId)) ?? RECEPTOR_CF
-        const letra = letraParaReceptor(fiscal.condicion, receptor.condicionIva)
-        const tipo = TIPOS_CBTE.find(t => t.familia === 'factura' && t.letra === letra)?.codigo ?? tipoPorDefecto(fiscal, fac)
-        await facturarVenta(ventaId, tipo, receptor)
-        decision = 'si'
-      }
+      else if (online === 'factura') { await emitirFactura(ventaId, clienteId); decision = 'si' }
     }
   } catch (e) {
     console.error('conectores: facturar la venta online', e)
@@ -205,6 +195,49 @@ async function facturarSiCorresponde(db: Base, c: Conector, o: OrdenOnline, vent
     decision = 'preguntar'
   }
   await db.execute('UPDATE ventas_online SET facturar = ? WHERE conector = ? AND externo = ?', [decision, c.tipo, o.externo])
+}
+
+/** Factura de ARCA de una venta online: la letra según el cliente (consumidor final si no tiene datos). */
+async function emitirFactura(ventaId: number, clienteId: number | null) {
+  const { leerFacturacion, leerFiscal, tipoPorDefecto } = await import('../arca/config')
+  const { facturarVenta, receptorDeCliente, letraParaReceptor } = await import('../arca/facturar')
+  const { RECEPTOR_CF } = await import('../arca/emitir')
+  const { TIPOS_CBTE } = await import('../arca/tipos')
+  const [fiscal, fac] = await Promise.all([leerFiscal(), leerFacturacion()])
+  const receptor = (await receptorDeCliente(clienteId)) ?? RECEPTOR_CF
+  const letra = letraParaReceptor(fiscal.condicion, receptor.condicionIva)
+  const tipo = TIPOS_CBTE.find(t => t.familia === 'factura' && t.letra === letra)?.codigo ?? tipoPorDefecto(fiscal, fac)
+  await facturarVenta(ventaId, tipo, receptor)
+}
+
+export interface VentaOnlineResumen { id: number; conector: TipoConector; numero: string; total: number; fecha: string; ventaPosId: number | null; cliente: string | null }
+
+const mapResumen = (r: any): VentaOnlineResumen => ({ id: r.id, conector: r.conector, numero: r.numero_externo ?? r.externo, total: r.total, fecha: r.creado_en, ventaPosId: r.venta_pos_id ?? null, cliente: r.cliente_nombre ?? null })
+
+/** Ventas online que esperan la decisión de facturar ("Preguntar" en Configuración → Facturación). */
+export async function ventasPorFacturar(): Promise<VentaOnlineResumen[]> {
+  const db = await getDb()
+  return (await db.select<any[]>(`SELECT * FROM ventas_online WHERE facturar = 'preguntar' AND estado = 'registrada' ORDER BY id`)).map(mapResumen)
+}
+
+/** Facturar (o no) una venta online pendiente. */
+export async function resolverFactura(id: number, facturar: boolean): Promise<void> {
+  const db = await getDb()
+  const [v] = await db.select<{ venta_pos_id: number | null; cliente_id: number | null }[]>('SELECT venta_pos_id, cliente_id FROM ventas_online WHERE id = ?', [id])
+  if (!v?.venta_pos_id) throw new Error('No se encontró la venta.')
+  if (facturar) await emitirFactura(v.venta_pos_id, v.cliente_id)
+  await db.execute('UPDATE ventas_online SET facturar = ?, actualizado_en = ? WHERE id = ?', [facturar ? 'si' : 'no', new Date().toISOString(), id])
+}
+
+/** Ventas online que todavía no se vieron (Inicio: "N ventas online nuevas"). */
+export async function ventasNuevas(): Promise<number> {
+  const db = await getDb()
+  return (await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM ventas_online WHERE vista = 0 AND estado = 'registrada'`))[0]?.n ?? 0
+}
+
+export async function marcarVistas(conector?: TipoConector): Promise<void> {
+  const db = await getDb()
+  await db.execute(`UPDATE ventas_online SET vista = 1 WHERE vista = 0${conector ? ' AND conector = ?' : ''}`, conector ? [conector] : [])
 }
 
 /** Orden cancelada o devuelta: devolución de toda la venta, el stock vuelve y sale el reintegro. */

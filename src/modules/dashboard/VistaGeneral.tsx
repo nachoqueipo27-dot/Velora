@@ -51,6 +51,8 @@ interface Extras {
   turnosHoy: Awaited<ReturnType<typeof resumenTurnosHoy>> | null
   /** 40: facturas de ARCA en cola o rechazadas, y días para que venza el certificado. */
   arca: { pendientes: number; rechazadas: number; diasCert: number | null } | null
+  /** 42: ventas online nuevas, productos para revisar y ventas online para facturar. */
+  online: { nuevas: number; revisar: number; facturar: number } | null
   senas: { pendientes: number; vencidas: number } | null
   cobrarVencidas: { cantidad: number; total: number } | null
   pagarVencidas: number | null
@@ -70,7 +72,7 @@ interface Extras {
 }
 
 const SIN_EXTRAS: Extras = {
-  citasHoy: null, proximaCita: null, turnosHoy: null, arca: null, senas: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
+  citasHoy: null, proximaCita: null, turnosHoy: null, arca: null, online: null, senas: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
   borradores: 0, ordenesParciales: 0, otsEntregaVencida: 0, ingresoAbierto: false, recepcionAbierta: false, quePedir: 0, comparaciones: null, porHora: null,
   stockNegativo: 0, enCamino: [],
 }
@@ -125,6 +127,16 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
             nuevo.arca = { pendientes: c.pendientes.length, rechazadas: c.rechazados.length, diasCert: diasParaVencer(e?.vence ?? con.certVence) }
           }
         } catch (e) { console.error('inicio: arca', e) }
+        // 42 (conectores): solo si hay alguno conectado.
+        try {
+          const db = await getDb()
+          const [c] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM conectores WHERE estado IN ('activo', 'vinculando')`)
+          if (c?.n) {
+            const { ventasNuevas, ventasPorFacturar } = await import('../../lib/conectores/ventas')
+            const [r] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM vinculos_online WHERE estado = 'revisar'`)
+            nuevo.online = { nuevas: await ventasNuevas(), revisar: r?.n ?? 0, facturar: (await ventasPorFacturar()).length }
+          }
+        } catch (e) { console.error('inicio: conectores', e) }
         if (verFinanzas) {
           const [deudas, alertas] = await Promise.all([resumenDeudas(), leerRedondeo().then(alertasReposicion)])
           nuevo.cobrarVencidas = { cantidad: deudas.cobrar.vencidas, total: deudas.cobrar.total }
@@ -178,6 +190,9 @@ export const VistaGeneral = () => {
   if (extras.arca?.rechazadas) tareas.push({ clave: 'arca-rech', texto: `${plural(extras.arca.rechazadas, 'factura rechazada', 'facturas rechazadas')} por ARCA: corregir y reintentar`, punto: 'error', ir: 'configuracion', seccion: 'facturacion' })
   if (extras.arca?.pendientes) tareas.push({ clave: 'arca-cola', texto: `${plural(extras.arca.pendientes, 'factura', 'facturas')} en cola de ARCA (salen solas al volver la conexión)`, punto: 'alerta', ir: 'configuracion', seccion: 'facturacion' })
   if (extras.arca?.diasCert !== null && extras.arca?.diasCert !== undefined && extras.arca.diasCert <= 30) tareas.push({ clave: 'arca-cert', texto: extras.arca.diasCert < 0 ? 'El certificado de ARCA venció: renovalo para seguir facturando' : `El certificado de ARCA vence en ${plural(extras.arca.diasCert, 'día')}: renovalo`, punto: extras.arca.diasCert < 7 ? 'error' : 'alerta', ir: 'configuracion', seccion: 'facturacion' })
+  if (extras.online?.nuevas) tareas.push({ clave: 'online-nuevas', texto: `${plural(extras.online.nuevas, 'venta online nueva', 'ventas online nuevas')} (ya registradas en Velora)`, punto: 'acento', ir: 'configuracion', seccion: 'conectores' })
+  if (extras.online?.facturar) tareas.push({ clave: 'online-facturar', texto: `${plural(extras.online.facturar, 'venta online', 'ventas online')} para facturar o no`, punto: 'alerta', ir: 'configuracion', seccion: 'conectores' })
+  if (extras.online?.revisar) tareas.push({ clave: 'online-revisar', texto: `${plural(extras.online.revisar, 'producto', 'productos')} para revisar en Tiendanube o Mercado Libre`, punto: 'alerta', ir: 'configuracion', seccion: 'conectores' })
   if (extras.borradores) tareas.push({ clave: 'borradores', texto: `Completar ${plural(extras.borradores, 'producto cargado', 'productos cargados')} como borrador`, punto: 'acento', ir: 'inventario', seccion: 'por-completar' })
   if (extras.ingresoAbierto) tareas.push({ clave: 'ingreso', texto: 'Hay un ingreso de stock sin confirmar', punto: 'alerta', ir: 'inventario' })
   if (extras.recepcionAbierta) tareas.push({ clave: 'recepcion', texto: 'Hay una recepción sin confirmar', punto: 'alerta', ir: 'proveedores' })
