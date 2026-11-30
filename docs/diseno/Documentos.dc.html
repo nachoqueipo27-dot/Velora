@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Documentos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.dc-row:hover{background:#FBFAF7}
+.dc-card:hover{border-color:#CFCAC0;background:#FBFAF7}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1200px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Documentos" hint-size="240px,1200px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+
+    <sc-if value="{{conMiga}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6B6860; padding: 8px 4px 0">
+        <button type="button" onClick="{{irInicio}}" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #6B6860; cursor: pointer; padding: 0">← Documentos</button><span>/</span><span style="color: #1A1915">{{miga}}</span>
+      </div>
+    </sc-if>
+
+    <!-- INICIO -->
+    <sc-if value="{{en_inicio}}" hint-placeholder-val="{{true}}">
+      <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+        <div>
+          <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Documentos</h1>
+          <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Todo lo que Velora emitió, cómo se ve cada documento y lo que le mandás al contador.</p>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #55524B">Mes
+          <select style="height: 38px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 13.5px; background: #FFFFFF; color: #1A1915"><option>Noviembre 2026</option><option>Octubre 2026</option><option>Septiembre 2026</option></select>
+        </label>
+      </header>
+      <div style="display: flex; align-items: center; gap: 14px; background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 14px; padding: 12px 16px; flex-wrap: wrap">
+        <span style="width: 10px; height: 10px; border-radius: 50%; background: #D9572B"></span>
+        <span style="flex: 1 1 300px; font-size: 14px"><strong style="font-weight: 600">2 facturas esperando a ARCA.</strong> <span style="color: #55524B">Se mandan solas cuando vuelve internet.</span></span>
+        <button type="button" onClick="{{irEmitidos}}" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Ver cuáles</button>
+      </div>
+      <section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px">
+            <div style="font-size: 13px; color: #55524B">{{k.t}}</div>
+            <div style="font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 6px; font-variant-numeric: tabular-nums">{{k.v}}</div>
+            <div style="font-size: 12.5px; color: #6B6860; margin-top: 2px">{{k.d}}</div>
+          </div>
+        </sc-for>
+      </section>
+      <section aria-label="Funciones" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{tiles}}" as="t" hint-placeholder-count="6">
+          <button type="button" class="dc-card" onClick="{{t.ir}}" style="display: flex; flex-direction: column; gap: 10px; align-items: flex-start; padding: 20px; min-height: 160px; border: 1px solid #E3E0D9; border-radius: 18px; background: #FFFFFF; font: inherit; color: #1A1915; text-align: left; cursor: pointer; box-sizing: border-box">
+            <span style="width: 44px; height: 44px; border-radius: 13px; background: {{t.bg}}; color: {{t.c}}; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg></span>
+            <span style="font-size: 17px; font-weight: 600">{{t.t}}</span>
+            <span style="font-size: 13.5px; color: #55524B; line-height: 1.45">{{t.d}}</span>
+          </button>
+        </sc-for>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 2px">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Últimos emitidos</h2><button type="button" onClick="{{irEmitidos}}" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #55524B; cursor: pointer">Ver todos →</button></div>
+        <sc-for list="{{ultimos}}" as="d" hint-placeholder-count="4">
+          <button type="button" onClick="{{irVer}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 2px; border: 0; border-top: 1px solid #F1EEE9; background: transparent; font: inherit; color: #1A1915; text-align: left; cursor: pointer">
+            <span style="width: 32px; height: 32px; border-radius: 9px; background: {{d.bg}}; color: {{d.c}}; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0">{{d.sigla}}</span>
+            <span style="flex: 1; min-width: 0; font-size: 14px"><strong style="font-weight: 600">{{d.n}}</strong> <span style="color: #6B6860; font-family: 'Geist Mono', monospace; font-size: 12.5px">{{d.num}}</span> · {{d.para}}</span>
+            <span style="font-size: 13px; color: #6B6860">{{d.fecha}}</span>
+            <span style="font-family: 'Geist Mono', monospace; font-size: 13.5px; min-width: 90px; text-align: right">{{d.imp}}</span>
+          </button>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <!-- EMITIDOS -->
+    <sc-if value="{{en_emitidos}}" hint-placeholder-val="{{false}}">
+      <section aria-label="Filtros" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 14px 16px">
+        <label style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Buscar
+          <input placeholder="Número, cliente o CUIT" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; color: #1A1915">
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Tipo
+          <select value="{{tipo}}" onChange="{{cambiarTipo}}" style="height: 40px; min-width: 180px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+            <option value="todos">Todos</option><option value="factura">Facturas y notas</option><option value="presupuesto">Presupuestos</option><option value="ot">Órdenes de trabajo</option><option value="remito">Remitos</option><option value="recibo">Recibos</option><option value="otros">Consentimientos y otros</option>
+          </select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Estado
+          <select style="height: 40px; min-width: 150px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>Todos</option><option>En cola de ARCA</option><option>Sin enviar</option><option>Anulados</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Período
+          <select style="height: 40px; min-width: 140px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>Este mes</option><option>Mes anterior</option><option>Últimos 3 meses</option><option>Elegir fechas…</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Local
+          <select style="height: 40px; min-width: 140px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>Todos</option><option>Centro</option><option>Palermo</option></select>
+        </label>
+      </section>
+      <section aria-label="Documentos emitidos" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 820px">
+          <thead><tr style="text-align: left; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.05em; color: #6E6A62">
+            <th scope="col" style="padding: 12px 18px; font-weight: 500">DOCUMENTO</th><th scope="col" style="padding: 12px 8px; font-weight: 500">PARA</th><th scope="col" style="padding: 12px 8px; font-weight: 500">FECHA</th><th scope="col" style="padding: 12px 8px; font-weight: 500; text-align: right">IMPORTE</th><th scope="col" style="padding: 12px 8px; font-weight: 500">ESTADO</th><th scope="col" style="padding: 12px 18px 12px 8px; font-weight: 500"></th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{docs}}" as="d" hint-placeholder-count="8">
+              <tr class="dc-row" style="border-top: 1px solid #F1EEE9">
+                <th scope="row" style="text-align: left; padding: 12px 18px; font-weight: 400">
+                  <span style="display: flex; align-items: center; gap: 10px">
+                    <span style="width: 32px; height: 32px; border-radius: 9px; background: {{d.bg}}; color: {{d.c}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 11px; font-weight: 700">{{d.sigla}}</span>
+                    <span><span style="display: block; font-weight: 600">{{d.n}}</span><span style="display: block; font-family: 'Geist Mono', monospace; font-size: 12px; color: #6B6860">{{d.num}}</span></span>
+                  </span>
+                </th>
+                <td style="padding: 12px 8px; color: #33312C">{{d.para}}</td>
+                <td style="padding: 12px 8px; font-size: 13px; color: #55524B">{{d.fecha}}</td>
+                <td style="padding: 12px 8px; text-align: right; font-family: 'Geist Mono', monospace; color: {{d.ic}}">{{d.imp}}</td>
+                <td style="padding: 12px 8px"><span style="{{d.chip}}">{{d.est}}</span></td>
+                <td style="padding: 12px 18px 12px 8px">
+                  <span style="display: flex; gap: 6px; justify-content: flex-end">
+                    <button type="button" onClick="{{irVer}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Ver</button>
+                    <button type="button" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Imprimir</button>
+                    <button type="button" aria-label="Enviar por WhatsApp" onClick="{{irEnviar}}" style="width: 32px; height: 32px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #2F7D4F; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg></button>
+                  </span>
+                </td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+      <div style="display: flex; justify-content: space-between; font-size: 13px; color: #6B6860; padding: 0 4px"><span>Mostrando 8 de 312</span><span>Elegí varios para imprimirlos o guardarlos juntos</span></div>
+    </sc-if>
+
+    <!-- VER UN DOCUMENTO (y enviar por WhatsApp encima) -->
+    <sc-if value="{{enVerOEnviar}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <section aria-label="Vista del documento" style="flex: 999 1 480px; min-width: 0; display: flex; justify-content: center; background: #E6E3DD; border-radius: 18px; padding: 24px">
+          <div style="width: 100%; max-width: 500px; aspect-ratio: 210 / 297; background: #FFFFFF; box-shadow: 0 12px 34px rgba(26,25,21,.12); padding: 32px 34px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; font-size: 11.5px">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #D9572B; padding-bottom: 12px">
+              <div style="display: flex; gap: 10px; align-items: center"><span style="width: 38px; height: 38px; border-radius: 10px; background: #D9572B; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">PL</span><div><div style="font-size: 14px; font-weight: 600">Peluquería Lucía</div><div style="color: #55524B">CUIT 27-31458902-6 · Monotributo</div></div></div>
+              <div style="text-align: right"><div style="font-size: 20px; font-weight: 700; border: 2px solid #1A1915; width: 30px; margin-left: auto; text-align: center">C</div><div style="font-weight: 600; margin-top: 4px">FACTURA</div><div style="font-family: 'Geist Mono', monospace">0003-00000419</div><div style="color: #55524B">28/11/2026</div></div>
+            </div>
+            <div><strong>Cliente:</strong> Romina Sosa · Consumidor final</div>
+            <div style="display: flex; flex-direction: column">
+              <div style="display: grid; grid-template-columns: 1fr 50px 80px; gap: 8px; padding: 6px 0; border-bottom: 1px solid #DDD; font-weight: 600"><span>Detalle</span><span style="text-align: right">Cant.</span><span style="text-align: right">Importe</span></div>
+              <div style="display: grid; grid-template-columns: 1fr 50px 80px; gap: 8px; padding: 6px 0; border-bottom: 1px solid #EEE"><span>Color</span><span style="text-align: right">1</span><span style="text-align: right">$ 26.000</span></div>
+              <div style="display: grid; grid-template-columns: 1fr 50px 80px; gap: 8px; padding: 6px 0; border-bottom: 1px solid #EEE"><span>Corte</span><span style="text-align: right">1</span><span style="text-align: right">$ 8.000</span></div>
+              <div style="display: flex; justify-content: flex-end; gap: 18px; padding-top: 8px; font-size: 13px; font-weight: 700"><span>Total</span><span>$ 34.000</span></div>
+            </div>
+            <div style="margin-top: auto; display: flex; gap: 12px; align-items: flex-end">
+              <span role="img" aria-label="QR de ARCA" style="width: 60px; height: 60px; flex-shrink: 0; border: 5px solid #111; box-sizing: border-box; background-image: repeating-linear-gradient(90deg, #111 0 3px, transparent 3px 6px)"></span>
+              <span style="color: #55524B">CAE 75482319463021<br>Vencimiento del CAE 08/12/2026<br>Comprobante autorizado por ARCA</span>
+            </div>
+          </div>
+        </section>
+        <aside style="flex: 1 1 320px; max-width: 380px; display: flex; flex-direction: column; gap: 12px">
+          <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 18px; font-weight: 600">Factura C</span><span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #E5F2EA; color: #1F5E39">Autorizada</span></div>
+            <sc-for list="{{datosDoc}}" as="x" hint-placeholder-count="5">
+              <div style="display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; padding: 4px 0; border-top: 1px solid #F1EEE9"><span style="color: #6B6860">{{x.k}}</span><span style="text-align: right">{{x.v}}</span></div>
+            </sc-for>
+          </section>
+          <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Imprimir en
+              <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>Ticketera 80 mm (Caja 1)</option><option>Hoja A4 (HP Oficina)</option></select>
+            </label>
+            <button type="button" style="height: 42px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Imprimir</button>
+            <button type="button" onClick="{{irEnviar}}" style="height: 42px; border-radius: 999px; border: 1px solid #B9DCC6; background: #E5F2EA; color: #1F5E39; font: inherit; font-size: 14px; cursor: pointer">Enviar por WhatsApp</button>
+            <button type="button" style="height: 42px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915; cursor: pointer">Guardar como PDF</button>
+            <button type="button" style="height: 38px; border-radius: 999px; border: 0; background: transparent; font: inherit; font-size: 13.5px; color: #9E1F3C; cursor: pointer">Hacer nota de crédito</button>
+          </section>
+          <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0 0 2px; font-size: 14.5px; font-weight: 600">Qué pasó con este documento</h2>
+            <sc-for list="{{historia}}" as="h" hint-placeholder-count="4">
+              <div style="display: flex; gap: 10px; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{h.c}}; margin-top: 5px; flex-shrink: 0"></span><span style="flex: 1"><span style="color: #1A1915">{{h.t}}</span><br><span style="color: #6B6860">{{h.d}}</span></span></div>
+            </sc-for>
+          </section>
+        </aside>
+      </div>
+    </sc-if>
+
+    <!-- DISEÑO -->
+    <sc-if value="{{en_diseno}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <section aria-label="Diseño" style="flex: 1 1 380px; max-width: 460px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Documento
+            <select value="{{docDis}}" onChange="{{cambiarDocDis}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+              <option value="presupuesto">Presupuesto</option><option value="remito">Remito</option><option value="recibo">Recibo</option><option value="ot">Orden de trabajo</option><option value="factura">Factura (A4)</option>
+            </select>
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Logo
+            <div style="display: flex; align-items: center; gap: 12px; border: 1px dashed #C9C4BA; border-radius: 12px; padding: 10px 12px">
+              <span style="width: 44px; height: 44px; border-radius: 12px; background: #D9572B; color: #FBF6F1; display: flex; align-items: center; justify-content: center; font-weight: 700">PL</span>
+              <span style="flex: 1; font-weight: 400; color: #55524B">logo-peluqueria.png</span>
+              <button type="button" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; color: #1A1915; cursor: pointer">Cambiar</button>
+            </div>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Color principal
+            <select value="{{color}}" onChange="{{cambiarColor}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+              <option value="#D9572B">Terracota</option><option value="#1A1915">Negro</option><option value="#2D5590">Azul</option><option value="#1F5E39">Verde</option>
+            </select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Validez del presupuesto
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>15 días</option><option>7 días</option><option>30 días</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Texto al pie
+            <textarea rows="3" style="border: 1px solid #D8D4CC; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 13.5px; font-weight: 400; resize: none; color: #1A1915">Precios sujetos a cambios sin previo aviso. Seña del 30 % para reservar el turno.</textarea>
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13.5px">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Mostrar CUIT y condición de IVA</label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Mostrar QR para reseñas</label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #D9572B">Línea para la firma del cliente</label>
+          </div>
+          <div style="display: flex; gap: 8px"><button type="button" style="flex: 1; height: 42px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Guardar</button><button type="button" style="height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Imprimir una prueba</button></div>
+          <p style="margin: 0; font-size: 12px; color: #6B6860">Los datos del comercio salen de Configuración. Los cambios valen para los documentos nuevos. En la factura, ARCA exige algunos datos que no se pueden sacar.</p>
+        </section>
+        <section aria-label="Vista previa" style="flex: 999 1 480px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <div style="width: 100%; max-width: 520px; aspect-ratio: 210 / 297; background: #FFFFFF; box-shadow: 0 12px 34px rgba(26,25,21,.12); padding: 34px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; font-size: 11.5px">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid {{colorSel}}; padding-bottom: 14px">
+              <div style="display: flex; gap: 10px; align-items: center"><span style="width: 38px; height: 38px; border-radius: 10px; background: {{colorSel}}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700">PL</span><div><div style="font-size: 14px; font-weight: 600">Peluquería Lucía</div><div style="color: #55524B">Av. Corrientes 1234, CABA · 11 5245-4256</div><div style="color: #55524B">CUIT 27-31458902-6 · Monotributo</div></div></div>
+              <div style="text-align: right"><div style="font-size: 16px; font-weight: 700; color: {{colorSel}}">{{docTit}}</div><div style="font-family: 'Geist Mono', monospace">N° {{docNum}}</div><div style="color: #55524B">28/11/2026</div></div>
+            </div>
+            <div><strong>Cliente:</strong> Romina Sosa · 11 5245-4256</div>
+            <div style="display: flex; flex-direction: column">
+              <div style="display: grid; grid-template-columns: 1fr 50px 80px; gap: 8px; padding: 6px 0; border-bottom: 1px solid #DDD; font-weight: 600"><span>Detalle</span><span style="text-align: right">Cant.</span><span style="text-align: right">Importe</span></div>
+              <div style="display: grid; grid-template-columns: 1fr 50px 80px; gap: 8px; padding: 6px 0; border-bottom: 1px solid #EEE"><span>Color</span><span style="text-align: right">1</span><span style="text-align: right">$ 26.000</span></div>
+              <div style="display: grid; grid-template-columns: 1fr 50px 80px; gap: 8px; padding: 6px 0; border-bottom: 1px solid #EEE"><span>Corte</span><span style="text-align: right">1</span><span style="text-align: right">$ 12.000</span></div>
+              <div style="display: flex; justify-content: flex-end; gap: 18px; padding-top: 8px; font-size: 13px; font-weight: 700"><span>Total</span><span>$ 38.000</span></div>
+            </div>
+            <div style="margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; color: #55524B">
+              <span>Precios sujetos a cambios sin previo aviso. Seña del 30 % para reservar el turno.<br>Válido por 15 días.</span>
+              <span role="img" aria-label="QR para reseñas" style="width: 52px; height: 52px; flex-shrink: 0; border: 5px solid #111; box-sizing: border-box; background-image: repeating-linear-gradient(0deg, #111 0 3px, transparent 3px 6px)"></span>
+            </div>
+          </div>
+          <span style="font-size: 12px; color: #6B6860">Vista previa con datos de ejemplo</span>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- DOCUMENTOS SUELTOS -->
+    <sc-if value="{{en_sueltos}}" hint-placeholder-val="{{false}}">
+      <div style="padding: 0 4px"><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Documentos sueltos</h1><p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Los que no tienen una venta, un presupuesto o una OT detrás.</p></div>
+      <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{nuevos}}" as="n" hint-placeholder-count="5">
+          <button type="button" class="dc-card" onClick="{{irSuelto}}" style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 20px; min-height: 170px; border: 1px solid #E3E0D9; border-radius: 16px; background: #FFFFFF; font: inherit; color: #1A1915; text-align: left; cursor: pointer; box-sizing: border-box">
+            <span style="width: 40px; height: 40px; border-radius: 12px; background: {{n.bg}}; color: {{n.c}}; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">{{n.sigla}}</span>
+            <span style="font-size: 16px; font-weight: 600">{{n.t}}</span>
+            <span style="font-size: 13px; color: #55524B; line-height: 1.45">{{n.d}}</span>
+            <span style="margin-top: auto; font-size: 12.5px; color: #6B6860">Último: {{n.ult}}</span>
+          </button>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <!-- UN DOCUMENTO SUELTO: RECIBO -->
+    <sc-if value="{{en_suelto}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <section style="flex: 1 1 400px; max-width: 500px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+          <div><h1 style="margin: 0; font-size: 22px; font-weight: 600">Recibo de pago</h1><p style="margin: 4px 0 0; font-size: 13.5px; color: #55524B">Va a ser el N° 0001-00000058. El número se asigna al emitir.</p></div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cliente
+            <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Laura Funes · debe $ 45.000</option><option>Estudio Gómez SRL</option><option>Pedro Gaitán</option><option>Otro (escribir nombre)</option></select>
+          </label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Importe
+              <input value="$ 20.000" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 400; color: #1A1915">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cómo pagó
+              <select value="{{medio}}" onChange="{{cambiarMedio}}" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer"><option value="Efectivo">Efectivo</option><option value="Transferencia">Transferencia</option><option value="Mercado Pago">Mercado Pago</option><option value="Cheque">Cheque</option></select>
+            </label>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Concepto
+            <input value="Pago a cuenta de cuenta corriente" style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 400; color: #1A1915">
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13.5px">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Descontarlo de la cuenta corriente</label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #D9572B">Que entre en la caja de hoy</label>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" style="flex: 1; height: 44px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Emitir e imprimir</button>
+            <button type="button" style="flex: 1; height: 44px; border-radius: 999px; border: 1px solid #B9DCC6; background: #E5F2EA; color: #1F5E39; font: inherit; font-size: 14px; cursor: pointer">Emitir y mandar por WhatsApp</button>
+          </div>
+        </section>
+        <section aria-label="Vista previa del recibo" style="flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 10px">
+          <div style="width: 100%; max-width: 480px; background: #FFFFFF; box-shadow: 0 12px 34px rgba(26,25,21,.12); padding: 30px 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; font-size: 12px">
+            <div style="display: flex; justify-content: space-between; border-bottom: 3px solid #D9572B; padding-bottom: 12px"><div><div style="font-size: 14px; font-weight: 600">Peluquería Lucía</div><div style="color: #55524B">CUIT 27-31458902-6</div></div><div style="text-align: right"><div style="font-size: 16px; font-weight: 700; color: #D9572B">RECIBO</div><div style="font-family: 'Geist Mono', monospace">N° 0001-00000058</div><div style="color: #55524B">30/11/2026</div></div></div>
+            <div style="line-height: 1.7">Recibimos de <strong>Laura Funes</strong> la suma de <strong>$ 20.000</strong> (pesos veinte mil) en <strong>{{medio}}</strong>, en concepto de pago a cuenta de cuenta corriente.</div>
+            <div style="display: flex; justify-content: space-between; background: #F7F5F1; padding: 10px 12px; border-radius: 6px"><span>Saldo anterior $ 45.000</span><span>Saldo actual <strong>$ 25.000</strong></span></div>
+            <div style="margin-top: 28px; display: flex; justify-content: flex-end"><span style="border-top: 1px solid #1A1915; padding-top: 6px; width: 180px; text-align: center; color: #55524B">Firma y aclaración</span></div>
+            <div style="color: #8A867D; font-size: 10.5px">Documento no válido como factura.</div>
+          </div>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- PARA EL CONTADOR -->
+    <sc-if value="{{en_contador}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <section style="flex: 1 1 420px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px">
+          <div><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Todo el mes para el contador</h1><p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Un solo archivo ZIP con todo ordenado en carpetas.</p></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Mes
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Noviembre 2026</option><option>Octubre 2026</option><option>Elegir fechas…</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Locales
+              <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Todos juntos</option><option>Una carpeta por local</option><option>Solo Centro</option><option>Solo Palermo</option></select>
+            </label>
+          </div>
+          <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+            <legend style="font-size: 13px; font-weight: 500; margin-bottom: 8px">Qué va adentro</legend>
+            <sc-for list="{{incluir}}" as="i" hint-placeholder-count="6">
+              <label style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #EFECE6; border-radius: 12px; cursor: pointer; font-size: 14px"><sc-if value="{{i.on}}" hint-placeholder-val="{{true}}"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B"></sc-if><sc-if value="{{i.off}}" hint-placeholder-val="{{false}}"><input type="checkbox" style="width: 16px; height: 16px; accent-color: #D9572B"></sc-if><span style="flex: 1">{{i.t}}</span><span style="font-size: 12.5px; color: #6B6860">{{i.d}}</span></label>
+            </sc-for>
+          </fieldset>
+          <div style="display: flex; align-items: center; gap: 12px; background: #F7F5F1; border-radius: 12px; padding: 12px 14px; flex-wrap: wrap">
+            <span style="flex: 1 1 220px; font-size: 13.5px">Contador: <strong style="font-weight: 600">Estudio Ferrari</strong> · 11 4•••-•812</span>
+            <button type="button" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #55524B; text-decoration: underline; cursor: pointer">Cambiar</button>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" style="flex: 1; height: 46px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Armar el ZIP</button>
+            <button type="button" style="flex: 1; height: 46px; border-radius: 999px; border: 1px solid #B9DCC6; background: #E5F2EA; color: #1F5E39; font: inherit; font-size: 14px; cursor: pointer">Armar y mandar al contador</button>
+          </div>
+        </section>
+        <section style="flex: 1 1 360px; max-width: 440px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 20px 22px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 12px; background: #F8F0E0; color: #7A5A14; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">ZIP</span><div><div style="font-size: 14.5px; font-weight: 600; font-family: 'Geist Mono', monospace">velora-noviembre-2026.zip</div><div style="font-size: 12.5px; color: #6B6860">Unos 18 MB · se arma en segundos</div></div></div>
+          <sc-for list="{{carpetas}}" as="c" hint-placeholder-count="6">
+            <div style="display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #F1EEE9; font-size: 13.5px"><span style="font-family: 'Geist Mono', monospace; font-size: 12.5px">{{c.t}}</span><span style="color: #6B6860">{{c.d}}</span></div>
+          </sc-for>
+          <div style="font-size: 12.5px; color: #6B6860; border-top: 1px solid #F1EEE9; padding-top: 10px">Último envío: octubre, el 03/11 a las 10:12.</div>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- NUMERACIÓN -->
+    <sc-if value="{{en_numeracion}}" hint-placeholder-val="{{false}}">
+      <section style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px">
+        <div><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Numeración</h1><p style="margin: 4px 0 0; font-size: 13.5px; color: #55524B">Por qué número va cada documento. Cada caja numera por su cuenta, así nunca se repiten.</p></div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Caja
+          <select value="{{caja}}" onChange="{{cambiarCaja}}" style="height: 40px; min-width: 200px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer"><option value="1">Caja 1 · Centro</option><option value="2">Caja 2 · Centro</option><option value="3">Caja 1 · Palermo</option></select>
+        </label>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 760px">
+          <thead><tr style="text-align: left; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.05em; color: #6E6A62">
+            <th scope="col" style="padding: 12px 18px; font-weight: 500">DOCUMENTO</th><th scope="col" style="padding: 12px 8px; font-weight: 500">PREFIJO</th><th scope="col" style="padding: 12px 8px; font-weight: 500">ÚLTIMO</th><th scope="col" style="padding: 12px 8px; font-weight: 500">PRÓXIMO</th><th scope="col" style="padding: 12px 18px 12px 8px; font-weight: 500">QUIÉN LO MANEJA</th>
+          </tr></thead>
+          <tbody>
+            <sc-for list="{{numeros}}" as="n" hint-placeholder-count="7">
+              <tr style="border-top: 1px solid #F1EEE9">
+                <th scope="row" style="text-align: left; padding: 13px 18px; font-weight: 500">{{n.t}}</th>
+                <td style="padding: 13px 8px; font-family: 'Geist Mono', monospace">{{n.pre}}</td>
+                <td style="padding: 13px 8px; font-family: 'Geist Mono', monospace; color: #55524B">{{n.ult}}</td>
+                <td style="padding: 13px 8px"><span style="font-family: 'Geist Mono', monospace; font-weight: 600">{{n.prox}}</span></td>
+                <td style="padding: 13px 18px 13px 8px"><span style="{{n.chip}}">{{n.quien}}</span></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+      <div style="background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.5"><strong style="font-weight: 600">Ojo:</strong> los números de facturas y notas los da ARCA y no se pueden cambiar. El prefijo de los demás documentos se puede cambiar solo si todavía no emitiste ninguno con esa caja.</div>
+    </sc-if>
+  </main>
+
+  <!-- ENVIAR POR WHATSAPP: ventana encima de "Ver" -->
+  <sc-if value="{{en_enviar}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(26,25,21,.45); display: flex; align-items: center; justify-content: center; z-index: 5">
+      <div role="dialog" aria-label="Enviar por WhatsApp" style="width: 560px; background: #FFFFFF; border-radius: 22px; padding: 24px 26px; box-shadow: 0 24px 60px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 20px; font-weight: 600">Enviar por WhatsApp</h2><button type="button" aria-label="Cerrar" onClick="{{irVer}}" style="width: 34px; height: 34px; border-radius: 50%; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; cursor: pointer">✕</button></div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">A quién
+          <select style="height: 42px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Romina Sosa · 11 5245-4256</option><option>Otro número…</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Mensaje
+          <textarea rows="4" style="border: 1px solid #D8D4CC; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; font-weight: 400; resize: none; color: #1A1915">¡Hola Romina! Te mandamos tu factura de Peluquería Lucía por $ 34.000. ¡Gracias por venir!</textarea>
+        </label>
+        <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #EFECE6; border-radius: 12px"><span style="width: 36px; height: 36px; border-radius: 9px; background: #FBEAE3; color: #A8401C; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700">PDF</span><span style="flex: 1; font-size: 13.5px; font-family: 'Geist Mono', monospace">factura-C-0003-00000419.pdf</span><span style="font-size: 12.5px; color: #6B6860">84 KB</span></div>
+        <label style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Usar este mensaje para las próximas facturas</label>
+        <div style="display: flex; gap: 8px; justify-content: flex-end"><button type="button" onClick="{{irVer}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Cancelar</button><button type="button" style="height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #2F7D4F; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Enviar</button></div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"vista":{"editor":"enum","options":["inicio","emitidos","ver","enviar","diseno","sueltos","suelto","contador","numeracion"],"default":"inicio"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { vista: props.vista || 'inicio', tipo: 'todos', docDis: 'presupuesto', color: '#D9572B', medio: 'Efectivo', caja: '1' }; }
+  renderVals() {
+    const v = this.state.vista;
+    const ir = (x) => () => this.setState({ vista: x });
+    const VISTAS = ['inicio', 'emitidos', 'ver', 'enviar', 'diseno', 'sueltos', 'suelto', 'contador', 'numeracion'];
+    const MIGA = { emitidos: 'Emitidos', ver: 'Emitidos / Factura C 0003-00000419', enviar: 'Emitidos / Factura C 0003-00000419', diseno: 'Diseño de los documentos', sueltos: 'Documentos sueltos', suelto: 'Documentos sueltos / Recibo de pago', contador: 'Para el contador', numeracion: 'Numeración' };
+    const en = {}; VISTAS.forEach(x => { en['en_' + x] = v === x; });
+    const S = { factura: ['FC', '#EAF0F8', '#2D5590'], nc: ['NC', '#F8E6EA', '#9E1F3C'], presupuesto: ['PR', '#F8F0E0', '#7A5A14'], ot: ['OT', '#F2EFEA', '#55524B'], remito: ['RM', '#E5F2EA', '#1F5E39'], recibo: ['RC', '#F1EAF7', '#6B4497'], otros: ['CO', '#FBEAE3', '#A8401C'] };
+    const chip = (bg, c) => 'font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: ' + bg + '; color: ' + c;
+    const TODOS = [
+      ['factura', 'Factura C', '0003-00000419', 'Romina Sosa', '28/11 · 15:42', '$ 34.000', 'Autorizada', '#E5F2EA', '#1F5E39'],
+      ['factura', 'Nota de crédito C', '0003-00000011', 'Julián Romero', '27/11 · 18:05', '− $ 12.000', 'Autorizada', '#E5F2EA', '#1F5E39'],
+      ['presupuesto', 'Presupuesto', '0001-00000088', 'Estudio Gómez SRL', '27/11 · 11:20', '$ 184.500', 'Enviado', '#EAF0F8', '#2D5590'],
+      ['ot', 'Orden de trabajo', '0001-00000142', 'Pedro Gaitán', '26/11 · 09:40', '$ 45.000', 'En reparación', '#F8F0E0', '#7A5A14'],
+      ['remito', 'Remito de entrega', '0001-00000031', 'Pedro Gaitán', '26/11 · 17:10', '—', 'Entregado', '#E5F2EA', '#1F5E39'],
+      ['recibo', 'Recibo de pago', '0001-00000057', 'Laura Funes', '25/11 · 16:30', '$ 20.000', 'Cuenta corriente', '#F2EFEA', '#55524B'],
+      ['otros', 'Consentimiento', 'Depilación láser', 'Vanesa Ortiz', '24/11 · 14:25', '—', 'Firmado', '#E5F2EA', '#1F5E39'],
+      ['factura', 'Factura C', '0003-00000418', 'Consumidor final', '24/11 · 12:02', '$ 9.800', 'En cola de ARCA', '#FFF8F5', '#A8401C']
+    ];
+    const fila = ([k, n, num, para, fecha, imp, est, bg, c]) => { const s = n.startsWith('Nota') ? S.nc : S[k]; return { n, num, para, fecha, imp, est, sigla: s[0], bg: s[1], c: s[2], ic: imp.startsWith('−') ? '#9E1F3C' : '#1A1915', chip: chip(bg, c) }; };
+    const DIS = { presupuesto: ['PRESUPUESTO', '0001-00000089'], remito: ['REMITO', '0001-00000032'], recibo: ['RECIBO', '0001-00000058'], ot: ['ORDEN DE TRABAJO', '0001-00000143'], factura: ['FACTURA C', '0003-00000420'] }[this.state.docDis];
+    const cj = { '1': ['0003', '0001'], '2': ['0004', '0002'], '3': ['0005', '0003'] }[this.state.caja];
+    const ARCA = chip('#EAF0F8', '#2D5590'), VEL = chip('#F2EFEA', '#55524B');
+    return Object.assign(en, {
+      conMiga: !!MIGA[v], miga: MIGA[v] || '', enVerOEnviar: v === 'ver' || v === 'enviar',
+      irInicio: ir('inicio'), irEmitidos: ir('emitidos'), irVer: ir('ver'), irEnviar: ir('enviar'), irSuelto: ir('suelto'),
+      kpis: [['Emitidos este mes', '312', 'en los 2 locales'], ['Facturado', '$ 4.812.300', '248 facturas'], ['Mandados por WhatsApp', '96', '31 % de los emitidos'], ['Presupuestos abiertos', '7', '$ 642.000 sin confirmar']].map(([t, val, d]) => ({ t, v: val, d })),
+      tiles: [
+        ['emitidos', 'Emitidos', 'Buscá cualquier documento para verlo, reimprimirlo o mandarlo.', 'M4 6h16M4 12h16M4 18h10', '#EAF0F8', '#2D5590'],
+        ['diseno', 'Diseño de los documentos', 'Logo, color y textos de presupuestos, remitos y recibos.', 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z', '#FBEAE3', '#A8401C'],
+        ['sueltos', 'Documentos sueltos', 'Recibos, remitos y constancias sin una venta detrás.', 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM12 11v6M9 14h6', '#F1EAF7', '#6B4497'],
+        ['contador', 'Para el contador', 'Todo el mes en un ZIP: facturas, Libro IVA y resumen.', 'M21 8v13H3V8M1 3h22v5H1zM10 12h4', '#F8F0E0', '#7A5A14'],
+        ['numeracion', 'Numeración', 'Por qué número va cada documento en cada caja.', 'M4 9h16M4 15h16M10 3L8 21M16 3l-2 18', '#F2EFEA', '#55524B'],
+        ['emitidos', 'Esperando a ARCA', '2 facturas se mandan cuando vuelva internet.', 'M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', '#FFF8F5', '#A8401C']
+      ].map(([id, t, d, icon, bg, c]) => ({ t, d, icon, bg, c, ir: ir(id) })),
+      ultimos: TODOS.slice(0, 4).map(fila),
+      tipo: this.state.tipo, cambiarTipo: (e) => this.setState({ tipo: e.target.value }),
+      docs: TODOS.filter(d => this.state.tipo === 'todos' || d[0] === this.state.tipo).map(fila),
+      datosDoc: [['Cliente', 'Romina Sosa'], ['Fecha', '28/11/2026 · 15:42'], ['Hecha por', 'Lucía · Caja 1 · Centro'], ['Venta', '#1-004213 · Mercado Pago QR'], ['CAE', '75482319463021']].map(([k, val]) => ({ k, v: val })),
+      historia: [['Emitida y autorizada por ARCA', '28/11 15:42 · Lucía', '#2F7D4F'], ['Impresa en la ticketera', '28/11 15:42', '#8A867D'], ['Enviada por WhatsApp a 11 5245-••••', '28/11 15:43', '#2F7D4F'], ['Reimpresa en A4', '29/11 10:05 · Martín', '#8A867D']].map(([t, d, c]) => ({ t, d, c })),
+      docDis: this.state.docDis, cambiarDocDis: (e) => this.setState({ docDis: e.target.value }),
+      color: this.state.color, colorSel: this.state.color, cambiarColor: (e) => this.setState({ color: e.target.value }),
+      docTit: DIS[0], docNum: DIS[1],
+      nuevos: [
+        ['recibo', 'Recibo de pago', 'Para dejar constancia de un pago que no pasó por la caja.', '0001-00000057'],
+        ['remito', 'Remito sin OT', 'Entregás mercadería o un equipo y querés la firma de quien recibe.', '0001-00000031'],
+        ['otros', 'Constancia de garantía', 'Con el producto, el número de serie y hasta cuándo cubre.', '0001-00000012'],
+        ['presupuesto', 'Nota de pedido', 'Lo que el cliente encargó, con la seña y la fecha de entrega.', '0001-00000020'],
+        ['ot', 'Constancia de recepción', 'Recibiste un equipo para revisar: estado, accesorios y firma.', '0001-00000044']
+      ].map(([k, t, d, ult]) => ({ t, d, ult, sigla: S[k][0], bg: S[k][1], c: S[k][2] })),
+      medio: this.state.medio, cambiarMedio: (e) => this.setState({ medio: e.target.value }),
+      incluir: [['Facturas y notas de crédito', 'PDF, una por archivo', 1], ['Libro IVA Digital', 'para subir a ARCA', 1], ['Resumen de ventas', 'Excel, por día y medio de pago', 1], ['Gastos con comprobante', 'Excel y las fotos', 1], ['Cierres de caja', 'PDF', 0], ['Recibos y remitos', 'PDF', 0]].map(([t, d, on]) => ({ t, d, on: !!on, off: !on })),
+      carpetas: [['facturas/', '248 PDF'], ['notas-de-credito/', '6 PDF'], ['libro-iva-digital/', '2 archivos TXT'], ['resumen-ventas.xlsx', '1 planilla'], ['gastos/', '1 planilla y 41 fotos'], ['LEEME.txt', 'qué hay en cada carpeta']].map(([t, d]) => ({ t, d })),
+      caja: this.state.caja, cambiarCaja: (e) => this.setState({ caja: e.target.value }),
+      numeros: [
+        ['Factura C', cj[0], '00000419', '00000420', 'ARCA', ARCA],
+        ['Nota de crédito C', cj[0], '00000011', '00000012', 'ARCA', ARCA],
+        ['Presupuesto', cj[1], '00000088', '00000089', 'Velora', VEL],
+        ['Orden de trabajo', cj[1], '00000142', '00000143', 'Velora', VEL],
+        ['Remito', cj[1], '00000031', '00000032', 'Velora', VEL],
+        ['Recibo', cj[1], '00000057', '00000058', 'Velora', VEL],
+        ['Ticket no fiscal', cj[1], '00004213', '00004214', 'Velora', VEL]
+      ].map(([t, pre, ult, prox, quien, ch]) => ({ t, pre, ult: pre + '-' + ult, prox: pre + '-' + prox, quien, chip: ch }))
+    });
+  }
+}
+</script>
+</body>
+</html>

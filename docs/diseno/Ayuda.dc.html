@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ayuda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.ay-card:hover{border-color:#CFCAC0;background:#FBFAF7}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1200px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="{{activo}}" hint-size="240px,1200px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+
+    <sc-if value="{{conMiga}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6B6860; padding: 8px 4px 0">
+        <button type="button" onClick="{{irInicio}}" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #6B6860; cursor: pointer; padding: 0">← Ayuda</button><span>/</span><span style="color: #1A1915">{{miga}}</span>
+      </div>
+    </sc-if>
+
+    <!-- INICIO: antes de entrar a ninguna función -->
+    <sc-if value="{{en_inicio}}" hint-placeholder-val="{{true}}">
+      <header style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 22px; padding: 34px 32px 28px; display: flex; flex-direction: column; gap: 16px">
+        <div>
+          <h1 style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">¿En qué te ayudamos?</h1>
+          <p style="margin: 6px 0 0; font-size: 15px; color: #55524B">Guías cortas para hacer cada cosa en Velora. Funcionan sin internet.</p>
+        </div>
+        <button type="button" onClick="{{irBuscar}}" style="display: flex; align-items: center; gap: 12px; height: 58px; border: 1.5px solid #D8D4CC; border-radius: 16px; padding: 0 18px; background: #FFFFFF; font: inherit; cursor: text; text-align: left">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#55524B" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <span style="flex: 1; font-size: 16px; color: #8A867D">Escribí lo que querés hacer, por ejemplo "anular una factura"</span>
+          <span style="font-family: 'Geist Mono', monospace; font-size: 12px; border: 1px solid #D8D4CC; border-bottom-width: 2px; border-radius: 6px; padding: 2px 8px; color: #55524B">Ctrl K</span>
+        </button>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <span style="font-size: 13px; color: #6B6860">Lo más buscado:</span>
+          <sc-for list="{{masBuscado}}" as="m" hint-placeholder-count="5">
+            <button type="button" onClick="{{irBuscar}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #E3E0D9; background: #F7F5F1; font: inherit; font-size: 13px; color: #33312C; cursor: pointer">{{m}}</button>
+          </sc-for>
+        </div>
+      </header>
+
+      <section aria-label="Funciones de la ayuda" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+        <sc-for list="{{tiles}}" as="t" hint-placeholder-count="6">
+          <button type="button" class="ay-card" onClick="{{t.ir}}" style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start; padding: 22px; min-height: 178px; border: 1px solid #E3E0D9; border-radius: 18px; background: #FFFFFF; font: inherit; color: #1A1915; text-align: left; cursor: pointer; box-sizing: border-box">
+            <span style="width: 44px; height: 44px; border-radius: 13px; background: {{t.bg}}; color: {{t.c}}; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg></span>
+            <span style="font-size: 17px; font-weight: 600">{{t.t}}</span>
+            <span style="font-size: 13.5px; color: #55524B; line-height: 1.45">{{t.d}}</span>
+            <span style="margin-top: auto; font-size: 12.5px; font-weight: 500; color: {{t.c}}">{{t.extra}}</span>
+          </button>
+        </sc-for>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 20px 22px; display: flex; gap: 16px; align-items: center">
+          <span style="width: 52px; height: 52px; border-radius: 50%; border: 2px solid #1A1915; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; flex-shrink: 0">?</span>
+          <div style="flex: 1">
+            <div style="font-size: 15.5px; font-weight: 600">Ayuda en cada pantalla</div>
+            <div style="font-size: 13.5px; color: #55524B; margin-top: 3px; line-height: 1.45">Tocá el <strong style="font-weight: 600">?</strong> de arriba a la derecha en cualquier pantalla y te muestra solo lo de esa pantalla.</div>
+          </div>
+          <button type="button" onClick="{{irPantalla}}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer; flex-shrink: 0">Ver ejemplo</button>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 20px 22px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15.5px; font-weight: 600">Qué hay de nuevo en la 4.0</span><span style="font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #E5F2EA; color: #1F5E39">Nuevo</span></div>
+          <sc-for list="{{novedades}}" as="n" hint-placeholder-count="3">
+            <button type="button" onClick="{{irGuia}}" style="display: flex; justify-content: space-between; border: 0; border-top: 1px solid #F1EEE9; background: transparent; padding: 8px 0 0; font: inherit; font-size: 13.5px; color: #33312C; cursor: pointer; text-align: left"><span>{{n}}</span><span style="color: #6B6860">Ver guía →</span></button>
+          </sc-for>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- BUSCAR -->
+    <sc-if value="{{en_buscar}}" hint-placeholder-val="{{false}}">
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 22px 24px; display: flex; flex-direction: column; gap: 18px">
+        <label style="display: flex; align-items: center; gap: 12px; height: 56px; border: 1.5px solid #1A1915; border-radius: 16px; padding: 0 18px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1915" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input aria-label="Buscar en la ayuda" value="nota de crédito" style="flex: 1; border: 0; outline: 0; font: inherit; font-size: 16px; color: #1A1915; background: transparent">
+          <span style="font-size: 12.5px; color: #6B6860">7 resultados</span>
+        </label>
+        <sc-for list="{{grupos}}" as="g" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">{{g.titulo}}</div>
+            <sc-for list="{{g.items}}" as="r" hint-placeholder-count="2">
+              <button type="button" class="ay-card" onClick="{{irGuia}}" style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid #EFECE6; border-radius: 12px; background: #FFFFFF; font: inherit; color: #1A1915; text-align: left; cursor: pointer">
+                <span style="width: 34px; height: 34px; border-radius: 10px; background: {{g.bg}}; color: {{g.c}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 15px; font-weight: 600">{{g.sigla}}</span>
+                <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14.5px; font-weight: 500">{{r.t}}</span><span style="display: block; font-size: 12.5px; color: #6B6860; margin-top: 2px">{{r.d}}</span></span>
+                <span style="color: #8A867D">→</span>
+              </button>
+            </sc-for>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <!-- PRIMEROS PASOS -->
+    <sc-if value="{{en_pasos}}" hint-placeholder-val="{{false}}">
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 26px 28px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+          <div>
+            <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Primeros pasos</h1>
+            <p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Lo que hay que dejar listo para usar Velora tranquilo. Se tildan solos cuando los hacés.</p>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Ver los pasos de
+            <select value="{{rol}}" onChange="{{cambiarRol}}" style="height: 40px; min-width: 180px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer"><option value="dueno">Dueño</option><option value="encargado">Encargado</option><option value="cajero">Cajero</option></select>
+          </label>
+        </div>
+        <div style="display: flex; align-items: center; gap: 14px">
+          <div style="flex: 1; height: 10px; background: #F2EFEA; border-radius: 5px; overflow: hidden"><div style="height: 100%; width: {{rolAvance}}; background: #2F7D4F"></div></div>
+          <span style="font-size: 14px; font-weight: 500">{{rolHechos}}</span>
+        </div>
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{rolPasos}}" as="p" hint-placeholder-count="7">
+            <li style="display: flex; align-items: center; gap: 16px; padding: 16px 18px; border: 1px solid {{p.borde}}; border-radius: 14px; background: {{p.fondo}}">
+              <span style="{{p.circ}}">{{p.marca}}</span>
+              <div style="flex: 1; min-width: 0">
+                <div style="font-size: 15.5px; font-weight: 600; color: {{p.c}}">{{p.t}}</div>
+                <div style="font-size: 13px; color: #6B6860; margin-top: 3px">{{p.d}}</div>
+              </div>
+              <span style="font-size: 12.5px; color: #6B6860; white-space: nowrap">{{p.min}}</span>
+              <sc-if value="{{p.pend}}" hint-placeholder-val="{{true}}">
+                <button type="button" onClick="{{irGuia}}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Ver guía</button>
+                <button type="button" style="height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Hacerlo ahora</button>
+              </sc-if>
+            </li>
+          </sc-for>
+        </ol>
+        <p style="margin: 0; font-size: 12.5px; color: #6B6860">Cuando terminás todos, la tarjeta de primeros pasos deja de aparecer en el inicio.</p>
+      </section>
+    </sc-if>
+
+    <!-- GUÍAS -->
+    <sc-if value="{{en_guias}}" hint-placeholder-val="{{false}}">
+      <section style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px">
+        <div style="flex: 1 1 240px"><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Guías</h1><p style="margin: 4px 0 0; font-size: 13.5px; color: #55524B">24 guías, de 1 a 8 minutos.</p></div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Tema
+          <select value="{{tema}}" onChange="{{cambiarTema}}" style="height: 40px; min-width: 200px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer">
+            <option value="todos">Todos los temas</option><option value="caja">Caja y ventas</option><option value="cobros">Cobros y Mercado Pago</option><option value="arca">Facturación ARCA</option><option value="turnos">Agenda y turnos</option><option value="stock">Stock y proveedores</option><option value="locales">Varios locales</option>
+          </select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Para quién
+          <select style="height: 40px; min-width: 160px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>Todos</option><option>Dueño</option><option>Encargado</option><option>Cajero</option></select>
+        </label>
+      </section>
+      <sc-for list="{{temas}}" as="tm" hint-placeholder-count="3">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0 0 6px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 10px"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{tm.c}}"></span>{{tm.t}}</h2>
+          <sc-for list="{{tm.guias}}" as="g" hint-placeholder-count="3">
+            <button type="button" onClick="{{irGuia}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 4px; border: 0; border-top: 1px solid #F1EEE9; background: transparent; font: inherit; color: #1A1915; text-align: left; cursor: pointer">
+              <span style="flex: 1; min-width: 0"><span style="font-size: 14.5px; font-weight: 500">{{g.t}}</span><span style="font-size: 13px; color: #6B6860"> — {{g.d}}</span></span>
+              <sc-if value="{{g.nueva}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #E5F2EA; color: #1F5E39">Nueva</span></sc-if>
+              <span style="font-size: 12.5px; color: #6B6860; white-space: nowrap">{{g.min}}</span>
+              <span style="color: #8A867D">→</span>
+            </button>
+          </sc-for>
+        </section>
+      </sc-for>
+    </sc-if>
+
+    <!-- GUÍA ABIERTA -->
+    <sc-if value="{{en_guia}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <article style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 28px 30px; display: flex; flex-direction: column; gap: 20px">
+          <header style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap"><span style="font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #EAF0F8; color: #2D5590">Guía · 2 minutos</span><span style="font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: #F2EFEA; color: #55524B">Dueño · Encargado</span></div>
+            <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Hacer una nota de crédito</h1>
+            <p style="margin: 0; font-size: 15px; color: #55524B; line-height: 1.55">La nota de crédito anula o corrige una factura ya emitida. Si hacés una devolución de una venta facturada, Velora la hace sola. Esta guía es para hacerla a mano.</p>
+          </header>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <button type="button" onClick="{{irTour}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #D9572B; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>Mostrarme cómo</button>
+            <button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915; cursor: pointer">Llevarme ahí</button>
+          </div>
+          <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+            <sc-for list="{{pasosGuia}}" as="s" hint-placeholder-count="4">
+              <li style="display: flex; gap: 16px">
+                <div style="display: flex; flex-direction: column; align-items: center">
+                  <span style="width: 32px; height: 32px; border-radius: 50%; background: #1A1915; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; flex-shrink: 0">{{s.n}}</span>
+                  <span style="flex: 1; width: 2px; background: {{s.linea}}; margin: 4px 0"></span>
+                </div>
+                <div style="padding-bottom: 22px; flex: 1; min-width: 0">
+                  <div style="font-size: 16px; font-weight: 600; margin-top: 5px">{{s.t}}</div>
+                  <div style="font-size: 14px; color: #33312C; line-height: 1.55; margin-top: 4px">{{s.d}}</div>
+                  <sc-if value="{{s.conCaptura}}" hint-placeholder-val="{{false}}">
+                    <div role="img" aria-label="{{s.alt}}" style="margin-top: 10px; height: 110px; border-radius: 12px; border: 1px solid #E3E0D9; background: #F7F5F1; display: flex; align-items: center; justify-content: center; font-size: 12.5px; color: #6B6860">[Captura: {{s.alt}}]</div>
+                  </sc-if>
+                </div>
+              </li>
+            </sc-for>
+          </ol>
+          <div style="background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.5"><strong style="font-weight: 600">Ojo:</strong> la nota de crédito no puede ser por más de lo que queda sin acreditar de esa factura.</div>
+          <div style="display: flex; align-items: center; gap: 10px; border-top: 1px solid #F1EEE9; padding-top: 14px; font-size: 13.5px; color: #55524B">¿Te sirvió esta guía?
+            <button type="button" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Sí</button>
+            <button type="button" onClick="{{irSoporte}}" style="height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">No, escribir a soporte</button>
+          </div>
+        </article>
+        <aside style="flex: 1 1 280px; max-width: 340px; display: flex; flex-direction: column; gap: 12px">
+          <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">Relacionadas</h2>
+            <sc-for list="{{relacionadas}}" as="r" hint-placeholder-count="4"><a href="#" style="font-size: 13.5px; color: #1A1915; text-decoration: none; padding: 6px 0; border-bottom: 1px solid #F1EEE9">{{r}}</a></sc-for>
+          </section>
+          <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+            <h2 style="margin: 0; font-size: 15px; font-weight: 600">En palabras simples</h2>
+            <div style="font-size: 13.5px; line-height: 1.5"><strong style="font-weight: 600">CAE:</strong> <span style="color: #55524B">el número que da ARCA para decir que la factura es válida.</span></div>
+            <div style="font-size: 13.5px; line-height: 1.5"><strong style="font-weight: 600">Punto de venta:</strong> <span style="color: #55524B">el número que va adelante de cada factura (0003-…).</span></div>
+          </section>
+        </aside>
+      </div>
+    </sc-if>
+
+    <!-- ALGO NO ANDA -->
+    <sc-if value="{{en_problemas}}" hint-placeholder-val="{{false}}">
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 24px 26px; display: flex; flex-direction: column; gap: 18px">
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Algo no anda</h1>
+          <p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Vamos probando de a una cosa. Velora revisa sola lo que puede.</p>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; max-width: 460px">¿Qué está pasando?
+          <select value="{{problema}}" onChange="{{cambiarProblema}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+            <option value="impresora">La impresora no imprime</option><option value="transferencia">No llega la transferencia</option><option value="arca">ARCA rechazó la factura</option><option value="sync">Una PC no sincroniza</option><option value="lector">El lector de códigos no lee</option>
+          </select>
+        </label>
+        <ol style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{chequeos}}" as="k" hint-placeholder-count="4">
+            <li style="display: flex; gap: 14px; padding: 16px 18px; border-radius: 14px; border: 1px solid {{k.borde}}; background: {{k.fondo}}; opacity: {{k.op}}">
+              <span style="{{k.circ}}">{{k.marca}}</span>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+                <div style="font-size: 15px; font-weight: 600">{{k.t}}</div>
+                <div style="font-size: 13.5px; color: #55524B; line-height: 1.5">{{k.d}}</div>
+                <sc-if value="{{k.actual}}" hint-placeholder-val="{{false}}">
+                  <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px">
+                    <sc-if value="{{k.conPrueba}}" hint-placeholder-val="{{false}}"><button type="button" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13.5px; cursor: pointer">{{k.prueba}}</button></sc-if>
+                    <button type="button" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #B9DCC6; background: #E5F2EA; color: #1F5E39; font: inherit; font-size: 13.5px; cursor: pointer">Se solucionó</button>
+                    <button type="button" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915; font: inherit; font-size: 13.5px; cursor: pointer">Sigue igual</button>
+                  </div>
+                </sc-if>
+              </div>
+            </li>
+          </sc-for>
+        </ol>
+        <div style="display: flex; align-items: center; gap: 14px; background: #F7F5F1; border-radius: 14px; padding: 14px 16px; flex-wrap: wrap">
+          <span style="flex: 1 1 280px; font-size: 13.5px; color: #33312C">Si nada funcionó, mandá el caso a soporte. Va con lo que ya probaste y el diagnóstico de la PC.</span>
+          <button type="button" onClick="{{irSoporte}}" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #1A1915; cursor: pointer">Mandar a soporte</button>
+        </div>
+      </section>
+    </sc-if>
+
+    <!-- GLOSARIO -->
+    <sc-if value="{{en_glosario}}" hint-placeholder-val="{{false}}">
+      <section style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px">
+        <div style="flex: 1 1 260px"><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">En palabras simples</h1><p style="margin: 4px 0 0; font-size: 13.5px; color: #55524B">Las palabras raras que aparecen en Velora, explicadas sin vueltas.</p></div>
+        <label style="flex: 1 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Buscar una palabra
+          <input placeholder="Por ejemplo: arqueo" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; color: #1A1915">
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Tema
+          <select value="{{temaGlos}}" onChange="{{cambiarTemaGlos}}" style="height: 40px; min-width: 180px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915; cursor: pointer"><option value="todos">Todos</option><option value="arca">Facturación ARCA</option><option value="caja">Caja</option><option value="turnos">Agenda</option><option value="locales">Varios locales</option></select>
+        </label>
+      </section>
+      <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{glosario}}" as="w" hint-placeholder-count="10">
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px"><span style="font-size: 16px; font-weight: 600">{{w.t}}</span><span style="font-size: 11.5px; color: #6B6860">{{w.tema}}</span></div>
+            <div style="font-size: 13.5px; color: #33312C; line-height: 1.5">{{w.d}}</div>
+            <div style="font-size: 12.5px; color: #6B6860">Lo ves en: {{w.donde}}</div>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <!-- ATAJOS -->
+    <sc-if value="{{en_atajos}}" hint-placeholder-val="{{false}}">
+      <section style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px">
+        <div><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Atajos de teclado</h1><p style="margin: 4px 0 0; font-size: 13.5px; color: #55524B">Para hacer lo de todos los días sin tocar el mouse.</p></div>
+        <button type="button" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #1A1915; cursor: pointer">Imprimir esta hoja</button>
+      </section>
+      <section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start">
+        <sc-for list="{{atajosGrupos}}" as="g" hint-placeholder-count="3">
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+            <h2 style="margin: 0 0 8px; font-size: 15.5px; font-weight: 600">{{g.t}}</h2>
+            <sc-for list="{{g.items}}" as="a" hint-placeholder-count="5">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #F1EEE9; font-size: 14px"><span style="font-family: 'Geist Mono', monospace; font-size: 12px; border: 1px solid #D8D4CC; border-bottom-width: 2px; border-radius: 6px; padding: 2px 8px; min-width: 44px; text-align: center">{{a.k}}</span><span style="color: #33312C">{{a.t}}</span></div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <!-- SOPORTE -->
+    <sc-if value="{{en_soporte}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <section style="flex: 1 1 420px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 24px 26px; display: flex; flex-direction: column; gap: 16px">
+          <div><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Hablar con soporte</h1><p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Te respondemos por WhatsApp. Lunes a sábado de 9 a 20 h.</p></div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">¿Sobre qué es?
+            <select value="{{motivo}}" onChange="{{cambiarMotivo}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer">
+              <option value="La impresora no imprime">Algo no anda: la impresora</option><option value="Facturación ARCA">Facturación ARCA</option><option value="Cobros y Mercado Pago">Cobros y Mercado Pago</option><option value="Una consulta">Tengo una consulta</option><option value="Una idea para Velora">Tengo una idea para Velora</option>
+            </select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Contanos qué pasó
+            <textarea rows="4" style="border: 1px solid #D8D4CC; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; font-weight: 400; resize: none; color: #1A1915">Desde esta mañana el ticket sale en blanco.</textarea>
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13.5px">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Adjuntar una captura de la pantalla</label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Adjuntar el diagnóstico de la PC (no lleva datos de clientes ni ventas)</label>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <button type="button" style="height: 44px; padding: 0 20px; border-radius: 999px; border: 0; background: #2F7D4F; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Abrir WhatsApp</button>
+            <button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915; cursor: pointer">Copiar el mensaje</button>
+          </div>
+        </section>
+        <section aria-label="Así va a llegar el mensaje" style="flex: 1 1 380px; max-width: 460px; display: flex; flex-direction: column; gap: 10px">
+          <div style="background: #ECE5DD; border-radius: 20px; padding: 22px 18px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+            <div style="background: #DCF8C6; border-radius: 14px 4px 14px 14px; padding: 12px 14px; max-width: 92%; font-size: 13.5px; line-height: 1.5; color: #1A1915; white-space: pre-line">{{mensaje}}</div>
+            <span style="font-size: 11px; color: #6B6860">08:17</span>
+          </div>
+          <span style="font-size: 12.5px; color: #6B6860; text-align: center">Así le va a llegar a soporte. La licencia va con los números del medio ocultos.</span>
+        </section>
+      </div>
+    </sc-if>
+  </main>
+
+  <!-- MOSTRARME CÓMO: tour sobre la pantalla real -->
+  <sc-if value="{{en_tour}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; display: flex; background: #EFEDE8">
+      <dc-import name="Sidebar" active="Reportes" hint-size="240px,1200px"></dc-import>
+      <div style="flex: 1; padding: 20px 20px 28px 4px; display: flex; flex-direction: column; gap: 14px">
+        <div style="padding: 8px 4px 0"><h1 style="margin: 0; font-size: 24px; font-weight: 600">Factura C 0003-00000419</h1><p style="margin: 4px 0 0; font-size: 13.5px; color: #55524B">Romina Sosa · 28/11/2026 15:42 · Caja 1</p></div>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+          <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #F1EEE9"><span>Color</span><span>$ 26.000</span></div>
+          <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #F1EEE9"><span>Corte</span><span>$ 8.000</span></div>
+          <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 16px"><span>Total</span><span>$ 34.000</span></div>
+          <div style="font-size: 12.5px; color: #6B6860">CAE 75482319463021 · vence 08/12/2026</div>
+        </section>
+        <div style="display: flex; gap: 10px; align-items: flex-end">
+          <button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px">Imprimir</button>
+          <button type="button" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px">Enviar por WhatsApp</button>
+          <div style="position: relative; z-index: 3">
+            <div role="dialog" aria-label="Paso 2 de 4" style="position: absolute; bottom: calc(100% + 16px); left: -40px; width: 340px; background: #FFFFFF; border-radius: 16px; padding: 18px; box-shadow: 0 18px 40px rgba(0,0,0,.28); display: flex; flex-direction: column; gap: 10px">
+              <span style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #D9572B">PASO 2 DE 4</span>
+              <div style="font-size: 16px; font-weight: 600">Tocá "Hacer nota de crédito"</div>
+              <div style="font-size: 13.5px; color: #55524B; line-height: 1.5">Este botón lo ven solo quienes tienen el permiso de devoluciones. Probalo, no se emite nada hasta que confirmes.</div>
+              <div style="display: flex; gap: 6px; align-items: center"><span style="width: 18px; height: 4px; border-radius: 2px; background: #1A1915"></span><span style="width: 18px; height: 4px; border-radius: 2px; background: #1A1915"></span><span style="width: 18px; height: 4px; border-radius: 2px; background: #E3E0D9"></span><span style="width: 18px; height: 4px; border-radius: 2px; background: #E3E0D9"></span>
+                <span style="flex: 1"></span>
+                <button type="button" style="height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Anterior</button>
+                <button type="button" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Siguiente</button>
+              </div>
+              <span style="position: absolute; bottom: -7px; left: 110px; width: 14px; height: 14px; background: #FFFFFF; transform: rotate(45deg)"></span>
+            </div>
+            <button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; box-shadow: 0 0 0 4px #FFFFFF, 0 0 0 8px #D9572B">Hacer nota de crédito</button>
+          </div>
+        </div>
+      </div>
+      <div style="position: absolute; inset: 0; background: rgba(26,25,21,.55); z-index: 2"></div>
+      <div style="position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 14px; background: #1A1915; color: #FFFFFF; border-radius: 999px; padding: 8px 8px 8px 18px; font-size: 13.5px; box-shadow: 0 10px 30px rgba(0,0,0,.3)">
+        <span>Mostrándote cómo: <strong style="font-weight: 600">Hacer una nota de crédito</strong></span>
+        <button type="button" onClick="{{irGuia}}" style="height: 32px; padding: 0 14px; border-radius: 999px; border: 0; background: #FFFFFF; color: #1A1915; font: inherit; font-size: 13px; cursor: pointer">Salir (Esc)</button>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- ? AYUDA DE ESTA PANTALLA -->
+  <sc-if value="{{en_pantalla}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; display: flex; background: #EFEDE8">
+      <dc-import name="Sidebar" active="Caja" hint-size="240px,1200px"></dc-import>
+      <div style="flex: 1; padding: 20px 20px 28px 4px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 0">
+          <h1 style="margin: 0; font-size: 24px; font-weight: 600">Caja — ventas del día</h1>
+          <span style="width: 38px; height: 38px; border-radius: 50%; border: 2px solid #1A1915; background: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 600; position: relative; z-index: 3; box-shadow: 0 0 0 4px #D9572B">?</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px">
+          <div style="height: 92px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px"></div><div style="height: 92px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px"></div><div style="height: 92px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px"></div><div style="height: 92px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px"></div>
+        </div>
+        <div style="flex: 1; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px"></div>
+      </div>
+      <div style="position: absolute; inset: 0; background: rgba(26,25,21,.35); z-index: 2"></div>
+      <aside aria-label="Ayuda de esta pantalla" style="position: absolute; top: 0; right: 0; bottom: 0; width: 440px; z-index: 4; background: #FFFFFF; box-shadow: -18px 0 40px rgba(0,0,0,.18); padding: 26px 26px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start">
+          <div><span style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">AYUDA DE ESTA PANTALLA</span><h2 style="margin: 4px 0 0; font-size: 22px; font-weight: 600">Caja</h2></div>
+          <button type="button" aria-label="Cerrar" onClick="{{irInicio}}" style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 16px; cursor: pointer">✕</button>
+        </div>
+        <p style="margin: 0; font-size: 14px; color: #33312C; line-height: 1.55">Acá ves todo lo que entró y salió hoy, por medio de pago, y desde acá abrís y cerrás la caja.</p>
+        <button type="button" onClick="{{irTour}}" style="height: 44px; border-radius: 999px; border: 0; background: #D9572B; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Mostrarme cómo funciona esta pantalla</button>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 13px; font-weight: 600">Guías de esta pantalla</span>
+          <sc-for list="{{guiasPantalla}}" as="g" hint-placeholder-count="4">
+            <button type="button" onClick="{{irGuia}}" style="display: flex; justify-content: space-between; padding: 10px 0; border: 0; border-top: 1px solid #F1EEE9; background: transparent; font: inherit; font-size: 14px; color: #1A1915; text-align: left; cursor: pointer"><span>{{g}}</span><span style="color: #8A867D">→</span></button>
+          </sc-for>
+        </div>
+        <div style="background: #F7F5F1; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5"><strong style="font-weight: 600">Arqueo:</strong> <span style="color: #55524B">contar la plata que hay en el cajón y compararla con lo que dice Velora.</span></div>
+        <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+          <button type="button" onClick="{{irBuscar}}" style="height: 42px; border-radius: 12px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #55524B; text-align: left; padding: 0 14px; cursor: text">Buscar en toda la ayuda…</button>
+          <button type="button" onClick="{{irSoporte}}" style="border: 0; background: transparent; font: inherit; font-size: 13.5px; color: #1A1915; text-decoration: underline; cursor: pointer">Escribir a soporte</button>
+        </div>
+      </aside>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"vista":{"editor":"enum","options":["inicio","buscar","pasos","guias","guia","tour","problemas","glosario","atajos","soporte","pantalla"],"default":"inicio"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { vista: props.vista || 'inicio', tema: 'todos', rol: 'dueno', problema: 'impresora', temaGlos: 'todos', motivo: 'La impresora no imprime' }; }
+  renderVals() {
+    const v = this.state.vista;
+    const ir = (x) => () => this.setState({ vista: x });
+    const VISTAS = ['inicio', 'buscar', 'pasos', 'guias', 'guia', 'tour', 'problemas', 'glosario', 'atajos', 'soporte', 'pantalla'];
+    const MIGA = { buscar: 'Buscar', pasos: 'Primeros pasos', guias: 'Guías', guia: 'Guías / Hacer una nota de crédito', problemas: 'Algo no anda', glosario: 'En palabras simples', atajos: 'Atajos de teclado', soporte: 'Hablar con soporte' };
+    const en = {}; VISTAS.forEach(x => { en['en_' + x] = v === x; });
+    const circulo = (estado) => 'width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; ' + (estado === 'ok' ? 'background: #2F7D4F; color: #FFFFFF' : estado === 'actual' ? 'background: #1A1915; color: #FFFFFF' : 'border: 2px solid #D8D4CC; color: #8A867D');
+
+    const PASOS = {
+      dueno: [['Cargar tus productos', 'A mano o importando un Excel', '5 min', 1], ['Conectar la impresora de tickets', 'Térmica de 58 u 80 mm', '2 min', 1], ['Crear los usuarios de tu equipo', 'Cada uno con su PIN y sus permisos', '3 min', 1], ['Conectar Mercado Pago', 'Para cobrar con QR y link de pago', '3 min', 1], ['Hacer tu primera venta y el cierre', 'Una venta de prueba y el cierre de caja', '4 min', 1], ['Conectar con ARCA para facturar', 'Certificado y punto de venta', '8 min', 0], ['Configurar los avisos por WhatsApp', 'Recordatorios de turnos y avisos de OT', '3 min', 0]],
+      encargado: [['Conocer la caja', 'Apertura, arqueo y cierre', '3 min', 1], ['Recibir mercadería', 'Con el escáner', '3 min', 1], ['Hacer una devolución', 'Y la nota de crédito si estaba facturada', '2 min', 0], ['Ver los reportes del día', 'Ventas, turnos y gastos', '2 min', 0], ['Autorizar con tu PIN', 'Descuentos y anulaciones de los cajeros', '1 min', 0]],
+      cajero: [['Entrar con tu DNI y PIN', '', '1 min', 1], ['Hacer una venta', 'Buscar, escanear y cobrar', '2 min', 1], ['Cobrar con QR y transferencia', '', '2 min', 0], ['Cerrar tu caja', 'Contar la plata y cerrar', '2 min', 0]]
+    }[this.state.rol];
+    let actualMarcado = false;
+    const rolPasos = PASOS.map(([t, d, min, ok], i) => {
+      const estado = ok ? 'ok' : (!actualMarcado ? (actualMarcado = true, 'actual') : 'pend');
+      return { t, d: d || ' ', min, pend: !ok, marca: ok ? '✓' : String(i + 1), circ: circulo(estado), c: ok ? '#6B6860' : '#1A1915', borde: estado === 'actual' ? '#1A1915' : '#E9E6E0', fondo: ok ? '#FBFAF7' : '#FFFFFF' };
+    });
+    const hechos = PASOS.filter(p => p[3]).length;
+
+    const TEMAS = [
+      ['caja', 'Caja y ventas', '#55524B', [['Hacer una venta', 'buscar, escanear y cobrar', 2], ['Abrir y cerrar la caja', 'apertura, arqueo y cierre ciego', 3], ['Poner una venta en espera', 'atender a otro y volver', 1], ['Cargar un gasto', 'con foto del comprobante', 1]]],
+      ['cobros', 'Cobros y Mercado Pago', '#1F5E39', [['Cobrar con QR', 'el cliente escanea y Velora confirma', 1], ['Cobrar por transferencia', 'esperar el aviso del banco', 2], ['Conectar Mercado Pago', 'una sola vez, desde Configuración', 3]]],
+      ['arca', 'Facturación ARCA', '#2D5590', [['Conectar con ARCA', 'certificado y punto de venta', 8], ['Hacer una nota de crédito', 'anular o corregir una factura', 2, 1], ['Facturar a una empresa', 'factura A con CUIT', 2]]],
+      ['turnos', 'Agenda y turnos', '#A8401C', [['Dar un turno con seña', 'servicio, profesional y link de pago', 2, 1], ['Vender un paquete de sesiones', 'y usar las sesiones en los turnos', 2, 1], ['Ver las comisiones', 'por profesional y por mes', 1]]],
+      ['stock', 'Stock y proveedores', '#7A5A14', [['Recibir mercadería', 'con escáner, faltantes y reclamos', 3], ['Imprimir etiquetas', 'con código de barras y precio', 2], ['Importar productos desde Excel', 'con la planilla modelo', 4]]],
+      ['locales', 'Varios locales', '#6B4497', [['Pasar mercadería a otro local', 'en camino y recibida', 2], ['Sumar una PC nueva', 'licencia y dispositivo', 3]]]
+    ].filter(t => this.state.tema === 'todos' || t[0] === this.state.tema);
+
+    const CHEQ = {
+      impresora: [['¿Está prendida y con papel?', 'La luz verde tiene que estar fija. Si titila, abrí la tapa y fijate el rollo.', 'ok'], ['¿El papel está del lado correcto?', 'El papel térmico se imprime de un solo lado. Si sale en blanco, dale vuelta al rollo.', 'actual', 'Imprimir ticket de prueba'], ['Velora busca la impresora', 'Revisa que Windows la vea y que sea la elegida en Configuración → Ticket.', 'pend'], ['Reiniciar la cola de impresión', 'Velora limpia los tickets trabados. No se pierde ninguna venta.', 'pend']],
+      transferencia: [['¿Pasaron más de 5 minutos?', 'A veces el banco tarda en avisar.', 'ok'], ['Velora revisa Mercado Pago', 'Busca transferencias por ese monto en la última hora.', 'actual', 'Buscar ahora'], ['¿El cliente mandó al alias correcto?', 'Mostrale el alias de la pantalla externa.', 'pend']],
+      arca: [['Leer el motivo', 'ARCA rechazó por: "Falta la condición frente al IVA del receptor".', 'ok'], ['Completar el dato del cliente', 'Elegí la condición frente al IVA en la ficha del cliente.', 'actual', 'Abrir la ficha'], ['Reintentar la factura', 'Velora vuelve a mandarla con el mismo número.', 'pend']],
+      sync: [['¿Tiene internet esa PC?', 'Mirá el ícono de nube abajo a la izquierda.', 'ok'], ['Forzar la sincronización', 'Velora manda y trae todo lo pendiente.', 'actual', 'Sincronizar ahora'], ['¿La licencia de esa PC está activa?', 'Revisalo en Configuración → Dispositivos.', 'pend']],
+      lector: [['¿Está conectado?', 'Al enchufarlo hace un pitido.', 'ok'], ['Probar el lector', 'Escaneá cualquier código en este cuadro.', 'actual', 'Abrir prueba'], ['Revisar el formato', 'Configuración → Códigos de barras.', 'pend']]
+    }[this.state.problema];
+    const chequeos = CHEQ.map(([t, d, est, prueba], i) => ({ t, d, actual: est === 'actual', conPrueba: !!prueba, prueba: prueba || '', marca: est === 'ok' ? '✓' : String(i + 1), circ: circulo(est), borde: est === 'actual' ? '#1A1915' : '#E9E6E0', fondo: est === 'ok' ? '#FBFAF7' : '#FFFFFF', op: est === 'pend' ? '0.6' : '1' }));
+
+    const GLOS = [
+      ['CAE', 'arca', 'El número que da ARCA para decir que una factura es válida. Sin CAE, la factura no vale.', 'cada factura, abajo'],
+      ['Punto de venta', 'arca', 'El número que va adelante de cada factura (0003-…). En Velora cada caja tiene el suyo.', 'Configuración → Facturación'],
+      ['Nota de crédito', 'arca', 'Un comprobante que anula o descuenta una factura ya hecha.', 'Documentos, Devoluciones'],
+      ['Condición frente al IVA', 'arca', 'Si el cliente es consumidor final, monotributista o responsable inscripto. Define qué factura le corresponde.', 'ficha del cliente'],
+      ['Arqueo', 'caja', 'Contar la plata que hay en el cajón y compararla con lo que dice Velora.', 'Caja'],
+      ['Cierre ciego', 'caja', 'El cajero cuenta sin ver cuánto debería haber. Así el control es más justo.', 'Caja → Cerrar'],
+      ['Seña', 'turnos', 'Una parte del precio que el cliente paga antes para reservar el turno.', 'Agenda → Nuevo turno'],
+      ['Comisión', 'turnos', 'Lo que gana cada profesional por los servicios que hizo.', 'Reportes → Turnos'],
+      ['Sincronizar', 'locales', 'Que todas las PC tengan los mismos datos. Velora lo hace sola cada pocos segundos.', 'abajo a la izquierda'],
+      ['Transferencia entre locales', 'locales', 'Mandar mercadería de un local a otro sin venderla.', 'Inventario']
+    ].filter(g => this.state.temaGlos === 'todos' || g[1] === this.state.temaGlos);
+    const TEMA_N = { arca: 'Facturación ARCA', caja: 'Caja', turnos: 'Agenda', locales: 'Varios locales' };
+
+    return Object.assign(en, {
+      activo: 'Ayuda',
+      conMiga: !!MIGA[v], miga: MIGA[v] || '',
+      irInicio: ir('inicio'), irBuscar: ir('buscar'), irGuia: ir('guia'), irTour: ir('tour'), irSoporte: ir('soporte'), irPantalla: ir('pantalla'),
+      masBuscado: ['Cobrar con QR', 'Cerrar la caja', 'Nota de crédito', 'Cargar un gasto', 'Imprimir etiquetas'],
+      tiles: [
+        ['pasos', 'Primeros pasos', 'Lo que hay que dejar listo para empezar a usar Velora.', '5 de 7 hechos', 'M5 12l5 5L20 7', '#E5F2EA', '#1F5E39'],
+        ['guias', 'Guías', 'Paso a paso para cada tarea, ordenadas por tema.', '24 guías · 3 nuevas', 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z', '#EAF0F8', '#2D5590'],
+        ['problemas', 'Algo no anda', 'Te ayudamos a resolverlo probando de a una cosa.', 'Impresora, cobros, ARCA y más', 'M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', '#FBEAE3', '#A8401C'],
+        ['glosario', 'En palabras simples', 'Qué quiere decir CAE, arqueo, seña y otras palabras.', '32 palabras', 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM8 7h6', '#F8F0E0', '#7A5A14'],
+        ['atajos', 'Atajos de teclado', 'Para hacer lo de todos los días sin tocar el mouse.', 'F2 cobrar · F4 gasto', 'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8', '#F2EFEA', '#55524B'],
+        ['soporte', 'Hablar con soporte', 'Por WhatsApp, con tu versión y licencia ya incluidas.', 'Lun a sáb de 9 a 20 h', 'M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z', '#E5F2EA', '#2F7D4F']
+      ].map(([id, t, d, extra, icon, bg, c]) => ({ t, d, extra, icon, bg, c, ir: ir(id) })),
+      novedades: ['Facturación electrónica con ARCA', 'Agenda con profesionales y señas', 'Paquetes de sesiones'],
+      grupos: [
+        ['GUÍAS', 'G', '#EAF0F8', '#2D5590', [['Hacer una nota de crédito', 'Facturación ARCA · 2 min'], ['Devolver una venta', 'Caja y ventas · 2 min']]],
+        ['ALGO NO ANDA', '!', '#FBEAE3', '#A8401C', [['ARCA rechazó la nota de crédito', 'Qué significa cada motivo']]],
+        ['EN PALABRAS SIMPLES', 'Aa', '#F8F0E0', '#7A5A14', [['Nota de crédito', 'Un comprobante que anula o descuenta una factura']]],
+        ['IR A LA PANTALLA', '↗', '#F2EFEA', '#55524B', [['Documentos → Emitidos', 'Filtrado por notas de crédito'], ['Reportes → Facturación ARCA', 'Lo facturado y acreditado del mes']]]
+      ].map(([titulo, sigla, bg, c, items]) => ({ titulo, sigla, bg, c, items: items.map(([t, d]) => ({ t, d })) })),
+      rol: this.state.rol, cambiarRol: (e) => this.setState({ rol: e.target.value }),
+      rolPasos, rolHechos: hechos + ' de ' + PASOS.length, rolAvance: Math.round(hechos / PASOS.length * 100) + '%',
+      tema: this.state.tema, cambiarTema: (e) => this.setState({ tema: e.target.value }),
+      temas: TEMAS.map(([, t, c, gs]) => ({ t, c, guias: gs.map(([gt, d, m, nueva]) => ({ t: gt, d, min: m + ' min', nueva: !!nueva })) })),
+      pasosGuia: [
+        ['Buscá la factura', 'Andá a Documentos → Emitidos o a la venta, y abrí el comprobante que querés corregir.', 'detalle de la factura'],
+        ['Tocá "Hacer nota de crédito"', 'Está abajo, en el detalle del comprobante. Solo lo ven quienes tienen el permiso de devoluciones.', ''],
+        ['Elegí por cuánto', 'Por el total, por un monto o por algunos ítems. Velora no te deja pasar lo que queda sin acreditar.', 'elegir ítems o monto'],
+        ['Confirmá', 'Velora le pide el CAE a ARCA, la imprime y la deja guardada junto a la factura.', '']
+      ].map(([t, d, alt], i, arr) => ({ n: String(i + 1), t, d, alt, conCaptura: !!alt, linea: i < arr.length - 1 ? '#E3E0D9' : 'transparent' })),
+      relacionadas: ['Devolver una venta', 'Hacer una nota de débito', 'Reenviar una factura por WhatsApp', 'Ver lo facturado del mes'],
+      problema: this.state.problema, cambiarProblema: (e) => this.setState({ problema: e.target.value }), chequeos,
+      temaGlos: this.state.temaGlos, cambiarTemaGlos: (e) => this.setState({ temaGlos: e.target.value }),
+      glosario: GLOS.map(([t, tema, d, donde]) => ({ t, tema: TEMA_N[tema], d, donde })),
+      atajosGrupos: [
+        ['En todo Velora', [['Ctrl K', 'Buscar en todo Velora'], ['F1', 'Ayuda de esta pantalla'], ['F5', 'Actualizar datos'], ['F12', 'Pantalla completa (entrar y salir)'], ['Ctrl L', 'Bloquear la pantalla'], ['Esc', 'Cerrar o volver']]],
+        ['Punto de venta', [['F2', 'Cobrar'], ['F3', 'Buscar producto'], ['F4', 'Cargar un gasto'], ['F8', 'Poner la venta en espera'], ['F9', 'Aplicar descuento']]],
+        ['Agenda', [['N', 'Nuevo turno'], ['H', 'Ir a hoy'], ['← →', 'Día anterior / siguiente'], ['D S M', 'Vista día, semana o mes']]]
+      ].map(([t, items]) => ({ t, items: items.map(([k, tt]) => ({ k, t: tt })) })),
+      motivo: this.state.motivo, cambiarMotivo: (e) => this.setState({ motivo: e.target.value }),
+      mensaje: 'Hola, soy de Peluquería Lucía.\nTema: ' + this.state.motivo + '\nQué pasó: Desde esta mañana el ticket sale en blanco.\n\nVelora 4.0.0 · Licencia VEL-••••-7F2K\nPC: Caja 1 · Local Centro · Windows 11\n📎 captura.png · diagnóstico.txt',
+      guiasPantalla: ['Abrir y cerrar la caja', 'Hacer el arqueo', 'Cargar un gasto', 'Ver ventas por medio de pago']
+    });
+  }
+}
+</script>
+</body>
+</html>

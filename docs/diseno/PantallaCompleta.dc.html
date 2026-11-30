@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Pantalla completa (F12)</title><script src="./support.js"></script></head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>body{margin:0;background:#EFEDE8}</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 900px; overflow: hidden; font-family: 'Geist', system-ui, sans-serif">
+  <dc-import name="Main" hint-size="100%,900px"></dc-import>
+  <div role="status" style="position: absolute; top: 22px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; background: rgba(26,25,21,.92); color: #FFFFFF; border-radius: 999px; padding: 10px 20px; font-size: 14px; box-shadow: 0 12px 30px rgba(0,0,0,.25); white-space: nowrap">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+    <span>Pantalla completa. Apretá</span>
+    <span style="font-family: 'Geist Mono', monospace; font-size: 12px; border: 1px solid rgba(255,255,255,.5); border-bottom-width: 2px; border-radius: 6px; padding: 1px 8px">F12</span>
+    <span>para salir.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic { renderVals() { return {}; } }
+</script>
+</body>
+</html>
