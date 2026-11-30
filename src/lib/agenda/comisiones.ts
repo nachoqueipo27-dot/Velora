@@ -20,7 +20,7 @@ export async function comisionesDelPeriodo(desde: string, hasta: string, emplead
   const f = await db.select<{ empleado_id: number; profesional: string | null; producto_id: number; nombre: string; cantidad: number; vendido: number; comision: number }[]>(
     `SELECT i.empleado_id, e.nombre AS profesional, i.producto_id, MAX(i.nombre) AS nombre, SUM(i.cantidad) AS cantidad, SUM(i.subtotal) AS vendido, SUM(COALESCE(i.comision, 0)) AS comision
        FROM items_venta_pos i JOIN ventas_pos v ON v.id = i.venta_id LEFT JOIN empleados e ON e.id = i.empleado_id
-      WHERE i.tipo_item = 'servicio' AND i.empleado_id IS NOT NULL AND substr(v.fecha, 1, 10) BETWEEN ? AND ?
+      WHERE i.tipo_item = 'servicio' AND i.empleado_id IS NOT NULL AND date(v.fecha, 'localtime') BETWEEN ? AND ?
         ${empleadoId ? 'AND i.empleado_id = ?' : ''}
       GROUP BY i.empleado_id, i.producto_id ORDER BY e.nombre, nombre`,
     empleadoId ? [desde, hasta, empleadoId] : [desde, hasta])
