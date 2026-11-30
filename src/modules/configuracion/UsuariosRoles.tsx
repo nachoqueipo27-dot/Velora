@@ -6,7 +6,8 @@ import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { ErrorValidacion } from '../../db/acceso'
 import { useSessionStore } from '../../store/sessionStore'
 import { MODULES, type ModuleId } from '../../store/navigationStore'
-import { guardarMenuSimpleRol, menuSimpleRol, nivelesDeRol } from '../../lib/permisos'
+import { ajustesDeRol, guardarAjustesRol, guardarMenuSimpleRol, menuSimpleRol, nivelesDeRol } from '../../lib/permisos'
+import { AJUSTES, GRUPOS, type AjusteId } from '../../lib/configuracion/ajustes'
 import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Dialogo, Pastilla, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
 import type { Empleado } from '../../types/empleados'
@@ -75,6 +76,8 @@ export const UsuariosRoles = () => {
   const [verDif, setVerDif] = useState(false)
   // 42d: menú simple del rol (de fábrica, prendido para Cajero).
   const [menuSimple, setMenuSimple] = useState(false)
+  // 42d: qué ajustes de Configuración ve el rol (con el nivel de Configuración en algo más que "Sin acceso").
+  const [ajustes, setAjustes] = useState<Set<AjusteId>>(new Set())
   const [umbralGuardado, setUmbralGuardado] = useState(String(UMBRAL_POR_DEFECTO))
   useEffect(() => { leerUmbralDescuento().then(n => { setUmbral(String(n)); setUmbralGuardado(String(n)) }).catch(e => console.error('umbral', e)) }, [])
 
@@ -101,6 +104,7 @@ export const UsuariosRoles = () => {
     setAcciones(await nivelesAccionRol(rid))
     setVerDif(await verDiferenciasRol(rid))
     setMenuSimple(await menuSimpleRol(rid))
+    setAjustes(await ajustesDeRol(rid))
     setRolSel(rid); setUsuarioSel(u); setCambiado(false)
   }
 
@@ -139,6 +143,7 @@ export const UsuariosRoles = () => {
       if (acciones) await guardarNivelesAccionRol(rolSel, acciones)
       await guardarVerDiferenciasRol(rolSel, verDif)
       await guardarMenuSimpleRol(rolSel, menuSimple)
+      await guardarAjustesRol(rolSel, ajustes)
       if (umbral !== umbralGuardado) { await guardarUmbralDescuento(Number(umbral || '0')); setUmbralGuardado(umbral) }
       toast.success(`Permisos del rol ${rolDe(rolSel)?.nombre ?? ''} guardados`)
       setCambiado(false)
@@ -278,6 +283,33 @@ export const UsuariosRoles = () => {
                       y abajo solo Ayuda. «Mi caja» es la caja de esta PC: abrir, cerrar y cargar gastos, sin el cierre del mes del local. Por defecto: sí para Cajero.
                     </p>
                   </div>
+                  {(permisos.configuracion ?? 'sin_acceso') !== 'sin_acceso' && (
+                    <div className="flex flex-col gap-2 border-t border-borde py-3.5">
+                      <span className="text-seccion font-medium">Qué ajustes de Configuración ve</span>
+                      <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">
+                        Los ajustes tildados aparecen en su Configuración; con «Solo ver» en Configuración los ve sin poder cambiarlos. Licencia y Locales y computadoras
+                        son siempre solo del dueño. De fábrica, el encargado no ve los ajustes del dueño (datos del negocio, funciones, cobros, ARCA, ventas online, dólar,
+                        usuarios y actualizaciones); a los roles que ya habías configurado no se les sacó nada.
+                      </p>
+                      <div className={cn('grid gap-x-4 gap-y-1 sm:grid-cols-2', !editable && 'pointer-events-none opacity-60')} aria-disabled={!editable}>
+                        {GRUPOS.map(g => (
+                          <div key={g.id} className="flex flex-col gap-0.5 py-1">
+                            <span className="font-mono text-etiqueta uppercase text-texto-3">{g.titulo}</span>
+                            {AJUSTES.filter(a => a.grupo === g.id).map(a => {
+                              const fijo = a.id === 'licencia' || a.id === 'locales'
+                              return (
+                                <label key={a.id} className={cn('flex items-center gap-2 text-[13px]', fijo && 'opacity-50')}>
+                                  <input type="checkbox" className="h-4 w-4 accent-[rgb(var(--acento))]" disabled={fijo} checked={!fijo && ajustes.has(a.id)}
+                                    onChange={e => { setAjustes(s => { const n = new Set(s); if (e.target.checked) n.add(a.id); else n.delete(a.id); return n }); setCambiado(true) }} />
+                                  {a.titulo}{fijo && <span className="text-[11.5px] text-texto-3">· solo el dueño</span>}
+                                </label>
+                              )
+                            })}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {editable && (
                     <div className="sticky bottom-0 flex items-center justify-end gap-3 border-t border-borde bg-superficie py-3">
                       {cambiado && <span className="text-[12px] text-texto-3">Cambia para todos los usuarios con el rol {rol.nombre}.</span>}

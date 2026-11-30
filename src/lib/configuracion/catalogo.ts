@@ -399,6 +399,7 @@ export const CATALOGO: EntradaCatalogo[] = [
   },
   NUNCA('configuracion', CLAVE_CONEXION, 'Conexión de esta PC con ARCA (su certificado y su punto de venta): cada caja tiene los suyos.'),
   NUNCA('configuracion', CLAVE_TICKET, 'Autorización de ARCA de esta PC (dura 12 h).'),
+  NUNCA('configuracion', 'backup_ultimo_error', 'La fecha del último backup que falló en esta PC (42d, Configuración → Cosas para completar).'),
   NUNCA('configuracion', 'monotributo_categorias', 'Topes del Monotributo bajados de internet (se vuelven a bajar).'),
   NUNCA('configuracion', CLAVE_CONDICIONES, 'Lo que ARCA respondió sobre las condiciones de IVA (se vuelve a pedir).'),
 

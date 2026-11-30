@@ -1,8 +1,20 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ChevronRight, Info, Maximize, Search } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { tokens } from '../../lib/tokens'
 import { useConfigStore } from '../../store/configStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
+import { useNavigationStore, type ModuleId } from '../../store/navigationStore'
+import { useNegocioStore } from '../../store/negocioStore'
+import { usePermisosStore } from '../../lib/permisos'
+import { alternarPantallaCompleta } from '../../lib/pantallaCompleta'
+import {
+  AJUSTES, GRUPOS, ajustePorId, buscarAjustes, cosasParaCompletar, resolverSeccion,
+  type AjusteId, type GrupoId, type OtraPantalla,
+} from '../../lib/configuracion/ajustes'
+import { buscarAyuda } from '../ayuda/contenido'
+import { abrirAyuda } from '../ayuda/store'
+import { leerEstadoInicio, type Chip, type EstadoInicio } from './estadoInicio'
 import { DatosNegocio } from './DatosNegocio'
 import { UsuariosRoles } from './UsuariosRoles'
 import { Funciones } from './Funciones'
@@ -13,7 +25,6 @@ import { PlantillasOT } from './PlantillasOT'
 import { MotivosCancelacion } from './MotivosCancelacion'
 import { Multimoneda } from './Multimoneda'
 import { AlertasGlobales } from './AlertasGlobales'
-import { IrADiseno } from './IrADiseno'
 import { HistorialActividad } from './HistorialActividad'
 import { Backup } from './Backup'
 import { ConfigGeneral } from './ConfigGeneral'
@@ -24,7 +35,7 @@ import { ConfigFinanzas } from './ConfigFinanzas'
 import { Licencia } from './Licencia'
 import { ConfigEmpleados } from './ConfigEmpleados'
 import { ConfigTicket } from './ConfigTicket'
-import { ConfigConectores } from './ConfigConectores'
+import { FormasDeCobro, VentasOnline } from './ConfigConectores'
 import { ConfigPantallaExterna } from './ConfigPantallaExterna'
 import { Dispositivos } from './Dispositivos'
 import { ConfigAvisos } from './ConfigAvisos'
@@ -33,157 +44,317 @@ import { ConfigFidelidad } from './fidelidad/ConfigFidelidad'
 import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
 import { ActualizarSistema } from './ActualizarSistema'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
-import { useNavigationStore } from '../../store/navigationStore'
 
-type Seccion =
-  | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
-  | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos' | 'agenda' | 'fidelidad' | 'facturacion' | 'actualizar'
+// Configuración (42d, ConfigNueva.dc.html): 24 ajustes en 7 grupos y la franja Sistema.
+//  - Inicio: los grupos en columnas, cada ajuste con su línea y su estado; "Cosas para completar"
+//    (solo el dueño, calculado) y el buscador.
+//  - Una sección: la lista de todos los ajustes a la izquierda (fija al scrollear) y sus pantallas.
+//    Las que se juntaron van una debajo de la otra, cada una con su guardar: no se perdió ninguna.
+//  - Buscador sin internet: ajustes, otras pantallas y la Ayuda.
+// Quién ve qué: cada ajuste declara su permiso (lib/configuracion/ajustes.ts) y se cambia por rol en
+// Usuarios y permisos. Los ids de sección de antes siguen andando (resolverSeccion).
 
-interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
+/** Pantalla completa (lo de F12 de 42b), dentro de "Pantalla y sonido". */
+const PantallaCompletaF12 = () => (
+  <div className="flex flex-col gap-3 text-cuerpo text-texto">
+    <h2 className="text-lg font-semibold text-texto">Pantalla completa</h2>
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="min-w-0 flex-[1_1_280px] text-[13px] text-texto-2">
+        Con <kbd className="rounded-[5px] border border-borde-fuerte bg-fondo px-1.5 font-mono text-[11px]">F12</kbd> Velora entra y sale de pantalla completa,
+        en cualquier pantalla. La pantalla del cliente no cambia.
+      </span>
+      <button type="button" onClick={() => void alternarPantallaCompleta()}
+        className="flex h-9 items-center gap-2 rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 text-[13px] hover:bg-superficie-suave">
+        <Maximize size={14} />Probar ahora
+      </button>
+    </div>
+  </div>
+)
 
-// Configuracion.dc.html: grupos de tarjetas; cada una dice qué se configura ahí.
-const GRUPOS: { titulo: string; items: Opcion[] }[] = [
-  { titulo: 'Negocio', items: [
-    { id: 'negocio', titulo: 'Datos del negocio', ayuda: 'Nombre, dirección, logo y horario del local. Salen en tickets y PDFs.' },
-    { id: 'funciones', titulo: 'Funciones', ayuda: 'Qué módulos aparecen en el menú.' },
-    { id: 'general', titulo: 'General', ayuda: 'Opciones que valen para todas las pantallas, como el sonido del lector.' },
-    { id: 'apariencia', titulo: 'Apariencia', ayuda: 'Las animaciones de esta computadora: siempre, según Windows o reducidas.' },
-    { id: 'avisos', titulo: 'Avisos por WhatsApp', ayuda: 'Los textos que se preparan para clientes y proveedores (OT lista, turnos, saldos…) y cuáles se avisan.' },
-    { id: 'agenda', titulo: 'Agenda', ayuda: 'La vista y la franja de la agenda de turnos, los sobreturnos, las señas y los recursos (camilla, sillón de lavado).' },
-    { id: 'fidelidad', titulo: 'Fidelidad', ayuda: 'Premios para las clientas que vuelven (sellos, puntos, niveles, cumpleaños), cómo se calcula su estado e importar el historial desde Excel.' },
-  ]},
-  { titulo: 'Punto de venta', items: [
-    { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
-    { id: 'facturacion', titulo: 'Facturación', ayuda: 'Ticket de Velora o factura electrónica de ARCA: la conexión, cuándo facturar y los comprobantes en cola.' },
-    { id: 'motivos', titulo: 'Motivos de cancelación', ayuda: 'Las razones que se eligen al cancelar una venta u orden.' },
-    { id: 'pantalla', titulo: 'Pantalla externa', ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.' },
-    { id: 'conectores', titulo: 'Conectores', ayuda: 'Mercado Pago (QR y transferencias verificadas), Tiendanube y Mercado Libre (stock y ventas online) y Excel.' },
-  ]},
-  { titulo: 'Inventario', items: [
-    { id: 'inventario', titulo: 'Inventario', ayuda: 'Con cuántos días de anticipación avisar los lotes por vencer.' },
-    { id: 'categorias', titulo: 'Categorías de productos', ayuda: 'Para ordenar el inventario, filtrar y aumentar precios por categoría.' },
-    { id: 'alertas', titulo: 'Alertas', ayuda: 'Stock mínimo por defecto y los umbrales que disparan avisos.' },
-  ]},
-  { titulo: 'Finanzas', items: [
-    { id: 'finanzas', titulo: 'Finanzas', ayuda: 'Dólar preferido y cómo se redondea el precio sugerido.' },
-    { id: 'multimoneda', titulo: 'Monedas y cotización', ayuda: 'El dólar para los costos en USD y el recálculo de precios.' },
-    { id: 'cat-gastos', titulo: 'Categorías de gastos', ayuda: 'Las que se eligen al cargar un gasto en la Caja.' },
-  ]},
-  { titulo: 'Usuarios y permisos', items: [
-    { id: 'usuarios', titulo: 'Usuarios y permisos', ayuda: 'Quién entra a Velora y qué puede ver o cambiar cada rol.' },
-    { id: 'empleados', titulo: 'Empleados', ayuda: 'Si cada empleado ficha su entrada al entrar con el PIN.' },
-    { id: 'historial', titulo: 'Historial de actividad', ayuda: 'Quién hizo qué y cuándo: cambios de precio, cierres, devoluciones.' },
-  ]},
-  { titulo: 'Ticket y PDFs', items: [
-    { id: 'ticket', titulo: 'Ticket de venta', ayuda: 'Impresora de tickets, ancho del papel, cajón, qué sale en el ticket y la vista previa.' },
-    { id: 'pdf', titulo: 'Diseño de los documentos', ayuda: 'Logo, color, textos y partes de presupuestos, remitos, recibos y facturas. Ahora está en Documentos → Diseño.' },
-    { id: 'etiquetas', titulo: 'Etiquetas de OT', ayuda: 'Etiquetas de color para agrupar las órdenes de trabajo.' },
-    { id: 'plantillas', titulo: 'Plantillas de OT', ayuda: 'Trabajos que se repiten, para crear la orden más rápido.' },
-  ]},
-  { titulo: 'Backup y licencia', items: [
-    { id: 'backup', titulo: 'Copias de seguridad', ayuda: 'Backup automático de tus datos, el espacio que ocupa y cómo recuperarlo.' },
-    { id: 'licencia', titulo: 'Licencia y soporte', ayuda: 'Tu licencia, la PC vinculada y el contacto de soporte.' },
-    { id: 'actualizar', titulo: 'Actualizar sistema', ayuda: 'Velora se actualiza sola en un momento tranquilo: qué trae cada versión, cuándo se instala y reiniciar la app.' },
-    { id: 'dispositivos', titulo: 'Dispositivos', ayuda: 'Las computadoras de tu licencia multi-local: quién usa cada una ahora, en qué local está, y desvincular las que ya no uses.' },
-  ]},
-]
+/** Ticket e impresora: el diseño de los demás documentos está en Documentos. */
+const LinkDiseno = () => (
+  <div className="flex items-center gap-2 rounded-control bg-superficie-suave px-3 py-2.5 text-[13px] text-texto-2">
+    <Info size={14} className="shrink-0 text-texto-3" aria-hidden="true" />
+    <span>El diseño de presupuestos, remitos y recibos está en{' '}
+      <button type="button" onClick={() => useNavigationStore.getState().pedir({ modulo: 'documentos', seccion: 'diseno' })}
+        className="font-medium text-texto underline underline-offset-2 hover:text-acento-texto">Documentos → Diseño</button>.</span>
+  </div>
+)
 
-const TITULO = Object.fromEntries(GRUPOS.flatMap(g => g.items).filter(i => i.id).map(i => [i.id, i.titulo])) as Record<Seccion, string>
+/** Las pantallas de cada ajuste. Las que se juntaron van en orden, cada una en su panel. */
+const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
+  negocio: () => [<DatosNegocio />],
+  funciones: () => [<Funciones />],
+  locales: () => [<Dispositivos />],
+  'pantalla-sonido': () => [<ConfigGeneral />, <ConfigApariencia />, <PantallaCompletaF12 />],
+  'punto-venta': () => [<ConfigPuntoVenta />, <MotivosCancelacion />],
+  cobro: () => [<FormasDeCobro />],
+  facturacion: () => [<ConfigFacturacion />],
+  ticket: () => [<><LinkDiseno /><div className="mt-5"><ConfigTicket /></div></>],
+  'pantalla-cliente': () => [<ConfigPantallaExterna />],
+  agenda: () => [<ConfigAgenda />],
+  fidelidad: () => [<ConfigFidelidad />],
+  avisos: () => [<ConfigAvisos />],
+  categorias: () => [<Categorias />],
+  stock: () => [<ConfigInventario />, <AlertasGlobales />],
+  online: () => [<VentasOnline />],
+  dolar: () => [<ConfigFinanzas />, <Multimoneda />],
+  'cat-gastos': () => [<CategoriasGastos />],
+  usuarios: () => [<UsuariosRoles />],
+  fichaje: () => [<ConfigEmpleados />],
+  historial: () => [<HistorialActividad />],
+  ot: () => [<EtiquetasOT />, <PlantillasOT />],
+  backup: () => [<Backup />],
+  actualizar: () => [<ActualizarSistema />],
+  licencia: () => [<Licencia />],
+}
+
+/** Licencia y Locales y computadoras: siempre solo del dueño (como antes de 42d). */
+const SIEMPRE_DUENO = new Set<AjusteId>(['licencia', 'locales'])
+
+const ICONO: Record<GrupoId, string> = {
+  negocio: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
+  vender: 'M3 5h18v10H3zM7 19h10M12 15v4',
+  clientes: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',
+  productos: 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10',
+  plata: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+  equipo: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  ot: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-.4-.4-2.8z',
+  sistema: '',
+}
+const violeta = tokens.agenda.colores.find(c => c.id === 'violeta')!
+const COLOR: Record<GrupoId, { className?: string; style?: React.CSSProperties }> = {
+  negocio: { className: 'bg-superficie-suave text-texto-2' },
+  vender: { className: 'bg-acento-suave text-acento-texto' },
+  clientes: { className: 'bg-info/10 text-info' },
+  productos: { className: 'bg-alerta-suave text-alerta' },
+  plata: { className: 'bg-ok-suave text-ok' },
+  equipo: { style: { background: violeta.fondo, color: violeta.texto } },
+  ot: { className: 'bg-superficie-suave text-texto-2' },
+  sistema: {},
+}
+const CHIP: Record<Chip['tono'], string> = { ok: 'bg-ok-suave text-ok', falta: 'bg-alerta-suave text-alerta', neutro: 'bg-superficie-suave text-texto-2' }
+const TEXTO_SISTEMA: Record<Chip['tono'], string> = { ok: 'text-ok', falta: 'text-alerta', neutro: 'text-texto-2' }
+
+type Vista = { v: 'inicio' } | { v: 'seccion'; id: AjusteId } | { v: 'buscar' }
 
 const Configuracion = () => {
   const cargarTodo = useConfigStore(s => s.cargarTodo)
-  const [seccion, setSeccion] = useState<Seccion | null>(null)
-  // Licencia y soporte: solo el dueño.
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
+  const permitidos = usePermisosStore(s => s.ajustes)
+  const funciones = useNegocioStore(s => s.datos.funcionesHabilitadas)
+  const [vista, setVista] = useState<Vista>({ v: 'inicio' })
+  const caja = useRef<HTMLDivElement>(null)
 
   useEffect(() => { void cargarTodo() }, [cargarTodo])
 
-  // Otra pantalla pide abrir una sección (ej. Ticket → Datos del negocio para el link de reseñas).
+  // Los ajustes que ve este rol (y los de OT solo con OT prendida).
+  const visibles = useMemo(() => AJUSTES.filter(a =>
+    (soyDueno || !SIEMPRE_DUENO.has(a.id)) &&
+    (permitidos === null || permitidos.includes(a.id)) &&
+    (!a.funcion || !funciones || funciones.includes(a.funcion))).map(a => a.id), [soyDueno, permitidos, funciones])
+
+  const abrir = (id: AjusteId) => setVista({ v: 'seccion', id })
+  useEffect(() => { caja.current?.scrollTo({ top: 0 }) }, [vista])
+
+  // Otra pantalla pide abrir un ajuste (con el id de antes o el nuevo).
   const pedido = useNavigationStore(s => s.pedido)
   useEffect(() => {
     const p = useNavigationStore.getState().tomarPedido('configuracion')
-    if (p && p.seccion in TITULO) setSeccion(p.seccion as Seccion)
+    if (!p) return
+    const destino = resolverSeccion(p.seccion)
+    if (destino === 'documentos/diseno') useNavigationStore.getState().pedir({ modulo: 'documentos', seccion: 'diseno' })
+    else if (destino) abrir(destino)
   }, [pedido])
 
-  // Solo el dueño: Licencia y soporte, y Dispositivos (tampoco se abren pidiéndolas desde otra pantalla).
-  const soloDueno = (s: Seccion) => s === 'licencia' || s === 'dispositivos'
-
-  const render = (s: Seccion) => {
-    if (soloDueno(s) && !soyDueno) return <AccesoRestringido />
-    switch (s) {
-      case 'negocio': return <DatosNegocio />
-      case 'usuarios': return <UsuariosRoles />
-      case 'funciones': return <Funciones />
-      case 'categorias': return <Categorias />
-      case 'cat-gastos': return <CategoriasGastos />
-      case 'etiquetas': return <EtiquetasOT />
-      case 'plantillas': return <PlantillasOT />
-      case 'motivos': return <MotivosCancelacion />
-      case 'general': return <ConfigGeneral />
-      case 'apariencia': return <ConfigApariencia />
-      case 'punto-venta': return <ConfigPuntoVenta />
-      case 'inventario': return <ConfigInventario />
-      case 'finanzas': return <ConfigFinanzas />
-      case 'multimoneda': return <Multimoneda />
-      case 'alertas': return <AlertasGlobales />
-      case 'pdf': return <IrADiseno />
-      case 'historial': return <HistorialActividad />
-      case 'backup': return <Backup />
-      case 'licencia': return <Licencia />
-      case 'empleados': return <ConfigEmpleados />
-      case 'ticket': return <ConfigTicket />
-      case 'conectores': return <ConfigConectores />
-      case 'pantalla': return <ConfigPantallaExterna />
-      case 'dispositivos': return <Dispositivos />
-      case 'avisos': return <ConfigAvisos />
-      case 'agenda': return <ConfigAgenda />
-      case 'fidelidad': return <ConfigFidelidad />
-      case 'facturacion': return <ConfigFacturacion />
-      case 'actualizar': return <ActualizarSistema />
-    }
-  }
-
-  if (seccion) {
-    return (
-      <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
-        <button type="button" onClick={() => setSeccion(null)} className="flex w-fit items-center gap-1.5 text-[13px] text-texto-2 hover:text-texto">
-          <ArrowLeft size={14} />Configuración<span className="text-texto-3">· {TITULO[seccion]}</span>
-        </button>
-        <div className="rounded-panel border border-borde bg-superficie p-6">{render(seccion)}</div>
-      </div>
-    )
-  }
-
   return (
-    <div className="flex h-full flex-col gap-5 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
-      <p className="px-1 text-seccion text-texto-2">Cada opción explica debajo qué hace antes de activarla.</p>
-      {GRUPOS.map(g => {
-        const items = g.items.filter(i => !i.id || !soloDueno(i.id) || soyDueno)
-        if (items.length === 0) return null
-        return (
-          <section key={g.titulo} className="flex flex-col gap-2.5">
-            <div className="px-1 font-mono text-etiqueta uppercase text-texto-3">{g.titulo}</div>
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {items.map(i => (
-                <button key={i.titulo} type="button" disabled={i.proximamente || !i.id} onClick={() => i.id && setSeccion(i.id)}
-                  className={cn('flex min-h-[92px] flex-col gap-1.5 rounded-tarjeta border border-borde bg-superficie p-4 text-left transition-colors',
-                    i.proximamente ? 'cursor-not-allowed opacity-60' : 'hover:border-borde-fuerte')}>
-                  <span className="flex items-center justify-between gap-2 text-[15px] font-semibold">
-                    {i.titulo}
-                    {i.proximamente
-                      ? <span className="rounded-pastilla border border-borde px-2 py-0.5 text-[11px] font-normal text-texto-3">Próximamente</span>
-                      : <ArrowRight size={15} className="text-texto-3" aria-hidden="true" />}
-                  </span>
-                  <span className="text-[13px] leading-snug text-texto-2">{i.ayuda}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )
-      })}
+    <div ref={caja} className="flex h-full flex-col gap-3.5 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+      {vista.v === 'inicio' && <Inicio visibles={visibles} soyDueno={soyDueno} abrir={abrir} buscar={() => setVista({ v: 'buscar' })} />}
+      {vista.v === 'buscar' && <Buscar visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} />}
+      {vista.v === 'seccion' && <Seccion id={vista.id} visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} />}
     </div>
   )
 }
 
 export default Configuracion
+
+// ─── Inicio ──────────────────────────────────────────────────────────────────
+
+const Inicio = ({ visibles, soyDueno, abrir, buscar }: { visibles: AjusteId[]; soyDueno: boolean; abrir: (id: AjusteId) => void; buscar: () => void }) => {
+  const [estado, setEstado] = useState<EstadoInicio | null>(null)
+  useEffect(() => { let vivo = true; void leerEstadoInicio().then(e => { if (vivo) setEstado(e) }).catch(e => console.error('configuración: estados', e)); return () => { vivo = false } }, [])
+  const grupos = GRUPOS.filter(g => g.id !== 'sistema')
+    .map(g => ({ ...g, items: AJUSTES.filter(a => a.grupo === g.id && visibles.includes(a.id)) }))
+    .filter(g => g.items.length)
+  const sistema = AJUSTES.filter(a => a.grupo === 'sistema' && visibles.includes(a.id))
+  const pendientes = soyDueno && estado ? cosasParaCompletar(estado.completar).filter(p => visibles.includes(p.ajuste)) : []
+  const total = grupos.reduce((s, g) => s + g.items.length, 0) + sistema.length
+  const lista = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
+
+  return (
+    <>
+      <header className="flex flex-wrap items-center gap-4 px-1 pt-2">
+        <div className="flex-[1_1_300px]">
+          <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Configuración</h1>
+          <p className="mt-1 text-[14px] text-texto-2">{soyDueno ? `${total} ajustes en ${grupos.length} grupos. Tocá uno, o buscalo.` : 'Lo que puede cambiar tu rol.'}</p>
+        </div>
+        <button type="button" onClick={buscar}
+          className="flex h-[46px] flex-[0_1_440px] cursor-text items-center gap-2.5 rounded-[14px] border-[1.5px] border-borde-fuerte bg-superficie px-3.5 text-left text-[14.5px] text-texto-3">
+          <Search size={18} className="text-texto-2" aria-hidden="true" />Buscá un ajuste: impresora, dólar, seña…
+        </button>
+      </header>
+
+      {pendientes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-tarjeta border border-acento/40 bg-acento-suave px-4 py-3">
+          <span className="h-2.5 w-2.5 rounded-full bg-acento" aria-hidden="true" />
+          <span className="flex-[1_1_300px] text-[14px]">
+            <strong className="font-semibold">{pendientes.length === 1 ? '1 cosa' : `${pendientes.length} cosas`} para completar:</strong>{' '}
+            <span className="text-texto-2">{lista(pendientes.map(p => p.texto))}.</span>
+          </span>
+          <button type="button" onClick={() => abrir(pendientes[0].ajuste)} className="h-[34px] rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 text-[13px]">Completar</button>
+        </div>
+      )}
+
+      <section className="gap-3.5 [column-width:300px]">
+        {grupos.map(g => (
+          <div key={g.id} className="mb-3.5 break-inside-avoid rounded-[18px] border border-borde bg-superficie px-4 pb-2 pt-4">
+            <div className="mb-1.5 flex items-center gap-2.5">
+              <span className={cn('flex h-[34px] w-[34px] items-center justify-center rounded-control', COLOR[g.id].className)} style={COLOR[g.id].style}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONO[g.id]} /></svg>
+              </span>
+              <h2 className="text-[16px] font-semibold">{g.titulo}</h2>
+            </div>
+            {g.items.map(a => {
+              const chip = estado?.chips[a.id]
+              return (
+                <button key={a.id} type="button" onClick={() => abrir(a.id)}
+                  className="flex w-full items-center gap-2.5 rounded-[8px] border-t border-borde px-2 py-2.5 text-left hover:bg-fondo">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[14.5px] font-medium">{a.titulo}</span>
+                    <span className="mt-px block text-[12.5px] text-texto-2">{a.descripcion}</span>
+                  </span>
+                  {chip && <span className={cn('whitespace-nowrap rounded-pastilla px-[9px] py-0.5 text-[11.5px] font-medium', CHIP[chip.tono])}>{chip.texto}</span>}
+                  <ChevronRight size={15} className="shrink-0 text-texto-3" aria-hidden="true" />
+                </button>
+              )
+            })}
+          </div>
+        ))}
+      </section>
+
+      {sistema.length > 0 && (
+        <section className="flex flex-wrap items-center gap-2.5 rounded-panel border border-borde bg-superficie-suave px-4 py-3">
+          <span className="mr-1.5 font-mono text-etiqueta uppercase text-texto-3">Sistema</span>
+          {sistema.map(a => {
+            const chip = estado?.chips[a.id]
+            return (
+              <button key={a.id} type="button" onClick={() => abrir(a.id)}
+                className="flex h-9 items-center gap-2 rounded-pastilla border border-borde bg-superficie px-3.5 text-[13.5px] hover:border-borde-fuerte">
+                {a.titulo}{chip && <span className={cn('text-[12px]', TEXTO_SISTEMA[chip.tono])}>{chip.texto}</span>}
+              </button>
+            )
+          })}
+        </section>
+      )}
+
+      {!soyDueno && (
+        <p className="mx-1 text-[12.5px] text-texto-2">
+          Lo que no ves acá (por ejemplo datos del negocio, facturación, usuarios o licencia) lo maneja el dueño. Qué ve cada rol se elige en Equipo → Usuarios y permisos.
+        </p>
+      )}
+    </>
+  )
+}
+
+// ─── Una sección abierta ─────────────────────────────────────────────────────
+
+const Seccion = ({ id, visibles, abrir, volver }: { id: AjusteId; visibles: AjusteId[]; abrir: (id: AjusteId) => void; volver: () => void }) => {
+  const a = ajustePorId(id)!
+  const permitido = visibles.includes(id)
+  const grupo = GRUPOS.find(g => g.id === a.grupo)!
+  const nav = GRUPOS.map(g => ({ ...g, items: AJUSTES.filter(x => x.grupo === g.id && visibles.includes(x.id)) })).filter(g => g.items.length)
+  return (
+    <div className="flex flex-1 items-start gap-3.5">
+      <nav aria-label="Secciones de configuración"
+        className="sticky top-0 flex w-[250px] shrink-0 flex-col gap-0.5 self-start rounded-[18px] border border-borde bg-superficie px-2.5 py-3.5">
+        <button type="button" onClick={volver} className="flex items-center gap-2 px-2 pb-2.5 pt-1 text-left text-[13px] text-texto-2 hover:text-texto">
+          <ArrowLeft size={14} />Toda la configuración
+        </button>
+        {nav.map(g => (
+          <div key={g.id} className="mb-2 flex flex-col gap-px">
+            <div className="px-2 py-1 font-mono text-[10.5px] uppercase tracking-[0.08em] text-texto-3">{g.titulo}</div>
+            {g.items.map(x => (
+              <button key={x.id} type="button" onClick={() => abrir(x.id)} aria-current={x.id === id ? 'page' : undefined}
+                className={cn('rounded-[8px] px-2.5 py-[7px] text-left text-[13.5px]', x.id === id ? 'bg-acento-suave font-semibold text-acento-texto' : 'text-texto hover:bg-fondo')}>
+                {x.titulo}
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+      <section className="flex min-w-0 flex-1 flex-col gap-3.5">
+        <div>
+          <div className="text-[13px] text-texto-2">{grupo.titulo}</div>
+          <h1 className="mt-0.5 text-[26px] font-semibold tracking-[-0.02em]">{a.titulo}</h1>
+          <p className="mt-1 text-[14px] text-texto-2">{a.ayuda}</p>
+        </div>
+        {permitido
+          ? PANTALLAS[id]().map((p, i) => <div key={i} className="rounded-[18px] border border-borde bg-superficie p-6">{p}</div>)
+          : <div className="rounded-[18px] border border-borde bg-superficie p-6"><AccesoRestringido /></div>}
+      </section>
+    </div>
+  )
+}
+
+// ─── Buscador ────────────────────────────────────────────────────────────────
+
+interface Resultado { clave: string; titulo: string; donde: string; tipo: 'Ajuste' | 'Otra pantalla' | 'Ayuda'; ir: () => void }
+
+const irAPantalla = (p: OtraPantalla) => {
+  const [modulo, seccion] = p.ruta.split('/')
+  useNavigationStore.getState().pedir({ modulo: modulo as ModuleId, seccion: seccion ?? '' })
+}
+
+const Buscar = ({ visibles, abrir, volver }: { visibles: AjusteId[]; abrir: (id: AjusteId) => void; volver: () => void }) => {
+  const [q, setQ] = useState('')
+  const resultados = useMemo<Resultado[]>(() => {
+    if (q.trim().length < 2) return []
+    const propios: Resultado[] = buscarAjustes(q, visibles).map(r => r.tipo === 'ajuste'
+      ? { clave: r.ajuste.id, titulo: r.ajuste.titulo, donde: GRUPOS.find(g => g.id === r.ajuste.grupo)!.titulo, tipo: 'Ajuste', ir: () => abrir(r.ajuste.id) }
+      : { clave: r.pantalla.ruta, titulo: r.pantalla.titulo, donde: r.pantalla.donde, tipo: 'Otra pantalla', ir: () => irAPantalla(r.pantalla) })
+    const ayuda = buscarAyuda(q)
+    return [
+      ...propios,
+      ...ayuda.problemas.slice(0, 2).map(({ problema: p }) => ({ clave: `p-${p.id}`, titulo: p.titulo, donde: 'Ayuda → Algo no anda', tipo: 'Ayuda' as const, ir: () => abrirAyuda('problemas', p.id) })),
+      ...ayuda.guias.slice(0, 3).map(({ guia: g }) => ({ clave: `g-${g.id}`, titulo: g.titulo, donde: 'Ayuda → Guías', tipo: 'Ayuda' as const, ir: () => abrirAyuda('guia', g.id) })),
+    ]
+  }, [q, visibles, abrir])
+  return (
+    <>
+      <header className="flex flex-col gap-3 px-1 pt-2">
+        <button type="button" onClick={volver} className="flex items-center gap-1.5 self-start text-[13px] text-texto-2 hover:text-texto"><ArrowLeft size={14} />Configuración</button>
+        <label className="flex h-[54px] max-w-[760px] items-center gap-3 rounded-[16px] border-[1.5px] border-texto bg-superficie px-[18px]">
+          <Search size={20} aria-hidden="true" />
+          <input autoFocus aria-label="Buscar un ajuste" value={q} onChange={e => setQ(e.target.value)} placeholder="Impresora, dólar, seña, cancelación…"
+            onKeyDown={e => { if (e.key === 'Enter' && resultados[0]) resultados[0].ir() }}
+            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-texto-3" />
+        </label>
+      </header>
+      {q.trim().length >= 2 && (
+        <section className="flex max-w-[760px] flex-col rounded-[18px] border border-borde bg-superficie px-3 py-2">
+          {resultados.length === 0 && <p className="px-2.5 py-4 text-[13.5px] text-texto-2">No encontramos nada con «{q.trim()}». Probá con otra palabra.</p>}
+          {resultados.map(r => (
+            <button key={`${r.tipo}-${r.clave}`} type="button" onClick={r.ir}
+              className="flex items-center gap-3.5 rounded-[8px] border-b border-borde px-2.5 py-3.5 text-left last:border-0 hover:bg-fondo">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-medium">{r.titulo}</span>
+                <span className="mt-0.5 block text-[12.5px] text-texto-2">{r.donde}</span>
+              </span>
+              <span className="rounded-pastilla bg-superficie-suave px-2.5 py-[3px] text-[12px] text-texto-2">{r.tipo}</span>
+            </button>
+          ))}
+        </section>
+      )}
+    </>
+  )
+}

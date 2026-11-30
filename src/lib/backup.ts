@@ -76,13 +76,26 @@ async function crearBackup(tipo: TipoBackup): Promise<string | null> {
  * Automático / pre-operación: dentro de backups/ en los datos de la app.
  * Devuelve false si se canceló o falló.
  */
+/** 42d: la fecha del último backup que falló (se borra al salir bien uno). Para "Cosas para completar". */
+export const CLAVE_BACKUP_ERROR = 'backup_ultimo_error'
+async function anotarResultado(fallo: boolean) {
+  try {
+    const db = await getDb()
+    if (fallo) await db.execute(`INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor`, [CLAVE_BACKUP_ERROR, new Date().toISOString()])
+    else await db.execute('DELETE FROM configuracion WHERE clave = ?', [CLAVE_BACKUP_ERROR])
+  } catch { /* no frena el backup */ }
+}
+
 export async function realizarBackup(tipo: TipoBackup): Promise<boolean> {
   // Exportar la base completa a cualquier carpeta: solo el dueño.
   if (tipo === 'manual') await exigirDueno(dniActual(), 'Solo el dueño puede exportar la base.')
   try {
-    return (await crearBackup(tipo)) !== null
+    const hecho = (await crearBackup(tipo)) !== null
+    if (hecho) await anotarResultado(false)
+    return hecho
   } catch (e) {
     console.error('Error en backup:', e)
+    await anotarResultado(true)
     return false
   }
 }

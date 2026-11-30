@@ -1,0 +1,172 @@
+import { puntaje, tokens } from '../ayuda/buscar'
+
+// Configuración ordenada (42d, ConfigNueva.dc.html): 24 ajustes en 7 grupos y la franja Sistema.
+// Este archivo es PURO (lo usan las pruebas): qué ajustes hay, en qué grupo, quién los ve por
+// defecto, las palabras para el buscador y cómo se traducen los ids de sección de antes.
+// Las pantallas de cada ajuste están en modules/configuracion/index.tsx.
+
+export type AjusteId =
+  | 'negocio' | 'funciones' | 'locales' | 'pantalla-sonido'
+  | 'punto-venta' | 'cobro' | 'facturacion' | 'ticket' | 'pantalla-cliente'
+  | 'agenda' | 'fidelidad' | 'avisos'
+  | 'categorias' | 'stock' | 'online'
+  | 'dolar' | 'cat-gastos'
+  | 'usuarios' | 'fichaje' | 'historial'
+  | 'ot'
+  | 'backup' | 'actualizar' | 'licencia'
+
+export type GrupoId = 'negocio' | 'vender' | 'clientes' | 'productos' | 'plata' | 'equipo' | 'ot' | 'sistema'
+
+export interface Ajuste {
+  id: AjusteId
+  grupo: GrupoId
+  titulo: string
+  /** La línea de la pantalla de inicio. */
+  descripcion: string
+  /** La línea debajo del título al abrirlo. */
+  ayuda: string
+  /** Palabras para el buscador (además del título y la descripción). */
+  palabras: string
+  /** De fábrica, solo el dueño (se puede cambiar por rol en Usuarios y permisos). */
+  soloDueno: boolean
+  /** Solo si la función está prendida en "Qué funciones uso". */
+  funcion?: 'ordenes-trabajo'
+}
+
+export const GRUPOS: { id: GrupoId; titulo: string }[] = [
+  { id: 'negocio', titulo: 'Mi negocio' },
+  { id: 'vender', titulo: 'Vender y cobrar' },
+  { id: 'clientes', titulo: 'Clientes y turnos' },
+  { id: 'productos', titulo: 'Productos y stock' },
+  { id: 'plata', titulo: 'Plata' },
+  { id: 'equipo', titulo: 'Equipo' },
+  { id: 'ot', titulo: 'Órdenes de trabajo' },
+  { id: 'sistema', titulo: 'Sistema' },
+]
+
+export const AJUSTES: Ajuste[] = [
+  { id: 'negocio', grupo: 'negocio', titulo: 'Datos del negocio', descripcion: 'Nombre, logo, dirección y horario', soloDueno: true,
+    ayuda: 'Nombre, dirección, logo y horario del local. Salen en tickets y documentos.', palabras: 'nombre logo direccion telefono horario email reseñas google rubro resetear' },
+  { id: 'funciones', grupo: 'negocio', titulo: 'Qué funciones uso', descripcion: 'Prender o apagar Agenda, OT, Presupuestos…', soloDueno: true,
+    ayuda: 'Qué partes de Velora aparecen en el menú. Apagar una no borra sus datos.', palabras: 'modulos menu agenda ordenes trabajo presupuestos prender apagar funciones' },
+  { id: 'locales', grupo: 'negocio', titulo: 'Locales y computadoras', descripcion: 'Los locales y las PC de la licencia', soloDueno: true,
+    ayuda: 'Las computadoras de tu licencia multi-local: quién usa cada una, en qué local está y desvincular las que ya no uses.', palabras: 'dispositivos pc computadora caja local sucursal desvincular multi sincronizar' },
+  { id: 'pantalla-sonido', grupo: 'negocio', titulo: 'Pantalla y sonido', descripcion: 'Animaciones, sonido del lector y pantalla completa', soloDueno: false,
+    ayuda: 'Lo que antes estaba en General y Apariencia: el sonido del lector, las animaciones de esta computadora y la pantalla completa (F12).', palabras: 'general apariencia animaciones sonido lector pitido f12 pantalla completa bloqueo inactividad doble llave' },
+
+  { id: 'punto-venta', grupo: 'vender', titulo: 'Punto de venta', descripcion: 'Códigos desconocidos, cambios y motivos de cancelación', soloDueno: false,
+    ayuda: 'Cómo se comporta la pantalla de venta. Incluye los motivos de cancelación, que antes estaban aparte.', palabras: 'pos venta codigo desconocido alta rapida plazo cambios devoluciones motivos cancelacion cancelar anular' },
+  { id: 'cobro', grupo: 'vender', titulo: 'Formas de cobro', descripcion: 'Mercado Pago, QR y transferencias verificadas', soloDueno: true,
+    ayuda: 'La cuenta de Mercado Pago del comercio: cobrar con QR y verificar las transferencias al alias.', palabras: 'mercado pago mp qr transferencia alias cvu titular sucursal cobrar link pago' },
+  { id: 'facturacion', grupo: 'vender', titulo: 'Facturación ARCA', descripcion: 'Factura electrónica y punto de venta', soloDueno: true,
+    ayuda: 'Ticket de Velora o factura electrónica de ARCA: la conexión, cuándo facturar y los comprobantes en cola.', palabras: 'arca afip factura electronica cae certificado cuit punto venta monotributo iva cola' },
+  { id: 'ticket', grupo: 'vender', titulo: 'Ticket e impresora', descripcion: 'La ticketera, el papel y qué sale en el ticket', soloDueno: false,
+    ayuda: 'La impresora de tickets, el ancho del papel, el cajón y qué sale en el ticket. El diseño de presupuestos, remitos y recibos está en Documentos → Diseño.', palabras: 'impresora ticketera termica papel 58 80 mm cajon imprimir prueba logo qr reseñas' },
+  { id: 'pantalla-cliente', grupo: 'vender', titulo: 'Pantalla del cliente', descripcion: 'El segundo monitor con el QR y los videos', soloDueno: false,
+    ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.', palabras: 'pantalla externa monitor segundo cliente videos imagenes qr vuelto' },
+
+  { id: 'agenda', grupo: 'clientes', titulo: 'Agenda', descripcion: 'Horarios, sobreturnos, señas y recursos', soloDueno: false,
+    ayuda: 'La vista y la franja de la agenda de turnos, los sobreturnos, las señas y los recursos (camilla, sillón de lavado).', palabras: 'turnos seña senia sobreturno franja recursos camilla profesionales' },
+  { id: 'fidelidad', grupo: 'clientes', titulo: 'Fidelidad', descripcion: 'Sellos, niveles y premios', soloDueno: false,
+    ayuda: 'Premios para las clientas que vuelven (sellos, puntos, niveles, cumpleaños), cómo se calcula su estado e importar el historial desde Excel.', palabras: 'premios sellos puntos niveles cumpleaños clientas vuelven importar historial' },
+  { id: 'avisos', grupo: 'clientes', titulo: 'Avisos por WhatsApp', descripcion: 'Qué se avisa y con qué texto', soloDueno: false,
+    ayuda: 'Los textos que se preparan para clientes y proveedores (OT lista, turnos, saldos…) y cuáles se avisan.', palabras: 'whatsapp mensajes recordatorio plantillas textos avisar' },
+
+  { id: 'categorias', grupo: 'productos', titulo: 'Categorías', descripcion: 'Para ordenar, filtrar y aumentar por categoría', soloDueno: false,
+    ayuda: 'Las categorías de productos: para ordenar el inventario, filtrar y aumentar precios por categoría.', palabras: 'categorias rubros productos ordenar' },
+  { id: 'stock', grupo: 'productos', titulo: 'Stock y vencimientos', descripcion: 'Stock mínimo, alertas y lotes por vencer', soloDueno: false,
+    ayuda: 'Lo que antes estaba en Inventario y Alertas: el stock mínimo por defecto, los avisos y con cuánta anticipación avisar los lotes por vencer.', palabras: 'inventario alertas stock minimo critico lotes vencimiento vencer' },
+  { id: 'online', grupo: 'productos', titulo: 'Ventas online', descripcion: 'Tiendanube, Mercado Libre y Excel', soloDueno: true,
+    ayuda: 'Tiendanube y Mercado Libre (stock y ventas online) y la importación y exportación con Excel.', palabras: 'conectores tiendanube mercado libre meli excel importar exportar tienda online' },
+
+  { id: 'dolar', grupo: 'plata', titulo: 'Dólar y precios', descripcion: 'Cotización, costos en USD y redondeo', soloDueno: true,
+    ayuda: 'Lo que antes estaba en Finanzas y Monedas y cotización: el dólar preferido, los costos en USD y cómo se redondea el precio sugerido.', palabras: 'dolar usd cotizacion blue oficial mep multimoneda redondeo precio sugerido finanzas' },
+  { id: 'cat-gastos', grupo: 'plata', titulo: 'Categorías de gastos', descripcion: 'Las que se eligen al cargar un gasto', soloDueno: false,
+    ayuda: 'Las categorías que se eligen al cargar un gasto en la Caja.', palabras: 'gastos categorias caja' },
+
+  { id: 'usuarios', grupo: 'equipo', titulo: 'Usuarios y permisos', descripcion: 'Quién entra y qué ve cada rol', soloDueno: true,
+    ayuda: 'Quién entra a Velora y qué puede ver o cambiar cada rol, incluido el menú simple y qué ajustes de configuración ve.', palabras: 'usuarios roles permisos pin dni cajero encargado menu simple contraseña' },
+  { id: 'fichaje', grupo: 'equipo', titulo: 'Fichaje', descripcion: 'Entrada y salida con el PIN', soloDueno: false,
+    ayuda: 'Si cada empleado ficha su entrada al entrar con el PIN (antes se llamaba Empleados).', palabras: 'empleados fichar entrada salida horas' },
+  { id: 'historial', grupo: 'equipo', titulo: 'Historial de actividad', descripcion: 'Quién hizo qué y cuándo', soloDueno: false,
+    ayuda: 'Quién hizo qué y cuándo: cambios de precio, cierres, devoluciones.', palabras: 'actividad auditoria registro cambios quien' },
+
+  { id: 'ot', grupo: 'ot', titulo: 'Etiquetas y plantillas', descripcion: 'Colores para agrupar y trabajos que se repiten', soloDueno: false, funcion: 'ordenes-trabajo',
+    ayuda: 'Las etiquetas de color para agrupar las órdenes de trabajo y las plantillas de los trabajos que se repiten.', palabras: 'ordenes trabajo ot etiquetas colores plantillas' },
+
+  { id: 'backup', grupo: 'sistema', titulo: 'Copias de seguridad', descripcion: 'Backup automático y cómo recuperarlo', soloDueno: false,
+    ayuda: 'Backup automático de tus datos, el espacio que ocupa y cómo recuperarlo.', palabras: 'backup copia seguridad respaldo restaurar recuperar' },
+  { id: 'actualizar', grupo: 'sistema', titulo: 'Actualizaciones', descripcion: 'Qué trae cada versión y cuándo se instala', soloDueno: true,
+    ayuda: 'Velora se actualiza sola en un momento tranquilo: qué trae cada versión, cuándo se instala y reiniciar la app.', palabras: 'actualizar version novedades instalar reiniciar' },
+  { id: 'licencia', grupo: 'sistema', titulo: 'Licencia y soporte', descripcion: 'Tu licencia y el contacto de soporte', soloDueno: true,
+    ayuda: 'Tu licencia, la PC vinculada y el contacto de soporte.', palabras: 'licencia soporte clave vencimiento renovar whatsapp' },
+]
+
+export const ajustePorId = (id: string) => AJUSTES.find(a => a.id === id) ?? null
+export const SOLO_DUENO_FABRICA = new Set(AJUSTES.filter(a => a.soloDueno).map(a => a.id))
+/** Lo que antes de 42d ya era solo del dueño (Licencia y Dispositivos). */
+export const SOLO_DUENO_ANTES = new Set<AjusteId>(['licencia', 'locales'])
+
+/**
+ * Ids de sección de antes (y pedidos de otras pantallas) → ajuste nuevo. `pdf` no es un ajuste:
+ * va a Documentos → Diseño.
+ */
+export const VIEJOS: Record<string, AjusteId | 'documentos/diseno'> = {
+  dispositivos: 'locales', general: 'pantalla-sonido', apariencia: 'pantalla-sonido', motivos: 'punto-venta',
+  conectores: 'online', mercadopago: 'cobro', pantalla: 'pantalla-cliente', inventario: 'stock', alertas: 'stock',
+  finanzas: 'dolar', multimoneda: 'dolar', empleados: 'fichaje', etiquetas: 'ot', plantillas: 'ot', pdf: 'documentos/diseno',
+}
+/** El ajuste que corresponde a un id de sección (nuevo o viejo), o null. */
+export function resolverSeccion(id: string): AjusteId | 'documentos/diseno' | null {
+  if (ajustePorId(id)) return id as AjusteId
+  return VIEJOS[id] ?? null
+}
+
+// ── Buscador ────────────────────────────────────────────────────────────────
+
+/** Lugares fuera de Configuración que la gente busca acá. */
+export interface OtraPantalla { titulo: string; donde: string; palabras: string; ruta: string }
+export const OTRAS_PANTALLAS: OtraPantalla[] = [
+  { titulo: 'Diseño de presupuestos, remitos y recibos', donde: 'Documentos → Diseño', palabras: 'pdf a4 imprimir logo color pie firma editor documentos presupuesto remito recibo', ruta: 'documentos/diseno' },
+  { titulo: 'Imprimir etiquetas de productos', donde: 'Productos y precios → Etiquetas', palabras: 'etiquetas codigo barras precio impresora hoja', ruta: 'inventario/etiquetas' },
+  { titulo: 'Aumentar o cambiar los precios', donde: 'Productos y precios → Precios', palabras: 'lista precios aumento porcentaje promociones dolar', ruta: 'inventario/precios' },
+  { titulo: 'Numeración de los documentos', donde: 'Documentos → Numeración', palabras: 'numero numeracion factura recibo remito caja', ruta: 'documentos/numeracion' },
+  { titulo: 'Servicios y su seña', donde: 'Productos y precios → Servicios', palabras: 'servicios seña duracion profesionales turnos', ruta: 'inventario/servicios' },
+  { titulo: 'Paquetes de sesiones', donde: 'Productos y precios → Paquetes', palabras: 'paquetes sesiones', ruta: 'inventario/paquetes' },
+]
+
+export type ResultadoAjuste =
+  | { tipo: 'ajuste'; ajuste: Ajuste; puntos: number }
+  | { tipo: 'pantalla'; pantalla: OtraPantalla; puntos: number }
+
+/** Busca sin internet en los ajustes visibles y en las otras pantallas (acentos y errores chicos no importan). */
+export function buscarAjustes(q: string, visibles: AjusteId[]): ResultadoAjuste[] {
+  const c = tokens(q)
+  if (!c.length) return []
+  const ajustes = AJUSTES.filter(a => visibles.includes(a.id)).map(a => ({ tipo: 'ajuste' as const, ajuste: a, puntos: puntaje(c, [
+    { texto: a.titulo, peso: 3 }, { texto: a.descripcion, peso: 1.5 }, { texto: `${a.palabras} ${a.ayuda}`, peso: 1.2 },
+  ]) }))
+  const pantallas = OTRAS_PANTALLAS.map(p => ({ tipo: 'pantalla' as const, pantalla: p, puntos: puntaje(c, [{ texto: p.titulo, peso: 1 }, { texto: p.palabras, peso: 0.8 }]) })) // después de los ajustes
+  return [...ajustes, ...pantallas].filter(r => r.puntos > 0).sort((a, b) => b.puntos - a.puntos)
+}
+
+// ── Cosas para completar ────────────────────────────────────────────────────
+
+export interface EstadoParaCompletar {
+  arcaElegido: boolean; arcaConectado: boolean
+  avisosConfigurados: boolean
+  backupConError: boolean
+  /** Días que le quedan al soporte (null: sin dato). */
+  diasSoporte: number | null
+}
+export interface Pendiente { ajuste: AjusteId; texto: string }
+
+/** Lo que el dueño tiene para completar, en orden (se calcula, no es una lista fija). */
+export function cosasParaCompletar(e: EstadoParaCompletar): Pendiente[] {
+  const l: Pendiente[] = []
+  if (e.arcaElegido && !e.arcaConectado) l.push({ ajuste: 'facturacion', texto: 'conectar ARCA' })
+  if (!e.avisosConfigurados) l.push({ ajuste: 'avisos', texto: 'elegir los avisos de WhatsApp' })
+  if (e.backupConError) l.push({ ajuste: 'backup', texto: 'revisar la última copia de seguridad, que falló' })
+  if (e.diasSoporte !== null && e.diasSoporte < 15) l.push({ ajuste: 'licencia', texto: e.diasSoporte < 0 ? 'renovar el soporte, que venció' : 'renovar el soporte, que vence pronto' })
+  return l
+}

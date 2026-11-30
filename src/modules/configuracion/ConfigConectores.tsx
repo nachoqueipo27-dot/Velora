@@ -16,13 +16,15 @@ import { ConectorTienda } from './conectores/ConectorTienda'
 
 // Configuración → Conectores (Conectores.dc.html). Mercado Pago y Excel (desde 3.4.0); Tiendanube y
 // Mercado Libre (42, ConectorVista.dc.html y ConectoresCarga.dc.html).
+// 42d: Conectores se divide en dos ajustes: "Formas de cobro" (Mercado Pago) y "Ventas online"
+// (Tiendanube, Mercado Libre y Excel). Cada conector funciona igual que antes.
 
 // Excel se carga recién al abrir la pestaña (SheetJS pesa).
 const PanelExcel = lazy(() => import('../importar/PanelExcel'))
 
-type Pestana = 'mp' | 'tiendanube' | 'meli' | 'excel'
+type Pestana = 'tiendanube' | 'meli' | 'excel'
 const PESTANAS: { id: Pestana; label: string }[] = [
-  { id: 'mp', label: 'Mercado Pago' }, { id: 'tiendanube', label: 'Tiendanube' }, { id: 'meli', label: 'Mercado Libre' }, { id: 'excel', label: 'Excel' },
+  { id: 'tiendanube', label: 'Tiendanube' }, { id: 'meli', label: 'Mercado Libre' }, { id: 'excel', label: 'Excel' },
 ]
 
 const Ayuda = ({ children }: { children: ReactNode }) => (
@@ -273,22 +275,33 @@ const MercadoPago = () => {
   )
 }
 
-export const ConfigConectores = () => {
-  const [p, setP] = useState<Pestana>('mp')
-  const mpConectado = useMPStore(s => s.cuenta.conectada)
+/** Formas de cobro (42d): Mercado Pago, QR y transferencias verificadas. */
+export const FormasDeCobro = () => (
+  <div className="flex flex-col gap-4 text-cuerpo text-texto">
+    <header>
+      <h2 className="text-titulo font-semibold">Mercado Pago</h2>
+      <p className="text-[12px] text-texto-3">Cobrar con QR y verificar las transferencias al alias del comercio.</p>
+    </header>
+    <MercadoPago />
+  </div>
+)
+
+/** Ventas online (42d): Tiendanube, Mercado Libre y Excel. */
+export const VentasOnline = () => {
+  const [p, setP] = useState<Pestana>('tiendanube')
   // 42: el punto de cada pestaña (verde: conectado y sincronizando).
   const [activos, setActivos] = useState<Set<string>>(new Set())
   const leerActivos = useCallback(() => { void leerConectores().then(cs => setActivos(new Set(cs.filter(c => c.estado === 'activo').map(c => c.tipo)))) }, [])
   useEffect(() => { leerActivos() }, [leerActivos, p])
-  const punto = (id: Pestana) => id === 'mp' ? (mpConectado ? 'bg-ok' : 'bg-borde-fuerte') : id === 'excel' ? 'bg-texto-3'
+  const punto = (id: Pestana) => id === 'excel' ? 'bg-texto-3'
     : activos.has(id === 'tiendanube' ? 'tiendanube' : 'mercadolibre') ? 'bg-ok' : 'bg-borde-fuerte'
   return (
     <div className="flex flex-col gap-4 text-cuerpo text-texto">
       <header>
-        <h2 className="text-titulo font-semibold">Conectores</h2>
-        <p className="text-[12px] text-texto-3">Todo lo que Velora conecta con otros servicios.</p>
+        <h2 className="text-titulo font-semibold">Tiendas online y Excel</h2>
+        <p className="text-[12px] text-texto-3">El stock y las ventas de Tiendanube y Mercado Libre, y la importación con Excel.</p>
       </header>
-      <div role="tablist" aria-label="Conectores" className="flex flex-wrap gap-1 self-start rounded-[12px] bg-superficie-suave p-1">
+      <div role="tablist" aria-label="Ventas online" className="flex flex-wrap gap-1 self-start rounded-[12px] bg-superficie-suave p-1">
         {PESTANAS.map(t => (
           <button key={t.id} type="button" role="tab" aria-selected={p === t.id} onClick={() => setP(t.id)}
             className={cn('flex h-8 items-center gap-2 rounded-[9px] px-3.5 text-[13px]', p === t.id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>
@@ -297,8 +310,7 @@ export const ConfigConectores = () => {
           </button>
         ))}
       </div>
-      {p === 'mp' ? <MercadoPago />
-        : p === 'excel' ? <Suspense fallback={null}><PanelExcel /></Suspense>
+      {p === 'excel' ? <Suspense fallback={null}><PanelExcel /></Suspense>
         : <ConectorTienda key={p} tipo={p === 'tiendanube' ? 'tiendanube' : 'mercadolibre'} />}
     </div>
   )
