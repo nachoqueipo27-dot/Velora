@@ -3,13 +3,15 @@ import { useAtajosStore } from '../../store/atajosStore'
 import { useNavigationStore, MODULES } from '../../store/navigationStore'
 import { useThemeStore } from '../../store/themeStore'
 import { BotonRefrescar } from './BotonRefrescar'
+import { AvisoVersionLista, BotonBackup } from './BotonesBarra'
 import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoReimprimir } from './AvisoReimprimir'
 import { IndicadorSync } from '../sync/IndicadorSync'
 
 /**
  * Barra superior: título de la pantalla, el buscador global (Ctrl+K) y, a la derecha, los avisos,
- * "Actualizar datos" (↻, F5) y el tema. La versión nueva se avisa abajo, en la barra de estado (41).
+ * la versión nueva lista (41), el backup inmediato (dueño), "Actualizar datos" (↻, F5) y el tema.
+ * Ya no hay barra de abajo: el usuario y "Cerrar sesión" están en el menú lateral.
  */
 export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
   const activeModule = useNavigationStore(s => s.activeModule)
@@ -30,6 +32,8 @@ export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
         <IndicadorSync />
         <AvisoLicencia />
         <AvisoReimprimir />
+        <AvisoVersionLista />
+        <BotonBackup />
         <BotonRefrescar onRemontar={onRemontar} />
         <button type="button" onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}

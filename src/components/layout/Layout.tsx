@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { PanelSync } from '../sync/PanelSync'
 import { Sidebar } from './Sidebar'
 import { BarraSuperior } from './BarraSuperior'
-import { StatusBar } from './StatusBar'
 import { AvisoEscaneo } from './AvisoEscaneo'
 import { BuscadorGlobal } from './BuscadorGlobal'
 import { useAtajosGlobales } from '../../hooks/useAtajosGlobales'
@@ -135,7 +134,6 @@ export const Layout = () => {
               ? <DobleLlave key={activeModule} modulo={activeModule} titulo={activeModule === 'finanzas' ? 'Finanzas' : 'Reportes'}><ActiveComponent key={remontes} /></DobleLlave>
               : <ActiveComponent key={remontes} />}
         </main>
-        <StatusBar />
       </div>
 
       <AvisoEscaneo />
