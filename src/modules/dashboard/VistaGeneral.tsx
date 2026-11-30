@@ -49,6 +49,8 @@ interface Extras {
   proximaCita: string | null
   /** 39b: turnos de hoy (con profesionales) y señas sin pagar. */
   turnosHoy: Awaited<ReturnType<typeof resumenTurnosHoy>> | null
+  /** 40: facturas de ARCA en cola o rechazadas, y días para que venza el certificado. */
+  arca: { pendientes: number; rechazadas: number; diasCert: number | null } | null
   senas: { pendientes: number; vencidas: number } | null
   cobrarVencidas: { cantidad: number; total: number } | null
   pagarVencidas: number | null
@@ -68,7 +70,7 @@ interface Extras {
 }
 
 const SIN_EXTRAS: Extras = {
-  citasHoy: null, proximaCita: null, turnosHoy: null, senas: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
+  citasHoy: null, proximaCita: null, turnosHoy: null, arca: null, senas: null, cobrarVencidas: null, pagarVencidas: null, perdieronMargen: null,
   borradores: 0, ordenesParciales: 0, otsEntregaVencida: 0, ingresoAbierto: false, recepcionAbierta: false, quePedir: 0, comparaciones: null, porHora: null,
   stockNegativo: 0, enCamino: [],
 }
@@ -111,6 +113,18 @@ function useExtras(verAgenda: boolean, verFinanzas: boolean, verInventario: bool
             nuevo.senas = await senasPendientes().catch(() => null)
           }
         }
+        // 40 (ARCA): la cola de esta caja y el certificado (solo si factura con ARCA).
+        try {
+          const { leerConexion, leerFacturacion, factura } = await import('../../lib/arca/config')
+          const [con, fac] = await Promise.all([leerConexion(), leerFacturacion()])
+          if (factura(con, fac)) {
+            const { colaArca } = await import('../../lib/arca/emitir')
+            const { estadoCertificado, diasParaVencer } = await import('../../lib/arca/certificado')
+            const c = await colaArca()
+            const e = await estadoCertificado().catch(() => null)
+            nuevo.arca = { pendientes: c.pendientes.length, rechazadas: c.rechazados.length, diasCert: diasParaVencer(e?.vence ?? con.certVence) }
+          }
+        } catch (e) { console.error('inicio: arca', e) }
         if (verFinanzas) {
           const [deudas, alertas] = await Promise.all([resumenDeudas(), leerRedondeo().then(alertasReposicion)])
           nuevo.cobrarVencidas = { cantidad: deudas.cobrar.vencidas, total: deudas.cobrar.total }
@@ -161,6 +175,9 @@ export const VistaGeneral = () => {
     tareas.push({ clave: 'turnos', texto: `${plural(extras.turnosHoy.cantidad, 'turno')} hoy${p ? ` · Próximo: ${p.hora} · ${p.cliente} · ${p.servicio}${p.profesional ? ` con ${p.profesional}` : ''}` : ''}`, punto: 'acento', ir: 'agenda' })
   }
   if (extras.senas?.pendientes) tareas.push({ clave: 'senas', texto: `${plural(extras.senas.pendientes, 'seña pendiente', 'señas pendientes')}${extras.senas.vencidas ? ` (${extras.senas.vencidas} con el link vencido: se puede liberar el horario)` : ''}`, punto: extras.senas.vencidas ? 'error' : 'alerta', ir: 'agenda' })
+  if (extras.arca?.rechazadas) tareas.push({ clave: 'arca-rech', texto: `${plural(extras.arca.rechazadas, 'factura rechazada', 'facturas rechazadas')} por ARCA: corregir y reintentar`, punto: 'error', ir: 'configuracion', seccion: 'facturacion' })
+  if (extras.arca?.pendientes) tareas.push({ clave: 'arca-cola', texto: `${plural(extras.arca.pendientes, 'factura', 'facturas')} en cola de ARCA (salen solas al volver la conexión)`, punto: 'alerta', ir: 'configuracion', seccion: 'facturacion' })
+  if (extras.arca?.diasCert !== null && extras.arca?.diasCert !== undefined && extras.arca.diasCert <= 30) tareas.push({ clave: 'arca-cert', texto: extras.arca.diasCert < 0 ? 'El certificado de ARCA venció: renovalo para seguir facturando' : `El certificado de ARCA vence en ${plural(extras.arca.diasCert, 'día')}: renovalo`, punto: extras.arca.diasCert < 7 ? 'error' : 'alerta', ir: 'configuracion', seccion: 'facturacion' })
   if (extras.borradores) tareas.push({ clave: 'borradores', texto: `Completar ${plural(extras.borradores, 'producto cargado', 'productos cargados')} como borrador`, punto: 'acento', ir: 'inventario', seccion: 'por-completar' })
   if (extras.ingresoAbierto) tareas.push({ clave: 'ingreso', texto: 'Hay un ingreso de stock sin confirmar', punto: 'alerta', ir: 'inventario' })
   if (extras.recepcionAbierta) tareas.push({ clave: 'recepcion', texto: 'Hay una recepción sin confirmar', punto: 'alerta', ir: 'proveedores' })

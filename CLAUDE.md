@@ -36,6 +36,7 @@ Supabase (proyecto "Velora") se usa para licencias, la base compartida de códig
 
 ## Seguridad
 - PIN y contraseñas siempre con hash (bcrypt), nunca `btoa`.
+- El certificado de ARCA y su clave privada nunca salen de la PC del comercio: la clave se guarda cifrada con DPAPI de Windows (`src-tauri/src/arca.rs`), no va a Supabase, a git, a la sincronización ni a los logs. Velora no aparece en ningún comprobante fiscal.
 - Reportes y Finanzas son datos sensibles: respetar permisos por rol.
 
 ## Si algo sale mal

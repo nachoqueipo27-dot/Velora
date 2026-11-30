@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { getDb } from '../../db'
+import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import type { Alicuota, CondicionComercio } from './tipos'
 import { TIPOS_DE, PROXIMAMENTE } from './tipos'
 
@@ -81,9 +82,13 @@ export async function leerFacturacion(): Promise<Facturacion> {
   const f = await leer(CLAVE_FACTURACION, FACTURACION_FABRICA)
   return { ...f, porMedio: { ...FACTURACION_FABRICA.porMedio, ...f.porMedio } }
 }
-export async function guardarFiscal(d: DatosFiscales) { await guardar(CLAVE_FISCAL, d); await useArca.getState().cargar() }
-export async function guardarConexion(c: Conexion) { await guardar(CLAVE_CONEXION, c); await useArca.getState().cargar() }
-export async function guardarFacturacion(f: Facturacion) { await guardar(CLAVE_FACTURACION, f); await useArca.getState().cargar() }
+/** Conectar o cambiar la configuración de ARCA: solo el dueño. */
+function soloDueno() {
+  if (!useAuthGlobalStore.getState().usuario?.esAdminGeneral) throw new Error('Solo el dueño puede cambiar la configuración de ARCA.')
+}
+export async function guardarFiscal(d: DatosFiscales) { soloDueno(); await guardar(CLAVE_FISCAL, d); await useArca.getState().cargar() }
+export async function guardarConexion(c: Conexion) { soloDueno(); await guardar(CLAVE_CONEXION, c); await useArca.getState().cargar() }
+export async function guardarFacturacion(f: Facturacion) { soloDueno(); await guardar(CLAVE_FACTURACION, f); await useArca.getState().cargar() }
 
 /** Tipos habilitados al cobrar: los elegidos (o, si no se eligió nada, los de su condición sin los "próximamente"). */
 export function tiposHabilitados(fiscal: DatosFiscales, f: Facturacion): number[] {
