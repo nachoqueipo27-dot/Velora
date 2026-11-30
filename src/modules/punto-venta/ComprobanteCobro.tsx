@@ -26,6 +26,16 @@ export const ComprobanteCobro = ({ formaPago, clienteId, total, onCambio }: { fo
   const [modo, setModo] = useState<'cf' | 'datos'>('cf')
   const [r, setR] = useState<Receptor>({ docTipo: DOC.CUIT, docNro: '', condicionIva: 1, nombre: '', domicilio: '' })
   const [desdeCliente, setDesdeCliente] = useState(false)
+  const [buscando, setBuscando] = useState(false)
+  const buscarArca = async () => {
+    setBuscando(true)
+    try {
+      const { buscarEnPadron } = await import('../../lib/arca/padron')
+      const d = await buscarEnPadron(r.docNro)
+      setR({ ...r, docTipo: DOC.CUIT, nombre: d.razonSocial, domicilio: d.domicilio, condicionIva: d.condicionIva })
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBuscando(false) }
+  }
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => { if (!listo) void cargar() }, [listo, cargar])
   const activo = listo && factura(conexion, facturacion)
@@ -81,8 +91,9 @@ export const ComprobanteCobro = ({ formaPago, clienteId, total, onCambio }: { fo
                 <option value={80}>CUIT</option><option value={86}>CUIL</option><option value={96}>DNI</option>
               </select>
             </label>
-            <label className={etiqueta}>CUIT o DNI del cliente
-              <input value={r.docNro} onChange={e => setR({ ...r, docNro: e.target.value })} inputMode="numeric" className={cn(campo, 'h-9 font-mono', cuitMal && 'border-error')} />
+            <label className={etiqueta}><span className="flex items-center justify-between">CUIT o DNI del cliente
+              {r.docTipo === DOC.CUIT && cuitValido(r.docNro) && <button type="button" onClick={() => void buscarArca()} disabled={buscando} className="text-[12px] font-medium text-acento-texto underline">{buscando ? 'Buscando…' : 'Buscar en ARCA'}</button>}</span>
+              <input value={r.docNro} onChange={e => { setR({ ...r, docNro: e.target.value }); setError(null) }} inputMode="numeric" className={cn(campo, 'h-9 font-mono', cuitMal && 'border-error')} />
             </label>
           </div>
           <label className={etiqueta}>Condición frente al IVA
@@ -94,6 +105,7 @@ export const ComprobanteCobro = ({ formaPago, clienteId, total, onCambio }: { fo
             <input value={r.nombre ?? ''} onChange={e => setR({ ...r, nombre: e.target.value })} className={cn(campo, 'h-9')} />
           </label>
           {desdeCliente && <span className="text-[12px] text-texto-3">Datos guardados en el cliente.</span>}
+          {error && <span className="text-[12px] text-error">{error}</span>}
         </div>
       )}
     </div>

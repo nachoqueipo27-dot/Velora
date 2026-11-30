@@ -218,6 +218,7 @@ export const AsistenteArca = ({ pasoInicial = 1, onSalir }: { pasoInicial?: numb
               <li>Tocá <strong>Agregar alias</strong>, escribí <span className="font-mono">{c.alias || 'velora'}</span> y subí el archivo que guardaste.</li>
               <li>Descargá el certificado que te da ARCA (termina en .crt).</li>
               <li>En <strong>Administrador de Relaciones</strong>, asociá ese alias al servicio <strong>Facturación Electrónica</strong>.</li>
+              <li className="text-texto-2">Opcional: asociá también el servicio de <strong>constancia de inscripción</strong> (ws_sr_constancia_inscripcion). Así, al cargar un CUIT, Velora completa sola la razón social, el domicilio y la condición de IVA.</li>
             </ol>
             <div className="flex gap-3 text-[13px]">
               <button type="button" className="flex items-center gap-1 text-acento-texto underline" onClick={() => ir(ARCA_LOGIN)}><ExternalLink size={13} />Abrir ARCA</button>

@@ -9,6 +9,7 @@ import { nombreComprobante } from '../../lib/arca/ticket'
 import { pdfComprobante } from '../../lib/arca/pdf'
 import { Boton, Dialogo } from '../../components/ui/kit'
 import { ComprobanteCobro, type EleccionComprobante } from './ComprobanteCobro'
+import { BotonesNota } from './NotaManual'
 
 // La factura de una venta (40): su estado y, si se hizo con el ticket de Velora, "Emitir factura"
 // (facturar después). Con factura: reimprimirla y el PDF A4 para mandar por WhatsApp o mail.
@@ -37,6 +38,7 @@ export const FacturaDeVenta = ({ ventaId, compacto }: { ventaId: number; compact
       <span className={`text-[12px] ${c.estado === 'rechazado' ? 'text-error' : 'text-texto-2'}`}>{texto}</span>
       {c.estado !== 'rechazado' && <Boton className="h-[30px] px-3 text-[12px]" onClick={() => void imprimirComprobante(c, { reimpresion: true }).then(r => { if (!r.ok) toast.error(r.mensaje) })}>Reimprimir factura</Boton>}
       {c.estado === 'autorizado' && <Boton className="h-[30px] px-3 text-[12px]" onClick={() => void pdfComprobante(c).catch(e => toast.error(String(e)))}><FileText size={13} />PDF</Boton>}
+      {!compacto && <BotonesNota c={c} onListo={() => void leer()} />}
     </span>
   )
 }

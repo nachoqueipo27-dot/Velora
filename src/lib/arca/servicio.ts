@@ -26,7 +26,8 @@ let firmador: Firmador = tra => invoke('arca_firmar_tra', { tra })
 /** Solo para las pruebas: ARCA simulada. */
 export function usarSimulacion(t: Transporte, f?: Firmador) { transporte = t; if (f) firmador = f }
 
-async function post(url: string, accion: string, cuerpo: string): Promise<string> {
+/** POST SOAP a ARCA (con los errores de conexión y los SOAP Fault traducidos). */
+export async function post(url: string, accion: string, cuerpo: string): Promise<string> {
   let r: { status: number; cuerpo: string }
   try { r = await transporte(url, accion, cuerpo) } catch (e) {
     throw new ErrorArca('sin_conexion', 'No hay conexión con ARCA. Revisá internet: la factura queda en cola y sale sola al volver.', [], String(e))

@@ -101,7 +101,7 @@ export async function leerComprobante(id: number): Promise<Comprobante | null> {
 /** El comprobante vigente de una venta (el último que no se descartó; sin las notas de crédito). */
 export async function comprobanteDeVenta(ventaId: number): Promise<Comprobante | null> {
   const db = await getDb()
-  const [r] = await db.select<any[]>(`SELECT * FROM comprobantes_arca WHERE venta_pos_id = ? AND estado <> 'descartado' AND devolucion_id IS NULL ORDER BY id DESC LIMIT 1`, [ventaId])
+  const [r] = await db.select<any[]>(`SELECT * FROM comprobantes_arca WHERE venta_pos_id = ? AND estado <> 'descartado' AND asociado_id IS NULL ORDER BY id DESC LIMIT 1`, [ventaId])
   return r ? mapComprobante(r) : null
 }
 
@@ -178,7 +178,7 @@ async function emitirUno(c: Comprobante, fiscal: DatosFiscales, _conexion: Conex
     }
   }
   const numero = ultimo + 1
-  const fecha = fechaArca()
+  const fecha = await fechaParaEmitir(c, cred, ultimo)
   await db.execute(`UPDATE comprobantes_arca SET numero_pedido = ?, fecha = ?, intentos = intentos + 1, ultimo_intento = ? WHERE id = ?`, [numero, fecha, new Date().toISOString(), c.id])
   let asociados: { tipo: number; ptoVta: number; numero: number; cuit: string; fecha: string }[] | undefined
   if (c.asociadoId) {
@@ -208,7 +208,44 @@ async function emitirUno(c: Comprobante, fiscal: DatosFiscales, _conexion: Conex
   return 'rechazado'
 }
 
+/**
+ * 40b: la fecha del comprobante es la de la venta si ARCA la acepta: hasta 5 días para atrás con
+ * productos (10 con servicios) y no antes del último comprobante de ese punto de venta y tipo.
+ * Si no se puede, la de hoy.
+ */
+export async function fechaParaEmitir(c: Comprobante, cred: Credencial, ultimo: number, hoy = new Date()): Promise<string> {
+  const db = await getDb()
+  const hoyF = fechaArca(hoy)
+  let base = c.creadoEn
+  if (c.ventaPosId) {
+    const [v] = await db.select<{ fecha: string }[]>('SELECT fecha FROM ventas_pos WHERE id = ?', [c.ventaPosId])
+    if (v?.fecha) base = v.fecha
+  }
+  const deseada = fechaArca(new Date(base))
+  if (deseada >= hoyF) return hoyF
+  const dias = c.concepto === 1 ? 5 : 10
+  const limite = fechaArca(new Date(hoy.getTime() - dias * 86400000))
+  if (deseada < limite) return hoyF
+  // La del último autorizado (la de esta PC; si no la tiene, se le pregunta a ARCA).
+  let fechaUltimo: string | null = null
+  if (ultimo > 0) {
+    const [l] = await db.select<{ fecha: string }[]>(`SELECT fecha FROM comprobantes_arca WHERE estado = 'autorizado' AND pto_vta = ? AND tipo_cbte = ? AND numero = ?`, [c.ptoVta, c.tipoCbte, ultimo])
+    fechaUltimo = l?.fecha ?? null
+    if (!fechaUltimo) { try { fechaUltimo = (await consultarComprobante(cred, c.tipoCbte, c.ptoVta, ultimo)).fecha || null } catch { return hoyF } }
+  }
+  return fechaUltimo && deseada < fechaUltimo ? hoyF : deseada
+}
+
+/** 40b: lo que hace la app cuando ARCA autoriza un comprobante (guardar su PDF en la venta). */
+let alAutorizar: ((c: Comprobante) => Promise<void> | void) | null = null
+export function cuandoSeAutorice(fn: typeof alAutorizar) { alAutorizar = fn }
+
 async function marcarAutorizado(id: number, numero: number, fecha: string, cae: string | null, vto: string | null, xml: string, obs: string | null = null) {
+  await guardarAutorizado(id, numero, fecha, cae, vto, xml, obs)
+  if (alAutorizar) { const c = await leerComprobante(id); if (c) void Promise.resolve(alAutorizar(c)).catch(e => console.error('arca: al autorizar', e)) }
+}
+
+async function guardarAutorizado(id: number, numero: number, fecha: string, cae: string | null, vto: string | null, xml: string, obs: string | null) {
   const db = await getDb()
   await db.execute(`UPDATE comprobantes_arca SET estado = 'autorizado', numero = ?, fecha = ?, cae = ?, cae_vto = ?, respuesta = ?, observaciones = ?, errores = NULL, autorizado_en = ? WHERE id = ?`,
     [numero, fecha, cae, vto, xml.slice(0, 20000), obs, new Date().toISOString(), id])

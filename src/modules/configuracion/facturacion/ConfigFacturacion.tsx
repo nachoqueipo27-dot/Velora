@@ -10,6 +10,7 @@ import { guardarFacturacion, tipoPorDefecto, tiposHabilitados, useArca, type Fac
 import { colaArca, corregirYReintentar, descartar, procesarCola, ultimosComprobantes, type Comprobante } from '../../../lib/arca/emitir'
 import { imprimirComprobante } from '../../../lib/arca/facturar'
 import { pdfComprobante } from '../../../lib/arca/pdf'
+import { BotonesNota } from '../../punto-venta/NotaManual'
 import { nombreComprobante } from '../../../lib/arca/ticket'
 import { diasParaVencer, estadoCertificado, fechaVence, type EstadoCertificado } from '../../../lib/arca/certificado'
 import { dummy, ticketDeAcceso, ultimoAutorizado } from '../../../lib/arca/servicio'
@@ -175,6 +176,7 @@ export const ConfigFacturacion = () => {
               <span className="flex gap-2">
                 <Boton className="h-8" onClick={() => void imprimirComprobante(c, { reimpresion: true }).then(r => { if (!r.ok) toast.error(r.mensaje) })}>Reimprimir</Boton>
                 <Boton className="h-8" onClick={() => void pdfComprobante(c)}>PDF</Boton>
+                <BotonesNota c={c} onListo={() => void recargar()} />
               </span>
             </div>
           ))}

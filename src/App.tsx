@@ -86,6 +86,8 @@ function App() {
   // sale el CAE de uno que estaba en cola, se avisa (se reimprime desde la venta o Configuración).
   useEffect(() => {
     if (!licenciaActiva || !sesionVerificada) return
+    // 40b: el PDF de cada comprobante autorizado queda guardado en su venta.
+    void import('./lib/arca/emitir').then(async m => { const { guardarPdfAdjunto } = await import('./lib/arca/pdf'); m.cuandoSeAutorice(guardarPdfAdjunto) })
     void import('./lib/arca/emitir').then(m => m.iniciarColaArca(r => {
       if (r.emitidos.length) toast.success(`ARCA autorizó ${r.emitidos.length === 1 ? 'la factura que estaba en cola' : `${r.emitidos.length} facturas que estaban en cola`}. Se reimprime desde Configuración → Facturación → Últimos comprobantes.`)
       if (r.rechazados.length) toast.error(`ARCA rechazó ${r.rechazados.length === 1 ? 'una factura' : `${r.rechazados.length} facturas`}: corregilas en Configuración → Facturación.`)

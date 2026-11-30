@@ -33,6 +33,19 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
   // 40 (ARCA): tipo de documento y condición frente al IVA.
   const [tipoDoc, setTipoDoc] = useState<number>(96)
   const [condicionIva, setCondicionIva] = useState<number>(5)
+  // 40b: buscar el CUIT en el padrón de ARCA (si esta PC está conectada).
+  const [buscandoArca, setBuscandoArca] = useState(false)
+  const buscarArca = async () => {
+    setBuscandoArca(true)
+    try {
+      const { buscarEnPadron } = await import('../../lib/arca/padron')
+      const d = await buscarEnPadron(documento)
+      if (d.razonSocial && (!nombre.trim() || window.confirm(`ARCA dice «${d.razonSocial}». ¿Usar ese nombre?`))) setNombre(d.razonSocial)
+      if (d.domicilio && !direccion.trim()) setDireccion(d.domicilio)
+      setTipoDoc(80); setCondicionIva(d.condicionIva)
+      toast.success(`ARCA: ${d.razonSocial} · ${d.condicionTexto}${d.activo ? '' : ' · CUIT inactivo'}`)
+    } catch (e) { toast.error(e instanceof Error ? e.message : String(e)) } finally { setBuscandoArca(false) }
+  }
   // null = sin tocar: marcada si tiene teléfono.
   const [acepta, setAcepta] = useState<boolean | null>(null)
   // 39c: cumpleaños (día y mes; el año es opcional).
@@ -108,7 +121,8 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
               <option value={96}>DNI</option><option value={86}>CUIL</option><option value={80}>CUIT</option>
             </select>
           </label>
-          <label className={etiqueta}>Número
+          <label className={etiqueta}><span className="flex items-center justify-between">Número
+            {tipoDoc !== 96 && cuitValido(documento) && <button type="button" onClick={() => void buscarArca()} disabled={buscandoArca} className="text-[12px] font-medium text-acento-texto underline">{buscandoArca ? 'Buscando…' : 'Buscar en ARCA'}</button>}</span>
             <input value={documento} onChange={e => { setDocumento(e.target.value); if (soloDigitos(e.target.value).length === 11 && tipoDoc === 96) setTipoDoc(80) }} inputMode="numeric" placeholder="30.123.456 o 20-30123456-7" className={cn(campo, 'font-mono')} />
           </label>
         </div>

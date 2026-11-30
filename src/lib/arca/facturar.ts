@@ -164,3 +164,50 @@ export async function facturarSiCorresponde(o: { cobroCajaId: number; concepto: 
     return null
   }
 }
+
+/** La nota de débito de una factura: misma letra. */
+export const tipoNotaDebito = (tipoFactura: number) => {
+  const l = tipoCbte(tipoFactura)?.letra
+  return TIPOS_CBTE.find(t => t.familia === 'nd' && t.letra === l)?.codigo ?? 12
+}
+
+/** Lo que ya se acreditó de una factura con notas de crédito (sin las descartadas). */
+export async function acreditadoDe(facturaId: number): Promise<number> {
+  const db = await getDb()
+  const [r] = await db.select<{ s: number }[]>(`SELECT COALESCE(SUM(c.imp_total), 0) AS s FROM comprobantes_arca c WHERE c.asociado_id = ? AND c.estado <> 'descartado'
+    AND c.tipo_cbte IN (${TIPOS_CBTE.filter(t => t.familia === 'nc').map(t => t.codigo).join(', ')})`, [facturaId])
+  return r?.s ?? 0
+}
+
+/**
+ * 40b: nota de crédito o de débito manual de un comprobante autorizado, por un monto (un solo ítem
+ * con el concepto) o por ítems de la factura (con la cantidad de cada uno). La crédito no puede
+ * pasar lo que queda sin acreditar.
+ */
+export async function notaManual(facturaId: number, clase: 'nc' | 'nd', o: { concepto: string; monto?: number; items?: { indice: number; cantidad: number }[] }): Promise<Comprobante> {
+  const fac = await leerComprobante(facturaId)
+  if (!fac || fac.estado !== 'autorizado') throw new Error('La nota va asociada a un comprobante autorizado por ARCA.')
+  if (!['factura', 'recibo', 'nd'].includes(tipoCbte(fac.tipoCbte)?.familia ?? '')) throw new Error('Las notas se hacen sobre una factura.')
+  let items: ItemFiscal[]
+  if (o.items?.length) {
+    items = o.items.filter(x => x.cantidad > 0).map(x => {
+      const i = fac.items[x.indice]
+      if (!i) throw new Error('Ese ítem no está en la factura.')
+      const cant = Math.min(x.cantidad, i.cantidad)
+      return { nombre: i.nombre, cantidad: cant, subtotal: Math.round((i.total * cant) / i.cantidad), alicuota: i.alicuota, servicio: i.servicio }
+    })
+  } else {
+    if (!o.monto || o.monto <= 0) throw new Error('Poné el monto de la nota.')
+    items = [{ nombre: o.concepto.trim() || (clase === 'nc' ? 'Bonificación' : 'Recargo'), cantidad: 1, subtotal: o.monto, alicuota: (fac.items[0]?.alicuota ?? '21') as Alicuota, servicio: fac.concepto !== 1 }]
+  }
+  const total = items.reduce((t, i) => t + i.subtotal, 0)
+  if (total <= 0) throw new Error('La nota tiene que tener un importe.')
+  if (clase === 'nc' && total > fac.impTotal - await acreditadoDe(facturaId)) throw new Error('La nota de crédito pasa lo que queda sin acreditar de la factura.')
+  const receptor: Receptor = { docTipo: fac.docTipo, docNro: fac.docNro, condicionIva: fac.condicionIvaReceptor, nombre: fac.receptorNombre, domicilio: fac.receptorDomicilio }
+  const id = await encolar({
+    tipo: clase === 'nc' ? tipoNotaCredito(fac.tipoCbte) : tipoNotaDebito(fac.tipoCbte), receptor, items, total,
+    origen: { ventaPosId: fac.ventaPosId, otId: fac.otId, cobroCajaId: fac.cobroCajaId }, asociadoId: fac.id,
+  })
+  await procesarCola().catch(() => null)
+  return (await leerComprobante(id))!
+}
