@@ -12,6 +12,17 @@ import { localVisto } from '../lib/agenda/localTurnos'
 
 const fechaDe = (d: Date) => local(d).slice(0, 10)
 
+// 39e: la agenda nueva se ve siempre. Sin profesionales (o para las citas de antes y los turnos sin
+// profesional) hay una columna "Sin profesional" (id 0), con todo el horario de la agenda libre.
+export const SIN_PROFESIONAL = 0
+export const COLUMNA_SIN_PROFESIONAL: Profesional = { id: SIN_PROFESIONAL, nombre: 'Sin profesional', color: 'pizarra', orden: 9999, comisionPct: null, locales: null, servicios: [] }
+/** La columna de un turno: su profesional, o "Sin profesional" (sin profesional o con alguien que no atiende turnos). */
+export const columnaDe = (t: Pick<Turno, 'empleadoId'>, pros: Profesional[]) =>
+  (t.empleadoId && pros.some(p => p.id === t.empleadoId) ? t.empleadoId : SIN_PROFESIONAL)
+/** El empleado que queda al soltar un turno en una columna (la misma: el que tenía; "Sin profesional": ninguno). */
+export const empleadoAlSoltar = (t: Pick<Turno, 'empleadoId'>, columna: number | null, pros: Profesional[]) =>
+  (columna === null || columna === columnaDe(t, pros) ? t.empleadoId : columna === SIN_PROFESIONAL ? null : columna)
+
 /** Días que muestra la vista (en orden). */
 export function diasDeVista(vista: VistaTurnos, fecha: Date, primerDia: 0 | 1): Date[] {
   const d = new Date(fecha); d.setHours(12, 0, 0, 0)
@@ -34,6 +45,8 @@ interface Estado {
   vista: VistaTurnos
   fecha: Date
   pros: Profesional[]
+  /** Las columnas de Día, Semana y Línea: los profesionales y, si hace falta, "Sin profesional". */
+  columnas: Profesional[]
   recursos: Recurso[]
   servicios: Servicio[]
   turnos: Turno[]
@@ -58,7 +71,7 @@ interface Estado {
 
 export const useAgendaTurnos = create<Estado>((set, get) => ({
   listo: false, cargando: false, config: CONFIG_AGENDA_FABRICA, vista: 'dia', fecha: new Date(),
-  pros: [], recursos: [], servicios: [], turnos: [], bloqueos: [], jornadas: {}, espera: [], local: null, gestiona: false,
+  pros: [], columnas: [], recursos: [], servicios: [], turnos: [], bloqueos: [], jornadas: {}, espera: [], local: null, gestiona: false,
   seleccionado: null, filtroPro: 'todos',
 
   iniciar: async () => {
@@ -81,7 +94,10 @@ export const useAgendaTurnos = create<Estado>((set, get) => ({
       // El mes calcula la ocupación de sus días (sin los de los meses de al lado).
       const conJornada = vista === 'mes' ? dias.filter(d => d.getMonth() === fecha.getMonth()) : dias
       for (const d of conJornada) js[fechaDe(d)] = await jornadas(pros.map(p => p.id), fechaDe(d), bloqueos, visible)
-      set({ turnos, bloqueos, espera, jornadas: js })
+      // Sin profesionales, la columna "Sin profesional" tiene todo el horario de la agenda para cargar turnos.
+      if (!pros.length) for (const f of Object.keys(js)) js[f].set(SIN_PROFESIONAL, { trabaja: [visible], no: [], texto: 'Agenda general' })
+      const columnas = !pros.length || turnos.some(t => columnaDe(t, pros) === SIN_PROFESIONAL) ? [...pros, COLUMNA_SIN_PROFESIONAL] : pros
+      set({ turnos, bloqueos, espera, jornadas: js, columnas })
       // Links de seña esperando: se revisan al cargar (el pago puede haber llegado).
       for (const t of turnos.filter(x => x.sena?.estado === 'esperando' && x.sena.forma === 'link' && ocupa(x))) {
         revisarLinkSena(t.sena!, t).then(e => { if (e !== 'esperando') void get().recargar() }).catch(() => { /* sin internet: se revisa después */ })

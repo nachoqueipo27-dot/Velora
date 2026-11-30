@@ -5,7 +5,7 @@ import { toast } from '../../../store/toastStore'
 import { tokens } from '../../../lib/tokens'
 import { getDb } from '../../../db'
 import { aCentavos, aPesos, formatearPesos } from '../../../lib/dinero'
-import { useAgendaTurnos } from '../../../store/agendaTurnosStore'
+import { SIN_PROFESIONAL, useAgendaTurnos } from '../../../store/agendaTurnosStore'
 import { autorizar } from '../../../lib/autorizacion'
 import { colorAgenda, montoSena, textoDuracion, type Servicio, type TipoSena } from '../../../lib/agenda/servicios'
 import { aHora } from '../../../lib/agenda/profesionales'
@@ -25,6 +25,8 @@ import { hora, nombreCorto } from './comun'
 // Nuevo turno (TurnoNuevo.dc.html): cliente con alta rápida, servicios (con ✕ y "+ Agregar otro
 // servicio…"), duración, limpieza y precio calculados, profesional ("Cualquiera (N pueden)"),
 // los primeros 5 huecos libres y cómo queda ese día, repetir, nota y la seña con cómo la paga.
+// 39e: "Sin profesional" y los servicios opcionales: un turno con solo un título (como las citas de
+// antes, ej. la entrega de una OT) se carga con día, hora y duración a mano.
 
 export interface InicialTurno {
   empleadoId?: number | null; inicio?: string | null; espera?: EnEspera | null; servicioId?: number | null
@@ -35,6 +37,8 @@ export interface InicialTurno {
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const DURACIONES = [15, 30, 45, 60, 90, 120, 180, 240]
+const dos = (n: number) => String(n).padStart(2, '0')
 
 /** "Hoy, sábado 28" · "Martes 1 de diciembre". */
 export function textoDia(iso: string): string {
@@ -82,6 +86,11 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
   const [aviso, setAviso] = useState<number | null>(null)
   // 39c: servicios que piden consentimiento y el cliente no tiene uno.
   const [sinConsentimiento, setSinConsentimiento] = useState<string[]>([])
+  // 39e: sin servicio (o sin profesional): título, día, hora y duración a mano.
+  const [titulo, setTitulo] = useState('')
+  const [diaM, setDiaM] = useState('')
+  const [horaM, setHoraM] = useState('')
+  const [durM, setDurM] = useState(30)
 
   // Al abrir: lo que trae el hueco tocado o la lista de espera.
   useEffect(() => {
@@ -91,7 +100,11 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
     setTelefono(''); setTelGuardado(null); setUltima(null)
     const serv = e?.servicioId ?? inicial?.servicioId ?? null
     setElegidos(inicial?.servicioIds?.length ? inicial.servicioIds : serv ? [serv] : [])
-    setPro(inicial?.empleadoId ?? e?.empleadoId ?? 'any')
+    // Sin profesionales cargados, "Sin profesional" (id 0).
+    setPro(inicial?.empleadoId ?? e?.empleadoId ?? (pros.length ? 'any' : SIN_PROFESIONAL))
+    const base = inicial?.inicio ? new Date(inicial.inicio) : (() => { const d = new Date(); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); return d })()
+    setTitulo(''); setDurM(30)
+    setDiaM(local(base).slice(0, 10)); setHoraM(`${dos(base.getHours())}:${dos(base.getMinutes())}`)
     setHuecos([]); setHueco(0); setRepetir('no'); setOrigen('mostrador'); setNota(''); setCupon('')
     setGuardado(null); setSenaEstado('pendiente'); setPedido(null); setAviso(null)
   }, [abierto, inicial])
@@ -103,7 +116,11 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
   const sel = useMemo(() => elegidos.map(id => servicios.find(s => s.id === id)).filter((s): s is Servicio => !!s), [elegidos, servicios])
   const plan = useMemo(() => planDe(sel), [sel])
   const pueden = useMemo(() => puedenHacer(pros, elegidos), [pros, elegidos])
-  const proValido: number | 'any' = pro !== 'any' && !pueden.some(p => p.id === pro) && elegidos.length ? 'any' : pro
+  const proValido: number | 'any' = pro !== 'any' && pro !== SIN_PROFESIONAL && !pueden.some(p => p.id === pro) && elegidos.length ? 'any' : pro
+  // A mano: sin servicio o sin profesional (no hay huecos que buscar). "Cualquiera" sin servicio = sin profesional.
+  const manual = !sel.length || proValido === SIN_PROFESIONAL
+  const proManual = proValido === 'any' ? SIN_PROFESIONAL : proValido
+  const durManual = sel.length ? plan.duracionMin : durM
 
   // La seña de fábrica sale del servicio (el primero que pide seña).
   useEffect(() => {
@@ -156,7 +173,9 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
     } else void buscar(new Date())
   }, [abierto, elegidos.join(','), proValido, plan.duracionMin, plan.preparacionMin]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const elegido = huecos[Math.min(hueco, huecos.length - 1)] ?? null
+  const elegido: Hueco | null = manual
+    ? (/^\d{4}-\d{2}-\d{2}$/.test(diaM) && /^\d{2}:\d{2}$/.test(horaM) ? { inicio: `${diaM}T${horaM}:00`, empleadoId: proManual } : null)
+    : huecos[Math.min(hueco, huecos.length - 1)] ?? null
   useEffect(() => {
     if (!elegido) { setDiaPro([]); return }
     void cargarTurnos(elegido.inicio.slice(0, 10), elegido.inicio.slice(0, 10)).then(ts => setDiaPro(ts.filter(t => t.empleadoId === elegido.empleadoId && t.estado !== 'cancelado' && t.estado !== 'no_vino')))
@@ -164,6 +183,8 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
 
   if (!abierto) return null
   const nombrePro = (id: number) => nombreCorto(pros.find(p => p.id === id)?.nombre)
+  /** " con Lucía" (o nada, sin profesional). */
+  const conQuien = (id: number) => (id === SIN_PROFESIONAL ? '' : ` con ${nombrePro(id)}`)
   const disponibles = servicios.filter(s => !elegidos.includes(s.id))
   const antes = elegido ? diaPro.filter(t => t.fin <= elegido.inicio).slice(-1)[0] : null
   const despues = elegido ? diaPro.find(t => t.inicio >= elegido.inicio) : null
@@ -176,20 +197,21 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
       else cerrar()
       return
     }
-    if (!sel.length) { toast.error('Elegí al menos un servicio.'); return }
-    if (!elegido) { toast.error('No hay un horario elegido.'); return }
+    if (!sel.length && !titulo.trim()) { toast.error('Elegí un servicio o escribí qué es (por ejemplo «Entrega de la OT»).'); return }
+    if (!elegido) { toast.error(manual ? 'Poné el día y la hora.' : 'No hay un horario elegido.'); return }
+    const empleadoId = elegido.empleadoId === SIN_PROFESIONAL ? null : elegido.empleadoId
     if (conSena && forma === 'tarjeta' && o.cobrarSena && !cupon.trim()) { toast.error('Poné el número de cupón del posnet.'); return }
     if (conSena && ['qr', 'transferencia', 'link'].includes(forma) && !cuentaMP && o.cobrarSena) { toast.error('Para cobrar la seña con Mercado Pago, conectá la cuenta en Configuración → Conectores.'); return }
     setGuardando(true)
     try {
       // Choques (por si cambió algo desde que se buscaron los huecos o es el hueco tocado).
-      const ctx = await contextoDelDia(elegido.inicio.slice(0, 10), [elegido.empleadoId])
-      const choques = conflictosDe({ inicio: elegido.inicio, duracionMin: plan.duracionMin, preparacionMin: plan.preparacionMin, empleadoId: elegido.empleadoId, recursoId: plan.recursoId, recurso: plan.recurso }, ctx.turnos, ctx.jornadas.get(elegido.empleadoId))
+      const ctx = await contextoDelDia(elegido.inicio.slice(0, 10), empleadoId ? [empleadoId] : [])
+      const choques = conflictosDe({ inicio: elegido.inicio, duracionMin: durManual, preparacionMin: plan.preparacionMin, empleadoId, recursoId: plan.recursoId, recurso: plan.recurso }, ctx.turnos, empleadoId ? ctx.jornadas.get(empleadoId) : undefined)
       let sobreturno = false
       if (choques.length) {
         if (!config.sobreturnos) { toast.error(`${choques[0].texto} Los sobreturnos están desactivados en Configuración → Agenda.`); return }
         if (!window.confirm(`${choques.map(c => c.texto).join('\n')}\n\n¿Darlo como sobreturno?`)) return
-        if (!(await autorizar({ accion: 'sobreturno', titulo: `Sobreturno a las ${hora(elegido.inicio)} con ${nombrePro(elegido.empleadoId)}`, resumen: [textoDia(elegido.inicio), plan.titulo] }))) return
+        if (!(await autorizar({ accion: 'sobreturno', titulo: `Sobreturno a las ${hora(elegido.inicio)}${conQuien(elegido.empleadoId)}`, resumen: [textoDia(elegido.inicio), sel.length ? plan.titulo : titulo.trim()] }))) return
         sobreturno = true
       }
       if (cliente && !telGuardado && telefono.trim()) {
@@ -197,14 +219,15 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
         await db.execute('UPDATE clientes SET telefono = ?, actualizado_en = ? WHERE id = ?', [telefono.trim(), new Date().toISOString(), cliente.id])
       }
       const id = await crearTurno({
-        clienteId: cliente?.id ?? null, servicioIds: elegidos, empleadoId: elegido.empleadoId, inicio: elegido.inicio,
+        clienteId: cliente?.id ?? null, servicioIds: elegidos, empleadoId, inicio: elegido.inicio,
+        titulo: sel.length ? undefined : titulo.trim(), duracionMin: sel.length ? undefined : durM,
         notaProfesional: nota, origen, repetir: REPETIR.find(r => r.id === repetir)?.r ?? null, sobreturno,
       })
       if (inicial?.espera) await sacarDeEspera(inicial.espera.id, id)
       const t = await cargarTurno(id)
       if (!t) throw new Error('No se pudo leer el turno guardado.')
       setGuardado(t)
-      toast.success(`Turno guardado · ${textoDia(t.inicio)} a las ${hora(t.inicio)} con ${nombrePro(elegido.empleadoId)}`)
+      toast.success(`Turno guardado · ${textoDia(t.inicio)} a las ${hora(t.inicio)}${conQuien(elegido.empleadoId)}`)
       void recargar()
       if (conSena) {
         // La seña queda pendiente; si se pidió, se cobra ya con el medio elegido.
@@ -284,6 +307,11 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
                   </select>
                 )}
               </div>
+              {!sel.length && !guardado && (
+                <label className={etiqueta}>O, sin servicio, qué es
+                  <input value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={120} placeholder="Por ejemplo: Entrega de la OT 0012" className={campo} />
+                </label>
+              )}
               <span className="flex gap-4 text-[12.5px] text-texto-2">
                 <span>Duración <strong className="font-semibold text-texto">{sel.length ? textoDuracion(plan.duracionMin) : '—'}</strong></span>
                 <span>Limpieza <strong className="font-semibold text-texto">{plan.preparacionMin ? `${plan.preparacionMin} min` : 'Sin limpieza'}</strong></span>
@@ -293,7 +321,8 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
 
             <label className={etiqueta}>Profesional
               <select value={String(proValido)} disabled={!!guardado} onChange={e => setPro(e.target.value === 'any' ? 'any' : Number(e.target.value))} className={campo}>
-                <option value="any">Cualquiera ({pueden.length} pueden)</option>
+                {pros.length > 0 && <option value="any">Cualquiera ({pueden.length} pueden)</option>}
+                <option value={SIN_PROFESIONAL}>Sin profesional</option>
                 {pros.map(p => {
                   const no = sel.filter(s => !p.servicios.includes(s.id))
                   return <option key={p.id} value={p.id} disabled={no.length > 0}>{nombreCorto(p.nombre)}{no.length ? ` · no hace ${no.map(s => s.nombre.toLowerCase()).join(' ni ')}` : ''}</option>
@@ -360,7 +389,23 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
           </div>
 
           <div className="flex flex-col gap-3">
-            <div className="rounded-tarjeta border border-borde bg-fondo p-4">
+            {manual && (
+              <div className="rounded-tarjeta border border-borde bg-fondo p-4">
+                <div className="text-[13.5px] font-semibold">Día y horario</div>
+                <div className="mt-0.5 text-[12px] text-texto-2">{sel.length ? 'Sin profesional: elegí el día y la hora.' : 'Sin servicio: elegí el día, la hora y cuánto dura.'}</div>
+                <div className="mt-3 grid grid-cols-3 gap-2">
+                  <label className={etiqueta}>Día<input type="date" value={diaM} disabled={!!guardado} onChange={e => setDiaM(e.target.value)} className={campo} /></label>
+                  <label className={etiqueta}>Hora<input type="time" value={horaM} step={300} disabled={!!guardado} onChange={e => setHoraM(e.target.value)} className={campo} /></label>
+                  <label className={etiqueta}>Dura
+                    <select value={sel.length ? plan.duracionMin : durM} disabled={!!guardado || sel.length > 0} onChange={e => setDurM(Number(e.target.value))} className={campo}>
+                      {[...new Set([...DURACIONES, sel.length ? plan.duracionMin : durM])].sort((a, b) => a - b).map(m => <option key={m} value={m}>{textoDuracion(m)}</option>)}
+                    </select>
+                  </label>
+                </div>
+                {elegido && <p className="mt-3 text-[12.5px] text-texto-2"><strong className="font-semibold text-texto">Elegido:</strong> {textoDia(elegido.inicio)} a las {hora(elegido.inicio)}{conQuien(elegido.empleadoId)} · {sel.length ? plan.titulo : titulo.trim() || 'sin título'} · {textoDuracion(durManual)}</p>}
+              </div>
+            )}
+            {!manual && <div className="rounded-tarjeta border border-borde bg-fondo p-4">
               <div className="text-[13.5px] font-semibold">Primeros huecos libres</div>
               <div className="mt-0.5 text-[12px] text-texto-2">
                 {sel.length ? <>Para {textoDuracion(plan.duracionMin)} con {proValido === 'any' ? 'cualquier profesional' : nombrePro(proValido)}. Ya respetan horarios, descansos y la limpieza.</> : 'Elegí el servicio para ver los huecos.'}
@@ -385,8 +430,8 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
               {!guardado && sel.length > 0 && (
                 <Boton className="mt-3" disabled={buscando} onClick={() => { const u = huecos[huecos.length - 1]; const d = u ? new Date(u.inicio) : new Date(); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); void buscar(d, true) }}>Ver más días</Boton>
               )}
-            </div>
-            {elegido && sel.length > 0 && (
+            </div>}
+            {!manual && elegido && sel.length > 0 && (
               <p className="text-[12.5px] text-texto-2"><strong className="font-semibold text-texto">Elegido:</strong> {textoDia(elegido.inicio)} a las {hora(elegido.inicio)} con {nombrePro(elegido.empleadoId)} · {plan.titulo} · {textoDuracion(plan.duracionMin)}</p>
             )}
             <p className="text-[12px] text-texto-3">El cliente recibe el recordatorio por WhatsApp el día anterior (en la bandeja «Para avisar hoy» de Inicio).</p>

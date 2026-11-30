@@ -8,7 +8,7 @@ import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { sincronizarPronto } from '../../sync/motor'
 import { listarServicios, type Servicio } from './servicios'
-import { aHora, aMinutos, jornadas, listarBloqueos, type Bloqueo, type Rango } from './profesionales'
+import { aHora, aMinutos, jornadas, listarBloqueos, listarProfesionales, type Bloqueo, type Rango } from './profesionales'
 
 // Turnos de la agenda (39b). Un turno es una cita (tabla `citas`) con estado, servicios, quién
 // atiende, recurso y seña. Las citas de antes son turnos sin servicio y siguen igual (con su OT).
@@ -225,11 +225,16 @@ export async function contextoDelDia(fecha: string, empleadoIds: number[]) {
   return { turnos, bloqueos, jornadas: js }
 }
 
-/** ¿Este usuario gestiona la agenda (carga, mueve y cancela turnos de cualquiera)? */
+/**
+ * ¿Este usuario gestiona la agenda (carga, mueve y cancela turnos de cualquiera)? 39e: sin
+ * profesionales la agenda es la de citas de siempre: la gestiona quien puede editar la Agenda
+ * (el cajero que cargaba citas sigue cargándolas).
+ */
 export async function gestionaAgenda(): Promise<boolean> {
   const u = useAuthGlobalStore.getState().usuario
   if (u?.esAdminGeneral) return true
-  try { return (await nivelActual('gestionar_agenda')) === 'puede' } catch { return false }
+  try { if ((await nivelActual('gestionar_agenda')) === 'puede') return true } catch { /* sin permiso */ }
+  try { return (await listarProfesionales({ todosLosLocales: true })).length === 0 } catch { return false }
 }
 /** El empleado de la sesión (para "sus propios turnos"). */
 export const miEmpleadoId = () => useAuthGlobalStore.getState().usuario?.empleadoId ?? null
@@ -260,6 +265,8 @@ export interface DatosTurno {
   otId?: number | null
   /** 39d: el local del turno (sin pasar, el del selector de la Agenda; solo el dueño elige otro). */
   local?: string | null
+  /** 39e: sin servicios (solo título, como las citas de antes), cuánto dura. */
+  duracionMin?: number
 }
 
 /** Las fechas de un turno repetido (la primera incluida; tope 52 veces). */
@@ -285,6 +292,7 @@ export async function crearTurno(d: DatosTurno): Promise<number> {
   const servicios = d.servicioIds.map(id => todos.find(s => s.id === id)).filter((s): s is Servicio => !!s)
   if (!servicios.length && !d.titulo) throw new Error('Elegí al menos un servicio.')
   const plan = planDe(servicios)
+  if (!servicios.length && d.duracionMin) plan.duracionMin = Math.max(5, Math.round(d.duracionMin))
   const db = await getDb()
   const ahora = new Date().toISOString()
   const fechas = fechasRepetidas(d.inicio, d.repetir)

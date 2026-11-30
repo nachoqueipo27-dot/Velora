@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { cn } from '../../../lib/utils'
 import { tokens } from '../../../lib/tokens'
-import { useAgendaTurnos, ocupacionDia } from '../../../store/agendaTurnosStore'
+import { columnaDe, empleadoAlSoltar, useAgendaTurnos, ocupacionDia } from '../../../store/agendaTurnosStore'
 import { duracion, local, minutosDe, ocupa, sumarMin, type Turno } from '../../../lib/agenda/turnos'
 import { AvatarPro, estiloTurno, hora, nombreCorto, rayado, serviciosDe, useArrastre, type Arrastre } from './comun'
 import type { CambioTurno } from './VistaDia'
@@ -13,7 +13,7 @@ export type Mostrar = 'ambos' | 'pros' | 'rec'
 const PX_HORA = 110
 
 export const VistaLinea = ({ mostrar, onElegir, onMover }: { mostrar: Mostrar; onElegir: (t: Turno) => void; onMover: (t: Turno, c: CambioTurno) => void }) => {
-  const { pros, recursos, turnos, jornadas, fecha, config, gestiona } = useAgendaTurnos()
+  const { pros, columnas, recursos, turnos, jornadas, fecha, config, gestiona } = useAgendaTurnos()
   const dia = local(fecha).slice(0, 10)
   const ini = config.desde * 60, fin = config.hasta * 60
   const pxMin = PX_HORA / 60
@@ -31,7 +31,7 @@ export const VistaLinea = ({ mostrar, onElegir, onMover }: { mostrar: Mostrar; o
     onSoltar: a => {
       const t = a.turno
       if (a.modo === 'estirar') onMover(t, { inicio: t.inicio, empleadoId: t.empleadoId, duracionMin: Math.max(config.franja, duracion(t) + a.dMin) })
-      else onMover(t, { inicio: sumarMin(t.inicio, a.dMin), empleadoId: a.destino ?? t.empleadoId })
+      else onMover(t, { inicio: sumarMin(t.inicio, a.dMin), empleadoId: empleadoAlSoltar(t, a.destino, pros) })
     },
   })
   const horas = Array.from({ length: config.hasta - config.desde }, (_, i) => config.desde + i)
@@ -65,9 +65,9 @@ export const VistaLinea = ({ mostrar, onElegir, onMover }: { mostrar: Mostrar; o
       </div>
       {mostrar !== 'rec' && <>
         {mostrar === 'ambos' && <Titulo texto="Profesionales" />}
-        {pros.map(p => {
+        {columnas.map(p => {
           const j = js?.get(p.id)
-          const suyos = delDia.filter(t => t.empleadoId === p.id)
+          const suyos = delDia.filter(t => columnaDe(t, pros) === p.id)
           const o = ocupacionDia(dia, suyos, j ? new Map([[p.id, j]]) : undefined)
           return (
             <div key={p.id} className="flex border-b border-borde">
@@ -84,7 +84,7 @@ export const VistaLinea = ({ mostrar, onElegir, onMover }: { mostrar: Mostrar; o
                   <div key={i} className="absolute inset-y-0 flex items-center px-2 text-[11px] font-medium text-texto-3" style={{ left: x(Math.max(ini, b.desde)), width: (Math.min(fin, b.hasta) - Math.max(ini, b.desde)) * pxMin, background: rayado }}>{b.texto}</div>
                 ))}
                 {suyos.map(t => tarjeta(t))}
-                {arr && arr.modo === 'mover' && (arr.destino ?? arr.turno.empleadoId) === p.id && (
+                {arr && arr.modo === 'mover' && (arr.destino ?? columnaDe(arr.turno, pros)) === p.id && (
                   <div className="pointer-events-none absolute bottom-1.5 top-1.5 rounded-[8px] border-2 border-dashed border-texto" style={{ left: x(minutosDe(arr.turno.inicio) + arr.dMin) + 2, width: duracion(arr.turno) * pxMin - 4 }} />
                 )}
               </div>

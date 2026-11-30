@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { MessageCircle } from 'lucide-react'
 import { cn } from '../../../lib/utils'
-import { useAgendaTurnos } from '../../../store/agendaTurnosStore'
+import { SIN_PROFESIONAL, columnaDe, useAgendaTurnos } from '../../../store/agendaTurnosStore'
 import { colorAgenda } from '../../../lib/agenda/servicios'
 import { local, ocupa, type Turno } from '../../../lib/agenda/turnos'
 import { linkVencido } from '../../../lib/agenda/senas'
@@ -35,11 +35,11 @@ export const VistaLista = ({ onElegir, onAccion, onWhatsApp, onConfirmarManana }
   onWhatsApp: (t: Turno) => void
   onConfirmarManana: () => void
 }) => {
-  const { turnos, filtroPro, setFiltroPro, pros } = useAgendaTurnos()
+  const { turnos, filtroPro, setFiltroPro, pros, columnas } = useAgendaTurnos()
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const ahora = local(new Date())
   const hoy = ahora.slice(0, 10)
-  const proximos = useMemo(() => turnos.filter(t => ocupa(t) && t.estado !== 'cobrado' && t.fin >= ahora && (filtroPro === 'todos' || t.empleadoId === filtroPro)), [turnos, ahora, filtroPro])
+  const proximos = useMemo(() => turnos.filter(t => ocupa(t) && t.estado !== 'cobrado' && t.fin >= ahora && (filtroPro === 'todos' || columnaDe(t, pros) === filtroPro)), [turnos, ahora, filtroPro, pros])
   const nSin = proximos.filter(t => t.estado === 'reservado').length
   const nSena = proximos.filter(senaPendiente).length
   const lista = proximos.filter(t => filtro === 'todos' || (filtro === 'sin' && t.estado === 'reservado') || (filtro === 'sena' && senaPendiente(t)) || (filtro === 'hoy' && t.inicio.slice(0, 10) === hoy))
@@ -60,7 +60,7 @@ export const VistaLista = ({ onElegir, onAccion, onWhatsApp, onConfirmarManana }
           <label className={etiqueta}>Profesional
             <select aria-label="Profesional" value={String(filtroPro)} onChange={e => setFiltroPro(e.target.value === 'todos' ? 'todos' : Number(e.target.value))} className={cn(campo, 'w-44')}>
               <option value="todos">Todos</option>
-              {pros.map(p => <option key={p.id} value={p.id}>{nombreCorto(p.nombre)}</option>)}
+              {columnas.map(p => <option key={p.id} value={p.id}>{p.id === SIN_PROFESIONAL ? p.nombre : nombreCorto(p.nombre)}</option>)}
             </select>
           </label>
           <span className="pb-2.5 text-[13px] text-texto-2"><strong className="font-semibold text-texto">{nSin}</strong> sin confirmar · <strong className="font-semibold text-texto">{nSena}</strong> con seña pendiente</span>

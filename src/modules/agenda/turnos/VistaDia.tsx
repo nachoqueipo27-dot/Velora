@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { cn } from '../../../lib/utils'
 import { tokens } from '../../../lib/tokens'
-import { useAgendaTurnos } from '../../../store/agendaTurnosStore'
+import { SIN_PROFESIONAL, columnaDe, empleadoAlSoltar, useAgendaTurnos } from '../../../store/agendaTurnosStore'
 import { huecosDelDia } from '../../../lib/agenda/huecos'
 import { aHora, type Rango } from '../../../lib/agenda/profesionales'
 import { conflictosDe, enFecha, local, minutosDe, sumarMin, duracion, type Turno } from '../../../lib/agenda/turnos'
@@ -11,6 +11,7 @@ import { AvatarPro, EstadoChip, estiloTurno, hora, rayado, serviciosDe, useArras
 // Agenda → Día por profesional (AgendaDia.dc.html): una columna por profesional, franjas de 15 min
 // (configurables), lo que no se puede reservar rayado, los huecos libres punteados (se tocan para
 // cargar un turno), la línea de "ahora" y las tarjetas que se arrastran o se estiran.
+// 39e: la columna "Sin profesional" (id 0) tiene las citas de antes y los turnos sin profesional.
 
 const PX_HORA = 72
 
@@ -21,7 +22,7 @@ export const VistaDia = ({ onElegir, onNuevoEn, onMover }: {
   onNuevoEn: (empleadoId: number, inicio: string) => void
   onMover: (t: Turno, c: CambioTurno) => void
 }) => {
-  const { pros, turnos, jornadas, fecha, config, seleccionado, gestiona } = useAgendaTurnos()
+  const { pros, columnas, turnos, jornadas, fecha, config, seleccionado, gestiona } = useAgendaTurnos()
   const dia = local(fecha).slice(0, 10)
   const ini = config.desde * 60, fin = config.hasta * 60
   const pxMin = PX_HORA / 60
@@ -44,7 +45,7 @@ export const VistaDia = ({ onElegir, onNuevoEn, onMover }: {
     onSoltar: a => {
       const t = a.turno
       if (a.modo === 'estirar') onMover(t, { inicio: t.inicio, empleadoId: t.empleadoId, duracionMin: Math.max(config.franja, duracion(t) + a.dMin) })
-      else onMover(t, { inicio: sumarMin(t.inicio, a.dMin), empleadoId: a.destino ?? t.empleadoId })
+      else onMover(t, { inicio: sumarMin(t.inicio, a.dMin), empleadoId: empleadoAlSoltar(t, a.destino, pros) })
     },
   })
 
@@ -54,11 +55,12 @@ export const VistaDia = ({ onElegir, onNuevoEn, onMover }: {
     const t = arr.turno
     const inicio = arr.modo === 'mover' ? sumarMin(t.inicio, arr.dMin) : t.inicio
     const dur = arr.modo === 'estirar' ? Math.max(config.franja, duracion(t) + arr.dMin) : duracion(t)
-    const pro = arr.modo === 'mover' ? (arr.destino ?? t.empleadoId) : t.empleadoId
+    const columna = arr.modo === 'mover' ? (arr.destino ?? columnaDe(t, pros)) : columnaDe(t, pros)
+    const pro = arr.modo === 'mover' ? empleadoAlSoltar(t, arr.destino, pros) : t.empleadoId
     const rec = t.recursoDesde && t.recursoHasta ? { desde: Math.round((new Date(t.recursoDesde).getTime() - new Date(t.inicio).getTime()) / 60000), hasta: Math.round((new Date(t.recursoHasta).getTime() - new Date(t.inicio).getTime()) / 60000) } : null
     const choca = conflictosDe({ inicio, duracionMin: dur, preparacionMin: t.preparacionMin, empleadoId: pro, recursoId: t.recursoId, recurso: rec, excluir: t.id }, delDia, pro ? js?.get(pro) : undefined).length > 0
-    return { id: t.id, inicio, dur, pro, choca }
-  }, [arr, delDia, js, config.franja])
+    return { id: t.id, inicio, dur, pro: columna, choca }
+  }, [arr, delDia, js, config.franja, pros])
 
   const horas = Array.from({ length: config.hasta - config.desde }, (_, i) => config.desde + i)
   const lineas = Array.from({ length: Math.round((fin - ini) / config.franja) }, (_, i) => ini + i * config.franja)
@@ -69,14 +71,14 @@ export const VistaDia = ({ onElegir, onNuevoEn, onMover }: {
       {/* Cabecera: un profesional por columna */}
       <div className="sticky top-0 z-20 flex border-b border-borde bg-superficie">
         <div className="w-14 shrink-0" />
-        {pros.map(p => {
-          const n = delDia.filter(t => t.empleadoId === p.id && t.estado !== 'cancelado').length
+        {columnas.map(p => {
+          const n = delDia.filter(t => columnaDe(t, pros) === p.id && t.estado !== 'cancelado').length
           return (
             <div key={p.id} className="flex min-w-[200px] flex-1 items-center gap-2.5 border-l border-borde px-3 py-2.5">
               <AvatarPro nombre={p.nombre} color={p.color} />
               <div className="min-w-0">
                 <div className="truncate text-[13.5px] font-semibold">{p.nombre}</div>
-                <div className="truncate text-[11.5px] text-texto-3">{js?.get(p.id)?.texto ?? '—'} · {n} turno{n === 1 ? '' : 's'}</div>
+                <div className="truncate text-[11.5px] text-texto-3">{js?.get(p.id)?.texto ?? (p.id === SIN_PROFESIONAL ? 'Citas y turnos sin profesional' : '—')} · {n} turno{n === 1 ? '' : 's'}</div>
               </div>
             </div>
           )
@@ -89,9 +91,9 @@ export const VistaDia = ({ onElegir, onNuevoEn, onMover }: {
           {horas.map(h => <span key={h} className="absolute right-2 -translate-y-1/2 font-mono text-[11px] text-texto-3" style={{ top: y(h * 60) }}>{h}:00</span>)}
         </div>
 
-        {pros.map(p => {
+        {columnas.map(p => {
           const j = js?.get(p.id)
-          const suyos = delDia.filter(t => t.empleadoId === p.id && t.estado !== 'cancelado')
+          const suyos = delDia.filter(t => columnaDe(t, pros) === p.id && t.estado !== 'cancelado')
           const libres: Rango[] = j ? huecosDelDia(j.trabaja, suyos, 30).filter(r => !esHoy || r.hasta > minAhora) : []
           return (
             <div key={p.id} data-pro={p.id} className="relative min-w-[200px] flex-1 border-l border-borde">

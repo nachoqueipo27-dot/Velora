@@ -60,3 +60,20 @@ export async function cambiarConfigAgenda(cambio: Partial<ConfigAgenda>): Promis
   const actual = useConfigAgenda.getState().listo ? useConfigAgenda.getState().config : await leerConfigAgenda()
   await guardarConfigAgenda({ ...actual, ...cambio })
 }
+
+// ── Aviso para empezar (39e) ──────────────────────────────────────────────────
+// Mientras no haya profesionales, arriba de la agenda: "marcá quién atiende turnos y cargá tus
+// servicios". Se cierra una vez y no vuelve (avisos_ignorados, de esta PC).
+
+/** tipo y clave en avisos_ignorados (no es una clave de configuración). */
+const AVISO_EMPEZAR = ['agenda', 'empezar']
+
+export async function avisoEmpezarCerrado(): Promise<boolean> {
+  const db = await getDb()
+  return ((await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM avisos_ignorados WHERE tipo = ? AND clave = ?`, AVISO_EMPEZAR))[0]?.n ?? 0) > 0
+}
+
+export async function cerrarAvisoEmpezar(): Promise<void> {
+  const db = await getDb()
+  await db.execute(`INSERT OR IGNORE INTO avisos_ignorados (tipo, clave, creado_en) VALUES (?, ?, ?)`, [...AVISO_EMPEZAR, new Date().toISOString()])
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { toast } from '../../../store/toastStore'
 import { tokens } from '../../../lib/tokens'
@@ -14,7 +14,8 @@ import { autorizar } from '../../../lib/autorizacion'
 import { useEdicion } from '../../../lib/permisos'
 import { cargarTurno as cargarTurnoPorId, cambiarEstado, cargarTurnos, conflictosDe, contextoDelDia, duracion, local, moverTurno, ocupa, type EstadoTurno, type Turno } from '../../../lib/agenda/turnos'
 import { mensajeDeCita, mensajeDeTurnoNuevo } from '../../../lib/whatsapp/mensajes'
-import type { VistaTurnos } from '../../../lib/agenda/config'
+import { avisoEmpezarCerrado, cerrarAvisoEmpezar, type VistaTurnos } from '../../../lib/agenda/config'
+import { useAuthGlobalStore } from '../../../store/authGlobalStore'
 import { Boton, Dialogo, campo, etiqueta, panel } from '../../../components/ui/kit'
 import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
 import type { Cita } from '../../../types/agenda'
@@ -195,6 +196,8 @@ export const AgendaTurnos = () => {
         </div>
       </header>
 
+      <AvisoEmpezar />
+
       {vista === 'dia' && (
         <div className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 px-1 text-[13px] text-texto-2">
           {[
@@ -245,6 +248,28 @@ export const AgendaTurnos = () => {
       {cobrarSena && <DialogoCobrarSena turno={cobrarSena} onCerrar={() => setCobrarSena(null)} onCobrar={p => { setCobrarSena(null); setPedido(p) }} />}
       <CobroSena pedido={pedido} onTerminar={() => { setPedido(null); void recargar() }} />
       {editarCita && <ModalCita open cita={editarCita} fechaInicial={null} onClose={() => { setEditarCita(null); void recargar(); void useAgendaStore.getState().recargarRango() }} />}
+    </div>
+  )
+}
+
+/**
+ * 39e: mientras no haya profesionales, para el dueño y el encargado: cómo empezar a dar turnos por
+ * profesional. Se cierra y no vuelve a aparecer (en esta PC).
+ */
+const AvisoEmpezar = () => {
+  const { listo, pros } = useAgendaTurnos()
+  const u = useAuthGlobalStore(s => s.usuario)
+  const [cerrado, setCerrado] = useState(true)
+  useEffect(() => { void avisoEmpezarCerrado().then(setCerrado).catch(() => setCerrado(true)) }, [])
+  const quien = !!u && (u.esAdminGeneral || /encargad/i.test(u.rol ?? ''))
+  if (!listo || pros.length > 0 || cerrado || !quien) return null
+  const nav = useNavigationStore.getState()
+  return (
+    <div role="status" className="flex shrink-0 flex-wrap items-center gap-3 rounded-tarjeta border border-borde bg-superficie px-4 py-3 text-[13px]">
+      <p className="min-w-0 flex-1 text-texto-2">Para dar turnos por profesional, marcá en Empleados quién atiende turnos y cargá tus servicios en Inventario → Servicios.</p>
+      <Boton className="h-8 text-[12.5px]" onClick={() => nav.setModule('empleados')}>Ir a Empleados</Boton>
+      <Boton className="h-8 text-[12.5px]" onClick={() => nav.pedir({ modulo: 'inventario', seccion: 'servicios' })}>Cargar servicios</Boton>
+      <button type="button" aria-label="Cerrar el aviso" onClick={() => { setCerrado(true); void cerrarAvisoEmpezar().catch(() => {}) }} className="rounded-control p-1 text-texto-3 hover:text-texto"><X size={15} /></button>
     </div>
   )
 }
