@@ -12,6 +12,11 @@ import { FichaCompleta } from './FichaCompleta'
 import { LogComunicaciones } from './LogComunicaciones'
 import { ModalCliente } from './ModalCliente'
 import { useRecarga } from '../../lib/refrescar'
+import { fidelidadDeLista, type FilaFidelidad } from '../../lib/fidelidad/clienta'
+import { ESTADOS, type EstadoClienta } from '../../lib/fidelidad/metricas'
+import { PUNTO_ESTADO } from '../../components/fidelidad/ChipEstado'
+import { AvisarClientas } from './AvisarClientas'
+import { cn } from '../../lib/utils'
 
 // Excel (desde 3.4.0): se carga recién al usarlo.
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -25,6 +30,10 @@ const Clientes = () => {
   const [modal, setModal] = useState<{ open: boolean; cliente: Cliente | null }>({ open: false, cliente: null })
   const [verLog, setVerLog] = useState(false)
   const [importar, setImportar] = useState(false)
+  // 42c: estado de fidelidad de cada clienta (las 4 tarjetas filtran la lista) y el aviso a varias.
+  const [fid, setFid] = useState<{ porCliente: Map<number, FilaFidelidad>; cuenta: Record<string, number> } | null>(null)
+  const [estado, setEstado] = useState<EstadoClienta | 'todas'>('todas')
+  const [avisar, setAvisar] = useState<number[] | null>(null)
   const exportar = async () => {
     try {
       const { exportarClientes } = await import('../../lib/excel/exportar')
@@ -34,6 +43,7 @@ const Clientes = () => {
 
   const recargarDatos = useCallback(() => {
     datosListaClientes().then(setDatos).catch(e => { console.error('datos de clientes', e); toast.error('No se pudieron cargar los totales de los clientes') })
+    fidelidadDeLista().then(setFid).catch(e => { console.error('fidelidad de clientes', e); setFid(null) })
   }, [])
   useEffect(() => { void cargarClientes(); recargarDatos() }, [cargarClientes, recargarDatos])
   // F5 / ↻ (41): vuelve a leer sin cerrar la ficha abierta.
@@ -97,11 +107,25 @@ const Clientes = () => {
         </div>
       </header>
 
+      {fid && (fid.cuenta.nueva + fid.cuenta.frecuente + fid.cuenta.riesgo + fid.cuenta.perdida) > 0 && (
+        <section aria-label="Estado de las clientas" className="grid shrink-0 grid-cols-2 gap-3 lg:grid-cols-4" data-ayuda="estados-clientas">
+          {ESTADOS.map(e => (
+            <button key={e.id} type="button" aria-pressed={estado === e.id} onClick={() => setEstado(estado === e.id ? 'todas' : e.id)}
+              className={cn('flex flex-col gap-0.5 rounded-panel bg-superficie px-4 py-3 text-left', estado === e.id ? 'border-2 border-texto' : 'border border-borde hover:border-borde-fuerte')}>
+              <span className="flex items-center gap-2 text-[13px] text-texto-2"><span className={cn('h-2.5 w-2.5 rounded-full', PUNTO_ESTADO[e.id])} />{e.plural}</span>
+              <span className="font-mono text-[24px] font-semibold tabular-nums">{fid.cuenta[e.id] ?? 0}</span>
+              <span className="text-[12px] text-texto-3">{e.detalle}</span>
+            </button>
+          ))}
+        </section>
+      )}
+
       <div className="flex min-h-0 flex-1 flex-wrap items-stretch gap-4 overflow-y-auto">
         <div className="flex min-h-[320px] min-w-0 flex-[999_1_480px] flex-col">
           <ListadoClientes clientes={clientes} datos={datos} cargando={loading} seleccionadoId={actual?.id ?? null}
-            onVer={c => seleccionarCliente(c)} />
+            onVer={c => seleccionarCliente(c)} fid={fid?.porCliente ?? null} estado={estado} onEstado={setEstado} onAvisar={setAvisar} />
         </div>
+        {!fid?.porCliente.size && (
         <div className="flex min-h-[320px] min-w-0 max-w-[440px] flex-[1_1_360px] flex-col">
           {(
             <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-panel border border-dashed border-borde-fuerte p-8 text-center">
@@ -111,7 +135,9 @@ const Clientes = () => {
             </div>
           )}
         </div>
+        )}
       </div>
+      <AvisarClientas ids={avisar} estado={estado} onCerrar={() => setAvisar(null)} />
 
       <ModalCliente open={modal.open} cliente={modal.cliente}
         onClose={() => { setModal({ open: false, cliente: null }); recargarDatos() }} />

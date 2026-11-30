@@ -161,3 +161,13 @@ Tu número secreto de 4 a 6 cifras para entrar a Velora y autorizar.
 tema: stock
 donde: ficha del producto, el buscador
 Un código propio del comercio para cada producto, para encontrarlo rápido aunque no tenga código de barras.
+
+## Ritmo
+tema: turnos
+donde: Clientes, la ficha de la clienta (Fidelidad)
+Cada cuánto viene una clienta: lo que suele tardar entre una visita y otra (mirando sus últimas 12). Con eso Velora sabe si viene a su ritmo, si se está atrasando (en riesgo) o si no volvió (perdida).
+
+## Tarjeta de sellos
+tema: turnos
+donde: Configuración → Fidelidad, el cobro
+Cada vez que la clienta se hace ese servicio suma un sello; al completar la tarjeta, el siguiente tiene premio (por ejemplo, el corte gratis).

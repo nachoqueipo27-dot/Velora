@@ -69,3 +69,76 @@ export async function lineasTicketFidelidad(clienteId: number): Promise<string[]
   if (r.nivel && niveles) bloques.push([`Nivel ${r.nivel.nombre.toUpperCase()} · ${r.nivel.pct} % en ${r.nivel.aplica === 'servicios' ? 'servicios' : 'todo'}`])
   return bloques
 }
+
+export interface MovimientoFidelidad { id: number; fecha: string; tipo: string; cantidad: number; programa: string; programaTipo: string; motivo: string | null; usuario: string | null; servicio: string | null; profesional: string | null }
+
+/** Movimientos de premios de la clienta (el más nuevo primero). */
+export async function movimientosDe(clienteId: number, limite = 30): Promise<MovimientoFidelidad[]> {
+  const db = await getDb()
+  const f = await db.select<{ id: number; fecha: string; tipo: string; cantidad: number; programa: string; programa_tipo: string; motivo: string | null; usuario: string | null; servicio: string | null; profesional: string | null }[]>(
+    `SELECT m.id, m.fecha, m.tipo, m.cantidad, p.nombre AS programa, p.tipo AS programa_tipo, m.motivo, m.usuario, i.nombre AS servicio, e.nombre AS profesional
+       FROM fidelidad_movimientos m JOIN fidelidad_programas p ON p.id = m.programa_id
+       LEFT JOIN items_venta_pos i ON i.uid = m.venta_linea_uid LEFT JOIN empleados e ON e.id = i.empleado_id
+      WHERE m.cliente_id = ? ORDER BY m.fecha DESC, m.id DESC LIMIT ?`, [clienteId, limite])
+  return f.map(x => ({ id: x.id, fecha: x.fecha, tipo: x.tipo, cantidad: x.cantidad, programa: x.programa, programaTipo: x.programa_tipo, motivo: x.motivo, usuario: x.usuario, servicio: x.servicio, profesional: x.profesional }))
+}
+
+/** Premios usados por la clienta: cuántos y cuánto se ahorró (centavos). */
+export async function premiosUsadosDe(clienteId: number): Promise<{ usos: number; ahorro: number }> {
+  const db = await getDb()
+  const [r] = await db.select<{ n: number; ahorro: number | null }[]>(
+    `SELECT COUNT(DISTINCT i.venta_id || ':' || i.premio_programa_id) AS n, SUM(i.premio_ahorro) AS ahorro FROM items_venta_pos i JOIN ventas_pos v ON v.id = i.venta_id
+      JOIN fidelidad_programas p ON p.id = i.premio_programa_id WHERE v.cliente_id = ? AND p.tipo <> 'niveles'`, [clienteId])
+  return { usos: r?.n ?? 0, ahorro: r?.ahorro ?? 0 }
+}
+
+export interface FilaFidelidad {
+  visitas: number
+  ritmo: number | null
+  ultima: string | null
+  estado: import('./metricas').EstadoClienta | null
+  profesional: string | null
+  /** "🎁 Corte gratis", "Le falta 1 corte", "3 de 6 cortes", "Oro", "Vencieron 4 sellos". */
+  premio: string
+  premioListo: boolean
+  faltaUno: boolean
+  nivel: string | null
+}
+
+/** Lo de fidelidad de todas las clientas, para la lista de Clientes (de las métricas guardadas). */
+export async function fidelidadDeLista(): Promise<{ porCliente: Map<number, FilaFidelidad>; cuenta: Record<string, number> }> {
+  const { recalcularDelDia } = await import('./metricas')
+  await recalcularDelDia()
+  const db = await getDb()
+  const metricas = await db.select<{ cliente_id: number; visitas: number; visitas_12m: number; ritmo: number | null; ultima: string | null; estado: string | null; profesional: string | null }[]>(
+    'SELECT cliente_id, visitas, visitas_12m, ritmo, ultima, estado, profesional FROM fidelidad_metricas')
+  const programas = await listarProgramas(true)
+  const saldos = await db.select<{ cliente_id: number; programa_id: number; saldo: number; ultimo_tipo: string | null; vencio: number }[]>(
+    `SELECT cliente_id, programa_id, SUM(cantidad) AS saldo,
+            (SELECT m2.tipo FROM fidelidad_movimientos m2 WHERE m2.cliente_id = m.cliente_id AND m2.programa_id = m.programa_id ORDER BY m2.fecha DESC, m2.id DESC LIMIT 1) AS ultimo_tipo,
+            -SUM(CASE WHEN tipo = 'vencimiento' THEN cantidad ELSE 0 END) AS vencio
+       FROM fidelidad_movimientos m GROUP BY cliente_id, programa_id`)
+  const porSaldo = new Map<number, typeof saldos>()
+  for (const s of saldos) porSaldo.set(s.cliente_id, [...(porSaldo.get(s.cliente_id) ?? []), s])
+  const niveles = programas.find(p => p.tipo === 'niveles')
+  const porCliente = new Map<number, FilaFidelidad>()
+  const cuenta: Record<string, number> = { nueva: 0, frecuente: 0, riesgo: 0, perdida: 0 }
+  for (const m of metricas) {
+    const nivel = niveles?.tipo === 'niveles' ? nivelPorVisitas(niveles.config, m.visitas_12m).nivel?.nombre ?? null : null
+    let premio = '', listo = false, falta = false, mejor = -1
+    for (const s of porSaldo.get(m.cliente_id) ?? []) {
+      const p = programas.find(x => x.id === s.programa_id)
+      if (!p || p.tipo !== 'sellos') continue
+      const corto = (p.servicioNombre ?? 'servicio').toLowerCase()
+      if (s.saldo >= p.config.sellos) { premio = `🎁 ${textoPremio(p)}`; listo = true; mejor = 99; continue }
+      if (listo) continue
+      if (s.saldo === p.config.sellos - 1 && mejor < 98) { premio = `Le falta 1 ${corto}`; falta = true; mejor = 98; continue }
+      if (s.saldo > 0 && s.saldo / p.config.sellos > mejor / 100 && mejor < 98) { premio = `${s.saldo} de ${p.config.sellos} ${corto}${p.config.sellos === 1 ? '' : 's'}`; mejor = Math.round((s.saldo / p.config.sellos) * 100) }
+      if (s.saldo <= 0 && s.ultimo_tipo === 'vencimiento' && !premio) premio = `Vencieron ${s.vencio} sellos`
+    }
+    if (!premio && nivel) premio = nivel
+    porCliente.set(m.cliente_id, { visitas: m.visitas, ritmo: m.ritmo, ultima: m.ultima, estado: (m.estado as FilaFidelidad['estado']) ?? null, profesional: m.profesional, premio, premioListo: listo, faltaUno: falta, nivel })
+    if (m.estado && m.estado in cuenta) cuenta[m.estado]++
+  }
+  return { porCliente, cuenta }
+}

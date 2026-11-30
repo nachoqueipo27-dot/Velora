@@ -69,7 +69,8 @@ ok(negocio.negocio === 'Taller Sol' && negocio.direccion === 'San Martín 100', 
 const v = { ...negocio, cliente: 'Juan', equipo: 'Notebook Lenovo', numero: '#0012' }
 const lista = completar(DEF.ot_lista.texto, v)
 ok(lista === 'Hola Juan, ya podés pasar a retirar tu Notebook Lenovo (orden #0012). Te esperamos de lunes a sábado de 9 a 18:30 h. Saludos, Taller Sol.', `OT lista: «${lista}»`)
-ok(AVISOS.every(a => /\{negocio\}\.?$/.test(a.texto.trim())), 'todos los textos de fábrica terminan con el nombre del negocio')
+// 42c: los de fidelidad siguen Fidelidad.dc.html: terminan invitando a responder el mensaje.
+ok(AVISOS.filter(a => !a.id.startsWith('fid_')).every(a => /\{negocio\}\.?$/.test(a.texto.trim())), 'todos los textos de fábrica terminan con el nombre del negocio')
 ok(completar('Pasá por {dirección} y dejanos una reseña en {link_reseña}. {Cliente}', { ...negocio, cliente: 'Ana' }) === 'Pasá por San Martín 100 y dejanos una reseña en https://g.page/sol. Ana', 'variables con tilde, eñe y mayúscula')
 ok(completar('Hola {cliente}, {inventada}', { cliente: 'Ana' }) === 'Hola Ana, {inventada}', 'una variable que no existe queda como se escribió')
 ok(variablesDesconocidas('Hola {cliente} {inventada} {dirección}').join() === '{inventada}', 'la vista previa avisa la variable que no existe')

@@ -179,3 +179,36 @@ export function sellosIniciales(hechos: number, sellos: number, usadosDespuesDe:
   if (usadosDespuesDe !== null) return Math.min(usadosDespuesDe, sellos)
   return hechos % (sellos + 1)
 }
+
+/** Por premio: cuántas clientas lo tienen en marcha y cuántos canjes hubo este mes. */
+export async function resumenProgramas(): Promise<Map<number, { clientas: number; canjesMes: number }>> {
+  const db = await getDb()
+  const r = new Map<number, { clientas: number; canjesMes: number }>()
+  const d = new Date(), mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+  const con = await db.select<{ programa_id: number; n: number }[]>(
+    `SELECT programa_id, COUNT(*) AS n FROM (SELECT programa_id, cliente_id FROM fidelidad_movimientos GROUP BY programa_id, cliente_id HAVING SUM(cantidad) > 0) GROUP BY programa_id`)
+  const canjes = await db.select<{ programa_id: number; n: number }[]>(
+    `SELECT i.premio_programa_id AS programa_id, COUNT(DISTINCT i.venta_id) AS n FROM items_venta_pos i JOIN ventas_pos v ON v.id = i.venta_id
+      WHERE i.premio_programa_id IS NOT NULL AND substr(date(v.fecha, 'localtime'), 1, 7) = ? GROUP BY i.premio_programa_id`, [mes])
+  const [cumple] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM clientes WHERE fecha_nacimiento IS NOT NULL AND fecha_nacimiento <> ''`)
+  for (const p of await listarProgramas()) {
+    r.set(p.id, { clientas: p.tipo === 'cumple' ? cumple?.n ?? 0 : con.find(x => x.programa_id === p.id)?.n ?? 0, canjesMes: canjes.find(x => x.programa_id === p.id)?.n ?? 0 })
+  }
+  return r
+}
+
+/** Regla del premio en una oración (tarjetas de Configuración → Fidelidad). */
+export function reglaDe(p: Programa): string {
+  const vence = p.venceMeses ? ` Vence si no viene en ${p.venceMeses === 12 ? '1 año' : `${p.venceMeses} meses`}.` : ''
+  if (p.tipo === 'sellos') {
+    const s = (p.servicioNombre ?? 'servicio').toLowerCase()
+    const premio = p.config.premio === 'gratis' ? `el ${p.config.sellos + 1}.º es gratis`
+      : p.config.premio === 'pct' ? `el ${p.config.sellos + 1}.º con ${p.config.valor} %`
+      : p.config.premio === 'monto' ? `el ${p.config.sellos + 1}.º con ${formatearPesos(p.config.valor, { sinCentavosSiCero: true })} de descuento`
+      : p.config.premio === 'otro_servicio' ? `${(p.premioNombre ?? 'otro servicio').toLowerCase()} gratis` : `${(p.premioNombre ?? 'un producto').toLowerCase()} de regalo`
+    return `Cada ${p.config.sellos} ${s}, ${premio}.${p.config.minimo ? ` Suma desde ${formatearPesos(p.config.minimo, { sinCentavosSiCero: true })}.` : ''}${vence}`
+  }
+  if (p.tipo === 'puntos') return `${formatearPesos(p.config.cadaPesos, { sinCentavosSiCero: true })} = 1 punto. ${p.config.canjePuntos} puntos = ${formatearPesos(p.config.canjeMonto, { sinCentavosSiCero: true })} de descuento.${vence}`
+  if (p.tipo === 'niveles') return [...p.config.niveles].sort((a, b) => a.visitas - b.visitas).map(n => `${n.nombre} desde ${n.visitas} visitas al año (${n.pct} %${p.config.aplica === 'servicios' ? ' en servicios' : ''})`).join('. ') + '.'
+  return `${textoPremio(p)} durante ${p.config.vale === 'mes' ? 'el mes' : 'la semana'} del cumpleaños.`
+}

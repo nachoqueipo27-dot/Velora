@@ -4,4 +4,4 @@ titulo: Clientes
 palabra: Cuenta corriente
 ---
 
-La ficha de cada cliente: datos, compras, turnos, deudas y saldo a favor. Desde acá le mandás avisos por WhatsApp.
+La ficha de cada cliente: datos, compras, turnos, deudas y saldo a favor. Desde acá le mandás avisos por WhatsApp. Arriba, cuántas clientas son nuevas, frecuentes, en riesgo o perdidas (según su propio ritmo); la pestaña Fidelidad de la ficha muestra sus tarjetas de premios.

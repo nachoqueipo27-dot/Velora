@@ -169,6 +169,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
         turno: 'citas', saldo: 'clientes', garantia: 'garantias', pedido_proveedor: 'ordenes_compra',
         // 39c
         turno_nuevo: 'citas', cumpleanos: 'clientes', te_extranamos: 'clientes', lugar_libre: 'lista_espera', paquete_vence: 'paquetes_cliente',
+        // 42c
+        fid_ritmo: 'clientes', fid_falta_uno: 'clientes', fid_premio: 'clientes', fid_extranamos: 'clientes', fid_cumple: 'clientes', fid_nivel: 'clientes',
       } },
     },
   },

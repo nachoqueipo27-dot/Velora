@@ -12,6 +12,7 @@ import { listarProfesionales } from '../agenda/profesionales'
 import { listarServicios } from '../agenda/servicios'
 import { planDe, entraEnFranja, local } from '../agenda/turnos'
 import { primerosHuecos, puedenHacer } from '../agenda/huecos'
+import { avisosFidelidad } from '../fidelidad/avisos'
 
 // Bandeja "Para avisar hoy" (39): lo que conviene avisar hoy, calculado de los datos (no se guarda
 // como pendiente). Un aviso sale de la lista cuando queda en avisos_whatsapp (enviado, "Ya lo
@@ -42,7 +43,7 @@ const ACEPTA = `COALESCE(c.acepta_avisos, CASE WHEN TRIM(COALESCE(c.telefono, ''
 const diaLocal = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
 const lit = (s: string) => `'${s.replace(/'/g, "''")}'`
 
-const ORDEN: TipoAviso[] = ['lugar_libre', 'turno', 'turno_nuevo', 'ot_lista', 'presupuesto_vence', 'paquete_vence', 'saldo', 'cumpleanos', 'te_extranamos', 'garantia']
+const ORDEN: TipoAviso[] = ['lugar_libre', 'turno', 'turno_nuevo', 'ot_lista', 'presupuesto_vence', 'paquete_vence', 'saldo', 'fid_premio', 'fid_falta_uno', 'fid_cumple', 'fid_nivel', 'fid_ritmo', 'fid_extranamos', 'cumpleanos', 'te_extranamos', 'garantia']
 const DIAS_TURNO_NUEVO = 3
 const DIAS_PAQUETE = 15
 const DIAS_ENTRE_EXTRANAMOS = 60
@@ -193,6 +194,19 @@ export async function calcularPendientes(ahora = new Date()): Promise<Mensaje[]>
         WHERE pc.estado = 'activo' AND pc.vence_en IS NOT NULL AND pc.vence_en >= ? AND pc.vence_en <= ? AND ${ACEPTA} AND ${deMiLocal('pc')} ORDER BY pc.vence_en`, [hoy, hasta])
     res.push(...f.filter(x => x.quedan > 0).map(x => filasTurnos.paqueteVence(x, negocio)).filter(libre))
   }
+
+  // 42c: avisos de fidelidad (con su propio máximo por clienta). Con uno de fidelidad, la misma
+  // clienta no recibe además el saludo de cumpleaños ni "Hace tiempo que no venís".
+  try {
+    const fid = (await avisosFidelidad({ ahora, cfg, negocio })).mensajes
+    const conFid = new Set(fid.map(m => m.clienteId))
+    const conCumple = new Set(fid.filter(m => m.tipo === 'fid_cumple').map(m => m.clienteId))
+    for (let i = res.length - 1; i >= 0; i--) {
+      const m = res[i]
+      if ((m.tipo === 'te_extranamos' && conFid.has(m.clienteId)) || (m.tipo === 'cumpleanos' && conCumple.has(m.clienteId))) res.splice(i, 1)
+    }
+    res.push(...fid)
+  } catch (e) { console.error('avisos de fidelidad', e) }
 
   return res.sort((a, b) => ORDEN.indexOf(a.tipo) - ORDEN.indexOf(b.tipo))
 }

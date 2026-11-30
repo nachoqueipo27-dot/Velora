@@ -11,6 +11,9 @@ export const CLASES_ESTADO: Record<EstadoClienta, string> = {
   perdida: 'bg-superficie-suave text-texto-2',
 }
 
+/** El punto de color de cada estado (tarjetas de Clientes). */
+export const PUNTO_ESTADO: Record<EstadoClienta, string> = { nueva: 'bg-info', frecuente: 'bg-ok', riesgo: 'bg-acento', perdida: 'bg-texto-3' }
+
 export const Chip = ({ className, children }: { className?: string; children: React.ReactNode }) => (
   <span className={cn('inline-flex items-center rounded-full px-2.5 py-0.5 text-[12px] font-medium', className)}>{children}</span>
 )

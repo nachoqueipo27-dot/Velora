@@ -15,6 +15,8 @@ export type TipoAviso =
   | 'ot_lista' | 'ot_estado' | 'presupuesto' | 'presupuesto_vence' | 'turno' | 'saldo' | 'pedido_proveedor' | 'garantia'
   // 39c: agenda de turnos.
   | 'turno_nuevo' | 'cumpleanos' | 'te_extranamos' | 'lugar_libre' | 'paquete_vence'
+  // 42c: fidelidad (todos juntos respetan el máximo de avisos de fidelidad por clienta).
+  | 'fid_ritmo' | 'fid_falta_uno' | 'fid_premio' | 'fid_extranamos' | 'fid_cumple' | 'fid_nivel'
 
 export interface DefAviso {
   id: TipoAviso
@@ -35,6 +37,7 @@ export type Variable =
   | 'cliente' | 'negocio' | 'numero' | 'equipo' | 'estado' | 'monto' | 'saldo' | 'fecha' | 'hora'
   | 'direccion' | 'horario' | 'link_resena' | 'vence' | 'detalle'
   | 'servicio' | 'profesional' | 'cupon' | 'sesiones' | 'paquete'
+  | 'nombre' | 'faltan' | 'premio' | 'nivel' | 'tiempo'
 
 /** Cómo se escribe cada una en el texto (con tilde y eñe, como la ve el usuario) y qué pone. */
 export const VARIABLES: { id: Variable; escrita: string; ayuda: string }[] = [
@@ -57,6 +60,12 @@ export const VARIABLES: { id: Variable; escrita: string; ayuda: string }[] = [
   { id: 'cupon', escrita: '{cupon}', ayuda: 'El código del cupón de regalo (se genera al mandarlo)' },
   { id: 'sesiones', escrita: '{sesiones}', ayuda: 'Las sesiones que le quedan del paquete' },
   { id: 'paquete', escrita: '{paquete}', ayuda: 'El nombre del paquete' },
+  // 42c: fidelidad.
+  { id: 'nombre', escrita: '{nombre}', ayuda: 'El nombre de la clienta (sin el apellido)' },
+  { id: 'faltan', escrita: '{faltan}', ayuda: 'Lo que le falta para el premio ("1 corte")' },
+  { id: 'premio', escrita: '{premio}', ayuda: 'El premio ("el corte gratis", "20 % en el servicio que quieras")' },
+  { id: 'nivel', escrita: '{nivel}', ayuda: 'El nivel nuevo (Plata, Oro)' },
+  { id: 'tiempo', escrita: '{tiempo}', ayuda: 'Cuánto pasó desde su última visita ("un mes")' },
 ]
 
 const DEL_NEGOCIO: Variable[] = ['negocio', 'direccion', 'horario', 'link_resena']
@@ -140,6 +149,44 @@ export const AVISOS: DefAviso[] = [
     cuando: 'Quince días antes de que venza un paquete al que le quedan sesiones, en «Para avisar hoy».',
     texto: 'Hola {cliente}, te quedan {sesiones} de tu paquete {paquete}, que vence el {vence}. ¿Te damos un turno? Saludos, {negocio}.',
     variables: ['cliente', 'sesiones', 'paquete', 'vence', ...DEL_NEGOCIO],
+  },
+  // 42c: fidelidad. Sin link para reservar: el texto invita a responder. Como mucho los avisos de
+  // fidelidad por clienta de Configuración → Fidelidad (todos juntos), y solo a las que aceptan avisos.
+  {
+    id: 'fid_ritmo', nombre: 'Volvé cuando te toca', resumen: 'Volvé cuando te toca', activo: true, bandeja: true,
+    cuando: 'Según el ritmo de cada clienta: cuando se cumple la fecha en que suele volver y no tiene turno, en «Para avisar hoy».',
+    texto: '¡Hola {nombre}! Ya pasó {tiempo} de tu último {servicio}. ¿Querés que te reserve turno? Respondé este mensaje.',
+    variables: ['nombre', 'cliente', 'servicio', 'tiempo', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'fid_falta_uno', nombre: 'Te falta 1', resumen: 'Le falta 1 para el premio', activo: true, bandeja: true,
+    cuando: 'Cuando le queda un sello para el premio: al día siguiente de la visita, en «Para avisar hoy» (premios con «Avisarle por WhatsApp»).',
+    texto: '¡Hola {nombre}! Te falta {faltan} para {premio}. 🎁 Gracias por volver.',
+    variables: ['nombre', 'cliente', 'servicio', 'faltan', 'premio', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'fid_premio', nombre: 'Ganaste un premio', resumen: 'Ganó un premio', activo: true, bandeja: true,
+    cuando: 'Cuando completa la tarjeta, en el momento, en «Para avisar hoy» (premios con «Avisarle por WhatsApp»).',
+    texto: '¡{nombre}, completaste tu tarjeta! Tu próxima visita tiene premio: {premio}. 🎁 Respondé este mensaje y te reservamos turno.',
+    variables: ['nombre', 'cliente', 'servicio', 'premio', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'fid_extranamos', nombre: 'Te extrañamos', resumen: 'Te extrañamos', activo: true, bandeja: true,
+    cuando: 'Clientas en riesgo: al pasar a «en riesgo» (se atrasaron más de lo que suelen tardar), en «Para avisar hoy». Reemplaza a «Hace tiempo que no venís» para esa clienta.',
+    texto: '¡Hola {nombre}! Hace un tiempo que no te vemos y te extrañamos. Si querés un turno, respondé este mensaje.',
+    variables: ['nombre', 'cliente', 'servicio', 'tiempo', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'fid_cumple', nombre: 'Feliz cumpleaños (con regalo)', resumen: 'Cumpleaños con regalo', activo: true, bandeja: true,
+    cuando: 'Con el regalo de cumpleaños activo: el día del cumpleaños, en «Para avisar hoy». Reemplaza al saludo de cumpleaños para esa clienta.',
+    texto: '¡Feliz cumple, {nombre}! 🎂 {premio}',
+    variables: ['nombre', 'cliente', 'premio', ...DEL_NEGOCIO],
+  },
+  {
+    id: 'fid_nivel', nombre: 'Subiste de nivel', resumen: 'Subió de nivel', activo: false, bandeja: true,
+    cuando: 'Cuando pasa a un nivel más alto (Plata, Oro), en «Para avisar hoy». Apagado de fábrica.',
+    texto: '¡Felicitaciones, {nombre}! Subiste a nivel {nivel}: {premio}. Gracias por elegirnos.',
+    variables: ['nombre', 'cliente', 'nivel', 'premio', ...DEL_NEGOCIO],
   },
 ]
 

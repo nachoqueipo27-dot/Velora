@@ -29,6 +29,7 @@ import { ConfigPantallaExterna } from './ConfigPantallaExterna'
 import { Dispositivos } from './Dispositivos'
 import { ConfigAvisos } from './ConfigAvisos'
 import { ConfigAgenda } from './ConfigAgenda'
+import { ConfigFidelidad } from './fidelidad/ConfigFidelidad'
 import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
 import { ActualizarSistema } from './ActualizarSistema'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
@@ -37,7 +38,7 @@ import { useNavigationStore } from '../../store/navigationStore'
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos' | 'agenda' | 'facturacion' | 'actualizar'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos' | 'agenda' | 'fidelidad' | 'facturacion' | 'actualizar'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -50,6 +51,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
     { id: 'apariencia', titulo: 'Apariencia', ayuda: 'Las animaciones de esta computadora: siempre, según Windows o reducidas.' },
     { id: 'avisos', titulo: 'Avisos por WhatsApp', ayuda: 'Los textos que se preparan para clientes y proveedores (OT lista, turnos, saldos…) y cuáles se avisan.' },
     { id: 'agenda', titulo: 'Agenda', ayuda: 'La vista y la franja de la agenda de turnos, los sobreturnos, las señas y los recursos (camilla, sillón de lavado).' },
+    { id: 'fidelidad', titulo: 'Fidelidad', ayuda: 'Premios para las clientas que vuelven (sellos, puntos, niveles, cumpleaños), cómo se calcula su estado e importar el historial desde Excel.' },
   ]},
   { titulo: 'Punto de venta', items: [
     { id: 'punto-venta', titulo: 'Punto de venta', ayuda: 'Qué hacer con un código desconocido y el plazo para cambios y devoluciones.' },
@@ -136,6 +138,7 @@ const Configuracion = () => {
       case 'dispositivos': return <Dispositivos />
       case 'avisos': return <ConfigAvisos />
       case 'agenda': return <ConfigAgenda />
+      case 'fidelidad': return <ConfigFidelidad />
       case 'facturacion': return <ConfigFacturacion />
       case 'actualizar': return <ActualizarSistema />
     }

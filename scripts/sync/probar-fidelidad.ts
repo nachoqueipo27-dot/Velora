@@ -291,4 +291,16 @@ const lc = (productoId: number, neto: number, nombre = 'Corte') => ({ productoId
     '8. un comprobante entero en $ 0 no se factura (no va a ARCA)')
 }
 
+// ── Avisos de fidelidad: solo a las que aceptan y como mucho uno por semana ──
+{
+  const { avisosFidelidad } = await import('../../src/lib/fidelidad/avisos')
+  const { AVISOS_POR_DEFECTO } = await import('../../src/lib/whatsapp/plantillas')
+  const r1 = await avisosFidelidad({ cfg: AVISOS_POR_DEFECTO, negocio: { negocio: 'Peluquería Lucía' }, soloClientas: [VALERIA, SOL], tipo: 'fid_extranamos' })
+  ok(r1.mensajes.length === 2 && r1.mensajes.every(m => !/https?:/.test(m.valores.nombre ?? '')), '«Mandar aviso a estas 2»: arma los 2 avisos')
+  await db.execute(`INSERT INTO avisos_whatsapp (tipo, ref_id, periodo, cliente_id, estado, responsable, fecha) VALUES ('fid_ritmo', ?, 'x', ?, 'enviado', 'Ignacio', ?)`, [VALERIA, VALERIA, new Date().toISOString()])
+  await db.execute('UPDATE clientes SET acepta_avisos = 0 WHERE id = ?', [SOL])
+  const r2 = await avisosFidelidad({ cfg: AVISOS_POR_DEFECTO, negocio: { negocio: 'Peluquería Lucía' }, soloClientas: [VALERIA, SOL], tipo: 'fid_extranamos' })
+  ok(r2.mensajes.length === 0 && r2.recientes === 1 && r2.sinPermiso === 1, 'con un aviso de fidelidad esta semana no va otro; la que no acepta avisos queda afuera')
+}
+
 console.log('\nFidelidad: todo bien.')

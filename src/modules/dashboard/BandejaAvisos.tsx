@@ -15,8 +15,16 @@ import { TelefonoInvalido, corregirCliente } from '../../components/whatsapp/Tel
  * WhatsApp, lo marca como enviado y pasa al siguiente. "Editar texto" cambia solo ese envío,
  * "Ya lo avisé" lo marca sin abrir y "No avisar" lo saca de la lista.
  */
-export const BandejaAvisos = ({ abierta, onCerrar }: { abierta: boolean; onCerrar: () => void }) => {
-  const { pendientes, calcular, calculando } = useBandejaStore()
+export const BandejaAvisos = ({ abierta, onCerrar, lista, titulo }: {
+  abierta: boolean; onCerrar: () => void
+  /** 42c: una lista propia (Clientes → "Mandar aviso a estas N") en lugar de "Para avisar hoy". */
+  lista?: Mensaje[]; titulo?: string
+}) => {
+  const store = useBandejaStore()
+  const [hechas, setHechas] = useState<Set<string>>(new Set())
+  const pendientes = lista ? lista.filter(m => !hechas.has(claveAviso(m))) : store.pendientes
+  const calcular = store.calcular
+  const calculando = lista ? false : store.calculando
   const cfg = useConfigAvisosStore(s => s.cfg)
   const cargarCfg = useConfigAvisosStore(s => s.cargar)
   /** Textos cambiados para este envío (por aviso). */
@@ -28,10 +36,10 @@ export const BandejaAvisos = ({ abierta, onCerrar }: { abierta: boolean; onCerra
 
   useEffect(() => {
     if (!abierta) return
-    setEditados({}); setEditando(null); setActual(null)
+    setEditados({}); setEditando(null); setActual(null); setHechas(new Set())
     void cargarCfg().catch(() => undefined)
-    void calcular()
-  }, [abierta, calcular, cargarCfg])
+    if (!lista) void calcular()
+  }, [abierta, calcular, cargarCfg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // El actual es el primero que queda (después de enviar, pasa al siguiente).
   const claves = pendientes.map(claveAviso)
@@ -56,13 +64,14 @@ export const BandejaAvisos = ({ abierta, onCerrar }: { abierta: boolean; onCerra
       }
       siguiente(k)
       await registrarAviso(m, estado, estado === 'enviado' ? final : null, modo === 'sin')
+      if (lista) setHechas(h => new Set(h).add(k))
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo abrir WhatsApp')
     } finally { setOcupado(null) }
   }
 
   return (
-    <Dialogo abierto titulo="Para avisar hoy" onCerrar={onCerrar} ancho="w-[720px]"
+    <Dialogo abierto titulo={titulo ?? 'Para avisar hoy'} onCerrar={onCerrar} ancho="w-[720px]"
       acciones={<Boton onClick={onCerrar}>Cerrar</Boton>}>
       <div className="flex flex-col gap-3 pb-1">
         <p className="text-[13px] text-texto-2">
@@ -71,7 +80,7 @@ export const BandejaAvisos = ({ abierta, onCerrar }: { abierta: boolean; onCerra
             : calculando ? 'Buscando qué avisar…' : ''}
         </p>
         {!pendientes.length && !calculando && (
-          <p className="flex items-center gap-2 border-t border-borde py-3 text-seccion text-ok"><CheckCircle2 size={16} /> No hay nada para avisar hoy.</p>
+          <p className="flex items-center gap-2 border-t border-borde py-3 text-seccion text-ok"><CheckCircle2 size={16} /> {lista ? 'Listo: no quedan avisos en esta lista.' : 'No hay nada para avisar hoy.'}</p>
         )}
         {pendientes.map(m => {
           const k = claveAviso(m)
