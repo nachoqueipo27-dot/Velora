@@ -13,6 +13,7 @@ import type { OpcionesMonitor } from '../pantalla/tipos'
 import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
 import { CLAVE_ESTADO_ACTUALIZACION, CLAVE_MODO_ACTUALIZACION, MODOS as MODOS_ACTUALIZACION, MODO_FABRICA } from '../actualizadorConfig'
+import { CLAVE_DISENO, DISENO_FABRICA } from '../documentos/diseno'
 import { CLAVE_CONDICIONES, CLAVE_CONEXION, CLAVE_FACTURACION, CLAVE_FISCAL, CLAVE_TICKET, FACTURACION_FABRICA, FISCAL_VACIO } from '../arca/config'
 
 // Catálogo de la configuración (38b): la ÚNICA fuente de verdad de qué se copia de una PC a otra
@@ -388,6 +389,26 @@ export const CATALOGO: EntradaCatalogo[] = [
   NUNCA('configuracion', CLAVE_CONDICIONES, 'Lo que ARCA respondió sobre las condiciones de IVA (se vuelve a pedir).'),
 
   // ── Nunca: de esta PC o estado ─────────────────────────────────────────────
+  // Documentos (42b): el diseño y los modelos de mensaje se copian; el contador también (es el mismo
+  // para todo el comercio), pero no el último envío.
+  {
+    fuente: 'configuracion', clave: CLAVE_DISENO, destino: 'copiar', formato: 'json', porDefecto: DISENO_FABRICA,
+    nota: 'Diseño de los documentos (Documentos → Diseño).',
+    ajustes: campos(CLAVE_DISENO, 'ticket_pdf', [
+      ['color', 'Color de los documentos', v => String(v ?? '')], ['validezDias', 'Validez del presupuesto', v => `${v} días`],
+      ['pie', 'Textos al pie', v => `${Object.values((v ?? {}) as Record<string, string>).filter(x => x?.trim()).length} con texto`],
+      ['mostrarCuit', 'CUIT y condición de IVA en los documentos', siNo], ['qrResenas', 'QR para reseñas en los documentos', siNo], ['firma', 'Línea para la firma del cliente', siNo],
+    ]),
+  },
+  {
+    fuente: 'configuracion', clave: 'documentos_mensajes', destino: 'copiar', formato: 'texto', porDefecto: '{}', nota: 'Mensajes de WhatsApp de cada tipo de documento.',
+    ajustes: [aj('ticket_pdf', 'documentos_mensajes', 'Mensajes para mandar documentos por WhatsApp', { mostrar: v => (String(v ?? '{}') === '{}' ? 'Los de fábrica' : 'Propios') })],
+  },
+  {
+    fuente: 'configuracion', clave: 'documentos_contador', destino: 'copiar', formato: 'json', porDefecto: { nombre: '', telefono: '', ultimo: null }, camposNunca: ['ultimo'],
+    nota: 'El contador (nombre y WhatsApp) para «Armar y mandar al contador». El último envío es de esta PC.',
+    ajustes: campos('documentos_contador', 'ticket_pdf', [['nombre', 'Contador', textoLibre], ['telefono', 'WhatsApp del contador', textoLibre]]),
+  },
   // Actualizaciones (41): la preferencia se copia; lo descargado y las novedades son de esta PC.
   {
     fuente: 'configuracion', clave: CLAVE_MODO_ACTUALIZACION, destino: 'copiar', formato: 'texto', porDefecto: MODO_FABRICA, nota: 'Cuándo se instalan las actualizaciones.',

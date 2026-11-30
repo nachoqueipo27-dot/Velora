@@ -64,7 +64,7 @@ export function calcularTotales(
   return { subtotal, totalFinal: Math.max(0, totalFinal) }
 }
 
-const mapPresupuesto = (r: any): Presupuesto => {
+export const mapPresupuesto = (r: any): Presupuesto => {
   const estado: EstadoPresupuesto = r.estado
   const vencido = !!r.fecha_vigencia && new Date(r.fecha_vigencia) < new Date() && !ESTADOS_TERMINALES.includes(estado)
   return {

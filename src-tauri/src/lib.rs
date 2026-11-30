@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 mod impresion;
 mod arca;
 mod pantalla;
+mod escritorio;
 
 use tauri::{Manager, WindowEvent};
 
@@ -100,7 +101,8 @@ pub fn run() {
             pantalla::listar_monitores, pantalla::abrir_pantalla, pantalla::cerrar_pantalla,
             pantalla::pantallas_abiertas, pantalla::identificar_pantallas,
             arca::arca_generar_pedido, arca::arca_pedido, arca::arca_cargar_certificado, arca::arca_estado,
-            arca::arca_firmar_tra, arca::arca_borrar, arca::arca_soap
+            arca::arca_firmar_tra, arca::arca_borrar, arca::arca_soap,
+            escritorio::copiar_archivo_portapapeles, escritorio::capturar_ventana
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

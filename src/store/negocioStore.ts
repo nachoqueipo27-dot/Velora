@@ -61,7 +61,12 @@ type Db = Awaited<ReturnType<typeof getDb>>
 async function leer(db: Db): Promise<DatosDelNegocio | null> {
   const filas = await db.select<{ valor: string }[]>('SELECT valor FROM configuracion WHERE clave = ?', [CLAVE])
   if (filas.length === 0) return null
-  try { return { ...DATOS_NEGOCIO_VACIOS, ...JSON.parse(filas[0].valor) } } catch { return null }
+  try {
+    const d = { ...DATOS_NEGOCIO_VACIOS, ...JSON.parse(filas[0].valor) } as DatosDelNegocio
+    // 42b: PDFs pasó a Documentos (los comercios de antes lo tienen guardado con el id viejo).
+    if (d.funcionesHabilitadas) d.funcionesHabilitadas = d.funcionesHabilitadas.map(f => (f === 'pdfs' ? 'documentos' : f))
+    return d
+  } catch { return null }
 }
 
 async function escribir(db: Db, datos: DatosDelNegocio) {

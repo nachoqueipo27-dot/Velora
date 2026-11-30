@@ -1,3 +1,4 @@
+import { registrarEventoDoc } from '../../lib/documentos/eventos'
 import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Banknote, Check, Copy, Download, MessageCircle, PackageCheck, Play, RotateCcw, ShieldCheck, X } from 'lucide-react'
@@ -86,7 +87,7 @@ export const DetalleOT = ({ onVolver }: DetalleOTProps) => {
 
   const descargarPDF = async () => {
     try {
-      await descargar(<PDFOrdenTrabajo ot={o} negocio={negocio} fecha={new Date().toLocaleString('es-AR')} />, `OT-${conCaja(o.numero, 4)}.pdf`)
+      if (await descargar(<PDFOrdenTrabajo ot={o} negocio={negocio} fecha={new Date().toLocaleString('es-AR')} />, `OT-${conCaja(o.numero, 4)}.pdf`)) void registrarEventoDoc('ot', o.id, 'guardado_pdf')
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
   // Se puede cobrar si no está cancelada, no se cobró y no quedó como deuda ("Dejar a cobrar").

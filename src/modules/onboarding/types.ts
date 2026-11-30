@@ -96,8 +96,8 @@ export const FUNCIONES_DISPONIBLES: FuncionDisponible[] = [
     subfunciones: [],
   },
   {
-    id: 'pdfs',
-    label: 'PDFs',
+    id: 'documentos',
+    label: 'Documentos',
     subfunciones: [
       { id: 'pdfs.presupuesto', label: 'Presupuesto' },
       { id: 'pdfs.remito', label: 'Remito' },
@@ -136,6 +136,6 @@ export const DESCRIPCION_FUNCION: Record<string, string> = {
   'punto-venta': 'Vender en el mostrador escaneando o buscando productos.',
   'caja-diaria': 'Cobros, gastos y cierre de la caja de cada día.',
   'devoluciones': 'Devoluciones y cambios de productos, con su plata y su stock.',
-  'pdfs': 'Generar presupuestos, remitos y recibos en PDF.',
+  'documentos': 'Ver y mandar los documentos emitidos, su diseño y lo del contador.',
   'codigos-barras': 'Usar lector de códigos para vender, recibir y cargar stock.',
 }

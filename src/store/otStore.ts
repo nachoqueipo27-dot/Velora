@@ -121,7 +121,7 @@ async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId:
   }
 }
 
-const mapOT = (r: any, etiquetas: EtiquetaOT[]): OrdenTrabajo => ({
+export const mapOT = (r: any, etiquetas: EtiquetaOT[]): OrdenTrabajo => ({
   id: r.id,
   numero: r.numero,
   clienteId: r.cliente_id,

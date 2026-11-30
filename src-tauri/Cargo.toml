@@ -48,5 +48,7 @@ native-tls = "0.2"
 # Impresión directa de tickets (ESC/POS por el spooler de Windows, tipo de dato RAW).
 # Win32_Devices_Display (38c): el modelo de cada monitor ("LG TV") para sugerir su parlante.
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Printing", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Devices_Display"] }
+# 42b: archivo al portapapeles (CF_HDROP) y captura de la ventana para soporte.
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Printing", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Security_Cryptography", "Win32_Devices_Display", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_UI_Shell", "Win32_Storage_Xps", "Win32_UI_WindowsAndMessaging"] }
+png = "0.18"
 

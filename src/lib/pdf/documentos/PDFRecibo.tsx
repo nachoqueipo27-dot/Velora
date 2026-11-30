@@ -6,25 +6,34 @@ import { PiePagina } from '../componentes/PiePagina'
 import type { CobroCaja } from '../../../types/caja'
 import { format } from 'date-fns'
 import { formatearPesos } from '../../dinero'
+import type { DisenoDocs } from '../../documentos/diseno'
 
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
-const FORMA_LABEL: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta' }
+const FORMA_LABEL: Record<string, string> = {
+  efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', qr: 'QR Mercado Pago', mercadopago: 'Mercado Pago', cheque: 'Cheque',
+}
 
 interface Props {
   cobro: CobroCaja
   negocio: DatosNegocio
   otNumero?: number
   clienteNombre?: string
+  /** 42b: recibo suelto (Documentos → Documentos sueltos): su número y el saldo de la cuenta corriente. */
+  numero?: string
+  saldoAnterior?: number | null
+  saldoActual?: number | null
+  /** Vista previa del Diseño (sin guardar). */
+  diseno?: DisenoDocs
 }
 
-export const PDFRecibo = ({ cobro, negocio, otNumero, clienteNombre }: Props) => {
+export const PDFRecibo = ({ cobro, negocio, otNumero, clienteNombre, numero, saldoAnterior, saldoActual, diseno }: Props) => {
   const fecha = format(new Date(cobro.fecha), 'dd/MM/yyyy HH:mm')
 
   return (
     <Document>
       <Page size="A4" style={s.pagina}>
-        <Encabezado negocio={negocio} titulo="RECIBO DE PAGO" numero={`#${String(cobro.id).padStart(3, '0')}`} />
+        <Encabezado negocio={negocio} titulo="RECIBO DE PAGO" numero={numero ? `N° ${numero}` : `#${String(cobro.id).padStart(3, '0')}`} conDiseno diseno={diseno} />
 
         {clienteNombre ? (
           <View style={s.seccion}>
@@ -59,11 +68,19 @@ export const PDFRecibo = ({ cobro, negocio, otNumero, clienteNombre }: Props) =>
           <Text style={s.montoGrande}>{money(cobro.monto)}</Text>
         </View>
 
+        {saldoAnterior != null && saldoActual != null ? (
+          <View style={[s.fila, { backgroundColor: C.fondoAlt, padding: 10, borderRadius: 4 }]}>
+            <Text style={s.dato}>Saldo anterior {money(saldoAnterior)}</Text>
+            <Text style={s.datoFuerte}>Saldo actual {money(saldoActual)}</Text>
+          </View>
+        ) : null}
+
         <Text style={[s.dato, { textAlign: 'center', color: C.suave, marginTop: 16 }]}>
           Se recibió conforme el pago detallado.
         </Text>
+        {numero ? <Text style={[s.dato, { textAlign: 'center', color: C.tenue, fontSize: 8, marginTop: 6 }]}>Documento no válido como factura.</Text> : null}
 
-        <PiePagina negocio={negocio} fecha={fecha} />
+        <PiePagina negocio={negocio} fecha={fecha} doc="recibo" diseno={diseno} />
       </Page>
     </Document>
   )

@@ -7,6 +7,7 @@ import type { Presupuesto, ItemPresupuesto } from '../../../types/presupuestos'
 import { UNIDADES_MEDIDA } from '../../../types/inventario'
 import { format } from 'date-fns'
 import { formatearPesos } from '../../dinero'
+import type { DisenoDocs } from '../../documentos/diseno'
 
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
@@ -16,16 +17,18 @@ interface Props {
   presupuesto: Presupuesto
   items: ItemPresupuesto[]
   negocio: DatosNegocio
+  /** 42b: vista previa del Diseño (sin guardar). */
+  diseno?: DisenoDocs
 }
 
-export const PDFPresupuesto = ({ presupuesto: p, items, negocio }: Props) => {
+export const PDFPresupuesto = ({ presupuesto: p, items, negocio, diseno }: Props) => {
   const vigencia = p.fechaVigencia ? format(new Date(p.fechaVigencia), 'dd/MM/yyyy') : '—'
   const hoy = format(new Date(), 'dd/MM/yyyy')
 
   return (
     <Document>
       <Page size="A4" style={s.pagina}>
-        <Encabezado negocio={negocio} titulo="PRESUPUESTO" numero={`#${conCaja(p.numero, 3)}`} />
+        <Encabezado negocio={negocio} titulo="PRESUPUESTO" numero={`#${conCaja(p.numero, 3)}`} conDiseno diseno={diseno} />
 
         <View style={s.seccion}>
           <Text style={s.labelSeccion}>Cliente</Text>
@@ -75,11 +78,11 @@ export const PDFPresupuesto = ({ presupuesto: p, items, negocio }: Props) => {
 
         <View style={[s.seccion, { marginTop: 24 }]}>
           <Text style={[s.dato, { color: C.tenue, fontSize: 9 }]}>
-            Este presupuesto tiene validez hasta el {vigencia}. Precios sujetos a modificación sin previo aviso.
+            Este presupuesto tiene validez hasta el {vigencia} ({p.vigenciaDias} día{p.vigenciaDias === 1 ? '' : 's'}).
           </Text>
         </View>
 
-        <PiePagina negocio={negocio} fecha={hoy} />
+        <PiePagina negocio={negocio} fecha={hoy} doc="presupuesto" diseno={diseno} />
       </Page>
     </Document>
   )

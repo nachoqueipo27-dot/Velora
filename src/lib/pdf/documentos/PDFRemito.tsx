@@ -5,6 +5,7 @@ import { Encabezado, type DatosNegocio } from '../componentes/Encabezado'
 import { PiePagina } from '../componentes/PiePagina'
 import type { OrdenTrabajo } from '../../../types/ordenesTrabajo'
 import { formatearPesos } from '../../dinero'
+import type { DisenoDocs } from '../../documentos/diseno'
 
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
@@ -13,12 +14,14 @@ interface Props {
   ot: OrdenTrabajo
   negocio: DatosNegocio
   fecha: string
+  /** 42b: vista previa del Diseño (sin guardar). */
+  diseno?: DisenoDocs
 }
 
-export const PDFRemito = ({ ot, negocio, fecha }: Props) => (
+export const PDFRemito = ({ ot, negocio, fecha, diseno }: Props) => (
   <Document>
     <Page size="A4" style={s.pagina}>
-      <Encabezado negocio={negocio} titulo="REMITO DE ENTREGA" numero={`#${conCaja(ot.numero, 3)}`} />
+      <Encabezado negocio={negocio} titulo="REMITO DE ENTREGA" numero={`#${conCaja(ot.numero, 3)}`} conDiseno diseno={diseno} />
 
       <View style={s.seccion}>
         <Text style={s.labelSeccion}>Cliente</Text>
@@ -49,7 +52,7 @@ export const PDFRemito = ({ ot, negocio, fecha }: Props) => (
 
       <Text style={[s.dato, { color: C.suave, marginTop: 16 }]}>Fecha y hora de entrega: {fecha}</Text>
 
-      <PiePagina negocio={negocio} fecha={fecha} />
+      <PiePagina negocio={negocio} fecha={fecha} doc="remito" diseno={diseno} sinFirma />
     </Page>
   </Document>
 )

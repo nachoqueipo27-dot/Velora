@@ -12,6 +12,7 @@ import { useEdicion } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Dialogo, Segmentado, cabeceraTabla, campo, etiqueta } from '../../components/ui/kit'
 import { ElegirCliente, type ClienteElegido } from '../../components/ui/ElegirCliente'
+import { disenoActual } from '../../lib/documentos/diseno'
 
 // El form trabaja en pesos (lo que tipea el usuario); el store y la base, en centavos.
 const itemACentavos = (i: ItemPresupuestoInput): ItemPresupuestoInput =>
@@ -48,7 +49,7 @@ const Formulario = ({ presupuesto, onClose }: { presupuesto: Presupuesto | null;
 
   const [cliente, setCliente] = useState<ClienteElegido | null>(presupuesto ? { id: presupuesto.clienteId, nombre: presupuesto.clienteNombre } : null)
   const [descripcion, setDescripcion] = useState(presupuesto?.descripcion ?? '')
-  const [vigenciaDias, setVigenciaDias] = useState(String(presupuesto?.vigenciaDias ?? 7))
+  const [vigenciaDias, setVigenciaDias] = useState(String(presupuesto?.vigenciaDias ?? disenoActual().validezDias))
   const [tipoItem, setTipoItem] = useState<'simple' | 'conjunto'>('simple')
   const [busqueda, setBusqueda] = useState('')
   const [items, setItems] = useState<ItemPresupuestoInput[]>([])

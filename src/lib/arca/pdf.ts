@@ -48,6 +48,7 @@ export async function guardarPdfAdjunto(c: Comprobante): Promise<void> {
 
 /** Abre el PDF (el guardado al autorizarse; si no está, lo arma). */
 export async function pdfComprobante(c: Comprobante): Promise<boolean> {
+  void import('../documentos/eventos').then(m => m.registrarEventoDoc('factura', c.id, 'impreso', 'En A4'))
   const a = await adjuntoDe(c)
   if (a) { await abrirConVisor(a); return true }
   return generarYAbrirPDF(await documento(c) as never, nombreArchivo(c))
@@ -55,5 +56,11 @@ export async function pdfComprobante(c: Comprobante): Promise<boolean> {
 
 /** Lo guarda en Descargas (para WhatsApp). Devuelve la ruta. */
 export async function pdfComprobanteEnDescargas(c: Comprobante): Promise<string | null> {
-  return guardarPDFEnDescargas(await documento(c) as never, nombreArchivo(c))
+  const r = await guardarPDFEnDescargas(await documento(c) as never, nombreArchivo(c))
+  if (r) void import('../documentos/eventos').then(m => m.registrarEventoDoc('factura', c.id, 'guardado_pdf', 'En Descargas'))
+  return r
 }
+
+/** 42b: el documento del comprobante (para la vista previa y el envío de Documentos). */
+export const documentoComprobante = documento
+export const nombreArchivoComprobante = nombreArchivo

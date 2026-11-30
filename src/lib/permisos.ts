@@ -26,20 +26,23 @@ const ENCARGADO: Niveles = {
   dashboard: 'editar', reportes: 'solo_ver',
   empleados: 'editar', configuracion: 'editar',
   finanzas: 'sin_acceso', // datos sensibles: solo el dueño y los admin (los da el rol)
-  pdfs: 'editar', uso: 'solo_ver', // generar PDF no guarda datos; Uso es la ayuda
+  documentos: 'editar', ayuda: 'solo_ver', // 42b: Documentos (antes PDFs) y Ayuda (antes Uso)
 }
 const MODULOS = Object.keys(ENCARGADO) as ModuloPermiso[]
 const todos = (nivel: NivelPermiso) => Object.fromEntries(MODULOS.map(m => [m, nivel])) as Niveles
 const CAJERO: Niveles = {
   ...todos('sin_acceso'),
   'punto-venta': 'editar', 'caja-diaria': 'editar', clientes: 'editar', devoluciones: 'editar',
-  inventario: 'solo_ver', uso: 'solo_ver',
+  inventario: 'solo_ver', ayuda: 'solo_ver',
 }
 const TECNICO: Niveles = {
   ...todos('sin_acceso'),
   'ordenes-trabajo': 'editar', agenda: 'editar', clientes: 'editar',
-  inventario: 'solo_ver', uso: 'solo_ver',
+  inventario: 'solo_ver', ayuda: 'solo_ver',
 }
+
+// 42b: los roles guardados antes usan los ids viejos ('pdfs' y 'uso'). Se leen igual, sin migrar.
+const ID_VIEJO: Partial<Record<ModuloPermiso, string>> = { documentos: 'pdfs', ayuda: 'uso' }
 
 const DE_FABRICA = { encargado: ENCARGADO, cajero: CAJERO, tecnico: TECNICO }
 
@@ -58,6 +61,7 @@ export async function nivelesDeRol(rol: { id: number; nombre: string }): Promise
   for (const modulo of MODULOS) {
     // Los roles configurados antes de que existiera 'devoluciones' usan el de OT.
     const valor = guardados.get(modulo) ?? (modulo === 'devoluciones' ? guardados.get('ordenes-trabajo') : undefined)
+      ?? (ID_VIEJO[modulo] ? guardados.get(ID_VIEJO[modulo]!) : undefined)
     if (esNivel(valor)) niveles[modulo] = valor
   }
   return niveles

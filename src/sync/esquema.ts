@@ -184,6 +184,16 @@ export const ESQUEMA: Record<string, DefTabla> = {
   },
 
   // ── Lo que genera cada caja ────────────────────────────────────────────────
+  // Documentos (42b): el historial de cada documento y los documentos sueltos (con número propio
+  // de la caja que los emitió).
+  documentos_eventos: {
+    alcance: 'dispositivo',
+    fks: { documento_id: { segun: 'tipo', mapa: {
+      factura: 'comprobantes_arca', presupuesto: 'presupuestos', ot: 'ordenes_trabajo', remito: 'ordenes_trabajo',
+      recibo: 'cobros_caja', consentimiento: 'consentimientos', ticket: 'ventas_pos', suelto: 'documentos_sueltos',
+    } } },
+  },
+  documentos_sueltos: { alcance: 'dispositivo', fks: { cliente_id: 'clientes', cobro_caja_id: 'cobros_caja' } },
   // cita_id (39b) no viaja: lo une citas.venta_pos_id (si viajara, citas y ventas se apuntarían entre sí).
   ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones' }, excluir: ['cita_id'] },
   items_venta_pos: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', producto_id: 'productos', empleado_id: EMPLEADO } },

@@ -16,9 +16,9 @@ export type ModuleId =
   | 'caja-diaria'
   | 'devoluciones'
   | 'finanzas'
-  | 'pdfs'
+  | 'documentos'
   | 'configuracion'
-  | 'uso'
+  | 'ayuda'
 
 export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'dashboard',       label: 'Inicio' },
@@ -35,19 +35,19 @@ export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'caja-diaria',     label: 'Caja Diaria' },
   { id: 'devoluciones',    label: 'Devoluciones' },
   { id: 'finanzas',        label: 'Finanzas' },
-  { id: 'pdfs',            label: 'PDFs' },
+  { id: 'documentos',      label: 'Documentos' },
   { id: 'configuracion',   label: 'Configuración' },
-  { id: 'uso',             label: 'Uso' },
+  { id: 'ayuda',           label: 'Ayuda' },
 ]
 
 /** Ítem del menú: un módulo, o 'recepcion' (abre Proveedores en sus recepciones). */
 export type ItemMenu = ModuleId | 'recepcion'
 
-// Grupos del menú lateral (Sidebar.dc.html), en orden. Configuración va aparte, abajo.
+// Grupos del menú lateral (Sidebar.dc.html), en orden. Ayuda y Configuración van aparte, abajo (42b).
 export const GRUPOS_MENU: { id: string; label: string; modulos: ItemMenu[] }[] = [
   { id: 'operacion', label: 'Operación', modulos: ['dashboard', 'punto-venta', 'caja-diaria', 'devoluciones', 'clientes', 'presupuestos', 'ordenes-trabajo', 'agenda'] },
   { id: 'stock',     label: 'Stock',     modulos: ['inventario', 'recepcion', 'proveedores', 'lista-precios'] },
-  { id: 'gestion',   label: 'Gestión',   modulos: ['finanzas', 'reportes', 'empleados', 'pdfs', 'uso'] },
+  { id: 'gestion',   label: 'Gestión',   modulos: ['finanzas', 'reportes', 'empleados', 'documentos'] },
 ]
 
 /** Pedido a un módulo desde afuera (menú, buscador): abrir una sección o un registro. */
@@ -55,7 +55,10 @@ export interface PedidoModulo { modulo: ModuleId; seccion: string; id?: number; 
 
 // Módulos siempre visibles, independientes de funcionesHabilitadas (no de los permisos del rol).
 // Finanzas no se activa en el onboarding: la ve quien tiene el permiso (por defecto, dueño y admin).
-const SIEMPRE_VISIBLES: ModuleId[] = ['dashboard', 'reportes', 'finanzas', 'configuracion', 'uso']
+const SIEMPRE_VISIBLES: ModuleId[] = ['dashboard', 'reportes', 'finanzas', 'configuracion', 'ayuda']
+
+/** 42b: los ids viejos de ruta siguen andando (Uso pasó a Ayuda; PDFs, a Documentos). */
+export const idModulo = (id: string): ModuleId => (id === 'uso' ? 'ayuda' : id === 'pdfs' || id === 'pdf' ? 'documentos' : id) as ModuleId
 
 const MAX_HISTORIAL = 50
 
@@ -89,7 +92,7 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   subseccion: null,
   setSubseccion: (s) => set({ subseccion: s }),
   pedido: null,
-  pedir: (p) => { get().setModule(p.modulo); set({ pedido: p }) },
+  pedir: (p) => { const modulo = idModulo(p.modulo); get().setModule(modulo); set({ pedido: { ...p, modulo } }) },
   tomarPedido: (modulo) => {
     const p = get().pedido
     if (!p || p.modulo !== modulo) return null
@@ -98,11 +101,12 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   },
 
   // Navega a un módulo apilando el actual en el historial (si cambia).
-  setModule: (id) => set(s =>
-    id === s.activeModule
+  setModule: (idPedido) => set(s => {
+    const id = idModulo(idPedido)
+    return id === s.activeModule
       ? { isDropdownOpen: false }
       : { activeModule: id, isDropdownOpen: false, history: [...s.history, s.activeModule].slice(-MAX_HISTORIAL) }
-  ),
+  }),
   nextModule: () => {
     const { activeModule, modulosVisibles, history } = get()
     const idx = modulosVisibles.findIndex(m => m === activeModule)
@@ -130,7 +134,7 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   actualizarModulosVisibles: (funcionesHabilitadas) => {
     const visibles = MODULES
       .map(m => m.id)
-      .filter(id => (SIEMPRE_VISIBLES.includes(id) || funcionesHabilitadas.includes(id)) && puede(id, 'ver'))
+      .filter(id => (SIEMPRE_VISIBLES.includes(id) || funcionesHabilitadas.map(idModulo).includes(id)) && puede(id, 'ver'))
     set({ modulosVisibles: visibles })
     // Si el módulo activo dejó de ser visible: Resumen General o, si el rol no lo ve, el POS.
     if (!visibles.includes(get().activeModule)) {

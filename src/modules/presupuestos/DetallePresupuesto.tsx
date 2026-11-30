@@ -1,3 +1,4 @@
+import { registrarEventoDoc } from '../../lib/documentos/eventos'
 import { conCaja } from '../../lib/numeracion'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, Copy, Download, MessageCircle, Pencil, RefreshCw, Send, Trash2, Wrench, X } from 'lucide-react'
@@ -64,7 +65,7 @@ export const DetallePresupuesto = ({ onVolver, onEditar }: DetallePresupuestoPro
 
   const descargarPDF = async () => {
     try {
-      await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, `Presupuesto-${conCaja(p.numero, 4)}.pdf`)
+      if (await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, `Presupuesto-${conCaja(p.numero, 4)}.pdf`)) void registrarEventoDoc('presupuesto', p.id, 'guardado_pdf')
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
   const correr = async (fn: () => Promise<void>, ok: string) => {

@@ -697,6 +697,36 @@ export const parametrosFiscales = sqliteTable('parametros_fiscales', {
   descripcion: text('descripcion'),
 })
 
+// ─── Documentos (42b) ──────────────────────────────────────────
+
+export const documentosEventos = sqliteTable('documentos_eventos', {
+  id:          integer('id').primaryKey({ autoIncrement: true }),
+  // 'factura' | 'presupuesto' | 'ot' | 'remito' | 'recibo' | 'consentimiento' | 'ticket' | 'suelto'
+  tipo:        text('tipo').notNull(),
+  documentoId: integer('documento_id').notNull(),
+  // 'emitido' | 'impreso' | 'reimpreso' | 'enviado_whatsapp' | 'guardado_pdf'
+  evento:      text('evento').notNull(),
+  detalle:     text('detalle'),
+  usuario:     text('usuario'),
+  fecha:       text('fecha').notNull(),
+})
+
+export const documentosSueltos = sqliteTable('documentos_sueltos', {
+  id:              integer('id').primaryKey({ autoIncrement: true }),
+  tipo:            text('tipo').notNull(), // 'recibo' | 'remito' | 'garantia' | 'pedido' | 'recepcion'
+  numero:          integer('numero').notNull(), // propio de la caja y del tipo
+  clienteId:       integer('cliente_id'),
+  clienteNombre:   text('cliente_nombre'),
+  clienteTelefono: text('cliente_telefono'),
+  total:           integer('total').notNull().default(0), // centavos
+  datos:           text('datos'), // JSON con lo de cada tipo
+  cobroCajaId:     integer('cobro_caja_id'),
+  anulado:         integer('anulado').notNull().default(0),
+  fecha:           text('fecha').notNull(),
+  creadoPor:       text('creado_por'),
+  creadoEn:        text('creado_en').notNull(),
+})
+
 // ─── Conectores de tiendas online (42) ─────────────────────────
 
 export const conectores = sqliteTable('conectores', {

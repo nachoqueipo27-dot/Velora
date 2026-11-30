@@ -6,6 +6,7 @@ import { imprimirVenta } from '../../lib/ticket/imprimir'
 import { ventaParaTicket } from '../../lib/ticket/datos'
 import { enviarPorWhatsApp } from '../../lib/ticket/whatsapp'
 import { Boton } from '../ui/kit'
+import { registrarEventoDoc } from '../../lib/documentos/eventos'
 
 /** Reimprimir el ticket (dice REIMPRESIÓN arriba). */
 export async function reimprimirVenta(ventaId: number): Promise<void> {
@@ -16,7 +17,8 @@ export async function reimprimirVenta(ventaId: number): Promise<void> {
 export async function whatsappDeVenta(ventaId: number): Promise<void> {
   const v = await ventaParaTicket(ventaId)
   if (!v) { toast.error('No se encontró esa venta'); return }
-  await enviarPorWhatsApp(v).catch(() => toast.error('No se pudo abrir WhatsApp'))
+  const ok = await enviarPorWhatsApp(v).then(() => true).catch(() => { toast.error('No se pudo abrir WhatsApp'); return false })
+  if (ok) void registrarEventoDoc('ticket', ventaId, 'enviado_whatsapp')
 }
 
 /** Reimprimir, Enviar por WhatsApp y (opcional) Devolución o cambio, para una venta del POS. */

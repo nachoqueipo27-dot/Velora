@@ -15,6 +15,7 @@ import { useEscaneoStore } from '../../store/escaneoStore'
 import { PantallaErrorBase } from './PantallaErrorBase'
 import { useNavigationStore } from '../../store/navigationStore'
 import { useNegocioStore } from '../../store/negocioStore'
+import { useDisenoDocs } from '../../lib/documentos/diseno'
 import { useInitDb } from '../../hooks/useInitDb'
 import { usePermisosStore } from '../../lib/permisos'
 import { ToastContainer } from '../ui/ToastContainer'
@@ -47,7 +48,7 @@ import PuntoVenta from '../../modules/punto-venta'
 import CajaDiaria from '../../modules/caja-diaria'
 import Devoluciones from '../../modules/devoluciones'
 import Finanzas from '../../modules/finanzas'
-import PDFs from '../../modules/pdfs'
+import Documentos from '../../modules/documentos'
 import Configuracion from '../../modules/configuracion'
 import Uso from '../../modules/uso'
 
@@ -66,9 +67,9 @@ const MODULE_COMPONENTS = {
   'caja-diaria':     CajaDiaria,
   'devoluciones':    Devoluciones,
   'finanzas':        Finanzas,
-  'pdfs':            PDFs,
+  'documentos':      Documentos,
   'configuracion':   Configuracion,
-  'uso':             Uso,
+  'ayuda':           Uso,
 }
 
 export const Layout = () => {
@@ -83,6 +84,8 @@ export const Layout = () => {
 
   // Datos del negocio (nombre, logo, funciones) desde la base, apenas abre.
   useEffect(() => { if (ready) cargarNegocio().catch(e => console.error('cargarNegocio', e)) }, [ready, cargarNegocio])
+  // 42b: el diseño de los documentos (lo leen los PDF).
+  useEffect(() => { if (ready && negocioCargado) void useDisenoDocs.getState().cargar().catch(e => console.error('diseño de los documentos', e)) }, [ready, negocioCargado])
 
   // Lector de códigos de barras: uno solo para toda la app, con sus opciones (sonido, etc.).
   useLectorCodigos()

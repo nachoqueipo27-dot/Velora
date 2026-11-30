@@ -139,7 +139,10 @@ export async function bloquesFiscales(c: Comprobante, opciones: { reimpresion?: 
 }
 
 export async function imprimirComprobante(c: Comprobante, opciones: { reimpresion?: boolean } = {}): Promise<ResultadoImpresion> {
-  return imprimirBloques(await bloquesFiscales(c, opciones), `comprobante-${c.ptoVta}-${c.numero ?? 'pendiente'}`)
+  const r = await imprimirBloques(await bloquesFiscales(c, opciones), `comprobante-${c.ptoVta}-${c.numero ?? 'pendiente'}`)
+  // 42b: el historial del comprobante (Documentos → Emitidos).
+  if (r.ok) void import('../documentos/eventos').then(m => m.registrarEventoDoc('factura', c.id, opciones.reimpresion ? 'reimpreso' : 'impreso', 'En la ticketera'))
+  return r
 }
 
 /**

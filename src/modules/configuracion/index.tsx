@@ -13,7 +13,7 @@ import { PlantillasOT } from './PlantillasOT'
 import { MotivosCancelacion } from './MotivosCancelacion'
 import { Multimoneda } from './Multimoneda'
 import { AlertasGlobales } from './AlertasGlobales'
-import { EditorPDF } from './EditorPDF'
+import { IrADiseno } from './IrADiseno'
 import { HistorialActividad } from './HistorialActividad'
 import { Backup } from './Backup'
 import { ConfigGeneral } from './ConfigGeneral'
@@ -75,7 +75,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
   ]},
   { titulo: 'Ticket y PDFs', items: [
     { id: 'ticket', titulo: 'Ticket de venta', ayuda: 'Impresora de tickets, ancho del papel, cajón, qué sale en el ticket y la vista previa.' },
-    { id: 'pdf', titulo: 'Editor de PDFs', ayuda: 'Qué partes salen en presupuestos, órdenes, recibos y remitos, y en qué orden.' },
+    { id: 'pdf', titulo: 'Diseño de los documentos', ayuda: 'Logo, color, textos y partes de presupuestos, remitos, recibos y facturas. Ahora está en Documentos → Diseño.' },
     { id: 'etiquetas', titulo: 'Etiquetas de OT', ayuda: 'Etiquetas de color para agrupar las órdenes de trabajo.' },
     { id: 'plantillas', titulo: 'Plantillas de OT', ayuda: 'Trabajos que se repiten, para crear la orden más rápido.' },
   ]},
@@ -125,7 +125,7 @@ const Configuracion = () => {
       case 'finanzas': return <ConfigFinanzas />
       case 'multimoneda': return <Multimoneda />
       case 'alertas': return <AlertasGlobales />
-      case 'pdf': return <EditorPDF />
+      case 'pdf': return <IrADiseno />
       case 'historial': return <HistorialActividad />
       case 'backup': return <Backup />
       case 'licencia': return <Licencia />

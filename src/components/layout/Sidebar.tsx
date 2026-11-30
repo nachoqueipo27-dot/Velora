@@ -39,8 +39,8 @@ const ICONOS: Record<ItemMenu, LucideIcon> = {
   'finanzas': Landmark,
   'reportes': BarChart3,
   'empleados': IdCard,
-  'pdfs': FileStack,
-  'uso': Gauge,
+  'documentos': FileStack,
+  'ayuda': Gauge,
   'configuracion': Settings,
 }
 
@@ -189,7 +189,11 @@ export const Sidebar = () => {
       ))}
 
       <div className="flex-grow" />
-      {visible('configuracion') && item('configuracion')}
+      {/* 42b (Sidebar.dc.html): Ayuda y Configuración, abajo. */}
+      <div className="flex flex-col gap-0.5">
+        {visible('ayuda') && item('ayuda')}
+        {visible('configuracion') && item('configuracion')}
+      </div>
       </div>
 
       {contraido ? (

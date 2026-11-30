@@ -1530,6 +1530,41 @@ async function initSchema(database: Db) {
       ultimo_error TEXT
     )
   `)
+  // Documentos (42b). Tablas nuevas (no tocan datos):
+  //  - documentos_eventos: qué pasó con cada documento (emitido, impreso, reimpreso, enviado por
+  //    WhatsApp, guardado en PDF). tipo dice de qué tabla es documento_id (ver sync/esquema).
+  //  - documentos_sueltos: los que no tienen una venta, un presupuesto o una OT detrás (recibo,
+  //    remito sin OT, constancia de garantía, nota de pedido, constancia de recepción), con su
+  //    número propio por caja y tipo. datos: JSON con lo de cada tipo.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS documentos_eventos (
+      id           INTEGER PRIMARY KEY AUTOINCREMENT,
+      tipo         TEXT NOT NULL,
+      documento_id INTEGER NOT NULL,
+      evento       TEXT NOT NULL,
+      detalle      TEXT,
+      usuario      TEXT,
+      fecha        TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_documentos_eventos_doc ON documentos_eventos(tipo, documento_id)`)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS documentos_sueltos (
+      id               INTEGER PRIMARY KEY AUTOINCREMENT,
+      tipo             TEXT NOT NULL,
+      numero           INTEGER NOT NULL,
+      cliente_id       INTEGER,
+      cliente_nombre   TEXT,
+      cliente_telefono TEXT,
+      total            INTEGER NOT NULL DEFAULT 0,
+      datos            TEXT,
+      cobro_caja_id    INTEGER,
+      anulado          INTEGER NOT NULL DEFAULT 0,
+      fecha            TEXT NOT NULL,
+      creado_por       TEXT,
+      creado_en        TEXT NOT NULL
+    )
+  `)
   await database.execute(`
     CREATE TABLE IF NOT EXISTS conectores_actividad (
       id        INTEGER PRIMARY KEY AUTOINCREMENT,

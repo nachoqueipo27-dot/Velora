@@ -1,3 +1,4 @@
+import type { DisenoDocs } from '../../documentos/diseno'
 import { conCaja } from '../../numeracion'
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import { estilosPDF as s, colorEstado, C } from '../estilos'
@@ -14,9 +15,11 @@ interface Props {
   ot: OrdenTrabajo
   negocio: DatosNegocio
   fecha: string
+  /** 42b: vista previa del Diseño (sin guardar). */
+  diseno?: DisenoDocs
 }
 
-export const PDFOrdenTrabajo = ({ ot, negocio, fecha }: Props) => {
+export const PDFOrdenTrabajo = ({ ot, negocio, fecha, diseno }: Props) => {
   const estadoLabel = ESTADOS_OT.find(e => e.value === ot.estado)?.label ?? ot.estado
   const badge = colorEstado(ot.estado)
   const conDescuento = ot.descuento > 0
@@ -24,7 +27,7 @@ export const PDFOrdenTrabajo = ({ ot, negocio, fecha }: Props) => {
   return (
     <Document>
       <Page size="A4" style={s.pagina}>
-        <Encabezado negocio={negocio} titulo="ORDEN DE TRABAJO" numero={`#${conCaja(ot.numero, 3)}`} />
+        <Encabezado negocio={negocio} titulo="ORDEN DE TRABAJO" numero={`#${conCaja(ot.numero, 3)}`} conDiseno diseno={diseno} />
 
         <View style={[s.badgeEstado, { backgroundColor: badge.bg, color: badge.color, marginBottom: 16 }]}>
           <Text>{estadoLabel.toUpperCase()}</Text>
@@ -80,7 +83,7 @@ export const PDFOrdenTrabajo = ({ ot, negocio, fecha }: Props) => {
           </View>
         ) : null}
 
-        <PiePagina negocio={negocio} fecha={fecha} />
+        <PiePagina negocio={negocio} fecha={fecha} doc="ot" diseno={diseno} />
       </Page>
     </Document>
   )

@@ -20,6 +20,7 @@ import { useEdicion } from '../../lib/permisos'
 import { cn } from '../../lib/utils'
 import { MOTIVOS_RECHAZO, type ItemPresupuesto, type Presupuesto } from '../../types/presupuestos'
 import { Boton, Dialogo, Pastilla, campo, etiqueta } from '../../components/ui/kit'
+import { registrarEventoDoc } from '../../lib/documentos/eventos'
 
 // Piezas compartidas por la lista y el detalle de Presupuestos (Presupuestos.dc.html).
 
@@ -128,6 +129,7 @@ export const DialogoEnviar = ({ presupuesto: p, onCerrar }: { presupuesto: Presu
       const ruta = await guardarPDFEnDescargas(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, nombrePDF)
       await abrirWhatsApp(wa)
       await enviado()
+      void registrarEventoDoc('presupuesto', p.id, 'enviado_whatsapp', m?.telefono ? `A ${m.telefono}` : null)
       setListo({ pdf: ruta })
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo abrir WhatsApp') }
     finally { setAbriendo(false) }
@@ -135,7 +137,7 @@ export const DialogoEnviar = ({ presupuesto: p, onCerrar }: { presupuesto: Presu
   const pdf = async () => {
     try {
       const items = await itemsDe(p.id)
-      await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, nombrePDF)
+      if (await descargar(<PDFPresupuesto presupuesto={p} items={items} negocio={negocio} />, nombrePDF)) void registrarEventoDoc('presupuesto', p.id, 'guardado_pdf')
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo generar el PDF') }
   }
 

@@ -8,6 +8,8 @@ import { CONSUMIDOR_FINAL, NOMBRE_CONDICION, NOMBRE_DOC, codigo3, nombreCondicio
 import { llevaTransparencia, numeroComprobante } from '../../arca/ticket'
 import type { DatosFiscales } from '../../arca/config'
 import type { Comprobante } from '../../arca/emitir'
+import { CierreDocumento } from '../componentes/PiePagina'
+import type { DisenoDocs } from '../../documentos/diseno'
 
 // Factura A4 (40): el mismo contenido que el ticket fiscal, con el formato de factura (la letra en
 // el recuadro del medio). El emisor es el comercio: Velora no aparece.
@@ -31,7 +33,7 @@ const Qr = ({ datos, tam }: { datos: string; tam: number }) => {
   )
 }
 
-export const PDFFactura = ({ c, fiscal, qr }: { c: Comprobante; fiscal: DatosFiscales; qr: string | null }) => {
+export const PDFFactura = ({ c, fiscal, qr, diseno }: { c: Comprobante; fiscal: DatosFiscales; qr: string | null; diseno?: DisenoDocs }) => {
   const t = tipoCbte(c.tipoCbte)
   const letra = t?.letra ?? ''
   const discrimina = letra === 'A' || letra === 'M'
@@ -114,6 +116,9 @@ export const PDFFactura = ({ c, fiscal, qr }: { c: Comprobante; fiscal: DatosFis
             </View>
           </> : <Text style={s.negrita}>Comprobante pendiente de autorización de ARCA</Text>}
         </View>
+        {/* 42b: texto al pie, QR de reseñas y firma del Diseño. Lo que exige ARCA (CAE, QR, CUIT y
+            condición de IVA) está arriba y no depende del Diseño. */}
+        <CierreDocumento doc="factura" diseno={diseno} />
       </Page>
     </Document>
   )

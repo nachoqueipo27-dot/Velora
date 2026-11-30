@@ -40,8 +40,8 @@ const AYUDA: Partial<Record<ModuleId, string>> = {
   'finanzas': 'Ganancias, márgenes, cuentas y deudas. Suele quedar solo para el dueño o el encargado.',
   'reportes': 'Reportes de ventas, caja, stock y personal. Son datos sensibles.',
   'empleados': 'Fichas, horarios, horas extra y ausencias del equipo.',
-  'pdfs': 'Generar los PDFs de presupuestos, OT, remitos y recibos.',
-  'uso': 'Cómo se usa Velora en el comercio.',
+  'documentos': 'Ver, reimprimir y mandar los documentos; su diseño, los sueltos y lo del contador.',
+  'ayuda': 'Guías, problemas frecuentes y soporte.',
 }
 
 const MODULOS = MODULES.filter(m => m.id !== 'configuracion')

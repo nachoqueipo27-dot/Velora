@@ -61,13 +61,21 @@ export async function imprimirVenta(ventaId: number, opciones: { reimpresion?: b
     const conCambioF = opciones.conCambio ?? (!opciones.reimpresion && cfg.regalo === 'siempre')
     if (conCambioF) { const neg = await negocioParaTicket(cfg.ancho); bloques.push({ tipo: 'corte' }, ...armarTicketCambio(v, cfg, neg, await extras(false))) }
     const cajonF = !opciones.reimpresion && cfg.cajon && v.formaPago === 'efectivo' && v.cobrado > 0
-    return enviar(bloques, cfg, { cajon: cajonF, nombre: `factura-${fac.ptoVta}-${fac.numero ?? 'pendiente'}` })
+    const rf = await enviar(bloques, cfg, { cajon: cajonF, nombre: `factura-${fac.ptoVta}-${fac.numero ?? 'pendiente'}` })
+    if (rf.ok) void anotarDoc('factura', fac.id, opciones.reimpresion ? 'reimpreso' : 'impreso', 'En la ticketera')
+    return rf
   }
   const conCambio = opciones.conCambio ?? (!opciones.reimpresion && cfg.regalo === 'siempre')
   const { bloques } = await bloquesDeVenta(v, { reimpresion: opciones.reimpresion, conCambio })
   const cajon = !opciones.reimpresion && cfg.cajon && v.formaPago === 'efectivo' && v.cobrado > 0
-  return enviar(bloques, cfg, { cajon, nombre: `venta-${v.numero}` })
+  const r = await enviar(bloques, cfg, { cajon, nombre: `venta-${v.numero}` })
+  if (r.ok) void anotarDoc('ticket', ventaId, opciones.reimpresion ? 'reimpreso' : 'impreso', 'En la ticketera')
+  return r
 }
+
+/** 42b: el historial del documento (Documentos → Emitidos). */
+const anotarDoc = (...a: Parameters<typeof import('../documentos/eventos').registrarEventoDoc>) =>
+  import('../documentos/eventos').then(m => m.registrarEventoDoc(...a)).catch(() => {})
 
 /** Solo el ticket de cambio o regalo (copia sin precios). */
 export async function imprimirTicketCambio(ventaId: number): Promise<ResultadoImpresion> {
