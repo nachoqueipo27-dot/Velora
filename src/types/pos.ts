@@ -26,6 +26,8 @@ export type FormaVenta = FormaPago | 'saldo_favor' | 'cambio' | 'sena'
 
 export const ETIQUETA_FORMA: Record<string, string> = {
   efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', qr: 'QR Mercado Pago', saldo_favor: 'Saldo a favor', cambio: 'Cambio', sena: 'Seña del turno',
+  // 42: ventas online (no entran en el conteo del cierre de caja).
+  tiendanube: 'Tiendanube', mercadolibre: 'Mercado Libre',
 }
 
 /** Crédito de una devolución "Cambio por otro producto" que se descuenta del carrito (centavos). */

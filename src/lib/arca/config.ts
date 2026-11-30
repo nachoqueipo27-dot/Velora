@@ -50,6 +50,8 @@ export interface Facturacion {
   envio: 'imprimir' | 'imprimir_whatsapp' | 'whatsapp'
   /** 40b: categoría del Monotributo ('A'…'K'; '' sin elegir). */
   categoriaMono: string
+  /** 42: las ventas de Tiendanube y Mercado Libre: facturar solas, no facturar o preguntar (Inicio las lista). */
+  online: 'factura' | 'no' | 'preguntar'
 }
 
 export const FISCAL_VACIO: DatosFiscales = { cuit: '', razonSocial: '', fantasia: '', condicion: 'mono', iibb: '', inicioActividades: '', domicilio: '' }
@@ -58,6 +60,7 @@ export const FACTURACION_FABRICA: Facturacion = {
   modo: 'velora', cuando: 'preguntar',
   porMedio: { efectivo: 'preguntar', tarjeta: 'factura', qr: 'factura', transferencia: 'factura', cuenta_corriente: 'preguntar' },
   tipos: [], porDefecto: 0, ivaDefecto: '21', clienteDefecto: 'cf', ncDevolucion: 'sola', concepto: 'auto', senas: 'turno', envio: 'imprimir', categoriaMono: '',
+  online: 'preguntar',
 }
 
 export const CLAVE_FISCAL = 'arca_fiscal'

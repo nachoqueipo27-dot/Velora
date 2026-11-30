@@ -296,6 +296,8 @@ export const productos = sqliteTable('productos', {
   // 40 (ARCA): '21' | '10.5' | '27' | '5' | '2.5' | '0' | 'exento'; NULL = la de Configuración.
   alicuotaIva:     text('alicuota_iva'),
   requiereConsentimiento: integer('requiere_consentimiento').default(0), // 39c
+  // 42: stock de seguridad online propio (NULL = el del conector).
+  stockSeguridadOnline: real('stock_seguridad_online'),
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -695,6 +697,87 @@ export const parametrosFiscales = sqliteTable('parametros_fiscales', {
   descripcion: text('descripcion'),
 })
 
+// ─── Conectores de tiendas online (42) ─────────────────────────
+
+export const conectores = sqliteTable('conectores', {
+  id:             integer('id').primaryKey({ autoIncrement: true }),
+  tipo:           text('tipo').notNull().unique(), // 'tiendanube' | 'mercadolibre'
+  cuenta:         text('cuenta'),
+  cuentaUrl:      text('cuenta_url'),
+  estado:         text('estado').notNull().default('sin_conectar'), // 'sin_conectar' | 'vinculando' | 'activo' | 'desconectado'
+  opciones:       text('opciones'), // JSON { stock, precios, ventas, pausar, depositos }
+  localesStock:   text('locales_stock'), // JSON [ids]; NULL = el local de la PC que procesa
+  stockSeguridad: real('stock_seguridad').notNull().default(0),
+  pcProcesa:      text('pc_procesa'), // dispositivo_uid ('local' con 1 PC)
+  confirmadoEn:   text('confirmado_en'),
+  ultimaSync:     text('ultima_sync'),
+  creadoEn:       text('creado_en').notNull(),
+  actualizadoEn:  text('actualizado_en').notNull(),
+})
+
+export const vinculosOnline = sqliteTable('vinculos_online', {
+  id:              integer('id').primaryKey({ autoIncrement: true }),
+  conector:        text('conector').notNull(),
+  externo:         text('externo').notNull(), // producto (Tiendanube) o publicación (Mercado Libre)
+  variante:        text('variante').notNull().default(''),
+  productoId:      integer('producto_id'),
+  nombreExterno:   text('nombre_externo'),
+  sku:             text('sku'),
+  codigo:          text('codigo'),
+  url:             text('url'),
+  estado:          text('estado').notNull().default('revisar'), // 'vinculado' | 'revisar' | 'ignorado'
+  motivo:          text('motivo'), // 'sin_codigo' | 'no_encontrado' | 'stock_distinto' | 'pack' | 'borrado' | 'nuevo'
+  como:            text('como'), // 'sku' | 'codigo' | 'manual'
+  unidades:        real('unidades').notNull().default(1),
+  esFull:          integer('es_full').notNull().default(0),
+  stockOnline:     real('stock_online'),
+  precioOnline:    integer('precio_online'),
+  estadoOnline:    text('estado_online'), // 'activo' | 'pausado'
+  pausado:         integer('pausado').notNull().default(0), // lo pausó Velora
+  stockPublicado:  real('stock_publicado'),
+  precioPublicado: integer('precio_publicado'),
+  publicadoEn:     text('publicado_en'),
+  creadoEn:        text('creado_en').notNull(),
+  actualizadoEn:   text('actualizado_en').notNull(),
+}, t => [uniqueIndex('vinculos_online_unico').on(t.conector, t.externo, t.variante)])
+
+export const ventasOnline = sqliteTable('ventas_online', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  conector:      text('conector').notNull(),
+  externo:       text('externo').notNull(),
+  numeroExterno: text('numero_externo'),
+  estado:        text('estado').notNull(), // 'registrada' | 'cancelada' | 'devuelta' | 'sin_venta'
+  ventaPosId:    integer('venta_pos_id'),
+  devolucionId:  integer('devolucion_id'),
+  clienteId:     integer('cliente_id'),
+  clienteNombre: text('cliente_nombre'),
+  total:         integer('total').notNull().default(0), // centavos
+  comision:      integer('comision').notNull().default(0),
+  envio:         integer('envio').notNull().default(0),
+  facturar:      text('facturar'), // 'si' | 'no' | 'preguntar'
+  vista:         integer('vista').notNull().default(0),
+  fecha:         text('fecha').notNull(),
+  creadoEn:      text('creado_en').notNull(),
+  actualizadoEn: text('actualizado_en').notNull(),
+}, t => [uniqueIndex('ventas_online_unico').on(t.conector, t.externo)])
+
+export const conectoresCola = sqliteTable('conectores_cola', {
+  productoId:  integer('producto_id').primaryKey(),
+  motivo:      text('motivo'),
+  desde:       text('desde').notNull(), // el primer cambio (orden de la cola)
+  cambioEn:    text('cambio_en').notNull(), // el último cambio
+  intentos:    integer('intentos').notNull().default(0),
+  ultimoError: text('ultimo_error'),
+})
+
+export const conectoresActividad = sqliteTable('conectores_actividad', {
+  id:       integer('id').primaryKey({ autoIncrement: true }),
+  conector: text('conector').notNull(),
+  tipo:     text('tipo').notNull(), // 'venta' | 'stock' | 'pausa' | 'error' | 'info'
+  texto:    text('texto').notNull(),
+  creadoEn: text('creado_en').notNull(),
+})
+
 // Servicios de cada turno (39b), con quién los hace y su precio y duración de ese momento.
 export const citaServicios = sqliteTable('cita_servicios', {
   id:             integer('id').primaryKey({ autoIncrement: true }),
@@ -835,6 +918,8 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   cuponPct:       real('cupon_pct'),
   // 3.8.0 (multi-local): número de caja que hizo la venta (1 a 4). NULL con 1 PC.
   caja:           integer('caja'),
+  // 42: canal de la venta. NULL = el local; 'tiendanube' | 'mercadolibre'.
+  canal:          text('canal'),
 })
 
 export const itemsVentaPOS = sqliteTable('items_venta_pos', {

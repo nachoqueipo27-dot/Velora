@@ -16,7 +16,7 @@ import { Boton, BotonIcono, Dialogo, Pastilla, cabeceraTabla, campo, etiqueta } 
 
 const money = formatearPesos
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-const FORMA: Record<string, string> = { ...Object.fromEntries(FORMAS_PAGO_CAJA.map(f => [f.value, f.label])), qr: 'QR Mercado Pago' }
+const FORMA: Record<string, string> = { ...Object.fromEntries(FORMAS_PAGO_CAJA.map(f => [f.value, f.label])), qr: 'QR Mercado Pago', tiendanube: 'Tiendanube', mercadolibre: 'Mercado Libre' }
 
 // Cantidad legible: "2" para unidades, "0,5 kg" para lo fraccionable.
 const cantidadDe = (i: ItemVentaCaja) => {

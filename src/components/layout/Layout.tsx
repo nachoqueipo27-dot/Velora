@@ -30,6 +30,7 @@ import { usePantallaCliente } from '../../lib/pantalla/cliente'
 import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 import { ServicioActualizaciones } from '../actualizacion/ServicioActualizaciones'
+import { ServicioConectores } from '../conectores/ServicioConectores'
 
 // Importar todos los módulos
 import Dashboard from '../../modules/dashboard'
@@ -153,6 +154,7 @@ export const Layout = () => {
       <PanelSync />
       {/* Actualizaciones (41): búsqueda, instalación en un momento tranquilo y novedades. */}
       <ServicioActualizaciones />
+      <ServicioConectores />
       <ToastContainer />
     </div>
   )

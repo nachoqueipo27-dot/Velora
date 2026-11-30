@@ -107,6 +107,11 @@ export const ConfigFacturacion = () => {
             {sel(fact.porMedio[k] ?? 'preguntar', v => void cambiar({ porMedio: { ...fact.porMedio, [k]: v as QueEntregar } }), [['factura', 'Factura'], ['preguntar', 'Preguntar'], ['ticket', 'Ticket de Velora']], 'w-48')}
           </Opcion>
         ))}
+        {fact.modo === 'arca' && (
+          <Opcion titulo="Ventas online (Tiendanube y Mercado Libre)" ayuda="Facturar: cada venta online se factura sola al registrarse (en la PC que procesa el conector). Preguntar: quedan en Inicio para facturarlas o no, una por una.">
+            {sel(fact.online ?? 'preguntar', v => void cambiar({ online: v as Facturacion['online'] }), [['factura', 'Facturar'], ['preguntar', 'Preguntar'], ['no', 'No facturar']], 'w-48')}
+          </Opcion>
+        )}
       </section>
 
       {conexion.conectado ? (
