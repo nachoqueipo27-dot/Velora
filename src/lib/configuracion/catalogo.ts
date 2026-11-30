@@ -379,6 +379,7 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['senas', 'Señas de la agenda', de({ turno: 'Al cobrar el turno', sena: 'Al cobrar la seña' })],
       ['envio', 'Enviar la factura', de({ imprimir: 'Imprimir', imprimir_whatsapp: 'Imprimir y WhatsApp', whatsapp: 'Solo WhatsApp' })],
       ['categoriaMono', 'Categoría del Monotributo', v => (v ? `Categoría ${v}` : 'Sin elegir')],
+      ['online', 'Ventas online (Tiendanube y Mercado Libre)', de({ factura: 'Facturar', preguntar: 'Preguntar', no: 'No facturar' })],
     ]),
   },
   NUNCA('configuracion', CLAVE_CONEXION, 'Conexión de esta PC con ARCA (su certificado y su punto de venta): cada caja tiene los suyos.'),
