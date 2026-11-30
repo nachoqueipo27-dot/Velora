@@ -255,3 +255,9 @@ export function iniciarColaArca(onCambio?: (r: ResultadoCola) => void) {
   void correr()
   reloj = setInterval(correr, 60000)
 }
+
+/** Los últimos comprobantes autorizados de esta caja (para reimprimir o mandar el PDF). */
+export async function ultimosComprobantes(cantidad = 15): Promise<Comprobante[]> {
+  const db = await getDb()
+  return (await db.select<any[]>(`SELECT * FROM comprobantes_arca WHERE estado = 'autorizado' AND COALESCE(dispositivo_uid, 'local') = ${MI_EQUIPO} ORDER BY id DESC LIMIT ?`, [cantidad])).map(mapComprobante)
+}

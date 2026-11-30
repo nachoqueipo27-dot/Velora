@@ -87,7 +87,7 @@ function App() {
   useEffect(() => {
     if (!licenciaActiva || !sesionVerificada) return
     void import('./lib/arca/emitir').then(m => m.iniciarColaArca(r => {
-      if (r.emitidos.length) toast.success(`ARCA autorizó ${r.emitidos.length === 1 ? 'la factura que estaba en cola' : `${r.emitidos.length} facturas que estaban en cola`}. Se reimprime desde la venta (Caja del día).`)
+      if (r.emitidos.length) toast.success(`ARCA autorizó ${r.emitidos.length === 1 ? 'la factura que estaba en cola' : `${r.emitidos.length} facturas que estaban en cola`}. Se reimprime desde Configuración → Facturación → Últimos comprobantes.`)
       if (r.rechazados.length) toast.error(`ARCA rechazó ${r.rechazados.length === 1 ? 'una factura' : `${r.rechazados.length} facturas`}: corregilas en Configuración → Facturación.`)
     }))
   }, [licenciaActiva, sesionVerificada])

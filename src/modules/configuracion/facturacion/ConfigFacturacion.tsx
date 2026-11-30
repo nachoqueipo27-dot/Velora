@@ -7,7 +7,10 @@ import { useAuthGlobalStore } from '../../../store/authGlobalStore'
 import { formatoCuit } from '../../../lib/arca/cuit'
 import { ALICUOTAS, NOMBRE_CONDICION, PROXIMAMENTE, TIPOS_DE, codigo3, tipoCbte } from '../../../lib/arca/tipos'
 import { guardarFacturacion, tipoPorDefecto, tiposHabilitados, useArca, type Facturacion, type QueEntregar } from '../../../lib/arca/config'
-import { colaArca, corregirYReintentar, descartar, procesarCola, type Comprobante } from '../../../lib/arca/emitir'
+import { colaArca, corregirYReintentar, descartar, procesarCola, ultimosComprobantes, type Comprobante } from '../../../lib/arca/emitir'
+import { imprimirComprobante } from '../../../lib/arca/facturar'
+import { pdfComprobante } from '../../../lib/arca/pdf'
+import { nombreComprobante } from '../../../lib/arca/ticket'
 import { diasParaVencer, estadoCertificado, fechaVence, type EstadoCertificado } from '../../../lib/arca/certificado'
 import { dummy, ticketDeAcceso, ultimoAutorizado } from '../../../lib/arca/servicio'
 import { Boton, campo, panel } from '../../../components/ui/kit'
@@ -40,12 +43,14 @@ export const ConfigFacturacion = () => {
   const [cola, setCola] = useState<{ pendientes: Comprobante[]; rechazados: Comprobante[] }>({ pendientes: [], rechazados: [] })
   const [ultima, setUltima] = useState<string | null>(null)
   const [verCola, setVerCola] = useState(false)
+  const [ultimos, setUltimos] = useState<Comprobante[]>([])
   const [ocupado, setOcupado] = useState(false)
 
   const recargar = async () => {
     await cargar()
     setCert(await estadoCertificado().catch(() => null))
     setCola(await colaArca())
+    setUltimos(await ultimosComprobantes())
   }
   useEffect(() => { void recargar() }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -155,6 +160,22 @@ export const ConfigFacturacion = () => {
                 </span>
               </>}
               {c.estado === 'pendiente' && c.observaciones && <span className="text-[12px] text-texto-3">Último intento: {c.observaciones}</span>}
+            </div>
+          ))}
+        </section>
+      )}
+
+      {conexion.conectado && ultimos.length > 0 && (
+        <section className={cn(panel, 'flex flex-col gap-2 px-5 py-4')}>
+          <h3 className="text-seccion font-semibold">Últimos comprobantes</h3>
+          <p className="text-[12.5px] text-texto-2">Los autorizados por ARCA en esta caja, para reimprimirlos o mandar el PDF (también los que salieron de la cola).</p>
+          {ultimos.map(c => (
+            <div key={c.id} className="flex items-center justify-between gap-2 border-t border-borde pt-2 text-[13px]">
+              <span>{nombreComprobante(c)} · {formatearPesos(c.impTotal)} · {c.receptorNombre ?? 'Consumidor final'}</span>
+              <span className="flex gap-2">
+                <Boton className="h-8" onClick={() => void imprimirComprobante(c, { reimpresion: true }).then(r => { if (!r.ok) toast.error(r.mensaje) })}>Reimprimir</Boton>
+                <Boton className="h-8" onClick={() => void pdfComprobante(c)}>PDF</Boton>
+              </span>
             </div>
           ))}
         </section>
