@@ -55,7 +55,12 @@ ok((await contextoActual()).cobroMP, 'un QR de Mercado Pago abierto cuenta como 
 marcarOcupado('cobro_mp_qr', false)
 usePosStore.setState({ carrito: [] })
 // Acá el backup no se puede hacer (no hay carpeta de datos fuera de la app): no se instala y se avisa.
-ok(!(await intentarInstalar('cierre_app')) && instaladas === 0 && /backup/.test(useActualizacion.getState().error ?? '') && useActualizacion.getState().fase === 'lista',
+// El "Error en backup" que eso anota en la consola es de este entorno: no se muestra.
+const errorOriginal = console.error
+console.error = (...a: unknown[]) => { if (!String(a[0]).startsWith('Error en backup')) errorOriginal(...a) }
+const instalo = await intentarInstalar('cierre_app')
+console.error = errorOriginal
+ok(!instalo && instaladas === 0 && /backup/.test(useActualizacion.getState().error ?? '') && useActualizacion.getState().fase === 'lista',
   'si el backup falla, no se instala y se avisa («No se pudo hacer el backup antes de actualizar…»)')
 
 // ── F5 / ↻: refresco suave ──────────────────────────────────────────────────

@@ -10,6 +10,10 @@ import { cargarTurno, crearTurno, gestionaAgenda, moverTurno } from '../../src/l
 import { avisoEmpezarCerrado, cerrarAvisoEmpezar } from '../../src/lib/agenda/config'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
+// Fuera de la app no hay carpeta de datos: el respaldo pre-actualización (al abrir la base maestra)
+// falla y lo anota en la consola. En la app no pasa; acá no se muestra.
+const errorOriginal = console.error
+console.error = (...a: unknown[]) => { if (!String(a[0]).startsWith('Error en respaldo pre-actualización')) errorOriginal(...a) }
 const db = abrirBase(':memory:')
 ;(globalThis as any).__baseVelora = db
 await prepararBase(db as any)
