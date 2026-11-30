@@ -14,11 +14,11 @@ import { Boton, Dialogo, campo, etiqueta } from '../../components/ui/kit'
 const TIPOS: TipoAviso[] = ['fid_extranamos', 'fid_ritmo', 'fid_falta_uno', 'fid_premio', 'fid_cumple', 'fid_nivel']
 const PORESTADO: Partial<Record<EstadoClienta | 'todas', TipoAviso>> = { riesgo: 'fid_extranamos', perdida: 'fid_extranamos', frecuente: 'fid_ritmo', nueva: 'fid_ritmo' }
 
-export const AvisarClientas = ({ ids, estado, onCerrar }: { ids: number[] | null; estado: EstadoClienta | 'todas'; onCerrar: () => void }) => {
+export const AvisarClientas = ({ ids, estado, tipoInicial, onCerrar }: { ids: number[] | null; estado: EstadoClienta | 'todas'; tipoInicial?: TipoAviso; onCerrar: () => void }) => {
   const [tipo, setTipo] = useState<TipoAviso>('fid_extranamos')
   const [lista, setLista] = useState<Mensaje[] | null>(null)
   const [armando, setArmando] = useState(false)
-  useEffect(() => { if (ids) { setTipo(PORESTADO[estado] ?? 'fid_extranamos'); setLista(null) } }, [ids, estado])
+  useEffect(() => { if (ids) { setTipo(tipoInicial ?? PORESTADO[estado] ?? 'fid_extranamos'); setLista(null) } }, [ids, estado, tipoInicial])
   if (!ids) return null
   const armar = async () => {
     setArmando(true)

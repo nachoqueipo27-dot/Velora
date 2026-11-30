@@ -35,7 +35,8 @@ export function parecidos(a: string, b: string): boolean {
   if (!a || !b) return false
   if (a === b) return true
   const corto = a.length < b.length ? a : b, largo = a.length < b.length ? b : a
-  if (corto.length >= 4 && (largo.startsWith(corto + ' ') || largo.endsWith(' ' + corto))) return true
+  // Abreviado ("brush" → "brushing", "pedi" → "pedicuría") o una palabra de más ("corte" → "corte dama").
+  if (corto.length >= 4 && (largo.startsWith(corto) || largo.endsWith(' ' + corto))) return true
   const tope = corto.length <= 4 ? 1 : corto.length <= 8 ? 2 : 3
   return distancia(a, b, tope) <= tope
 }
@@ -46,4 +47,21 @@ export function partesDeServicio(s: string): string[] {
   if (!t) return []
   const partes = t.split(/\s*(?:\+|\/|&|,|\by\b|\be\b)\s*/i).map(x => x.trim()).filter(Boolean)
   return partes.length > 1 ? partes : [t]
+}
+
+/**
+ * ¿Pueden ser la misma persona? (nombres ya normalizados). El apellido casi igual y el nombre igual,
+ * abreviado ("vale" → "valeria") o con una letra cambiada. "camila ruiz" y "carla ruiz", no.
+ */
+export function nombresParecidos(a: string, b: string): boolean {
+  if (!a || !b) return false
+  if (a === b) return true
+  const pa = a.split(' '), pb = b.split(' ')
+  if (pa.length === 1 || pb.length === 1) return pa[0] === pb[0] || parecidos(a, b)
+  const apA = pa[pa.length - 1], apB = pb[pb.length - 1]
+  const apellido = apA === apB || (Math.min(apA.length, apB.length) >= 5 && distancia(apA, apB, 1) <= 1)
+  const nA = pa[0], nB = pb[0]
+  const corto = nA.length < nB.length ? nA : nB, largo = nA.length < nB.length ? nB : nA
+  const nombre = nA === nB || (corto.length >= 3 && largo.startsWith(corto)) || (corto.length >= 5 && distancia(nA, nB, 1) <= 1)
+  return apellido && nombre
 }

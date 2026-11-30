@@ -55,7 +55,7 @@ async function puntosDeLoGastado(p: Programa): Promise<Map<number, number>> {
  * 'contar' (lo de siempre), 'cero' (nadie arranca con sellos) o 'regalar' (1 sello a las frecuentes).
  * Devuelve cuántas clientas arrancan con algo.
  */
-export async function contarLoHecho(programaId: number, o: { modo?: 'contar' | 'cero' | 'regalar'; usuario?: string | null; importacionId?: number | null } = {}): Promise<number> {
+export async function contarLoHecho(programaId: number, o: { modo?: 'contar' | 'cero' | 'regalar'; usuario?: string | null; importacionId?: number | null; soloClientas?: number[] } = {}): Promise<number> {
   const p = (await listarProgramas()).find(x => x.id === programaId)
   if (!p || (p.tipo !== 'sellos' && p.tipo !== 'puntos')) return 0
   const db = await getDb()
@@ -71,9 +71,12 @@ export async function contarLoHecho(programaId: number, o: { modo?: 'contar' | '
   const ya = new Map((await db.select<{ cliente_id: number; n: number; canjes: number }[]>(
     `SELECT cliente_id, SUM(cantidad) AS n, SUM(CASE WHEN tipo = 'puntos' AND cantidad < 0 THEN cantidad ELSE 0 END) AS canjes
        FROM fidelidad_movimientos WHERE programa_id = ? AND tipo <> 'inicial' GROUP BY cliente_id`, [p.id])).map(x => [x.cliente_id, x]))
-  const s: string[] = [`DELETE FROM fidelidad_movimientos WHERE programa_id = ${entero(p.id, 'premio')} AND tipo = 'inicial';`]
+  // Con `soloClientas` (una importación) solo se tocan esas; las demás quedan como estaban.
+  const solo = o.soloClientas ? new Set(o.soloClientas) : null
+  const s: string[] = [`DELETE FROM fidelidad_movimientos WHERE programa_id = ${entero(p.id, 'premio')} AND tipo = 'inicial'${solo ? ` AND cliente_id IN (${[...solo].map(c => entero(c, 'clienta')).join(',') || '0'})` : ''};`]
   let n = 0
   for (const [c, v] of iniciales) {
+    if (solo && !solo.has(c)) continue
     const m = ya.get(c)
     const deseado = p.tipo === 'puntos' ? v + (m?.canjes ?? 0) : v
     const cant = deseado - (m?.n ?? 0)

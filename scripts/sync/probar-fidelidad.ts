@@ -303,4 +303,71 @@ const lc = (productoId: number, neto: number, nombre = 'Corte') => ({ productoId
   ok(r2.mensajes.length === 0 && r2.recientes === 1 && r2.sinPermiso === 1, 'con un aviso de fidelidad esta semana no va otro; la que no acepta avisos queda afuera')
 }
 
+// ── 7. Importar el historial desde Excel ─────────────────────────────────────
+{
+  const { armarLibro, leerLibro } = await import('../../src/lib/excel/leer')
+  const imp = await import('../../src/lib/fidelidad/importar')
+  await db.execute('UPDATE fidelidad_programas SET contar_historial = 1 WHERE id = ?', [TARJETA])
+  // Un Excel con columnas raras, fechas día/mes, teléfonos con formatos distintos, "Color + corte",
+  // repetidas y canceladas (datos inventados).
+  const filas: (string | number | null)[][] = []
+  const meses = ['03', '04', '05', '06', '07', '08', '09', '10']
+  meses.forEach((m, i) => filas.push([`1${i % 9}/${m}/2026`, i % 2 ? 'Romi Sosa' : 'Romina Sosa', i % 2 ? '11 5245 4256' : '1152454256', i === 3 ? 'Color + corte' : i % 3 ? 'CORTE' : 'corte', 'Lu', i === 5 ? 'pagó transf' : null, 12000]))
+  filas.push(['20/10/2026', 'Romina Sosa', '1152454256', 'corte', 'Lu', 'cancelado', 12000])
+  filas.push(['21/10/2026', 'Vale Diaz', '+54 9 11 5555-0004', 'brushing', 'Sofi', null, 6000])
+  filas.push(['22/10/2026', 'camila ruiz', null, 'brush', 'Sofi', null, 6000])
+  filas.push(['25/10/2026', 'Camila Ruiz', null, 'Brushing', 'Sofi', 'no vino', 6000])
+  filas.push(['28/10/2026', 'Camila Ruiz', null, 'brushing', 'Sofi', null, 6000])
+  filas.push([null, 'Sin fecha', null, 'corte', null, null, null])
+  const bytes = armarLibro([{ nombre: 'Agenda', columnas: ['Fecha', 'Nombre', 'Cel', 'Trabajo', 'Quién', 'Obs', '$'].map(t => ({ titulo: t })), filas }])
+  const libro = leerLibro('Turnos 2026.xlsx', bytes)
+  const hoja = { archivo: 'Turnos 2026.xlsx', hoja: 'Agenda', tabla: libro.tabla('Agenda') }
+  const cols = imp.adivinarColumnas(hoja.tabla)
+  ok(cols.map(c => c.campo).join(',') === 'fecha,clienta,telefono,servicio,profesional,no,importe' && !cols[5].reconocida && cols[0].reconocida,
+    `7. columnas raras reconocidas: ${cols.map(c => c.campo).join(', ')} (Obs: «Revisá esta»)`)
+  ok(imp.leerFecha({ v: '03/01/2026', w: '03/01/2026' }) === '2026-01-03' && imp.leerFecha({ v: 45658, w: '1/1/25' }) === '2025-01-01' && imp.leerFecha({ v: '31/12/25', w: '31/12/25' }) === '2025-12-31', '7. fechas día/mes primero (y las de Excel como número)')
+  const leidos = imp.leerRegistros(hoja, cols.map(c => c.campo))
+  ok(leidos.registros.length === 11 && leidos.canceladas === 2 && leidos.sinDatos === 1, `7. «cancelado» y «no vino» no cuentan; la fila sin fecha se saltea (${leidos.registros.length} visitas, ${leidos.canceladas} canceladas)`)
+  const a = await imp.analizar(leidos.registros)
+  const romina = a.clientas.filter(c => c.telefono === '5491152454256')
+  ok(romina.length === 1 && romina[0].visitas === 8 && a.unidasPorTelefono >= 1, '7. «Romina Sosa» y «Romi Sosa» con el mismo teléfono en otro formato: la misma clienta')
+  ok(a.clientas.some(c => c.existenteId === VALERIA), '7. «Vale Diaz» con +54 9 11 5555-0004 se une sola con Valeria Díaz de Velora')
+  const duda = a.dudas.find(d => /camila/i.test(d.nombreA) && /camila/i.test(d.nombreB))
+  ok(!!duda && duda.sugerencia === 'unir', `7. «camila ruiz» y «Camila Ruiz»: ¿son la misma? (sugiere unir: ${duda?.por})`)
+  const g = (k: string) => a.servicios.find(s => s.clave === k)
+  ok(g('corte')?.sugerido === CORTE && g('color')?.sugerido === COLOR && g('corte')!.veces === 8, '7. «Color + corte» cuenta en los 2 servicios; corte/CORTE juntos → Corte')
+  ok(!!g('brushing') && g('brushing')!.sugerido === null && a.grupoDe.get('brush') === 'brushing', '7. «brush» se junta con «brushing» (sin servicio en Velora: hay que elegir)')
+  const dec = { servicios: { brushing: 'nuevo' as const }, dudas: {}, arranque: 'contar' as const }
+  const res = await imp.resumir(leidos.registros, a, dec)
+  ok(res.clientas === 3 && res.nuevas === 2 && res.completan === 1 && res.visitas === 11 && res.serviciosSinElegir === 0, `7. resumen: ${res.clientas} clientas (${res.nuevas} nuevas, ${res.completan} se completa), ${res.visitas} visitas`)
+  const antes = async () => (await db.select<{ v: number; c: number; f: number }[]>('SELECT (SELECT COUNT(*) FROM ventas_pos) AS v, (SELECT COUNT(*) FROM cobros_caja) AS c, (SELECT COUNT(*) FROM comprobantes_arca) AS f'))[0]
+  const caja0 = await antes()
+  const telVal = (await db.select<{ telefono: string }[]>('SELECT telefono FROM clientes WHERE id = ?', [VALERIA]))[0].telefono
+  const pasos: string[] = []
+  const r = await imp.importar({ archivos: ['Turnos 2026.xlsx'], registros: leidos.registros, analisis: a, decisiones: dec, usuario: 'Ignacio', progreso: t => pasos.push(t) })
+  const caja1 = await antes()
+  ok(caja0.v === caja1.v && caja0.c === caja1.c && caja0.f === caja1.f, '7. nada entra en la caja, las ventas ni lo facturado')
+  const rom = (await db.select<{ id: number }[]>(`SELECT id FROM clientes WHERE telefono = '1152454256'`))[0]
+  ok(!!rom && (await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM visitas_importadas WHERE cliente_id = ?', [rom.id]))[0].n === 9, '7. Romina queda con 9 servicios importados (8 visitas; «Color + corte» son 2)')
+  ok(await saldo(rom.id, TARJETA) === 1, `7. sellos iniciales de Romina: 8 cortes con tarjeta de 6 → arranca con ${await saldo(rom.id, TARJETA)} (los 7 primeros fueron una tarjeta completa)`)
+  ok((await db.select<{ telefono: string }[]>('SELECT telefono FROM clientes WHERE id = ?', [VALERIA]))[0].telefono === telVal, '7. la clienta que ya estaba se completa, no se pisa')
+  ok(r.clientas === 3 && pasos.length >= 2 && !!(await db.select<{ id: number }[]>(`SELECT id FROM productos WHERE tipo = 'servicio' AND nombre = 'Brushing'`))[0], `7. importación hecha (${r.visitas} visitas, ${r.clientas} clientas, servicio «Brushing» creado; pasos: ${pasos.join(' → ')})`)
+  // 10.000 filas en menos de 30 segundos.
+  const muchas = Array.from({ length: 10000 }, (_, i) => ({ archivo: 'grande.csv', fila: i + 2, fecha: sumarDias('2025-01-01', i % 600), nombre: `Clienta ${i % 1500}`, telefono: `11${String(40000000 + (i % 1500)).padStart(8, '0')}`, telefonoTexto: null, servicio: i % 4 ? 'corte' : 'brushing', profesional: 'Lu', importe: 1200000 }))
+  const t0 = Date.now()
+  const an = await imp.analizar(muchas)
+  const rg = await imp.importar({ archivos: ['grande.csv'], registros: muchas, analisis: an, decisiones: { servicios: {}, dudas: {}, arranque: 'cero' }, usuario: 'Ignacio' })
+  const seg = (Date.now() - t0) / 1000
+  ok(rg.visitas === 10000 && seg < 30, `7. 10.000 filas importadas en ${seg.toFixed(1)} s`)
+  await imp.deshacerImportacion(rg.importacionId)
+  // Deshacer la primera: se borran las visitas y las clientas que creó (sin nada después); Valeria queda.
+  const d = await imp.deshacerImportacion(r.importacionId)
+  ok((await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM visitas_importadas WHERE importacion_id IN (?, ?)', [r.importacionId, rg.importacionId]))[0].n === 0
+    && !(await db.select<{ id: number }[]>(`SELECT id FROM clientes WHERE telefono = '1152454256'`))[0] && !!(await db.select<{ id: number }[]>('SELECT id FROM clientes WHERE id = ?', [VALERIA]))[0]
+    && d.clientasBorradas === 2, `7. deshacer: se borran las visitas y las ${d.clientasBorradas} clientas creadas; las que ya estaban quedan`)
+  let otraVez = ''
+  try { await imp.deshacerImportacion(r.importacionId) } catch (e) { otraVez = (e as Error).message }
+  ok(/ya se deshizo/.test(otraVez), '7. no se deshace dos veces')
+}
+
 console.log('\nFidelidad: todo bien.')

@@ -13,7 +13,8 @@ import { enPeriodoCumple } from './cobro'
 //  - solo a las clientas que aceptan avisos (lo marcado en la ficha o, sin marcar, con teléfono);
 //  - todos juntos: como mucho uno cada N días por clienta (Configuración → Fidelidad);
 //  - uno por clienta a la vez (el más importante primero);
-//  - sin link para reservar: el texto invita a responder.
+//  - sin link para reservar: el texto invita a responder;
+//  - en "Para avisar hoy", solo con algún premio activo (Fidelidad en uso).
 
 export const TIPOS_FIDELIDAD: TipoAviso[] = ['fid_premio', 'fid_falta_uno', 'fid_cumple', 'fid_nivel', 'fid_ritmo', 'fid_extranamos']
 
@@ -65,6 +66,8 @@ export async function avisosFidelidad(o: { ahora?: Date; cfg: ConfigAvisos; nego
   let recientes = 0
   if (o.soloClientas) { recientes = [...clientas.keys()].filter(id => recienteA.has(id)).length }
   const programas = (await listarProgramas(true))
+  // Sin ningún premio activo, Fidelidad no está en uso: "Para avisar hoy" queda como antes (39).
+  if (!programas.length && !o.soloClientas) return { mensajes: [], sinPermiso, recientes }
   const metricas = new Map((await calcularMetricas(o.soloClientas ?? null, hoy)).map(m => [m.clienteId, m]))
   const conTurno = new Set((await db.select<{ cliente_id: number }[]>(
     `SELECT DISTINCT cliente_id FROM citas WHERE cliente_id IS NOT NULL AND substr(fecha_inicio, 1, 10) >= ? AND COALESCE(estado, 'reservado') NOT IN ('cancelado', 'no_vino', 'cobrado')`, [hoy])).map(x => x.cliente_id))

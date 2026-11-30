@@ -28,6 +28,36 @@ export async function elegirArchivo(): Promise<ArchivoElegido | null> {
   return leer(ruta)
 }
 
+/** 42c: varios archivos de una vez (importar el historial). Vacío si canceló. */
+export async function elegirArchivos(): Promise<ArchivoElegido[]> {
+  const rutas = await open({ multiple: true, directory: false, filters: [{ name: 'Excel o CSV', extensions: EXTENSIONES }] })
+  if (!rutas) return []
+  return Promise.all((Array.isArray(rutas) ? rutas : [rutas]).map(leer))
+}
+
+/** 42c: como useArrastrarArchivo, pero llegan todos los archivos soltados. */
+export function useArrastrarArchivos(activo: boolean, onArchivo: (a: ArchivoElegido) => void, onError: (e: unknown) => void): boolean {
+  const [encima, setEncima] = useState(false)
+  const ref = useRef({ onArchivo, onError })
+  ref.current = { onArchivo, onError }
+  useEffect(() => {
+    if (!activo) return
+    let quitar: (() => void) | null = null
+    let vivo = true
+    void getCurrentWebview().onDragDropEvent(ev => {
+      const p = ev.payload
+      if (p.type === 'enter' || p.type === 'over') setEncima(true)
+      else if (p.type === 'leave') setEncima(false)
+      else if (p.type === 'drop') {
+        setEncima(false)
+        for (const ruta of p.paths) leer(ruta).then(a => ref.current.onArchivo(a)).catch(e => ref.current.onError(e))
+      }
+    }).then(fn => { if (vivo) quitar = fn; else fn() }).catch(e => console.error('arrastrar archivos', e))
+    return () => { vivo = false; quitar?.(); setEncima(false) }
+  }, [activo])
+  return encima
+}
+
 /** Mientras `activo`, un archivo soltado sobre la ventana llega a `onArchivo`. Devuelve si hay uno encima. */
 export function useArrastrarArchivo(activo: boolean, onArchivo: (a: ArchivoElegido) => void, onError: (e: unknown) => void): boolean {
   const [encima, setEncima] = useState(false)
