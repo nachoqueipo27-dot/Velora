@@ -18,7 +18,7 @@ import { ejecutarScript, entero, textoSql } from './finanzas/sql'
 export type AccionSensible =
   | 'descuento' | 'anular_venta' | 'devolucion_fuera_plazo' | 'ajustar_stock'
   | 'cambiar_precio_pos' | 'vender_sin_stock' | 'borrar_gasto'
-  | 'sobreturno' | 'gestionar_agenda' | 'ver_fichas'
+  | 'sobreturno' | 'gestionar_agenda' | 'ver_fichas' | 'configurar_fidelidad'
 export type NivelAccion = 'puede' | 'autorizacion' | 'no_puede'
 
 export const ACCIONES: { id: AccionSensible; label: string; frase: string; boton: string; ayuda: string }[] = [
@@ -44,6 +44,9 @@ export const ACCIONES: { id: AccionSensible; label: string; frase: string; boton
   // 39c: ficha del cliente.
   { id: 'ver_fichas', label: 'Ver fichas y fotos de clientes', frase: 'ver las fichas técnicas y las fotos de los clientes', boton: 'Autorizar',
     ayuda: 'La ficha técnica (fórmulas, lo que hay que tener en cuenta), las fotos de antes y después y los consentimientos. De fábrica: dueño, encargado y quienes atienden turnos.' },
+  // 42c: fidelidad.
+  { id: 'configurar_fidelidad', label: 'Fidelidad: configurar premios', frase: 'configurar los premios de fidelidad', boton: 'Autorizar',
+    ayuda: 'Crear, editar y pausar premios (sellos, puntos, niveles, cumpleaños), importar el historial y corregir a mano los sellos o puntos de una clienta. De fábrica: dueño y encargado.' },
 ]
 
 export const NIVELES_ACCION: { id: NivelAccion; label: string }[] = [

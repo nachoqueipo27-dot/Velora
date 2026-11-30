@@ -12,6 +12,7 @@ import type { ConfigBalanza } from '../balanza'
 import type { OpcionesMonitor } from '../pantalla/tipos'
 import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
+import { CLAVE_FIDELIDAD, CONFIG_FIDELIDAD_FABRICA } from '../fidelidad/config'
 import { CLAVE_ESTADO_ACTUALIZACION, CLAVE_MODO_ACTUALIZACION, MODOS as MODOS_ACTUALIZACION, MODO_FABRICA } from '../actualizadorConfig'
 import { CLAVE_DISENO, DISENO_FABRICA } from '../documentos/diseno'
 import { CLAVE_CONDICIONES, CLAVE_CONEXION, CLAVE_FACTURACION, CLAVE_FISCAL, CLAVE_TICKET, FACTURACION_FABRICA, FISCAL_VACIO } from '../arca/config'
@@ -37,7 +38,7 @@ import { CLAVE_CONDICIONES, CLAVE_CONEXION, CLAVE_FACTURACION, CLAVE_FISCAL, CLA
 export type Destino = 'copiar' | 'adaptar' | 'nunca'
 
 export type GrupoConfig =
-  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups' | 'avisos' | 'agenda' | 'facturacion'
+  | 'apariencia' | 'ticket_pdf' | 'caja_seguridad' | 'escaneo_balanza' | 'inventario' | 'finanzas' | 'pantalla' | 'impresoras' | 'backups' | 'avisos' | 'agenda' | 'facturacion' | 'fidelidad'
 
 export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'apariencia', nombre: 'Apariencia' },
@@ -52,6 +53,7 @@ export const GRUPOS: { id: GrupoConfig; nombre: string }[] = [
   { id: 'avisos', nombre: 'Avisos por WhatsApp' },
   { id: 'agenda', nombre: 'Agenda' },
   { id: 'facturacion', nombre: 'Facturación' },
+  { id: 'fidelidad', nombre: 'Fidelidad' },
 ]
 
 export type Fuente = 'configuracion' | 'configuracion_pdf' | 'configuracion_ticket' | 'localStorage'
@@ -347,6 +349,18 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['toleranciaNoVino', 'Tolerancia para «No vino»', conUnidad('minuto')],
       ['venceLinkHoras', 'Vencimiento del link de seña', conUnidad('hora')],
       ['reglaCancelacion', 'Seña cuando cancelan', v => (v === 'saldo_24h' ? 'Saldo a favor con 24 h' : 'Devolverla con 24 h')],
+    ]),
+  },
+
+  // ── Fidelidad (42c) ────────────────────────────────────────────────────────
+  {
+    fuente: 'configuracion', clave: CLAVE_FIDELIDAD, destino: 'copiar', formato: 'json', porDefecto: CONFIG_FIDELIDAD_FABRICA,
+    nota: 'Fidelidad: desde cuántas visitas una clienta es frecuente, cuándo está en riesgo o perdida y cuántos avisos de fidelidad recibe. Los premios viajan con la sincronización.',
+    ajustes: campos(CLAVE_FIDELIDAD, 'fidelidad', [
+      ['frecuenteDesde', 'Frecuente desde', v => `${v} visitas`],
+      ['riesgo', 'En riesgo si se atrasa', de({ mitad: 'La mitad de su ritmo', ritmo: 'Su ritmo completo', doble: 'El doble' })],
+      ['perdida', 'Perdida después de', de({ x3: '3 veces su ritmo', '6m': '6 meses sin venir', '12m': '1 año sin venir' })],
+      ['maxAvisos', 'Avisos de fidelidad', de({ semana: '1 por semana', '15d': '1 cada 15 días', mes: '1 por mes' })],
     ]),
   },
 

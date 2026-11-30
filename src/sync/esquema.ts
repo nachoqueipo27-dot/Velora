@@ -58,6 +58,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
   cierres_mes: { alcance: 'local_solo' },
   // Stock de cada local sumado de los movimientos (37): se rehace en cada PC, no viaja.
   stock_locales: { alcance: 'local_solo' },
+  // Fidelidad (42c): visitas, ritmo y estado de cada clienta, calculados en cada PC.
+  fidelidad_metricas: { alcance: 'local_solo' },
   // Conectores (42): la cola de lo que hay que publicar y la actividad son de la PC que procesa.
   conectores_cola: { alcance: 'local_solo' },
   conectores_actividad: { alcance: 'local_solo' },
@@ -133,7 +135,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   // local_origen dice de qué local son.
   citas: {
     alcance: 'licencia',
-    fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo', recurso_id: 'recursos_agenda', venta_pos_id: 'ventas_pos' },
+    fks: { cliente_id: 'clientes', empleado_id: EMPLEADO, ot_id: 'ordenes_trabajo', recurso_id: 'recursos_agenda', venta_pos_id: 'ventas_pos', premio_programa_id: 'fidelidad_programas' },
   },
   // Ficha del cliente (39c): ficha técnica (historial) y consentimientos; las fotos y los archivos
   // de los consentimientos están en adjuntos (solo en la PC).
@@ -184,7 +186,18 @@ export const ESQUEMA: Record<string, DefTabla> = {
     fks: { venta_pos_id: 'ventas_pos', devolucion_id: 'devoluciones', cliente_id: 'clientes' },
   },
 
+  // Fidelidad (42c): los premios, el historial importado y cada importación viajan a todas las PCs.
+  fidelidad_programas: { alcance: 'licencia', fks: { servicio_id: 'productos', premio_producto_id: 'productos' } },
+  fidelidad_importaciones: { alcance: 'licencia' },
+  visitas_importadas: { alcance: 'licencia', fks: { cliente_id: 'clientes', servicio_id: 'productos', empleado_id: EMPLEADO, importacion_id: 'fidelidad_importaciones' } },
+
   // ── Lo que genera cada caja ────────────────────────────────────────────────
+  // Movimientos de fidelidad (42c): el saldo de cada premio es la suma de los de todas las cajas.
+  // Si dos PCs registran lo mismo (el vencimiento de un día, la línea de una venta), queda uno.
+  fidelidad_movimientos: {
+    alcance: 'dispositivo', natural: ['programa_id', 'venta_linea_uid', 'tipo'],
+    fks: { programa_id: 'fidelidad_programas', cliente_id: 'clientes', venta_pos_id: 'ventas_pos', cita_id: 'citas', importacion_id: 'fidelidad_importaciones' },
+  },
   // Documentos (42b): el historial de cada documento y los documentos sueltos (con número propio
   // de la caja que los emitió).
   documentos_eventos: {
@@ -197,7 +210,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   documentos_sueltos: { alcance: 'dispositivo', fks: { cliente_id: 'clientes', cobro_caja_id: 'cobros_caja' } },
   // cita_id (39b) no viaja: lo une citas.venta_pos_id (si viajara, citas y ventas se apuntarían entre sí).
   ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones' }, excluir: ['cita_id'] },
-  items_venta_pos: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', producto_id: 'productos', empleado_id: EMPLEADO } },
+  items_venta_pos: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', producto_id: 'productos', empleado_id: EMPLEADO, premio_programa_id: 'fidelidad_programas' } },
   venta_promociones: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', promocion_id: 'promociones' } },
   cobros_caja: {
     alcance: 'dispositivo',

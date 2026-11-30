@@ -1585,6 +1585,105 @@ async function initSchema(database: Db) {
     )
   `)
 
+  // Fidelidad (42c). Tablas nuevas (no tocan datos):
+  //  - fidelidad_programas: cada premio ('sellos' | 'puntos' | 'niveles' | 'cumple') con sus
+  //    opciones (config JSON), el servicio de la tarjeta de sellos y el servicio o producto de regalo.
+  //  - fidelidad_movimientos: el saldo de cada clienta en cada premio es la suma de `cantidad`
+  //    (+ sello, − premio usado, vencimiento, inicial, puntos, nivel, ajuste). `clave` evita
+  //    contar dos veces lo mismo (la línea de la venta, la devolución, el vencimiento de un día).
+  //  - visitas_importadas: el historial que entró desde un Excel. No son ventas: no tocan caja,
+  //    ventas ni lo facturado.
+  //  - fidelidad_importaciones: cada importación del historial (se puede deshacer 7 días).
+  //  - fidelidad_metricas (solo en esta PC): visitas, ritmo y estado de cada clienta, calculados.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS fidelidad_programas (
+      id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre             TEXT NOT NULL,
+      tipo               TEXT NOT NULL,
+      config             TEXT,
+      servicio_id        INTEGER,
+      premio_producto_id INTEGER,
+      estado             TEXT NOT NULL DEFAULT 'activo',
+      locales            TEXT,
+      comision_modo      TEXT NOT NULL DEFAULT 'completa',
+      comision_valor     INTEGER NOT NULL DEFAULT 0,
+      vence_meses        INTEGER,
+      acumulable         INTEGER NOT NULL DEFAULT 0,
+      contar_historial   INTEGER NOT NULL DEFAULT 0,
+      mostrar_ticket     INTEGER NOT NULL DEFAULT 1,
+      avisar             INTEGER NOT NULL DEFAULT 1,
+      creado_por         TEXT,
+      creado_en          TEXT NOT NULL,
+      actualizado_en     TEXT NOT NULL
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS fidelidad_movimientos (
+      id              INTEGER PRIMARY KEY AUTOINCREMENT,
+      programa_id     INTEGER NOT NULL,
+      cliente_id      INTEGER NOT NULL,
+      tipo            TEXT NOT NULL,
+      cantidad        INTEGER NOT NULL,
+      venta_pos_id    INTEGER,
+      venta_linea_uid TEXT,
+      cita_id         INTEGER,
+      importacion_id  INTEGER,
+      usuario         TEXT,
+      motivo          TEXT,
+      fecha           TEXT NOT NULL,
+      creado_en       TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE UNIQUE INDEX IF NOT EXISTS ux_fidelidad_mov_linea ON fidelidad_movimientos(programa_id, venta_linea_uid, tipo) WHERE venta_linea_uid IS NOT NULL`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_fidelidad_mov_cliente ON fidelidad_movimientos(cliente_id, programa_id)`)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS visitas_importadas (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id     INTEGER NOT NULL,
+      fecha          TEXT NOT NULL,
+      servicio_id    INTEGER,
+      servicio       TEXT,
+      empleado_id    INTEGER,
+      profesional    TEXT,
+      importe        INTEGER NOT NULL DEFAULT 0,
+      importacion_id INTEGER,
+      creado_en      TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_visitas_importadas_cliente ON visitas_importadas(cliente_id, fecha)`)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS fidelidad_importaciones (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      archivos       TEXT NOT NULL,
+      filas          INTEGER NOT NULL DEFAULT 0,
+      visitas        INTEGER NOT NULL DEFAULT 0,
+      resumen        TEXT,
+      estado         TEXT NOT NULL DEFAULT 'hecha',
+      deshacer_hasta TEXT,
+      usuario        TEXT,
+      creado_en      TEXT NOT NULL,
+      deshecha_en    TEXT
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS fidelidad_metricas (
+      cliente_id     INTEGER PRIMARY KEY,
+      visitas        INTEGER NOT NULL DEFAULT 0,
+      visitas_12m    INTEGER NOT NULL DEFAULT 0,
+      importadas     INTEGER NOT NULL DEFAULT 0,
+      primera        TEXT,
+      ultima         TEXT,
+      gastado        INTEGER NOT NULL DEFAULT 0,
+      ritmo          REAL,
+      desvio         REAL,
+      proxima        TEXT,
+      estado         TEXT,
+      profesional    TEXT,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_fidelidad_metricas_estado ON fidelidad_metricas(estado)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1809,6 +1908,11 @@ async function initSchema(database: Db) {
     // seguridad online propio del producto (NULL = el del conector).
     `ALTER TABLE ventas_pos ADD COLUMN canal TEXT`,
     `ALTER TABLE productos ADD COLUMN stock_seguridad_online REAL`,
+    // 42c (fidelidad): el premio usado en una línea (programa y cuánto se descontó) y el turno que es
+    // "el gratis" de una tarjeta de sellos.
+    `ALTER TABLE items_venta_pos ADD COLUMN premio_programa_id INTEGER`,
+    `ALTER TABLE items_venta_pos ADD COLUMN premio_ahorro INTEGER DEFAULT 0`,
+    `ALTER TABLE citas ADD COLUMN premio_programa_id INTEGER`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

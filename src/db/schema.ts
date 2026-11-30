@@ -640,6 +640,7 @@ export const citas = sqliteTable('citas', {
   ventaPosId:        integer('venta_pos_id'),
   notaTecnica:       text('nota_tecnica'), // 39c
   atencionEn:        text('atencion_en'),  // 39c: cuándo pasó a En atención
+  premioProgramaId:  integer('premio_programa_id'), // 42c: el turno es "el gratis" de esa tarjeta
 })
 
 // ─── Facturación electrónica de ARCA (40) ──────────────────────
@@ -816,6 +817,91 @@ export const ayudaVotos = sqliteTable('ayuda_votos', {
   creadoEn: text('creado_en').notNull(),
 })
 
+// ─── Fidelidad (42c) ───────────────────────────────────────────
+// Cada premio. config (JSON) según el tipo: ver src/lib/fidelidad/programas.ts.
+export const fidelidadProgramas = sqliteTable('fidelidad_programas', {
+  id:               integer('id').primaryKey({ autoIncrement: true }),
+  nombre:           text('nombre').notNull(),
+  tipo:             text('tipo').notNull(), // 'sellos' | 'puntos' | 'niveles' | 'cumple'
+  config:           text('config'),
+  servicioId:       integer('servicio_id'), // sellos: el servicio de la tarjeta
+  premioProductoId: integer('premio_producto_id'), // otro servicio gratis o producto de regalo
+  estado:           text('estado').notNull().default('activo'), // 'activo' | 'pausado'
+  locales:          text('locales'), // JSON con ids de locales; NULL = todos
+  comisionModo:     text('comision_modo').notNull().default('completa'), // 'completa' | 'mitad' | 'nada' | 'fijo'
+  comisionValor:    integer('comision_valor').notNull().default(0), // centavos (monto fijo)
+  venceMeses:       integer('vence_meses'), // NULL = no vence
+  acumulable:       integer('acumulable').notNull().default(0),
+  contarHistorial:  integer('contar_historial').notNull().default(0),
+  mostrarTicket:    integer('mostrar_ticket').notNull().default(1),
+  avisar:           integer('avisar').notNull().default(1),
+  creadoPor:        text('creado_por'),
+  creadoEn:         text('creado_en').notNull(),
+  actualizadoEn:    text('actualizado_en').notNull(),
+})
+
+// El saldo de cada clienta en cada premio es la suma de `cantidad`. UNIQUE parcial
+// (programa_id, venta_linea_uid, tipo) cuando venta_linea_uid no es NULL (ver db/index.ts).
+export const fidelidadMovimientos = sqliteTable('fidelidad_movimientos', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  programaId:    integer('programa_id').notNull(),
+  clienteId:     integer('cliente_id').notNull(),
+  tipo:          text('tipo').notNull(), // 'sello' | 'premio_usado' | 'ajuste' | 'vencimiento' | 'inicial' | 'puntos' | 'nivel'
+  cantidad:      integer('cantidad').notNull(), // con signo
+  ventaPosId:    integer('venta_pos_id'),
+  ventaLineaUid: text('venta_linea_uid'), // la línea de la venta, o una clave propia ('dev:…', 'venc:…')
+  citaId:        integer('cita_id'),
+  importacionId: integer('importacion_id'),
+  usuario:       text('usuario'),
+  motivo:        text('motivo'),
+  fecha:         text('fecha').notNull(),
+  creadoEn:      text('creado_en').notNull(),
+})
+
+// Historial importado desde un Excel: no son ventas.
+export const visitasImportadas = sqliteTable('visitas_importadas', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  clienteId:     integer('cliente_id').notNull(),
+  fecha:         text('fecha').notNull(), // 'YYYY-MM-DD'
+  servicioId:    integer('servicio_id'),
+  servicio:      text('servicio'),
+  empleadoId:    integer('empleado_id'),
+  profesional:   text('profesional'),
+  importe:       integer('importe').notNull().default(0),
+  importacionId: integer('importacion_id'),
+  creadoEn:      text('creado_en').notNull(),
+})
+
+export const fidelidadImportaciones = sqliteTable('fidelidad_importaciones', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  archivos:      text('archivos').notNull(),
+  filas:         integer('filas').notNull().default(0),
+  visitas:       integer('visitas').notNull().default(0),
+  resumen:       text('resumen'), // JSON
+  estado:        text('estado').notNull().default('hecha'), // 'hecha' | 'deshecha'
+  deshacerHasta: text('deshacer_hasta'),
+  usuario:       text('usuario'),
+  creadoEn:      text('creado_en').notNull(),
+  deshechaEn:    text('deshecha_en'),
+})
+
+// Calculado en cada PC (no viaja): visitas, ritmo y estado de cada clienta.
+export const fidelidadMetricas = sqliteTable('fidelidad_metricas', {
+  clienteId:     integer('cliente_id').primaryKey(),
+  visitas:       integer('visitas').notNull().default(0),
+  visitas12m:    integer('visitas_12m').notNull().default(0),
+  importadas:    integer('importadas').notNull().default(0),
+  primera:       text('primera'),
+  ultima:        text('ultima'),
+  gastado:       integer('gastado').notNull().default(0),
+  ritmo:         real('ritmo'),
+  desvio:        real('desvio'),
+  proxima:       text('proxima'),
+  estado:        text('estado'), // 'nueva' | 'frecuente' | 'riesgo' | 'perdida'
+  profesional:   text('profesional'),
+  actualizadoEn: text('actualizado_en').notNull(),
+})
+
 // Servicios de cada turno (39b), con quién los hace y su precio y duración de ese momento.
 export const citaServicios = sqliteTable('cita_servicios', {
   id:             integer('id').primaryKey({ autoIncrement: true }),
@@ -976,6 +1062,9 @@ export const itemsVentaPOS = sqliteTable('items_venta_pos', {
   serie:          text('serie'), // 2.8.0: número de serie vendido (garantía impresa)
   promoNombre:    text('promo_nombre'), // 2.9.0: promoción aplicada al ítem
   promoAhorro:    integer('promo_ahorro').default(0),
+  // 42c: premio de fidelidad usado en la línea (programa y cuánto se descontó, centavos).
+  premioProgramaId: integer('premio_programa_id'),
+  premioAhorro:     integer('premio_ahorro').default(0),
 })
 
 export const cobrosCaja = sqliteTable('cobros_caja', {
