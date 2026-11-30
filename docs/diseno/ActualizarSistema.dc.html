@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Configuración · Actualizar sistema</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+@keyframes as-spin{to{transform:rotate(360deg)}}
+.as-spin{animation:as-spin 1s linear infinite}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1000px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Configuración" hint-size="240px,1000px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 24px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+      <div>
+        <div style="font-size: 13px; color: #6B6860">← Configuración</div>
+        <h1 style="margin: 6px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Actualizar sistema</h1>
+        <p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Velora se actualiza sola, sin descargar nada y sin cortar una venta.</p>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 12px; border-radius: 999px; border: 1px dashed #C9C4BA; background: #FFFFFF; font-size: 12.5px; color: #6B6860">Ver estado (solo diseño)
+        <select value="{{est}}" onChange="{{cambiarEst}}" style="height: 30px; border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 500; color: #1A1915; cursor: pointer">
+          <option value="aldia">Al día</option><option value="bajando">Descargando</option><option value="lista">Lista para instalar</option><option value="vencido">Soporte vencido</option>
+        </select>
+      </label>
+    </header>
+
+    <section style="{{tarjeta}}">
+      <span style="{{iconoCaja}}">
+        <sc-if value="{{girando}}" hint-placeholder-val="{{false}}"><span class="as-spin" style="width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); border-top-color: #FFFFFF"></span></sc-if>
+        <sc-if value="{{noGirando}}" hint-placeholder-val="{{true}}"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{icono}}"/></svg></sc-if>
+      </span>
+      <div style="flex: 1 1 320px; min-width: 0">
+        <div style="font-size: 20px; font-weight: 600; letter-spacing: -0.01em">{{titulo}}</div>
+        <div style="font-size: 14px; color: #33312C; margin-top: 4px; line-height: 1.5">{{sub}}</div>
+        <sc-if value="{{girando}}" hint-placeholder-val="{{false}}">
+          <div style="margin-top: 12px; height: 8px; background: rgba(26,25,21,.08); border-radius: 4px; overflow: hidden; max-width: 460px"><div style="height: 100%; width: 62%; background: #D9572B; border-radius: 4px"></div></div>
+          <div style="font-size: 12.5px; color: #55524B; margin-top: 6px">9,4 de 15,1 MB · en segundo plano, podés seguir vendiendo</div>
+        </sc-if>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <sc-for list="{{botones}}" as="b" hint-placeholder-count="2">
+          <button type="button" onClick="{{b.accion}}" style="{{b.style}}">{{b.t}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start">
+      <section aria-label="Novedades" style="flex: 999 1 520px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{novTit}}</h2>
+          <span style="font-size: 12.5px; color: #6B6860">{{novFecha}}</span>
+        </div>
+        <sc-for list="{{novedades}}" as="n" hint-placeholder-count="4">
+          <div style="display: flex; gap: 12px; align-items: flex-start">
+            <span style="font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; background: {{n.bg}}; color: {{n.c}}">{{n.tag}}</span>
+            <div style="font-size: 14px; line-height: 1.5"><strong style="font-weight: 600">{{n.t}}</strong> <span style="color: #55524B">{{n.d}}</span></div>
+          </div>
+        </sc-for>
+        <details style="border-top: 1px solid #F1EEE9; padding-top: 12px">
+          <summary style="font-size: 13.5px; font-weight: 500; cursor: pointer">Versiones anteriores</summary>
+          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 10px; font-size: 13px; color: #55524B">
+            <div><strong style="color: #1A1915; font-weight: 600">3.9.0</strong> · 12/11/2026 · Agenda con servicios, profesionales y señas</div>
+            <div><strong style="color: #1A1915; font-weight: 600">3.8.0</strong> · 29/10/2026 · Multi-local: Finanzas y Reportes por local</div>
+            <div><strong style="color: #1A1915; font-weight: 600">3.7.0</strong> · 15/10/2026 · Sincronización entre computadoras</div>
+          </div>
+        </details>
+      </section>
+
+      <aside style="flex: 1 1 340px; max-width: 420px; display: flex; flex-direction: column; gap: 14px">
+        <section aria-label="Preferencias" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Cómo se actualiza</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Instalar las actualizaciones
+            <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 400; background: #FFFFFF; color: #1A1915">
+              <option>Solas, en un momento tranquilo (recomendado)</option>
+              <option>Solas, al cerrar Velora</option>
+              <option>Solas, a la noche (si la PC queda prendida)</option>
+              <option>Preguntarme antes</option>
+            </select>
+          </label>
+          <div style="font-size: 12.5px; color: #55524B; line-height: 1.5">"Momento tranquilo" es al cerrar Velora, al abrirla al día siguiente o después del cierre de caja. Nunca en medio de una venta. Antes de instalar se hace un backup.</div>
+          <dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 14px; font-size: 13px; border-top: 1px solid #F1EEE9; padding-top: 12px">
+            <dt style="color: #6B6860">Versión instalada</dt><dd style="margin: 0; text-align: right; font-family: 'Geist Mono', monospace">{{version}}</dd>
+            <dt style="color: #6B6860">Última búsqueda</dt><dd style="margin: 0; text-align: right">Hoy, 20:12</dd>
+            <dt style="color: #6B6860">Próxima búsqueda</dt><dd style="margin: 0; text-align: right">En 6 h o al abrir</dd>
+            <dt style="color: #6B6860">Último backup antes de actualizar</dt><dd style="margin: 0; text-align: right">12/11/2026</dd>
+          </dl>
+        </section>
+
+        <section aria-label="Licencia" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Soporte y actualizaciones</h2>
+          <div style="display: flex; align-items: center; gap: 10px; font-size: 14px"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{licDot}}"></span><strong style="font-weight: 600">{{licTxt}}</strong></div>
+          <div style="font-size: 13px; color: #55524B; line-height: 1.5">{{licSub}}</div>
+        </section>
+
+        <section aria-label="Reiniciar" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Reiniciar Velora</h2>
+          <div style="font-size: 13px; color: #55524B; line-height: 1.5">Cierra y vuelve a abrir la app. Para refrescar datos alcanza con el botón ↻ de arriba (F5).</div>
+          <button type="button" style="align-self: flex-start; height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Reiniciar ahora</button>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"estado":{"editor":"enum","options":["aldia","bajando","lista","vencido"],"default":"aldia"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { est: props.estado || 'aldia' }; }
+  renderVals() {
+    const e = this.state.est;
+    const btn = (t, dark, accion) => ({ t, accion: accion || (() => {}), style: 'height: 44px; padding: 0 18px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer; white-space: nowrap; ' + (dark ? 'border: 0; background: #1A1915; color: #FFFFFF; font-weight: 500' : 'border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915') });
+    const C = {
+      aldia: { bg: '#E5F2EA', bd: '#C3E0CE', ic: '#2F7D4F', icono: 'M5 12l5 5L20 7', t: 'Velora está al día', s: 'Tenés la versión 4.0.0, la última. La próxima se instala sola.', b: [btn('Buscar ahora', false, () => this.setState({ est: 'bajando' }))] },
+      bajando: { bg: '#FFF8F5', bd: '#F1C9B8', ic: '#D9572B', icono: '', t: 'Descargando la versión 4.1.0', s: 'Se va a instalar sola en un momento tranquilo.', b: [btn('Simular fin de descarga', false, () => this.setState({ est: 'lista' }))] },
+      lista: { bg: '#FFF8F5', bd: '#F1C9B8', ic: '#D9572B', icono: 'M12 4v12M7 11l5 5 5-5M5 20h14', t: 'La versión 4.1.0 está lista', s: 'Se instala al cerrar Velora o después del cierre de caja. Si preferís, instalala ahora: tarda menos de un minuto y vuelve a abrirse sola.', b: [btn('Instalar ahora', true, () => this.setState({ est: 'aldia' })), btn('Más tarde', false)] },
+      vencido: { bg: '#F8E6EA', bd: '#EBC3CC', ic: '#9E1F3C', icono: 'M12 8v5M12 16.5v.5M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6A2 2 0 0 0 22 18L13.7 3.9a2 2 0 0 0-3.4 0z', t: 'Tu soporte venció el 26/12/2026', s: 'Velora sigue funcionando igual, pero no recibe actualizaciones ni la base compartida de códigos. Hay una versión nueva (4.1.0) esperándote.', b: [btn('Renovar el soporte', true), btn('Ver qué trae la 4.1.0', false)] }
+    }[e];
+    const nueva = e !== 'aldia';
+    const tag = (t) => ({ Nuevo: ['#E5F2EA', '#1F5E39'], Mejora: ['#EAF0F8', '#2D5590'], Arreglo: ['#F2EFEA', '#55524B'] }[t]);
+    const N = nueva ? [
+      ['Nuevo', 'Facturación electrónica de ARCA.', 'Facturas A, B y C con CAE y QR, impresas en la térmica.'],
+      ['Nuevo', 'Reporte de facturación.', 'Lo que facturaste, el IVA y el tope del monotributo.'],
+      ['Mejora', 'Paquetes de sesiones.', 'Ahora respetan los descuentos del punto de venta.'],
+      ['Arreglo', 'Turnos de todos los locales.', 'El dueño los ve desde cualquier PC.']
+    ] : [
+      ['Nuevo', 'Ficha del cliente.', 'Historial, ficha técnica, fotos de antes y después.'],
+      ['Nuevo', 'Paquetes de sesiones.', 'Se venden en el punto de venta y se usan en los turnos.'],
+      ['Mejora', 'Avisos por WhatsApp.', 'Confirmación de turno, cumpleaños y "hace tiempo que no venís".'],
+      ['Arreglo', 'Animaciones.', 'Los círculos de espera giran aunque Windows tenga las animaciones apagadas.']
+    ];
+    return {
+      est: e, cambiarEst: (ev) => this.setState({ est: ev.target.value }),
+      tarjeta: 'display: flex; align-items: center; gap: 18px; flex-wrap: wrap; border-radius: 18px; padding: 22px 24px; background: ' + C.bg + '; border: 1px solid ' + C.bd,
+      iconoCaja: 'width: 56px; height: 56px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #FFFFFF; background: ' + C.ic,
+      girando: e === 'bajando', noGirando: e !== 'bajando', icono: C.icono,
+      titulo: C.t, sub: C.s, botones: C.b,
+      novTit: nueva ? 'Qué trae la versión 4.1.0' : 'Novedades de tu versión (4.0.0)',
+      novFecha: nueva ? 'Publicada el 05/12/2026' : 'Instalada el 30/11/2026',
+      novedades: N.map(([t, a, d]) => ({ tag: t, bg: tag(t)[0], c: tag(t)[1], t: a, d })),
+      version: '4.0.0',
+      licDot: e === 'vencido' ? '#9E1F3C' : '#2F7D4F',
+      licTxt: e === 'vencido' ? 'Soporte vencido' : 'Soporte al día hasta el 26/12/2026',
+      licSub: e === 'vencido' ? 'Renová el soporte para volver a recibir actualizaciones. Escribinos y lo activamos en el momento.' : 'Con el soporte al día recibís todas las actualizaciones sin hacer nada.'
+    };
+  }
+}
+</script>
+</body>
+</html>

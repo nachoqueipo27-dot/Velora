@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Importar historial desde Excel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>body{margin:0;background:#EFEDE8}</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1200px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="Configuración" hint-size="240px,1200px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="padding: 8px 4px 0">
+      <div style="font-size: 13px; color: #6B6860">Configuración → Fidelidad</div>
+      <h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Importar historial desde Excel</h1>
+      <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Velora lee tus planillas viejas, arma las clientas con sus visitas y ya sabe quién es frecuente.</p>
+    </header>
+    <ol style="list-style: none; margin: 0; padding: 0; display: flex; gap: 8px">
+      <sc-for list="{{pasos}}" as="p" hint-placeholder-count="4">
+        <li style="flex: 1; display: flex; align-items: center; gap: 10px; background: {{p.bg}}; border: 1px solid {{p.borde}}; border-radius: 14px; padding: 10px 14px">
+          <span style="width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; {{p.circ}}">{{p.m}}</span>
+          <span style="font-size: 14px; font-weight: {{p.w}}; color: {{p.c}}">{{p.t}}</span>
+        </li>
+      </sc-for>
+    </ol>
+
+    <!-- 1 · ARCHIVOS -->
+    <sc-if value="{{en_archivo}}" hint-placeholder-val="{{true}}">
+      <section style="background: #FFFFFF; border: 2px dashed #C9C4BA; border-radius: 20px; padding: 40px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+        <span style="width: 64px; height: 64px; border-radius: 18px; background: #E5F2EA; color: #1F5E39; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13l2 2 4-4"/></svg></span>
+        <div style="font-size: 18px; font-weight: 600">Arrastrá tus Excel acá</div>
+        <div style="font-size: 14px; color: #55524B; max-width: 520px; line-height: 1.5">Sirve cualquier planilla: la agenda que llevabas, una lista de ventas o de clientas. Pueden ser varias. Velora mira las columnas y las entiende sola.</div>
+        <button type="button" style="height: 44px; padding: 0 20px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Elegir archivos</button>
+        <div style="font-size: 12.5px; color: #6B6860">.xlsx, .xls o .csv</div>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 14px 18px; display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{archivos}}" as="a" hint-placeholder-count="3">
+          <div style="display: flex; align-items: center; gap: 14px; padding: 10px 0; border-top: 1px solid #F1EEE9">
+            <span style="width: 38px; height: 38px; border-radius: 10px; background: #E5F2EA; color: #1F5E39; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700">XLS</span>
+            <div style="flex: 1; min-width: 0"><div style="font-size: 14.5px; font-weight: 500">{{a.n}}</div><div style="font-size: 12.5px; color: #6B6860">{{a.d}}</div></div>
+            <span style="font-size: 12.5px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: {{a.bg}}; color: {{a.c}}">{{a.est}}</span>
+          </div>
+        </sc-for>
+      </section>
+    </sc-if>
+
+    <!-- 2 · COLUMNAS -->
+    <sc-if value="{{en_columnas}}" hint-placeholder-val="{{false}}">
+      <section style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 14px 18px">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Archivo
+          <select style="height: 40px; min-width: 260px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF"><option>Turnos 2025.xlsx · hoja "Agenda"</option><option>Turnos 2024.xlsx · hoja "Hoja1"</option><option>Clientas.xlsx · hoja "Lista"</option></select>
+        </label>
+        <div style="flex: 1 1 300px; font-size: 13.5px; color: #1F5E39; background: #E5F2EA; border-radius: 10px; padding: 10px 12px">Velora reconoció 5 de 6 columnas. Revisá las marcadas y cambiá lo que haga falta.</div>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 900px">
+          <thead>
+            <tr>
+              <sc-for list="{{cols}}" as="c" hint-placeholder-count="6">
+                <th scope="col" style="padding: 14px 10px 8px; text-align: left; vertical-align: top; background: {{c.bg}}">
+                  <div style="font-family: 'Geist Mono', monospace; font-size: 11px; color: #6E6A62; font-weight: 500; margin-bottom: 6px">COLUMNA "{{c.orig}}"</div>
+                  <select aria-label="Qué es la columna {{c.orig}}" style="width: 100%; height: 38px; border: 1px solid {{c.borde}}; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13.5px; font-weight: 500; background: #FFFFFF; color: #1A1915"><option>{{c.es}}</option><option>Fecha</option><option>Clienta</option><option>Teléfono</option><option>Servicio</option><option>Profesional</option><option>Importe</option><option>No usar</option></select>
+                  <div style="font-size: 11.5px; font-weight: 500; margin-top: 5px; color: {{c.nc}}">{{c.nota}}</div>
+                </th>
+              </sc-for>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{filas}}" as="f" hint-placeholder-count="6">
+              <tr style="border-top: 1px solid #F1EEE9">
+                <sc-for list="{{f}}" as="x" hint-placeholder-count="6"><td style="padding: 10px; color: #33312C; white-space: nowrap">{{x}}</td></sc-for>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #55524B; padding: 0 4px"><span>· Las fechas están como día/mes/año.</span><span>· 2.916 filas, 31 vacías que se saltean.</span><span>· Las filas con "cancelado" en Observaciones no cuentan como visita.</span></div>
+    </sc-if>
+
+    <!-- 3 · UNIR -->
+    <sc-if value="{{en_unir}}" hint-placeholder-val="{{false}}">
+      <div style="display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; align-items: start">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Servicios del Excel → servicios de Velora</h2>
+          <p style="margin: 0 0 6px; font-size: 13px; color: #55524B">Así cada visita suma en el servicio correcto.</p>
+          <sc-for list="{{servs}}" as="s" hint-placeholder-count="7">
+            <div style="display: grid; grid-template-columns: 1fr 20px 1.2fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #F1EEE9">
+              <span style="font-size: 13.5px"><span style="font-family: 'Geist Mono', monospace">"{{s.o}}"</span><span style="display: block; font-size: 12px; color: #6B6860">{{s.cant}} veces</span></span>
+              <span style="color: #8A867D">→</span>
+              <select style="height: 38px; border: 1px solid {{s.borde}}; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13.5px; background: #FFFFFF"><option>{{s.v}}</option><option>Crear servicio nuevo</option><option>No contar</option></select>
+            </div>
+          </sc-for>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">¿Son la misma clienta?</h2>
+          <p style="margin: 0 0 6px; font-size: 13px; color: #55524B">Encontramos 23 posibles repetidas. Las que tienen el mismo teléfono ya se unieron solas (61).</p>
+          <sc-for list="{{dups}}" as="d" hint-placeholder-count="4">
+            <div style="border: 1px solid #EFECE6; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+              <div style="display: flex; gap: 10px; align-items: center; font-size: 14px"><strong style="font-weight: 600">{{d.a}}</strong><span style="color: #8A867D">y</span><strong style="font-weight: 600">{{d.b}}</strong></div>
+              <div style="font-size: 12.5px; color: #6B6860">{{d.por}}</div>
+              <select style="height: 36px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13px; background: #FFFFFF"><option>{{d.sug}}</option><option>{{d.otra}}</option></select>
+            </div>
+          </sc-for>
+          <button type="button" style="align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13.5px; text-decoration: underline; cursor: pointer; padding: 4px 0">Ver las 19 restantes</button>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- 4 · RESUMEN -->
+    <sc-if value="{{en_resumen}}" hint-placeholder-val="{{false}}">
+      <section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{res}}" as="r" hint-placeholder-count="4">
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; color: #55524B">{{r.t}}</div><div style="font-size: 28px; font-weight: 600; margin-top: 6px">{{r.v}}</div><div style="font-size: 12.5px; color: #6B6860">{{r.d}}</div></div>
+        </sc-for>
+      </section>
+      <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; align-items: start">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Cómo arrancan los premios</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Con lo importado
+            <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>Contar los sellos que ya tienen (desde su último premio)</option><option>Que todas arranquen de cero</option><option>Regalar 1 sello a las frecuentes</option></select>
+          </label>
+          <sc-for list="{{arranque}}" as="a" hint-placeholder-count="3">
+            <div style="display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #F1EEE9; font-size: 13.5px"><span>{{a.n}}</span><span style="color: #55524B; text-align: right">{{a.v}}</span></div>
+          </sc-for>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Para que estés tranquilo</h2>
+          <div style="font-size: 13.5px; color: #33312C; line-height: 1.55">Las visitas importadas solo sirven para el historial y la fidelidad. <strong style="font-weight: 600">No entran en la caja, ni en las ventas, ni en lo facturado.</strong></div>
+          <div style="font-size: 13.5px; color: #33312C; line-height: 1.55">Las clientas que ya estaban en Velora se completan, no se pisan.</div>
+          <div style="font-size: 13.5px; color: #33312C; line-height: 1.55">Durante 7 días podés deshacer la importación entera.</div>
+          <button type="button" style="margin-top: 6px; height: 48px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Importar 4.089 visitas</button>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- LISTO -->
+    <sc-if value="{{en_listo}}" hint-placeholder-val="{{false}}">
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 40px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+        <span style="width: 72px; height: 72px; border-radius: 50%; background: #E5F2EA; color: #1F5E39; display: flex; align-items: center; justify-content: center"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg></span>
+        <div style="font-size: 24px; font-weight: 600">Listo: 412 clientas con su historial</div>
+        <div style="font-size: 14.5px; color: #55524B; max-width: 560px; line-height: 1.5">182 ya son frecuentes, 41 están en riesgo y 12 tienen un premio esperándolas. Podés mandarles un aviso ahora.</div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center">
+          <button type="button" style="height: 46px; padding: 0 20px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Ver las clientas</button>
+          <button type="button" style="height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid #B9DCC6; background: #E5F2EA; color: #1F5E39; font: inherit; font-size: 14px; cursor: pointer">Avisar a las 12 que tienen premio</button>
+        </div>
+        <button type="button" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #6B6860; text-decoration: underline; cursor: pointer">Deshacer esta importación (hasta el 7 de diciembre)</button>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{conBotones}}" hint-placeholder-val="{{true}}">
+      <div style="display: flex; justify-content: space-between; padding: 0 4px">
+        <button type="button" onClick="{{atras}}" style="height: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Atrás</button>
+        <button type="button" onClick="{{siguiente}}" style="height: 46px; padding: 0 24px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Siguiente</button>
+      </div>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"vista":{"editor":"enum","options":["archivo","columnas","unir","resumen","listo"],"default":"archivo"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { vista: props.vista || 'archivo' }; }
+  renderVals() {
+    const ORD = ['archivo', 'columnas', 'unir', 'resumen', 'listo'];
+    const v = this.state.vista, idx = ORD.indexOf(v);
+    const en = {}; ORD.forEach(x => { en['en_' + x] = v === x; });
+    const go = (d) => () => this.setState({ vista: ORD[Math.max(0, Math.min(4, idx + d))] });
+    return Object.assign(en, {
+      conBotones: v !== 'listo' && v !== 'resumen', atras: go(-1), siguiente: go(1),
+      pasos: ['Archivos', 'Columnas', 'Servicios y clientas', 'Revisar e importar'].map((t, i) => {
+        const est = i < idx ? 'ok' : i === idx ? 'actual' : 'pend';
+        return { t, m: est === 'ok' ? '✓' : String(i + 1), w: est === 'actual' ? '600' : '400', c: est === 'pend' ? '#8A867D' : '#1A1915', bg: est === 'actual' ? '#FFFFFF' : 'transparent', borde: est === 'actual' ? '#1A1915' : '#DDD9D1', circ: est === 'ok' ? 'background: #2F7D4F; color: #FFFFFF' : est === 'actual' ? 'background: #1A1915; color: #FFFFFF' : 'border: 2px solid #D8D4CC; color: #8A867D' };
+      }),
+      archivos: [['Turnos 2025.xlsx', '2.916 filas · hoja "Agenda"', 'Leído', '#E5F2EA', '#1F5E39'], ['Turnos 2024.xlsx', '1.204 filas · hoja "Hoja1"', 'Leído', '#E5F2EA', '#1F5E39'], ['Clientas.xlsx', '412 filas · hoja "Lista"', 'Leyendo…', '#F2EFEA', '#55524B']].map(([n, d, est, bg, c]) => ({ n, d, est, bg, c })),
+      cols: [['Fecha', 'Fecha', 'Reconocida', 1], ['Nombre', 'Clienta', 'Reconocida', 1], ['Cel', 'Teléfono', 'Reconocida', 1], ['Trabajo', 'Servicio', 'Reconocida', 1], ['Quién', 'Profesional', 'Reconocida', 1], ['Obs', 'No usar', 'Revisá esta', 0]].map(([orig, es, nota, ok]) => ({ orig, es, nota, nc: ok ? '#1F5E39' : '#A8401C', borde: ok ? '#B9DCC6' : '#D9572B', bg: ok ? '#FFFFFF' : '#FFF8F5' })),
+      filas: [['03/01/2025', 'Romina Sosa', '1152454256', 'corte', 'Lu', ''], ['03/01/2025', 'Vale Diaz', '1166120934', 'Color + corte', 'Lu', 'pagó transf'], ['04/01/2025', 'camila ruiz', '', 'uñas semi', 'Sofi', ''], ['04/01/2025', 'Romi Sosa', '11 5245 4256', 'CORTE', 'Lucia', ''], ['07/01/2025', 'Julieta Paz', '1139981122', 'corte caballero', 'Martin', 'cancelado'], ['08/01/2025', 'Paula Ibarra', '1150203344', 'pedi', 'Martin', '']],
+      servs: [['corte / CORTE / Corte dama', 1840, 'Corte de dama'], ['corte caballero', 212, 'Corte de caballero'], ['Color + corte', 388, 'Color y Corte de dama (cuenta en los 2)'], ['uñas semi / semi', 604, 'Manicuría semipermanente'], ['pedi', 176, 'Pedicuría'], ['brush', 301, 'Brushing'], ['alisado', 64, 'Elegí un servicio…']].map(([o, cant, val]) => ({ o, cant: String(cant), v: val, borde: val.startsWith('Elegí') ? '#D9572B' : '#D8D4CC' })),
+      dups: [['Romina Sosa', 'Romi Sosa', 'Mismo teléfono con otro formato', 'Es la misma: unir', 'Son distintas'], ['Vale Diaz', 'Valeria Díaz', 'Nombre parecido, mismo profesional', 'Es la misma: unir', 'Son distintas'], ['camila ruiz', 'Camila Ruiz', 'Solo cambia la mayúscula', 'Es la misma: unir', 'Son distintas'], ['Laura F.', 'Laura Funes', 'Nombre incompleto, sin teléfono', 'Son distintas', 'Es la misma: unir']].map(([a, b, por, sug, otra]) => ({ a, b, por, sug, otra })),
+      res: [['Clientas', '412', '318 nuevas · 94 se completan'], ['Visitas', '4.089', 'de enero 2024 a hoy'], ['Frecuentes', '182', 'con 3 visitas o más'], ['En riesgo', '41', 'se están atrasando']].map(([t, val, d]) => ({ t, v: val, d })),
+      arranque: [['Corte 7.º gratis', '64 clientas con sellos · 12 ya tienen el premio'], ['Manos lindas', '38 clientas con sellos · 4 con premio'], ['Club Lucía', '41 en Oro · 77 en Plata']].map(([n, val]) => ({ n, v: val }))
+    });
+  }
+}
+</script>
+</body>
+</html>

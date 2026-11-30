@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Fidelidad</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.fi-card:hover{border-color:#CFCAC0}
+</style>
+</helmet>
+<div style="position: relative; display: flex; flex-wrap: wrap; min-height: 1200px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="Sidebar" active="{{activo}}" hint-size="240px,1200px"></dc-import>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+
+    <!-- FICHA: pestaña Fidelidad -->
+    <sc-if value="{{en_ficha}}" hint-placeholder-val="{{true}}">
+      <header style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 20px 22px; display: flex; gap: 18px; align-items: center; flex-wrap: wrap">
+        <span style="width: 64px; height: 64px; border-radius: 50%; background: #FBEAE3; color: #A8401C; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 600; flex-shrink: 0">RS</span>
+        <div style="flex: 1 1 260px; min-width: 0">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">Romina Sosa</h1>
+            <span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #E5F2EA; color: #1F5E39">Frecuente</span>
+            <span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #F8F0E0; color: #7A5A14">Nivel Oro</span>
+          </div>
+          <div style="font-size: 14px; color: #55524B; margin-top: 4px">11 5245-4256 · clienta desde marzo 2024 · prefiere a Lucía</div>
+        </div>
+        <button type="button" style="height: 42px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer">Darle un turno</button>
+      </header>
+      <nav style="display: flex; gap: 4px; border-bottom: 1px solid #DDD9D1; padding: 0 4px">
+        <span style="padding: 10px 12px; font-size: 14px; color: #55524B">Historial</span>
+        <span aria-current="page" style="padding: 10px 12px; font-size: 14px; font-weight: 600; border-bottom: 2px solid #D9572B; margin-bottom: -1px">Fidelidad</span>
+        <span style="padding: 10px 12px; font-size: 14px; color: #55524B">Datos</span>
+      </nav>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{fStats}}" as="s" hint-placeholder-count="6">
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 13px 14px">
+            <div style="font-size: 12.5px; color: #55524B">{{s.t}}</div>
+            <div style="font-size: 19px; font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums">{{s.v}}</div>
+            <div style="font-size: 11.5px; color: #6B6860; margin-top: 2px">{{s.d}}</div>
+          </div>
+        </sc-for>
+      </div>
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Su ritmo</h2><span style="font-size: 13px; color: #1F5E39">Viene puntual: cada 31 días, más o menos 4</span></div>
+        <div style="position: relative; height: 46px">
+          <div style="position: absolute; left: 0; right: 0; top: 22px; height: 2px; background: #E3E0D9"></div>
+          <sc-for list="{{ritmo}}" as="r" hint-placeholder-count="13">
+            <span title="{{r.t}}" style="position: absolute; left: {{r.x}}; top: 16px; width: 14px; height: 14px; border-radius: 50%; background: {{r.c}}; border: 2px solid #FFFFFF; box-sizing: border-box; transform: translateX(-50%)"></span>
+          </sc-for>
+          <span style="position: absolute; right: 0; top: 14px; width: 18px; height: 18px; border-radius: 50%; border: 2px dashed #D9572B; box-sizing: border-box"></span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: #6B6860"><span>dic 2025</span><span>Próxima visita esperada: <strong style="color: #1A1915; font-weight: 600">alrededor del 7 de diciembre</strong></span></div>
+      </section>
+      <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start">
+        <div style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+          <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+            <sc-for list="{{tarjetas}}" as="t" hint-placeholder-count="4">
+              <div style="background: #FFFFFF; border: 1px solid {{t.borde}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-size: 15px; font-weight: 600">{{t.n}}</span><span style="font-size: 12px; color: #6B6860">{{t.tipo}}</span></div>
+                <sc-if value="{{t.esSellos}}" hint-placeholder-val="{{true}}">
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap">
+                    <sc-for list="{{t.sellos}}" as="x" hint-placeholder-count="7">
+                      <span style="{{x}}"></span>
+                    </sc-for>
+                  </div>
+                </sc-if>
+                <div style="font-size: 13.5px; color: {{t.c}}; font-weight: {{t.w}}">{{t.d}}</div>
+              </div>
+            </sc-for>
+          </section>
+          <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Movimientos de premios</h2><button type="button" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Ajustar sellos (con PIN)</button></div>
+            <sc-for list="{{movs}}" as="m" hint-placeholder-count="5">
+              <div style="display: grid; grid-template-columns: 74px minmax(0, 1fr) 90px; gap: 12px; padding: 9px 0; border-top: 1px solid #F1EEE9; font-size: 13.5px; align-items: center">
+                <span style="font-family: 'Geist Mono', monospace; font-size: 12.5px; color: #55524B">{{m.f}}</span>
+                <span>{{m.t}} <span style="color: #6B6860">· {{m.d}}</span></span>
+                <span style="text-align: right; font-weight: 600; color: {{m.c}}">{{m.v}}</span>
+              </div>
+            </sc-for>
+          </section>
+        </div>
+        <section style="flex: 1 1 300px; max-width: 380px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Lo que se hizo</h2>
+          <sc-for list="{{servicios}}" as="s" hint-placeholder-count="6">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <div style="display: flex; justify-content: space-between; font-size: 13.5px"><span>{{s.n}}</span><span style="font-weight: 600">{{s.v}}</span></div>
+              <div style="height: 6px; background: #F2EFEA; border-radius: 3px"><div style="height: 100%; width: {{s.w}}; background: #D9572B; border-radius: 3px"></div></div>
+            </div>
+          </sc-for>
+          <div style="font-size: 12px; color: #6B6860; border-top: 1px solid #F1EEE9; padding-top: 8px">Incluye 21 visitas importadas del Excel de 2024.</div>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- CONFIGURACIÓN · PREMIOS -->
+    <sc-if value="{{en_programas}}" hint-placeholder-val="{{false}}">
+      <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+        <div><div style="font-size: 13px; color: #6B6860">Configuración</div><h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Fidelidad</h1><p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Los premios para las clientas que vuelven. Los crean y cambian el dueño y el encargado.</p></div>
+        <div style="display: flex; gap: 8px"><button type="button" onClick="{{irImportar}}" style="height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; cursor: pointer">Importar historial desde Excel</button><button type="button" onClick="{{irEditor}}" style="height: 42px; padding: 0 18px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer">Crear premio</button></div>
+      </header>
+      <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{programas}}" as="p" hint-placeholder-count="5">
+          <div class="fi-card" style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; opacity: {{p.op}}">
+            <div style="display: flex; align-items: center; gap: 12px">
+              <span style="width: 42px; height: 42px; border-radius: 12px; background: {{p.bg}}; color: {{p.c}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{p.icon}}"/></svg></span>
+              <div style="flex: 1; min-width: 0"><div style="font-size: 16px; font-weight: 600">{{p.n}}</div><div style="font-size: 12.5px; color: #6B6860">{{p.tipo}}</div></div>
+              <select aria-label="Estado" style="height: 34px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13px; background: #FFFFFF; color: #1A1915"><option>{{p.est}}</option><option>{{p.otro}}</option></select>
+            </div>
+            <div style="font-size: 14px; color: #33312C; line-height: 1.45">{{p.regla}}</div>
+            <div style="display: flex; gap: 16px; font-size: 12.5px; color: #55524B; border-top: 1px solid #F1EEE9; padding-top: 10px"><span><strong style="color: #1A1915; font-weight: 600">{{p.clientas}}</strong> clientas</span><span><strong style="color: #1A1915; font-weight: 600">{{p.canjes}}</strong> canjes este mes</span><span style="flex: 1"></span><button type="button" onClick="{{irEditor}}" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #1A1915; text-decoration: underline; cursor: pointer">Editar</button></div>
+          </div>
+        </sc-for>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 20px; display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end">
+        <div style="flex: 1 1 260px"><h2 style="margin: 0; font-size: 15.5px; font-weight: 600">Cómo se calcula el estado de cada clienta</h2><p style="margin: 4px 0 0; font-size: 13px; color: #55524B">Según su propio ritmo, no uno fijo para todas.</p></div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Frecuente desde
+          <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>3 visitas</option><option>4 visitas</option><option>5 visitas</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">En riesgo si se atrasa
+          <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>La mitad de su ritmo</option><option>Su ritmo completo</option><option>El doble</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Perdida después de
+          <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>3 veces su ritmo</option><option>6 meses sin venir</option><option>1 año sin venir</option></select>
+        </label>
+      </section>
+    </sc-if>
+
+    <!-- EDITOR DE PREMIO -->
+    <sc-if value="{{en_editor}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #6B6860; padding: 8px 4px 0"><button type="button" onClick="{{irProgramas}}" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #6B6860; cursor: pointer; padding: 0">← Fidelidad</button><span>/</span><span style="color: #1A1915">Crear premio</span></div>
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <section style="flex: 1 1 480px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Nombre del premio
+              <input value="{{nombreTipo}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 15px; font-weight: 400; color: #1A1915">
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Tipo
+              <select value="{{tipo}}" onChange="{{cambiarTipo}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer"><option value="sellos">Tarjeta de sellos</option><option value="puntos">Puntos</option><option value="niveles">Niveles</option><option value="cumple">Cumpleaños</option></select>
+            </label>
+          </div>
+
+          <sc-if value="{{tSellos}}" hint-placeholder-val="{{true}}">
+            <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Qué servicio suma un sello
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Corte de dama</option><option>Corte de caballero</option><option>Manicuría semipermanente</option><option>Pedicuría</option><option>Color</option></select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Sellos para el premio
+                <select value="{{nSellos}}" onChange="{{cambiarNSellos}}" style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915; cursor: pointer"><option value="4">4</option><option value="5">5</option><option value="6">6</option><option value="8">8</option><option value="10">10</option></select>
+              </label>
+            </div>
+            <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">El premio es
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>El mismo servicio, gratis</option><option>Un % de descuento en ese servicio</option><option>Un monto de descuento</option><option>Otro servicio gratis</option><option>Un producto de regalo</option></select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Suma sello desde
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Cualquier importe</option><option>$ 10.000</option><option>$ 20.000</option></select>
+              </label>
+            </div>
+          </sc-if>
+          <sc-if value="{{tPuntos}}" hint-placeholder-val="{{false}}">
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Cada
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>$ 1.000 = 1 punto</option><option>$ 500 = 1 punto</option></select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Se canjean
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>100 puntos = $ 5.000</option><option>100 puntos = $ 3.000</option></select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Suman
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>Servicios y productos</option><option>Solo servicios</option><option>Solo productos</option></select>
+              </label>
+            </div>
+          </sc-if>
+          <sc-if value="{{tNiveles}}" hint-placeholder-val="{{false}}">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.4fr; gap: 10px; font-size: 12px; color: #6B6860; font-family: 'Geist Mono', monospace; letter-spacing: 0.05em"><span>NIVEL</span><span>VISITAS EN 12 MESES</span><span>BENEFICIO</span></div>
+              <sc-for list="{{niveles}}" as="n" hint-placeholder-count="3">
+                <div style="display: grid; grid-template-columns: 1fr 1.2fr 1.4fr; gap: 10px">
+                  <input value="{{n.n}}" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px">
+                  <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF"><option>{{n.v}}</option></select>
+                  <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF"><option>{{n.b}}</option></select>
+                </div>
+              </sc-for>
+              <button type="button" style="align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13.5px; text-decoration: underline; cursor: pointer; padding: 4px 0">+ Agregar nivel</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{tCumple}}" hint-placeholder-val="{{false}}">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Regalo
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>20 % en un servicio</option><option>Un servicio gratis</option><option>Un producto de regalo</option></select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Vale
+                <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>Todo el mes del cumpleaños</option><option>La semana del cumpleaños</option></select>
+              </label>
+            </div>
+          </sc-if>
+
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 1px solid #F1EEE9; padding-top: 16px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Comisión del profesional en el premio
+              <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Cobra su comisión completa</option><option>Cobra la mitad</option><option>No cobra</option><option>Cobra un monto fijo</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Vencimiento
+              <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>No vence</option><option>Si no viene en 3 meses</option><option>Si no viene en 6 meses</option><option>Si no viene en 1 año</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Vale en
+              <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>Todos los locales</option><option>Solo Centro</option><option>Solo Palermo</option></select>
+            </label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Con otros premios
+              <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF; color: #1A1915"><option>No se suma con otros</option><option>Se suma con otros</option></select>
+            </label>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13.5px">
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Contar lo que cada clienta ya hizo (también lo importado del Excel)</label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Mostrarlo en el ticket</label>
+            <label style="display: flex; align-items: center; gap: 10px; cursor: pointer"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #D9572B">Avisarle por WhatsApp cuando le falte 1 y cuando lo gane</label>
+          </div>
+          <div style="display: flex; gap: 8px"><button type="button" style="flex: 1; height: 46px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14.5px; font-weight: 500; cursor: pointer">Guardar premio</button><button type="button" onClick="{{irProgramas}}" style="height: 46px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Cancelar</button></div>
+        </section>
+        <section aria-label="Así lo ve la clienta" style="flex: 1 1 340px; max-width: 420px; display: flex; flex-direction: column; gap: 12px">
+          <div style="background: #1A1915; color: #FFFFFF; border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+            <div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 13px; color: #D8D4CC">Peluquería Lucía</span><span style="font-size: 12px; color: #D8D4CC">{{tipoNombre}}</span></div>
+            <div style="font-size: 20px; font-weight: 600">{{nombreTipo}}</div>
+            <sc-if value="{{tSellos}}" hint-placeholder-val="{{true}}">
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <sc-for list="{{previewSellos}}" as="x" hint-placeholder-count="7"><span style="{{x}}"></span></sc-for>
+              </div>
+            </sc-if>
+            <div style="font-size: 14px; color: #EFEDE8; line-height: 1.5">{{previewTexto}}</div>
+          </div>
+          <span style="font-size: 12.5px; color: #6B6860; text-align: center">Así sale en el ticket y en los avisos de WhatsApp.</span>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- AVISOS DE FIDELIDAD -->
+    <sc-if value="{{en_avisos}}" hint-placeholder-val="{{false}}">
+      <header style="padding: 8px 4px 0"><div style="font-size: 13px; color: #6B6860">Configuración → Fidelidad</div><h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Avisos automáticos</h1><p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Se mandan solos por WhatsApp, solo a quienes aceptaron recibir avisos.</p></header>
+      <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+        <section style="flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{avisos}}" as="a" hint-placeholder-count="6">
+            <div style="background: #FFFFFF; border: 1px solid {{a.borde}}; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="flex: 1 1 220px"><div style="font-size: 15px; font-weight: 600">{{a.t}}</div><div style="font-size: 13px; color: #6B6860">{{a.d}}</div></div>
+                <select aria-label="Cuándo" style="height: 36px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13px; background: #FFFFFF; color: #1A1915; min-width: 190px"><option>{{a.cuando}}</option></select>
+                <select aria-label="Estado" style="height: 36px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13px; background: #FFFFFF; color: #1A1915"><option>{{a.est}}</option><option>{{a.otro}}</option></select>
+              </div>
+              <sc-if value="{{a.abierto}}" hint-placeholder-val="{{false}}">
+                <textarea rows="3" style="border: 1px solid #D8D4CC; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 13.5px; resize: none; color: #1A1915">{{a.msg}}</textarea>
+                <div style="font-size: 12px; color: #6B6860">Podés usar: {nombre} · {servicio} · {faltan} · {premio}</div>
+              </sc-if>
+            </div>
+          </sc-for>
+          <label style="display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #33312C; padding: 4px">Para no cansar: como máximo
+            <select style="height: 36px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 8px; font: inherit; font-size: 13px; background: #FFFFFF"><option>1 aviso de fidelidad por semana</option><option>1 cada 15 días</option><option>1 por mes</option></select> por clienta.
+          </label>
+        </section>
+        <section aria-label="Vista previa" style="flex: 1 1 320px; max-width: 380px; background: #ECE5DD; border-radius: 22px; padding: 20px 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font-size: 12.5px; color: #55524B; text-align: center">Romina Sosa · vista previa</div>
+          <sc-for list="{{burbujas}}" as="b" hint-placeholder-count="3">
+            <div style="align-self: flex-start; background: #FFFFFF; border-radius: 4px 14px 14px 14px; padding: 10px 12px; max-width: 88%; font-size: 13.5px; line-height: 1.45">{{b}}</div>
+          </sc-for>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- CLIENTES CON ESTADO -->
+    <sc-if value="{{en_clientes}}" hint-placeholder-val="{{false}}">
+      <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+        <div><h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Clientes</h1><p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Quién viene seguido, quién se está alejando y quién no volvió.</p></div>
+      </header>
+      <section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{segmentos}}" as="s" hint-placeholder-count="4">
+          <button type="button" onClick="{{s.pick}}" style="text-align: left; background: #FFFFFF; border: {{s.borde}}; border-radius: 16px; padding: 14px 16px; font: inherit; color: #1A1915; cursor: pointer">
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #55524B"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{s.c}}"></span>{{s.t}}</div>
+            <div style="font-size: 26px; font-weight: 600; margin-top: 6px">{{s.v}}</div>
+            <div style="font-size: 12px; color: #6B6860">{{s.d}}</div>
+          </button>
+        </sc-for>
+      </section>
+      <section style="display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 14px 16px">
+        <label style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Buscar<input placeholder="Nombre o teléfono" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Estado
+          <select value="{{seg}}" onChange="{{cambiarSeg}}" style="height: 40px; min-width: 160px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; cursor: pointer"><option value="todas">Todas</option><option value="nueva">Nuevas</option><option value="frecuente">Frecuentes</option><option value="riesgo">En riesgo</option><option value="perdida">Perdidas</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Premio
+          <select style="height: 40px; min-width: 190px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF"><option>Todos</option><option>Les toca un premio</option><option>Les falta 1</option><option>Nivel Oro</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: #55524B">Profesional
+          <select style="height: 40px; min-width: 140px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF"><option>Todas</option><option>Lucía</option><option>Martín</option><option>Sofi</option></select>
+        </label>
+        <button type="button" style="height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: #2F7D4F; color: #FFFFFF; font: inherit; font-size: 13.5px; cursor: pointer">Mandar aviso a estas {{cantSeg}}</button>
+      </section>
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 820px">
+          <thead><tr style="text-align: left; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.05em; color: #6E6A62"><th scope="col" style="padding: 12px 18px; font-weight: 500">CLIENTA</th><th scope="col" style="padding: 12px 8px; font-weight: 500">VISITAS</th><th scope="col" style="padding: 12px 8px; font-weight: 500">VIENE CADA</th><th scope="col" style="padding: 12px 8px; font-weight: 500">ÚLTIMA</th><th scope="col" style="padding: 12px 8px; font-weight: 500">PREMIOS</th><th scope="col" style="padding: 12px 18px 12px 8px; font-weight: 500">ESTADO</th></tr></thead>
+          <tbody>
+            <sc-for list="{{lista}}" as="c" hint-placeholder-count="8">
+              <tr style="border-top: 1px solid #F1EEE9">
+                <th scope="row" style="text-align: left; padding: 12px 18px; font-weight: 600">{{c.n}}<div style="font-weight: 400; font-size: 12.5px; color: #6B6860">{{c.pro}}</div></th>
+                <td style="padding: 12px 8px">{{c.v}}</td>
+                <td style="padding: 12px 8px; color: #55524B">{{c.cada}}</td>
+                <td style="padding: 12px 8px; color: {{c.uc}}">{{c.ult}}</td>
+                <td style="padding: 12px 8px; font-size: 13px">{{c.pr}}</td>
+                <td style="padding: 12px 18px 12px 8px"><span style="{{c.chip}}">{{c.est}}</span></td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </section>
+    </sc-if>
+
+    <!-- REPORTE DE FIDELIDAD -->
+    <sc-if value="{{en_reporte}}" hint-placeholder-val="{{false}}">
+      <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+        <div><div style="font-size: 13px; color: #6B6860">Reportes</div><h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Fidelidad</h1></div>
+        <div style="display: flex; gap: 8px">
+          <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF"><option>Últimos 6 meses</option><option>Este año</option><option>Últimos 12 meses</option></select>
+          <select style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF"><option>Todos los locales</option><option>Centro</option><option>Palermo</option></select>
+        </div>
+      </header>
+      <section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+        <sc-for list="{{rKpis}}" as="k" hint-placeholder-count="4">
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px"><div style="font-size: 13px; color: #55524B">{{k.t}}</div><div style="font-size: 26px; font-weight: 600; margin-top: 6px">{{k.v}}</div><div style="font-size: 12.5px; color: {{k.c}}; margin-top: 2px">{{k.d}}</div></div>
+        </sc-for>
+      </section>
+      <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Visitas por mes</h2><span style="display: flex; gap: 12px; font-size: 12.5px; color: #55524B"><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #1F5E39"></span> Frecuentes</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #E8A68A"></span> Nuevas</span></span></div>
+          <div style="display: flex; align-items: flex-end; gap: 14px; height: 200px; padding-top: 10px">
+            <sc-for list="{{barras}}" as="b" hint-placeholder-count="6">
+              <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end">
+                <span style="font-size: 12px; color: #55524B">{{b.tot}}</span>
+                <div style="width: 100%; max-width: 48px; display: flex; flex-direction: column; gap: 2px"><div style="height: {{b.hn}}; background: #E8A68A; border-radius: 4px 4px 0 0"></div><div style="height: {{b.hf}}; background: #1F5E39"></div></div>
+                <span style="font-size: 12px; color: #6B6860">{{b.m}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Quién retiene mejor</h2>
+          <p style="margin: 0; font-size: 12.5px; color: #6B6860">Clientas nuevas de cada profesional que volvieron en 60 días.</p>
+          <sc-for list="{{retencion}}" as="r" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{r.n}}</span><span style="font-weight: 600">{{r.v}}</span></div><div style="height: 8px; background: #F2EFEA; border-radius: 4px"><div style="height: 100%; width: {{r.v}}; background: {{r.c}}; border-radius: 4px"></div></div></div>
+          </sc-for>
+        </section>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0 0 6px; font-size: 15.5px; font-weight: 600">Mejores clientas</h2>
+          <sc-for list="{{top}}" as="t" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; font-size: 13.5px; padding: 7px 0; border-top: 1px solid #F1EEE9"><span>{{t.n}}</span><span style="color: #55524B">{{t.v}}</span></div></sc-for>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0 0 6px; font-size: 15.5px; font-weight: 600">Premios canjeados</h2>
+          <sc-for list="{{canjes}}" as="t" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; font-size: 13.5px; padding: 7px 0; border-top: 1px solid #F1EEE9"><span>{{t.n}}</span><span style="color: #55524B">{{t.v}}</span></div></sc-for>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0 0 6px; font-size: 15.5px; font-weight: 600">Servicios que más se repiten</h2>
+          <sc-for list="{{repiten}}" as="t" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; font-size: 13.5px; padding: 7px 0; border-top: 1px solid #F1EEE9"><span>{{t.n}}</span><span style="color: #55524B">{{t.v}}</span></div></sc-for>
+        </section>
+      </div>
+    </sc-if>
+  </main>
+
+  <!-- COBRO CON PREMIO -->
+  <sc-if value="{{en_cobro}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0 0 0 240px; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; gap: 14px; background: #EFEDE8">
+      <section style="flex: 1.4; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 600">Punto de venta</h1>
+        <div style="height: 48px; border: 1.5px solid #D8D4CC; border-radius: 14px; display: flex; align-items: center; padding: 0 16px; color: #8A867D; font-size: 15px">Escaneá o buscá un producto o servicio…</div>
+        <sc-for list="{{items}}" as="i" hint-placeholder-count="3">
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px 4px; border-bottom: 1px solid #F1EEE9; font-size: 15px">
+            <span><span style="font-weight: 500">{{i.n}}</span><br><span style="font-size: 12.5px; color: {{i.dc}}">{{i.d}}</span></span>
+            <span style="font-family: 'Geist Mono', monospace; color: {{i.c}}; text-decoration: {{i.tach}}">{{i.p}}</span>
+          </div>
+        </sc-for>
+      </section>
+      <aside style="flex: 1; display: flex; flex-direction: column; gap: 12px">
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 16px 18px; display: flex; align-items: center; gap: 12px">
+          <span style="width: 44px; height: 44px; border-radius: 50%; background: #FBEAE3; color: #A8401C; display: flex; align-items: center; justify-content: center; font-weight: 600">RS</span>
+          <div style="flex: 1"><div style="font-size: 16px; font-weight: 600">Romina Sosa</div><div style="font-size: 12.5px; color: #6B6860">Frecuente · 38 visitas · Nivel Oro</div></div>
+        </section>
+        <section style="background: #E5F2EA; border: 1.5px solid #2F7D4F; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1F5E39" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z"/></svg><span style="font-size: 16px; font-weight: 600; color: #1F5E39">¡Le toca el corte gratis!</span></div>
+          <div style="display: flex; gap: 5px"><span style="width: 18px; height: 18px; border-radius: 50%; background: #2F7D4F"></span><span style="width: 18px; height: 18px; border-radius: 50%; background: #2F7D4F"></span><span style="width: 18px; height: 18px; border-radius: 50%; background: #2F7D4F"></span><span style="width: 18px; height: 18px; border-radius: 50%; background: #2F7D4F"></span><span style="width: 18px; height: 18px; border-radius: 50%; background: #2F7D4F"></span><span style="width: 18px; height: 18px; border-radius: 50%; background: #2F7D4F"></span><span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid #2F7D4F; box-sizing: border-box; background: #FFFFFF"></span></div>
+          <div style="font-size: 13px; color: #1F5E39">6 de 6 sellos de "Corte 7.º gratis". No se suma con el 10 % del nivel Oro.</div>
+          <sc-if value="{{noAplicado}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{aplicar}}" style="height: 42px; border-radius: 999px; border: 0; background: #1F5E39; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Usar el premio en este corte</button></sc-if>
+          <sc-if value="{{aplicado}}" hint-placeholder-val="{{false}}"><div style="display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; color: #1F5E39"><span>✓ Premio aplicado</span><button type="button" onClick="{{aplicar}}" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #1F5E39; text-decoration: underline; cursor: pointer">Deshacer</button></div></sc-if>
+        </section>
+        <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 14px 18px; font-size: 13px; color: #55524B; display: flex; flex-direction: column; gap: 6px">
+          <div>Con esta visita suma: <strong style="color: #1A1915; font-weight: 600">1 visita al nivel Oro</strong>. El corte gratis no suma sello.</div>
+          <div>Comisión de Lucía en el premio: <strong style="color: #1A1915; font-weight: 600">la mitad</strong> (lo eligió el encargado).</div>
+        </section>
+        <section style="margin-top: auto; background: #1A1915; color: #FFFFFF; border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; justify-content: space-between; font-size: 15px"><span>Total</span><span style="font-size: 28px; font-weight: 600">{{total}}</span></div>
+          <button type="button" style="height: 52px; border-radius: 999px; border: 0; background: #D9572B; color: #FFFFFF; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer">Cobrar (F2)</button>
+        </section>
+      </aside>
+    </div>
+  </sc-if>
+
+  <!-- AGENDA: NUEVO TURNO CON FIDELIDAD -->
+  <sc-if value="{{en_turno}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0 0 0 240px; padding: 20px 20px 28px 4px; box-sizing: border-box; background: #EFEDE8; display: flex; flex-direction: column; gap: 12px">
+      <h1 style="margin: 8px 4px 0; font-size: 24px; font-weight: 600">Agenda · sábado 5 de diciembre</h1>
+      <div style="flex: 1; display: grid; grid-template-columns: 60px repeat(3, 1fr); gap: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; overflow: hidden; position: relative">
+        <div style="border-right: 1px solid #F1EEE9"></div><div style="border-right: 1px solid #F1EEE9; padding: 12px; font-weight: 600">Lucía</div><div style="border-right: 1px solid #F1EEE9; padding: 12px; font-weight: 600">Martín</div><div style="padding: 12px; font-weight: 600">Sofi</div>
+        <div style="position: absolute; left: 90px; top: 120px; width: 26%; height: 86px; background: #FBEAE3; border-left: 4px solid #D9572B; border-radius: 10px; padding: 10px 12px; box-sizing: border-box; font-size: 13px"><strong style="font-weight: 600">Valeria Díaz</strong> · Color<br><span style="color: #55524B">🎁 le toca el corte gratis</span></div>
+        <div style="position: absolute; inset: 0; background: rgba(26,25,21,.35)"></div>
+        <div role="dialog" aria-label="Nuevo turno" style="position: absolute; right: 24px; top: 24px; bottom: 24px; width: 460px; background: #FFFFFF; border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.25); padding: 22px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 20px; font-weight: 600">Nuevo turno</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Clienta
+            <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>Romina Sosa · 11 5245-4256</option></select>
+          </label>
+          <div style="display: flex; flex-direction: column; gap: 6px; background: #F7F5F1; border-radius: 14px; padding: 12px 14px; font-size: 13px">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #E5F2EA; color: #1F5E39">Frecuente</span><span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #F8F0E0; color: #7A5A14">Oro</span><span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #F2EFEA; color: #55524B">Viene cada 31 días</span></div>
+            <div style="color: #33312C">Última visita hace 24 días: corte con Lucía.</div>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Servicio
+            <select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>Corte de dama · 45 min · $ 12.000</option></select>
+          </label>
+          <div style="display: flex; gap: 10px; align-items: flex-start; background: #E5F2EA; border: 1px solid #B9DCC6; border-radius: 14px; padding: 12px 14px; font-size: 13.5px; color: #1F5E39"><span style="font-size: 18px">🎁</span><span><strong style="font-weight: 600">Este corte es el gratis</strong> (6 de 6 sellos). No se le pide seña y queda marcado en la agenda.</span></div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Profesional<select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>Lucía (la de siempre)</option></select></label>
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Hora<select style="height: 44px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14.5px; font-weight: 400; background: #FFFFFF"><option>15:00</option></select></label>
+          </div>
+          <button type="button" style="margin-top: auto; height: 48px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Guardar turno</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <!-- TICKET Y WHATSAPP -->
+  <sc-if value="{{en_ticket}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0 0 0 240px; padding: 28px; box-sizing: border-box; background: #EFEDE8; display: flex; gap: 28px; align-items: flex-start; justify-content: center">
+      <div style="display: flex; flex-direction: column; gap: 10px; align-items: center">
+        <div style="width: 320px; background: #FFFFFF; padding: 22px 20px; box-shadow: 0 10px 30px rgba(26,25,21,.12); font-family: 'Geist Mono', monospace; font-size: 12.5px; color: #111; display: flex; flex-direction: column; gap: 8px">
+          <div style="text-align: center; font-weight: 600; font-size: 14px">PELUQUERÍA LUCÍA</div>
+          <div style="text-align: center">Av. Corrientes 1234 · CABA</div>
+          <div style="border-top: 1px dashed #999; margin: 4px 0"></div>
+          <div style="display: flex; justify-content: space-between"><span>Corte de dama</span><span>12.000</span></div>
+          <div style="display: flex; justify-content: space-between"><span>Brushing</span><span>6.000</span></div>
+          <div style="border-top: 1px dashed #999; margin: 4px 0"></div>
+          <div style="display: flex; justify-content: space-between; font-weight: 600; font-size: 14px"><span>TOTAL</span><span>$ 18.000</span></div>
+          <div style="border-top: 1px dashed #999; margin: 4px 0"></div>
+          <div style="text-align: center; font-weight: 600">TU TARJETA · CORTE 7.º GRATIS</div>
+          <div style="text-align: center; font-size: 18px; letter-spacing: 4px">● ● ● ● ● ○ 🎁</div>
+          <div style="text-align: center">¡Te falta 1 corte para el gratis!</div>
+          <div style="text-align: center">Nivel ORO · 10 % en servicios</div>
+          <div style="border-top: 1px dashed #999; margin: 4px 0"></div>
+          <div style="text-align: center">¡Gracias, Romina!</div>
+        </div>
+        <span style="font-size: 12.5px; color: #6B6860">Ticket de 80 mm</span>
+      </div>
+      <div style="width: 380px; background: #ECE5DD; border-radius: 22px; padding: 20px 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-size: 12.5px; color: #55524B; text-align: center">WhatsApp de Romina</div>
+        <sc-for list="{{burbujas}}" as="b" hint-placeholder-count="3">
+          <div style="align-self: flex-start; background: #FFFFFF; border-radius: 4px 14px 14px 14px; padding: 10px 12px; max-width: 88%; font-size: 13.5px; line-height: 1.45">{{b}}</div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"vista":{"editor":"enum","options":["ficha","programas","editor","avisos","clientes","reporte","cobro","turno","ticket"],"default":"ficha"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { vista: props.vista || 'ficha', tipo: 'sellos', nSellos: '6', seg: 'todas', aplicado: false }; }
+  renderVals() {
+    const v = this.state.vista;
+    const ir = (x) => () => this.setState({ vista: x });
+    const en = {}; ['ficha', 'programas', 'editor', 'avisos', 'clientes', 'reporte', 'cobro', 'turno', 'ticket'].forEach(x => { en['en_' + x] = v === x; });
+    const ACT = { ficha: 'Clientes', clientes: 'Clientes', programas: 'Configuración', editor: 'Configuración', avisos: 'Configuración', reporte: 'Reportes', cobro: 'Punto de venta', turno: 'Agenda', ticket: 'Punto de venta' };
+    const chip = (bg, c) => 'font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: ' + bg + '; color: ' + c;
+    const sello = (on, dark) => 'width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; ' + (on ? 'background: ' + (dark ? '#E8A68A' : '#D9572B') : 'border: 2px dashed ' + (dark ? '#6B6860' : '#D8D4CC'));
+    const premio = (dark) => 'width: 26px; height: 26px; border-radius: 50%; box-sizing: border-box; border: 2px solid ' + (dark ? '#E8A68A' : '#2F7D4F') + '; background: ' + (dark ? 'transparent' : '#E5F2EA');
+    const fila = (n, total) => { const a = []; for (let i = 0; i < total; i++) a.push(sello(i < n)); a.push(premio()); return a; };
+    const ESTADOS = { nueva: ['Nueva', '#EAF0F8', '#2D5590'], frecuente: ['Frecuente', '#E5F2EA', '#1F5E39'], riesgo: ['En riesgo', '#FFF1E0', '#A8401C'], perdida: ['Perdida', '#F2EFEA', '#6B6860'] };
+    const CL = [
+      ['Romina Sosa', 'Lucía', 38, '31 días', 'hace 24 días', 'Le falta 1 corte', 'frecuente'],
+      ['Valeria Díaz', 'Lucía', 22, '28 días', 'hace 30 días', '🎁 Corte gratis', 'frecuente'],
+      ['Camila Ruiz', 'Sofi', 9, '45 días', 'hace 71 días', '3 de 5 manos', 'riesgo'],
+      ['Julieta Paz', 'Martín', 14, '21 días', 'hace 40 días', 'Plata', 'riesgo'],
+      ['Florencia Gil', 'Sofi', 2, '—', 'hace 9 días', '1 de 6 cortes', 'nueva'],
+      ['Agustina Mora', 'Lucía', 1, '—', 'hace 3 días', '1 de 6 cortes', 'nueva'],
+      ['Paula Ibarra', 'Martín', 11, '35 días', 'hace 5 meses', 'Vencieron 4 sellos', 'perdida'],
+      ['Laura Funes', 'Lucía', 26, '24 días', 'hace 12 días', 'Oro', 'frecuente']
+    ].filter(c => this.state.seg === 'todas' || c[6] === this.state.seg);
+    const SEG = [['nueva', 'Nuevas', 34, '1 o 2 visitas', '#2D5590'], ['frecuente', 'Frecuentes', 182, 'vienen a su ritmo', '#1F5E39'], ['riesgo', 'En riesgo', 41, 'se están atrasando', '#D9572B'], ['perdida', 'Perdidas', 96, 'no volvieron', '#8A867D']];
+    const tipo = this.state.tipo; const n = parseInt(this.state.nSellos, 10);
+    const NOMBRE = { sellos: 'Corte ' + (n + 1) + '.º gratis', puntos: 'Puntos Lucía', niveles: 'Club Lucía', cumple: 'Regalo de cumpleaños' };
+    const TIPON = { sellos: 'Tarjeta de sellos', puntos: 'Puntos', niveles: 'Niveles', cumple: 'Cumpleaños' };
+    const PREV = { sellos: 'Llevás 4 de ' + n + '. Con ' + (n - 4) + ' cortes más, el próximo es gratis.', puntos: 'Tenés 82 puntos. Con 100 te descontamos $ 5.000.', niveles: 'Sos nivel Oro: 10 % en todos los servicios. Viniste 14 veces este año.', cumple: '¡Feliz cumple, Romina! Este mes tenés 20 % en el servicio que quieras.' };
+    const prev = []; for (let i = 0; i < n; i++) prev.push(sello(i < 4, true)); prev.push(premio(true));
+    const items = [['Corte de dama', 'Lucía', '$ 12.000'], ['Brushing', 'Lucía', '$ 6.000']].map(([nn, d, p], i) => {
+      const gratis = i === 0 && this.state.aplicado;
+      return { n: nn, d: gratis ? '🎁 Premio: Corte 7.º gratis' : d, dc: gratis ? '#1F5E39' : '#6B6860', p: gratis ? '$ 0' : p, c: gratis ? '#1F5E39' : '#1A1915', tach: 'none' };
+    });
+    return Object.assign(en, {
+      activo: ACT[v],
+      irImportar: () => {}, irEditor: ir('editor'), irProgramas: ir('programas'),
+      fStats: [['Visitas', '38', 'desde marzo 2024'], ['Viene cada', '31 días', 'su ritmo'], ['Última visita', 'hace 24 días', '6 de noviembre'], ['Gastó en total', '$ 1.284.000', 'servicios y productos'], ['Por visita', '$ 33.800', 'promedio'], ['Premios usados', '4', '$ 41.000 en regalos']].map(([t, val, d]) => ({ t, v: val, d })),
+      ritmo: Array.from({ length: 12 }, (_, i) => ({ x: (4 + i * 7.6) + '%', c: i === 6 ? '#E8A68A' : '#D9572B', t: 'visita ' + (i + 1) })),
+      tarjetas: [
+        { n: 'Corte 7.º gratis', tipo: 'Sellos', esSellos: true, sellos: fila(5, 6), d: 'Le falta 1 corte para el gratis', c: '#1F5E39', w: '600', borde: '#B9DCC6' },
+        { n: 'Manos lindas', tipo: 'Sellos', esSellos: true, sellos: fila(2, 5), d: '2 de 5: la 6.ª manicuría va con 50 %', c: '#55524B', w: '400', borde: '#E3E0D9' },
+        { n: 'Club Lucía', tipo: 'Nivel', esSellos: false, sellos: [], d: 'Oro · 14 visitas en 12 meses · 10 % en servicios', c: '#7A5A14', w: '600', borde: '#E3E0D9' },
+        { n: 'Regalo de cumpleaños', tipo: 'Cumpleaños', esSellos: false, sellos: [], d: 'Cumple el 3 de diciembre: 20 % disponible todo el mes', c: '#A8401C', w: '500', borde: '#E3E0D9' }
+      ],
+      movs: [['06/11', 'Sello sumado', 'Corte con Lucía', '+1', '#1F5E39'], ['09/10', 'Sello sumado', 'Corte con Lucía', '+1', '#1F5E39'], ['20/09', 'Ajuste manual', 'Martín · "se olvidó de sumar"', '+1', '#2D5590'], ['12/09', 'Premio usado', 'Corte 7.º gratis', '−6', '#A8401C'], ['01/08', 'Subió de nivel', 'Plata → Oro', 'Oro', '#7A5A14']].map(([f, t, d, val, c]) => ({ f, t, d, v: val, c })),
+      servicios: [['Corte de dama', 22], ['Color', 9], ['Manicuría semipermanente', 6], ['Brushing', 5], ['Pedicuría', 3], ['Keratina', 2]].map(([nn, val]) => ({ n: nn, v: String(val), w: Math.round(val / 22 * 100) + '%' })),
+      programas: [
+        ['Corte 7.º gratis', 'Tarjeta de sellos', 'Cada 6 cortes de dama o caballero, el 7.º es gratis. Vence si no viene en 6 meses.', 182, 23, 'Activo', 'Pausado', 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7', '#E5F2EA', '#1F5E39'],
+        ['Manos lindas', 'Tarjeta de sellos', 'Cada 5 manicurías semipermanentes, la 6.ª con 50 %.', 96, 11, 'Activo', 'Pausado', 'M20 12v9H4v-9M2 7h20v5H2zM12 21V7', '#E5F2EA', '#1F5E39'],
+        ['Club Lucía', 'Niveles', 'Plata desde 6 visitas al año (5 %). Oro desde 12 (10 % en servicios).', 214, 64, 'Activo', 'Pausado', 'M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z', '#F8F0E0', '#7A5A14'],
+        ['Regalo de cumpleaños', 'Cumpleaños', '20 % en un servicio durante el mes del cumpleaños.', 412, 9, 'Activo', 'Pausado', 'M4 10h16v11H4zM12 10V21M8 10a2 2 0 1 1 4-4 2 2 0 1 1 4 4', '#FBEAE3', '#A8401C'],
+        ['Puntos Lucía', 'Puntos', '$ 1.000 = 1 punto. 100 puntos = $ 5.000 de descuento.', 0, 0, 'Pausado', 'Activo', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM9 9h4.5a2 2 0 0 1 0 4H9V9zM9 13v4', '#F2EFEA', '#55524B']
+      ].map(([nn, t, regla, cl, cj, est, otro, icon, bg, c]) => ({ n: nn, tipo: t, regla, clientas: String(cl), canjes: String(cj), est, otro, icon, bg, c, op: est === 'Pausado' ? '0.7' : '1' })),
+      tipo, cambiarTipo: (e) => this.setState({ tipo: e.target.value }),
+      nSellos: this.state.nSellos, cambiarNSellos: (e) => this.setState({ nSellos: e.target.value }),
+      tSellos: tipo === 'sellos', tPuntos: tipo === 'puntos', tNiveles: tipo === 'niveles', tCumple: tipo === 'cumple',
+      nombreTipo: NOMBRE[tipo], tipoNombre: TIPON[tipo], previewTexto: PREV[tipo], previewSellos: prev,
+      niveles: [['Bronce', 'Desde 0 visitas', 'Sin beneficio'], ['Plata', 'Desde 6 visitas', '5 % en servicios'], ['Oro', 'Desde 12 visitas', '10 % en servicios']].map(([a, b, c]) => ({ n: a, v: b, b: c })),
+      avisos: [
+        ['Volvé cuando te toca', 'Según el ritmo de cada clienta', 'Cuando se cumple su ritmo', 'Activo', 'Apagado', '¡Hola {nombre}! Ya pasó un mes de tu último {servicio}. ¿Querés que te reserve turno? Respondé este mensaje.', true],
+        ['Te falta 1', 'Cuando le queda un sello para el premio', 'Al día siguiente de la visita', 'Activo', 'Apagado', '', false],
+        ['Ganaste un premio', 'Cuando completa la tarjeta', 'En el momento', 'Activo', 'Apagado', '', false],
+        ['Te extrañamos', 'Clientas en riesgo', 'Al pasar a "en riesgo"', 'Activo', 'Apagado', '', false],
+        ['Feliz cumpleaños', 'Con el regalo de cumpleaños', 'El día del cumpleaños, 10 h', 'Activo', 'Apagado', '', false],
+        ['Subiste de nivel', 'Cuando pasa a Plata u Oro', 'En el momento', 'Apagado', 'Activo', '', false]
+      ].map(([t, d, cuando, est, otro, msg, ab]) => ({ t, d, cuando, est, otro, msg, abierto: ab, borde: ab ? '#1A1915' : '#E3E0D9' })),
+      burbujas: ['¡Hola Romina! Ya pasó un mes de tu último corte. ¿Querés que te reserve turno? Respondé este mensaje.', '¡Te falta 1 corte para el gratis! 🎁 Gracias por volver.', '¡Feliz cumple, Romina! 🎂 Este mes tenés 20 % en el servicio que quieras.'],
+      segmentos: SEG.map(([id, t, val, d, c]) => ({ t, v: String(val), d, c, borde: this.state.seg === id ? '2px solid ' + c : '1px solid #E3E0D9', pick: () => this.setState({ seg: this.state.seg === id ? 'todas' : id }) })),
+      seg: this.state.seg, cambiarSeg: (e) => this.setState({ seg: e.target.value }),
+      cantSeg: this.state.seg === 'todas' ? '353' : String((SEG.find(s => s[0] === this.state.seg) || [0, 0, 0])[2]),
+      lista: CL.map(([nn, pro, vis, cada, ult, pr, est]) => ({ n: nn, pro: 'Prefiere a ' + pro, v: String(vis), cada, ult, pr, est: ESTADOS[est][0], chip: chip(ESTADOS[est][1], ESTADOS[est][2]), uc: est === 'riesgo' ? '#A8401C' : '#55524B' })),
+      rKpis: [['Clientas activas', '257', '+18 contra el semestre anterior', '#1F5E39'], ['Nuevas que vuelven', '62 %', 'vuelven en menos de 60 días', '#55524B'], ['Cada cuánto vienen', '34 días', 'promedio de las frecuentes', '#55524B'], ['Premios entregados', '$ 286.000', '107 canjes · 6 % de lo vendido', '#55524B']].map(([t, val, d, c]) => ({ t, v: val, d, c })),
+      barras: [['jun', 280, 60], ['jul', 296, 52], ['ago', 310, 71], ['sep', 302, 48], ['oct', 331, 66], ['nov', 344, 58]].map(([m, f, nn]) => ({ m, tot: String(f + nn), hf: Math.round(f / 420 * 150) + 'px', hn: Math.round(nn / 420 * 150) + 'px' })),
+      retencion: [['Lucía', '78%', '#1F5E39'], ['Martín', '64%', '#2F7D4F'], ['Sofi', '51%', '#D9572B'], ['Caro', '47%', '#D9572B']].map(([nn, val, c]) => ({ n: nn, v: val, c })),
+      top: [['Romina Sosa', '38 visitas'], ['Laura Funes', '26 visitas'], ['Valeria Díaz', '22 visitas'], ['Julieta Paz', '14 visitas'], ['Camila Ruiz', '9 visitas']].map(([nn, val]) => ({ n: nn, v: val })),
+      canjes: [['Club Lucía (descuentos)', '64 · $ 152.000'], ['Corte 7.º gratis', '23 · $ 96.000'], ['Manos lindas', '11 · $ 24.000'], ['Cumpleaños', '9 · $ 14.000']].map(([nn, val]) => ({ n: nn, v: val })),
+      repiten: [['Corte de dama', 'cada 31 días'], ['Manicuría semi', 'cada 21 días'], ['Color', 'cada 45 días'], ['Pedicuría', 'cada 38 días']].map(([nn, val]) => ({ n: nn, v: val })),
+      items, aplicado: this.state.aplicado, noAplicado: !this.state.aplicado, aplicar: () => this.setState({ aplicado: !this.state.aplicado }),
+      total: this.state.aplicado ? '$ 6.000' : '$ 18.000'
+    });
+  }
+}
+</script>
+</body>
+</html>
