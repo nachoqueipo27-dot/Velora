@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Configuración ordenada</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.cf-row:hover{background:#F7F5F1}
+</style>
+</helmet>
+<div style="display: flex; min-height: 1200px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="MenuRol" rol="{{rolMenu}}" rubro="turnos" active="Configuración" hint-size="240px,1200px"></dc-import>
+  <main style="flex: 1; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+
+    <!-- INICIO -->
+    <sc-if value="{{en_inicio}}" hint-placeholder-val="{{true}}">
+      <header style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 8px 4px 0">
+        <div style="flex: 1 1 300px"><h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">Configuración</h1><p style="margin: 4px 0 0; font-size: 14px; color: #55524B">{{subtitulo}}</p></div>
+        <button type="button" onClick="{{irBuscar}}" style="flex: 0 1 440px; display: flex; align-items: center; gap: 10px; height: 46px; border: 1.5px solid #D8D4CC; border-radius: 14px; padding: 0 14px; background: #FFFFFF; font: inherit; font-size: 14.5px; color: #8A867D; cursor: text; text-align: left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#55524B" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>Buscá un ajuste: impresora, dólar, seña…
+        </button>
+      </header>
+      <sc-if value="{{esDueno}}" hint-placeholder-val="{{true}}">
+        <div style="display: flex; align-items: center; gap: 12px; background: #FFF8F5; border: 1px solid #F1C9B8; border-radius: 14px; padding: 12px 16px; flex-wrap: wrap">
+          <span style="width: 10px; height: 10px; border-radius: 50%; background: #D9572B"></span>
+          <span style="flex: 1 1 300px; font-size: 14px"><strong style="font-weight: 600">2 cosas para completar:</strong> <span style="color: #55524B">conectar ARCA y elegir los avisos de WhatsApp.</span></span>
+          <button type="button" onClick="{{irSeccion}}" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Completar</button>
+        </div>
+      </sc-if>
+      <section style="columns: 3 300px; column-gap: 14px">
+        <sc-for list="{{grupos}}" as="g" hint-placeholder-count="7">
+          <div style="break-inside: avoid; margin-bottom: 14px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 16px 16px 8px">
+            <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px">
+              <span style="width: 34px; height: 34px; border-radius: 10px; background: {{g.bg}}; color: {{g.c}}; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.icon}}"/></svg></span>
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{g.t}}</h2>
+            </div>
+            <sc-for list="{{g.items}}" as="i" hint-placeholder-count="4">
+              <button type="button" class="cf-row" onClick="{{irSeccion}}" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 8px; border: 0; border-top: 1px solid #F1EEE9; border-radius: 8px; background: transparent; font: inherit; color: #1A1915; text-align: left; cursor: pointer">
+                <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14.5px; font-weight: 500">{{i.t}}</span><span style="display: block; font-size: 12.5px; color: #6B6860; margin-top: 1px">{{i.d}}</span></span>
+                <sc-if value="{{i.conEst}}" hint-placeholder-val="{{false}}"><span style="{{i.chip}}">{{i.est}}</span></sc-if>
+                <span style="color: #B5B0A6">›</span>
+              </button>
+            </sc-for>
+          </div>
+        </sc-for>
+      </section>
+      <section style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #F7F5F1; border: 1px solid #E3E0D9; border-radius: 16px; padding: 12px 16px">
+        <span style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62; margin-right: 6px">SISTEMA</span>
+        <sc-for list="{{sistema}}" as="s" hint-placeholder-count="3">
+          <button type="button" onClick="{{irSeccion}}" style="display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #E3E0D9; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #1A1915; cursor: pointer">{{s.t}}<span style="font-size: 12px; color: {{s.c}}">{{s.est}}</span></button>
+        </sc-for>
+      </section>
+      <sc-if value="{{esEncargado}}" hint-placeholder-val="{{false}}">
+        <p style="margin: 0 4px; font-size: 12.5px; color: #6B6860">Lo que no ves acá (datos del negocio, facturación, usuarios, licencia) lo maneja el dueño. Qué ve cada rol se elige en Equipo → Usuarios y permisos.</p>
+      </sc-if>
+    </sc-if>
+
+    <!-- UNA SECCIÓN ABIERTA -->
+    <sc-if value="{{en_seccion}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; gap: 14px; align-items: flex-start; flex: 1">
+        <nav aria-label="Secciones de configuración" style="width: 250px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0">
+          <button type="button" onClick="{{irInicio}}" style="display: flex; align-items: center; gap: 8px; border: 0; background: transparent; font: inherit; font-size: 13px; color: #6B6860; cursor: pointer; padding: 4px 8px 10px">← Toda la configuración</button>
+          <sc-for list="{{navGrupos}}" as="g" hint-placeholder-count="7">
+            <div style="display: flex; flex-direction: column; gap: 1px; margin-bottom: 8px">
+              <div style="font-family: 'Geist Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em; color: #6E6A62; padding: 4px 8px">{{g.t}}</div>
+              <sc-for list="{{g.items}}" as="i" hint-placeholder-count="4">
+                <a href="#" style="{{i.style}}">{{i.t}}</a>
+              </sc-for>
+            </div>
+          </sc-for>
+        </nav>
+        <section style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+          <div><div style="font-size: 13px; color: #6B6860">Vender y cobrar</div><h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Punto de venta</h1><p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Cómo se comporta la pantalla de venta. Incluye los motivos de cancelación, que antes estaban aparte.</p></div>
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 6px 22px">
+            <sc-for list="{{ajustes}}" as="a" hint-placeholder-count="4">
+              <div style="display: flex; gap: 20px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F1EEE9; flex-wrap: wrap">
+                <div style="flex: 1 1 320px"><div style="font-size: 15px; font-weight: 500">{{a.t}}</div><div style="font-size: 13px; color: #6B6860; margin-top: 2px">{{a.d}}</div></div>
+                <select style="height: 42px; min-width: 260px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1A1915"><option>{{a.v}}</option></select>
+              </div>
+            </sc-for>
+          </div>
+          <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 18px 22px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Motivos de cancelación</h2><button type="button" style="height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">+ Agregar</button></div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <sc-for list="{{motivos}}" as="m" hint-placeholder-count="5"><span style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 999px; background: #F7F5F1; border: 1px solid #E3E0D9; font-size: 13.5px">{{m}}<span style="color: #8A867D">✕</span></span></sc-for>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 8px; align-items: center"><span style="font-size: 12.5px; color: #6B6860">Se guarda solo</span><span style="width: 8px; height: 8px; border-radius: 50%; background: #2F7D4F"></span></div>
+        </section>
+      </div>
+    </sc-if>
+
+    <!-- BUSCAR -->
+    <sc-if value="{{en_buscar}}" hint-placeholder-val="{{false}}">
+      <header style="padding: 8px 4px 0; display: flex; flex-direction: column; gap: 12px">
+        <button type="button" onClick="{{irInicio}}" style="align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13px; color: #6B6860; cursor: pointer; padding: 0">← Configuración</button>
+        <label style="display: flex; align-items: center; gap: 12px; height: 54px; border: 1.5px solid #1A1915; border-radius: 16px; padding: 0 18px; background: #FFFFFF; max-width: 760px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1A1915" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input aria-label="Buscar un ajuste" value="impresora" style="flex: 1; border: 0; outline: 0; font: inherit; font-size: 16px; background: transparent">
+        </label>
+      </header>
+      <section style="max-width: 760px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 8px 12px; display: flex; flex-direction: column">
+        <sc-for list="{{resultados}}" as="r" hint-placeholder-count="5">
+          <button type="button" class="cf-row" onClick="{{irSeccion}}" style="display: flex; align-items: center; gap: 14px; padding: 14px 10px; border: 0; border-bottom: 1px solid #F1EEE9; border-radius: 8px; background: transparent; font: inherit; color: #1A1915; text-align: left; cursor: pointer">
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 500">{{r.t}}</span><span style="display: block; font-size: 12.5px; color: #6B6860; margin-top: 2px">{{r.donde}}</span></span>
+            <span style="font-size: 12px; color: #55524B; background: #F2EFEA; border-radius: 999px; padding: 3px 10px">{{r.tipo}}</span>
+          </button>
+        </sc-for>
+      </section>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"vista":{"editor":"enum","options":["inicio","seccion","buscar"],"default":"inicio"},"rol":{"editor":"enum","options":["dueno","encargado"],"default":"dueno"},"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { vista: props.vista || 'inicio' }; }
+  renderVals() {
+    const rol = this.props.rol || 'dueno', v = this.state.vista;
+    const ir = (x) => () => this.setState({ vista: x });
+    const chip = (bg, c) => 'font-size: 11.5px; font-weight: 500; padding: 2px 9px; border-radius: 999px; white-space: nowrap; background: ' + bg + '; color: ' + c;
+    const OK = ['#E5F2EA', '#1F5E39'], FALTA = ['#FFF1E0', '#A8401C'], NO = ['#F2EFEA', '#6B6860'];
+    // [grupo, icono, bg, c, [[título, descripción, estado, tipoChip, soloDueño]]]
+    const G = [
+      ['Mi negocio', 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6', '#F2EFEA', '#55524B', [
+        ['Datos del negocio', 'Nombre, logo, dirección y horario', '', null, 1],
+        ['Qué funciones uso', 'Prender o apagar Agenda, OT, Presupuestos…', '', null, 1],
+        ['Locales y computadoras', '2 locales · 4 PCs', '', null, 1],
+        ['Pantalla y sonido', 'Animaciones, sonido del lector y pantalla completa', '', null, 0]]],
+      ['Vender y cobrar', 'M3 5h18v10H3zM7 19h10M12 15v4', '#FBEAE3', '#A8401C', [
+        ['Punto de venta', 'Códigos desconocidos, cambios y motivos de cancelación', '', null, 0],
+        ['Formas de cobro', 'Mercado Pago, QR y transferencias verificadas', 'Conectado', OK, 1],
+        ['Facturación ARCA', 'Factura electrónica y punto de venta', 'Falta conectar', FALTA, 1],
+        ['Ticket e impresora', 'La ticketera, el papel y qué sale en el ticket', '', null, 0],
+        ['Pantalla del cliente', 'El segundo monitor con el QR y los videos', '', null, 0]]],
+      ['Clientes y turnos', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4', '#EAF0F8', '#2D5590', [
+        ['Agenda', 'Horarios, sobreturnos, señas y recursos', '', null, 0],
+        ['Fidelidad', 'Sellos, niveles y premios', '4 activos', OK, 0],
+        ['Avisos por WhatsApp', 'Qué se avisa y con qué texto', 'Elegir', FALTA, 0]]],
+      ['Productos y stock', 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10', '#F8F0E0', '#7A5A14', [
+        ['Categorías', 'Para ordenar, filtrar y aumentar por categoría', '', null, 0],
+        ['Stock y vencimientos', 'Stock mínimo, alertas y lotes por vencer', '', null, 0],
+        ['Ventas online', 'Tiendanube, Mercado Libre y Excel', 'Sin conectar', NO, 1]]],
+      ['Plata', 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', '#E5F2EA', '#1F5E39', [
+        ['Dólar y precios', 'Cotización, costos en USD y redondeo', 'Blue $ 1.215', NO, 1],
+        ['Categorías de gastos', 'Las que se eligen al cargar un gasto', '', null, 0]]],
+      ['Equipo', 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', '#F1EAF7', '#6B4497', [
+        ['Usuarios y permisos', 'Quién entra y qué ve cada rol', '6 usuarios', NO, 1],
+        ['Fichaje', 'Entrada y salida con el PIN', '', null, 0],
+        ['Historial de actividad', 'Quién hizo qué y cuándo', '', null, 0]]],
+      ['Órdenes de trabajo', 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-.4-.4-2.8z', '#F2EFEA', '#55524B', [
+        ['Etiquetas y plantillas', 'Colores para agrupar y trabajos que se repiten', '', null, 0]]]
+    ];
+    const visible = (it) => rol === 'dueno' || !it[4];
+    const grupos = G.map(([t, icon, bg, c, items]) => ({ t, icon, bg, c, items: items.filter(visible).map(([it, d, est, ch]) => ({ t: it, d, est, conEst: !!est, chip: ch ? chip(ch[0], ch[1]) : '' })) })).filter(g => g.items.length);
+    const activoNav = 'Punto de venta';
+    return {
+      en_inicio: v === 'inicio', en_seccion: v === 'seccion', en_buscar: v === 'buscar',
+      esDueno: rol === 'dueno', esEncargado: rol === 'encargado', rolMenu: rol,
+      subtitulo: rol === 'dueno' ? '24 ajustes en 7 grupos. Tocá uno, o buscalo.' : 'Lo que puede cambiar el encargado.',
+      irInicio: ir('inicio'), irSeccion: ir('seccion'), irBuscar: ir('buscar'),
+      grupos,
+      sistema: (rol === 'dueno' ? [['Copias de seguridad', 'hoy 03:00 ✓', '#1F5E39'], ['Actualizaciones', 'al día (4.0.0)', '#1F5E39'], ['Licencia y soporte', 'soporte hasta 03/2027', '#6B6860']] : [['Copias de seguridad', 'hoy 03:00 ✓', '#1F5E39']]).map(([t, est, c]) => ({ t, est, c })),
+      navGrupos: grupos.map(g => ({ t: g.t.toUpperCase(), items: g.items.map(i => ({ t: i.t, style: 'display: block; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; text-decoration: none; ' + (i.t === activoNav ? 'background: #FBEAE3; color: #A8401C; font-weight: 600' : 'color: #33312C') })) })),
+      ajustes: [
+        ['Si escaneo un código que no existe', 'Qué hace Velora con un código nuevo', 'Ofrecer el alta rápida'],
+        ['Plazo para cambios y devoluciones', 'Pasado el plazo, pide el PIN de un superior', '30 días'],
+        ['Descuentos sin PIN', 'Hasta cuánto puede descontar un cajero solo', 'Hasta 10 %'],
+        ['Venta en espera', 'Cuánto tiempo queda guardada', 'Hasta cerrar la caja']
+      ].map(([t, d, val]) => ({ t, d, v: val })),
+      motivos: ['El cliente se arrepintió', 'Error de carga', 'Sin stock', 'Precio mal cargado', 'Otro'],
+      resultados: [
+        ['Ticket e impresora', 'Vender y cobrar', 'Ajuste'],
+        ['Imprimir etiquetas de productos', 'Productos y precios → Etiquetas', 'Otra pantalla'],
+        ['Imprimir en A4 (presupuestos y remitos)', 'Documentos → Diseño', 'Otra pantalla'],
+        ['Pantalla del cliente', 'Vender y cobrar', 'Ajuste'],
+        ['La impresora no imprime', 'Ayuda → Algo no anda', 'Ayuda']
+      ].map(([t, donde, tipo]) => ({ t, donde, tipo }))
+    };
+  }
+}
+</script>
+</body>
+</html>

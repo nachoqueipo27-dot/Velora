@@ -7,6 +7,7 @@ import { AvisoVersionLista, BotonBackup } from './BotonesBarra'
 import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoReimprimir } from './AvisoReimprimir'
 import { IndicadorSync } from '../sync/IndicadorSync'
+import { useMenuSimple } from '../../lib/permisos'
 import { BotonAyudaPantalla } from '../../modules/ayuda/PanelPantalla'
 
 /**
@@ -18,7 +19,9 @@ import { BotonAyudaPantalla } from '../../modules/ayuda/PanelPantalla'
 export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
   const activeModule = useNavigationStore(s => s.activeModule)
   const { theme, toggleTheme } = useThemeStore()
-  const titulo = MODULES.find(m => m.id === activeModule)?.label
+  const simple = useMenuSimple()
+  // 42d: con el menú simple, la Caja es "Mi caja".
+  const titulo = simple && activeModule === 'caja-diaria' ? 'Mi caja' : MODULES.find(m => m.id === activeModule)?.label
   const abrirBuscador = useAtajosStore(s => s.abrirBuscador)
 
   return (

@@ -67,13 +67,36 @@ export async function nivelesDeRol(rol: { id: number; nombre: string }): Promise
   return niveles
 }
 
+// ── Menú simple (42d) ───────────────────────────────────────────────────────
+// Por rol, en permisos_accion ('menu_simple': 'puede' = prendido). Sin fila: prendido solo para el
+// rol de fábrica Cajero. El dueño y los admin nunca lo tienen.
+export const ACCION_MENU_SIMPLE = 'menu_simple'
+const esCajero = (nombre: string) => ['cajero', 'cajera'].includes(nombre.trim().toLowerCase())
+
+export async function menuSimpleRol(rolId: number): Promise<boolean> {
+  const db = await getDb()
+  const [rol] = await db.select<{ nombre: string; es_admin: number | null }[]>('SELECT nombre, es_admin FROM roles WHERE id = ?', [rolId])
+  if (!rol || rol.es_admin === 1) return false
+  const f = await db.select<{ nivel: string }[]>('SELECT nivel FROM permisos_accion WHERE rol_id = ? AND accion = ?', [rolId, ACCION_MENU_SIMPLE])
+  return f[0] ? f[0].nivel === 'puede' : esCajero(rol.nombre)
+}
+
+export async function guardarMenuSimpleRol(rolId: number, prendido: boolean): Promise<void> {
+  const db = await getDb()
+  await db.execute(`INSERT INTO permisos_accion (rol_id, accion, nivel) VALUES (?, ?, ?) ON CONFLICT(rol_id, accion) DO UPDATE SET nivel = excluded.nivel`,
+    [rolId, ACCION_MENU_SIMPLE, prendido ? 'puede' : 'no_puede'])
+}
+
 interface PermisosStore {
   niveles: Niveles
   /** false mientras se calculan los permisos de quien acaba de ingresar (todo cerrado). */
   listo: boolean
+  /** 42d: menú simple (mostrador) para el rol de quien entró. */
+  menuSimple: boolean
 }
 
-export const usePermisosStore = create<PermisosStore>(() => ({ niveles: todos('sin_acceso'), listo: false }))
+export const usePermisosStore = create<PermisosStore>(() => ({ niveles: todos('sin_acceso'), listo: false, menuSimple: false }))
+export const useMenuSimple = () => usePermisosStore(s => s.menuSimple)
 
 let calculo = 0
 let dniActual: string | null = null
@@ -81,8 +104,8 @@ let dniActual: string | null = null
 async function recalcular(): Promise<void> {
   const mio = ++calculo
   const usuario = useAuthGlobalStore.getState().usuario
-  const aplicar = (niveles: Niveles, listo: boolean) => {
-    if (mio === calculo) usePermisosStore.setState({ niveles, listo })
+  const aplicar = (niveles: Niveles, listo: boolean, menuSimple = false) => {
+    if (mio === calculo) usePermisosStore.setState({ niveles, listo, menuSimple })
   }
 
   // Otra persona: se cierra todo hasta saber qué puede hacer.
@@ -102,12 +125,12 @@ async function recalcular(): Promise<void> {
       [usuario.empleadoId ?? usuario.rol]
     )
     const rol = roles[0]
-    if (!rol) aplicar(CAJERO, true)
+    if (!rol) aplicar(CAJERO, true, true)
     else if (rol.es_admin === 1) aplicar(todos('editar'), true)
-    else aplicar(await nivelesDeRol(rol), true)
+    else aplicar(await nivelesDeRol(rol), true, await menuSimpleRol(rol.id).catch(() => false))
   } catch (e) {
     console.error('permisos: no se pudieron leer', e)
-    aplicar(CAJERO, true) // ante un error, el rol de menor permiso (ver acceso.ts)
+    aplicar(CAJERO, true, true) // ante un error, el rol de menor permiso (ver acceso.ts)
   }
 }
 

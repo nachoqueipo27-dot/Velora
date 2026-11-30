@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
-  BarChart3, CalendarDays, ClipboardList, FileStack, FileText, Gauge, IdCard, Landmark, LayoutDashboard, Lock, LogOut, Package,
+  BarChart3, CalendarDays, CircleHelp, ClipboardList, FileStack, FileText, IdCard, Landmark, LayoutDashboard, Lock, LogOut, Package,
   PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, Tags, TimerOff, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
 } from 'lucide-react'
-import { useNavigationStore, MODULES, GRUPOS_MENU, type ItemMenu } from '../../store/navigationStore'
+import { useNavigationStore, MODULES, MENU_SIMPLE, gruposMenu, type ItemMenu } from '../../store/navigationStore'
+import { useMenuSimple } from '../../lib/permisos'
+import { useAvisosMenu, useCargarAvisosMenu } from '../../lib/avisosMenu'
 import { useNegocioStore } from '../../store/negocioStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
@@ -19,9 +21,12 @@ import { cn } from '../../lib/utils'
 import { useEnLinea } from '../../hooks/useEnLinea'
 import { Logo } from '../marca/Logo'
 
-// Menú lateral (Sidebar.dc.html): logo y nombre del negocio, grupos OPERACIÓN / STOCK / GESTIÓN,
-// Configuración abajo y la tarjeta de estado: caja del día (si se ve la Caja), usuario, licencia,
-// conexión y cerrar sesión. Solo muestra lo que el rol puede ver. Se contrae a solo íconos.
+// Menú lateral (42d, MenuRol.dc.html): logo y nombre del negocio, Inicio, los grupos por tarea
+// (Atender, Vender, Mercadería, Mi negocio o Control; con Agenda, Atender va primero), Ayuda y
+// Configuración abajo, separadas, y la tarjeta de estado: caja del día (si se ve la Caja), usuario,
+// licencia, conexión y cerrar sesión. Solo muestra lo que el rol puede ver y lo prendido en
+// Funciones. Se contrae a solo íconos. Con "Menú simple" (por rol; de fábrica, el Cajero): sin
+// títulos, ítems grandes, "Mi caja" y abajo solo Ayuda. Números rojos: recepciones y OT a entregar.
 
 const ICONOS: Record<ItemMenu, LucideIcon> = {
   'dashboard': LayoutDashboard,
@@ -40,7 +45,7 @@ const ICONOS: Record<ItemMenu, LucideIcon> = {
   'reportes': BarChart3,
   'empleados': IdCard,
   'documentos': FileStack,
-  'ayuda': Gauge,
+  'ayuda': CircleHelp,
   'configuracion': Settings,
 }
 
@@ -120,6 +125,9 @@ export const Sidebar = () => {
   const [contraido, setContraido] = useState(leerContraido)
   const verCaja = modulosVisibles.includes('caja-diaria')
   const caja = useCajaDelDia(verCaja)
+  const simple = useMenuSimple()
+  useCargarAvisosMenu(!simple)
+  const avisos = useAvisosMenu()
 
   const alternar = () => {
     const nuevo = !contraido
@@ -129,11 +137,15 @@ export const Sidebar = () => {
 
   // Recepción se ve si se ve Proveedores (usa su permiso).
   const visible = (id: ItemMenu) => modulosVisibles.includes(id === 'recepcion' ? 'proveedores' : id)
-  const grupos = GRUPOS_MENU
+  const grupos = (simple
+    ? [{ id: 'simple', label: null, modulos: MENU_SIMPLE }]
+    : gruposMenu({ agenda: visible('agenda'), veFinanzas: visible('finanzas') }))
     .map(g => ({ ...g, modulos: g.modulos.filter(visible) }))
     .filter(g => g.modulos.length > 0)
   const enRecepcion = activeModule === 'proveedores' && SECCIONES_RECEPCION.includes(subseccion ?? '')
-  const etiqueta = (id: ItemMenu) => (id === 'recepcion' ? 'Recepción' : MODULES.find(m => m.id === id)?.label ?? id)
+  const etiqueta = (id: ItemMenu) => (id === 'recepcion' ? 'Recepción' : simple && id === 'caja-diaria' ? 'Mi caja' : MODULES.find(m => m.id === id)?.label ?? id)
+  // Números rojos (no en el menú simple).
+  const badge = (id: ItemMenu) => (simple ? 0 : id === 'recepcion' ? avisos.recepcion : id === 'ordenes-trabajo' ? avisos.ot : 0)
   const nombre = negocio.nombreNegocio.trim()
   const iniciales = (usuario?.nombre ?? 'Velora').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
@@ -142,20 +154,26 @@ export const Sidebar = () => {
     else setModule(id)
   }
 
-  const item = (id: ItemMenu) => {
+  const item = (id: ItemMenu, grande = false) => {
     const activo = id === 'recepcion' ? enRecepcion : activeModule === id && !(id === 'proveedores' && enRecepcion)
     const Icono = ICONOS[id]
+    const n = badge(id)
+    const texto = n ? `${etiqueta(id)} (${n} ${id === 'recepcion' ? 'por controlar' : 'para entregar'})` : etiqueta(id)
     return (
       <button key={id} type="button" onClick={() => ir(id)} aria-current={activo ? 'page' : undefined}
-        title={contraido ? etiqueta(id) : undefined}
+        title={contraido ? texto : undefined} aria-label={n ? texto : undefined}
         className={cn(
-          'flex w-full items-center gap-2.5 rounded-control border py-[7px] text-left text-seccion transition-colors duration-150',
-          contraido ? 'justify-center px-0' : 'px-2.5',
+          'relative flex w-full items-center gap-2.5 rounded-control border text-left transition-colors duration-150',
+          grande ? 'py-3 text-[15.5px]' : 'py-[7px] text-seccion',
+          contraido ? 'justify-center px-0' : grande ? 'px-3' : 'px-2.5',
           activo ? 'border-borde bg-superficie font-medium text-texto' : 'border-transparent text-texto-2 hover:bg-superficie/60 hover:text-texto',
         )}>
-        <Icono size={16} strokeWidth={1.8} aria-hidden="true" className={cn('shrink-0', activo ? 'text-acento' : 'text-texto-3')} />
+        <Icono size={grande ? 20 : 16} strokeWidth={1.8} aria-hidden="true" className={cn('shrink-0', activo ? 'text-acento' : 'text-texto-3')} />
         {!contraido && <span className="min-w-0 flex-1 truncate">{etiqueta(id)}</span>}
-        {!contraido && activo && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-acento" />}
+        {n > 0 && (contraido
+          ? <span aria-hidden="true" className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-acento" />
+          : <span aria-hidden="true" className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[9px] bg-acento px-[5px] text-[11px] font-semibold text-white">{n}</span>)}
+        {!contraido && activo && !n && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-acento" />}
       </button>
     )
   }
@@ -181,18 +199,18 @@ export const Sidebar = () => {
 
       {grupos.map(g => (
         <div key={g.id} className="flex flex-col gap-0.5">
-          {contraido
+          {g.label && (contraido
             ? <div aria-hidden="true" className="mx-auto mb-1 h-px w-6 bg-borde" />
-            : <div className="px-2.5 pb-1 font-mono text-etiqueta uppercase text-texto-3">{g.label}</div>}
-          {g.modulos.map(item)}
+            : <div className="px-2.5 pb-1 font-mono text-etiqueta uppercase text-texto-3">{g.label}</div>)}
+          {g.modulos.map(id => item(id, simple))}
         </div>
       ))}
 
       <div className="flex-grow" />
-      {/* 42b (Sidebar.dc.html): Ayuda y Configuración, abajo. */}
-      <div className="flex flex-col gap-0.5">
+      {/* Ayuda y Configuración, abajo y separadas (con menú simple, solo Ayuda). */}
+      <div className="flex flex-col gap-0.5 border-t border-borde pt-2.5">
         {visible('ayuda') && item('ayuda')}
-        {visible('configuracion') && item('configuracion')}
+        {!simple && visible('configuracion') && item('configuracion')}
       </div>
       </div>
 
@@ -214,7 +232,8 @@ export const Sidebar = () => {
             <button type="button" onClick={() => setModule('caja-diaria')} className="flex flex-col gap-1.5 text-left" title="Ir a la Caja">
               <span className="flex items-center gap-2 text-seccion font-medium">
                 <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', caja.cerrada ? 'bg-texto-3' : caja.abierta ? 'bg-ok' : 'bg-alerta')} />
-                {caja.cerrada ? 'Caja cerrada' : caja.abierta ? 'Caja abierta' : 'Caja sin abrir'}
+                {simple ? (caja.cerrada ? 'Tu caja está cerrada' : caja.abierta ? 'Tu caja está abierta' : 'Tu caja está sin abrir')
+                  : caja.cerrada ? 'Caja cerrada' : caja.abierta ? 'Caja abierta' : 'Caja sin abrir'}
               </span>
               <span className="font-mono text-[20px] font-semibold tracking-[-0.01em] tabular-nums">{caja.listo ? formatearPesos(caja.efectivo) : '—'}</span>
               <span className="text-[12px] text-texto-3">{caja.abierta && !caja.cerrada ? `Efectivo en caja · ${caja.abierta}` : 'Efectivo de hoy'}</span>

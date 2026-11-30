@@ -23,7 +23,8 @@ const PESTANAS: { id: Seccion; label: string }[] = [
 
 // Lista de precios (Precios.dc.html). El aviso de reimprimir etiquetas sale solo (barra de
 // arriba) cada vez que cambia un precio; la alerta de reposición viene de Finanzas.
-const ListaPrecios = () => {
+// 42d: es la pestaña "Precios" de Productos y precios (`incrustada`: sin su propio marco).
+const ListaPrecios = ({ incrustada = false }: { incrustada?: boolean }) => {
   const { historial, cargarHistorial } = useListaPreciosStore()
   const verCostos = usePermiso('inventario') === 'editar'
   const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
@@ -41,7 +42,7 @@ const ListaPrecios = () => {
   const ultima = historial.find(h => h.porcentaje != null)
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
+    <div className={incrustada ? 'flex flex-col gap-4 text-cuerpo text-texto' : 'flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto'}>
       <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <p className="text-seccion text-texto-2">
           {ultima

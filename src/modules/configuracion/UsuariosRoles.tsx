@@ -6,7 +6,7 @@ import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { ErrorValidacion } from '../../db/acceso'
 import { useSessionStore } from '../../store/sessionStore'
 import { MODULES, type ModuleId } from '../../store/navigationStore'
-import { nivelesDeRol } from '../../lib/permisos'
+import { guardarMenuSimpleRol, menuSimpleRol, nivelesDeRol } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Dialogo, Pastilla, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
 import type { Empleado } from '../../types/empleados'
@@ -36,7 +36,7 @@ const AYUDA: Partial<Record<ModuleId, string>> = {
   'agenda': 'Citas y turnos con clientes.',
   'inventario': 'Productos, stock e ingresos. "Editar" incluye ver costos y márgenes.',
   'proveedores': 'Proveedores, órdenes de compra y recepción de mercadería (con sus costos).',
-  'lista-precios': 'Cambiar precios, incluida la actualización masiva por porcentaje. Cada cambio queda con su nombre en el historial.',
+  'lista-precios': 'La pestaña Precios de Productos y precios: cambiar precios, incluida la actualización masiva por porcentaje. Cada cambio queda con su nombre en el historial.',
   'finanzas': 'Ganancias, márgenes, cuentas y deudas. Suele quedar solo para el dueño o el encargado.',
   'reportes': 'Reportes de ventas, caja, stock y personal. Son datos sensibles.',
   'empleados': 'Fichas, horarios, horas extra y ausencias del equipo.',
@@ -73,6 +73,8 @@ export const UsuariosRoles = () => {
   const [acciones, setAcciones] = useState<Record<AccionSensible, NivelAccion> | null>(null)
   const [umbral, setUmbral] = useState(String(UMBRAL_POR_DEFECTO))
   const [verDif, setVerDif] = useState(false)
+  // 42d: menú simple del rol (de fábrica, prendido para Cajero).
+  const [menuSimple, setMenuSimple] = useState(false)
   const [umbralGuardado, setUmbralGuardado] = useState(String(UMBRAL_POR_DEFECTO))
   useEffect(() => { leerUmbralDescuento().then(n => { setUmbral(String(n)); setUmbralGuardado(String(n)) }).catch(e => console.error('umbral', e)) }, [])
 
@@ -98,6 +100,7 @@ export const UsuariosRoles = () => {
     setPermisos(await nivelesDeRol(rol))
     setAcciones(await nivelesAccionRol(rid))
     setVerDif(await verDiferenciasRol(rid))
+    setMenuSimple(await menuSimpleRol(rid))
     setRolSel(rid); setUsuarioSel(u); setCambiado(false)
   }
 
@@ -135,6 +138,7 @@ export const UsuariosRoles = () => {
       await guardarPermisosRol(rolSel, Object.fromEntries(MODULOS.map(m => [m.id, permisos[m.id] ?? 'sin_acceso'])))
       if (acciones) await guardarNivelesAccionRol(rolSel, acciones)
       await guardarVerDiferenciasRol(rolSel, verDif)
+      await guardarMenuSimpleRol(rolSel, menuSimple)
       if (umbral !== umbralGuardado) { await guardarUmbralDescuento(Number(umbral || '0')); setUmbralGuardado(umbral) }
       toast.success(`Permisos del rol ${rolDe(rolSel)?.nombre ?? ''} guardados`)
       setCambiado(false)
@@ -259,6 +263,19 @@ export const UsuariosRoles = () => {
                     <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">
                       El cierre de caja es ciego: se cuenta sin ver cuánto debería haber. Con «No», quien cierra solo ve «Cierre registrado» y no ve el efectivo esperado;
                       la diferencia (faltante o sobrante) la revisa alguien con «Sí» en el Historial de la Caja. Por defecto: dueño y encargado sí, cajero no.
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2 border-t border-borde py-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-seccion font-medium">Menú simple</span>
+                      <div className={cn(!editable && 'pointer-events-none opacity-60')} aria-disabled={!editable}>
+                        <Segmentado etiqueta="Menú simple" chico valor={menuSimple ? 'si' : 'no'} onCambiar={v => { setMenuSimple(v === 'si'); setCambiado(true) }}
+                          opciones={[{ id: 'si', label: 'Sí' }, { id: 'no', label: 'No' }]} />
+                      </div>
+                    </div>
+                    <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">
+                      Para el mostrador: el menú muestra solo Agenda, Punto de venta, Clientes, Órdenes de trabajo (si el rol las ve) y «Mi caja», más grandes y sin títulos,
+                      y abajo solo Ayuda. «Mi caja» es la caja de esta PC: abrir, cerrar y cargar gastos, sin el cierre del mes del local. Por defecto: sí para Cajero.
                     </p>
                   </div>
                   {editable && (

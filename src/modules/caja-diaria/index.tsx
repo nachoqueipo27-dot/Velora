@@ -3,6 +3,7 @@ import { cn } from '../../lib/utils'
 import { useCajaStore } from '../../store/cajaStore'
 import { useAtajosStore } from '../../store/atajosStore'
 import { useNavigationStore } from '../../store/navigationStore'
+import { useMenuSimple } from '../../lib/permisos'
 import { useEdicion } from '../../lib/permisos'
 import { RegistroCobros } from './RegistroCobros'
 import { GastosOperativos } from './GastosOperativos'
@@ -36,6 +37,10 @@ const fechaLarga = () => {
 
 const CajaDiaria = () => {
   const { cargarCajaHoy, resumenHoy, diaYaCerrado } = useCajaStore()
+  // 42d: con el menú simple es "Mi caja": la caja de esta PC (abrir, cerrar, cobros y gastos de hoy y
+  // sus cierres). Sin "Cierre de mes", que suma el local o todos los locales.
+  const miCaja = useMenuSimple()
+  const pestanas = miCaja ? PESTANAS.filter(t => t.id !== 'mes') : PESTANAS
   const abrirGasto = useAtajosStore(s => s.abrirGasto)
   const ed = useEdicion('caja-diaria')
   const [seccion, setSeccion] = useState<Seccion>('cobros')
@@ -47,7 +52,7 @@ const CajaDiaria = () => {
   const pedido = useNavigationStore(s => s.pedido)
   useEffect(() => {
     const p = useNavigationStore.getState().tomarPedido('caja-diaria')
-    if (p && PESTANAS.some(t => t.id === p.seccion)) setSeccion(p.seccion as Seccion)
+    if (p && pestanas.some(t => t.id === p.seccion)) setSeccion(p.seccion as Seccion)
   }, [pedido])
   const { apertura, cargar: cargarApertura } = useAperturaStore()
   useEffect(() => { cargarApertura().catch(e => console.error('apertura', e)) }, [cargarApertura])
@@ -93,7 +98,7 @@ const CajaDiaria = () => {
       <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-[18px] py-3.5">
           <div role="tablist" aria-label="Caja" className="flex flex-wrap gap-1 rounded-[12px] bg-superficie-suave p-1">
-            {PESTANAS.map(p => (
+            {pestanas.map(p => (
               <button key={p.id} type="button" role="tab" aria-selected={seccion === p.id} onClick={() => setSeccion(p.id)}
                 className={cn('h-8 rounded-[9px] px-3.5 text-[13px] transition-colors',
                   seccion === p.id ? 'border border-borde bg-superficie font-medium text-texto' : 'border border-transparent text-texto-2 hover:text-texto')}>

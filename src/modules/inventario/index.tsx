@@ -31,6 +31,7 @@ import { Servicios } from './Servicios'
 import { Paquetes } from './paquetes/Paquetes'
 import { leerInfoCajas } from '../../lib/miCaja'
 import { useRecarga } from '../../lib/refrescar'
+import ListaPrecios from '../lista-precios'
 
 // Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -38,10 +39,12 @@ const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
 // Inventario (Inventario.dc.html): cabecera con el resumen y las acciones (Agregar stock,
 // Imprimir etiquetas, Hoja de mostrador, Nuevo producto) y las pestañas de la sección.
 
-type Seccion = 'productos' | 'conjuntos' | 'servicios' | 'paquetes' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad' | 'locales'
+type Seccion = 'productos' | 'precios' | 'conjuntos' | 'servicios' | 'paquetes' | 'que-pedir' | 'ingresos' | 'etiquetas' | 'mostrador' | 'rotacion' | 'rentabilidad' | 'locales'
 
+// 42d: Productos y precios. "Precios" es la Lista de precios de antes (su permiso es el de lista-precios).
 const PESTANAS: { id: Seccion; label: string }[] = [
   { id: 'productos',    label: 'Productos' },
+  { id: 'precios',      label: 'Precios' },
   { id: 'conjuntos',    label: 'Conjuntos' },
   { id: 'servicios',    label: 'Servicios' },
   { id: 'paquetes',     label: 'Paquetes' },
@@ -74,6 +77,7 @@ const Inventario = () => {
   const [filtroInicial, setFiltroInicial] = useState<FiltroLista | undefined>(undefined)
   const [claveListado, setClaveListado] = useState(0)
   const pedido = useNavigationStore(s => s.pedido)
+  const verPrecios = useNavigationStore(s => s.modulosVisibles.includes('lista-precios'))
   useEffect(() => {
     const p = useNavigationStore.getState().tomarPedido('inventario')
     if (p?.seccion === 'por-completar') { seleccionarProducto(null); setSeccion('productos'); setFiltroInicial('completar'); setClaveListado(k => k + 1) }
@@ -83,6 +87,8 @@ const Inventario = () => {
     if (p?.seccion === 'servicios') { seleccionarProducto(null); setSeccion('servicios') }
     // 42b: "Llevarme ahí" de la Ayuda.
     if (p?.seccion === 'etiquetas' || p?.seccion === 'paquetes') { seleccionarProducto(null); setSeccion(p.seccion) }
+    // 42d: la ruta y los pedidos de Lista de precios.
+    if (p?.seccion === 'precios' && verPrecios) { seleccionarProducto(null); setSeccion('precios') }
   }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
   // Costos, márgenes y rentabilidad: solo quien edita Inventario.
   const verCostos = usePermiso('inventario') === 'editar'
@@ -187,6 +193,7 @@ const Inventario = () => {
       case 'conjuntos':    return <ListadoProductos tipo="conjunto" onVer={verFicha} verCostos={verCostos} />
       case 'servicios':    return <Servicios nuevo={nuevoServicio} onNuevoAbierto={() => setNuevoServicio(false)} />
       case 'paquetes':     return <Paquetes nuevo={nuevoPaquete} onNuevoAbierto={() => setNuevoPaquete(false)} />
+      case 'precios':      return verPrecios ? <ListaPrecios incrustada /> : <AccesoRestringido />
       case 'que-pedir':    return <QuePedir />
       case 'ingresos':     return <HistorialIngresos />
       case 'etiquetas':    return <ImprimirEtiquetas key={claveLista} inicial={listaInicial} />
@@ -232,7 +239,7 @@ const Inventario = () => {
             </div>
           </header>
           <Segmentado etiqueta="Secciones de Inventario" valor={seccion} onCambiar={irA}
-            opciones={[...PESTANAS.filter(t => verGanancia || t.id !== 'rentabilidad'), ...(variosLocales ? [{ id: 'locales' as const, label: 'Todos los locales' }] : [])]} />
+            opciones={[...PESTANAS.filter(t => (verGanancia || t.id !== 'rentabilidad') && (verPrecios || t.id !== 'precios')), ...(variosLocales ? [{ id: 'locales' as const, label: 'Todos los locales' }] : [])]} />
         </>
       )}
       <section className="flex min-h-0 flex-1 flex-col">

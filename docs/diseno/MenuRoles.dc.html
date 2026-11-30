@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>El menú según quién entra</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>body{margin:0;background:#E6E3DD}</style>
+</helmet>
+<div style="min-height: 1200px; background: #E6E3DD; font-family: 'Geist', system-ui, sans-serif; color: #1A1915; padding: 32px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+  <div>
+    <h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">El menú según quién entra</h1>
+    <p style="margin: 6px 0 0; font-size: 15px; color: #55524B; max-width: 900px">Ordenado por lo que hace cada uno en el día, no por tipo de módulo. Si el negocio trabaja con turnos, Agenda va primero. Lo que el rol no puede usar, directamente no aparece.</p>
+  </div>
+  <div style="display: flex; gap: 28px; align-items: flex-start">
+    <sc-for list="{{cols}}" as="c" hint-placeholder-count="4">
+      <div style="display: flex; flex-direction: column; gap: 12px; width: 240px">
+        <div style="font-size: 16px; font-weight: 600">{{c.t}}</div>
+        <div style="font-size: 13px; color: #55524B; line-height: 1.45; min-height: 58px">{{c.d}}</div>
+        <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 10px 28px rgba(26,25,21,.12)"><dc-import name="MenuRol" rol="{{c.rol}}" rubro="{{c.rubro}}" active="{{c.act}}" hint-size="240px,1000px"></dc-import></div>
+      </div>
+    </sc-for>
+    <section style="flex: 1; background: #FFFFFF; border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.5">
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Qué cambia</h2>
+      <sc-for list="{{cambios}}" as="x" hint-placeholder-count="7">
+        <div style="display: flex; gap: 10px; padding-top: 10px; border-top: 1px solid #F1EEE9"><span style="color: #D9572B; font-weight: 600">→</span><span>{{x}}</span></div>
+      </sc-for>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      cols: [
+        ['Cajero', 'Solo lo que usa en el mostrador. Botones grandes y sin títulos.', 'cajero', 'turnos', 'Agenda'],
+        ['Encargado', 'Atender, vender, la mercadería y controlar. Sin Finanzas.', 'encargado', 'turnos', 'Agenda'],
+        ['Dueño', 'Todo, con "Mi negocio" para los números.', 'dueno', 'turnos', 'Reportes'],
+        ['Dueño de un comercio sin turnos', 'Mismo orden, pero Vender va primero y Agenda al final (o no aparece).', 'dueno', 'comercio', 'Punto de venta']
+      ].map(([t, d, rol, rubro, act]) => ({ t, d, rol, rubro, act })),
+      cambios: [
+        'Grupos por tarea: Atender, Vender, Mercadería y Mi negocio (o Control para el encargado).',
+        'Inventario y Lista de precios se juntan en "Productos y precios" (con pestañas).',
+        'Empleados pasa a llamarse "Equipo": personas, fichaje y comisiones.',
+        'El cajero ve "Mi caja" en lugar de Caja: solo la suya, para abrir, cerrar y cargar gastos.',
+        'Números rojos en lo que espera algo: recepciones por controlar, OT para entregar.',
+        'Ayuda y Configuración van abajo, separadas. El cajero no ve Configuración.',
+        'Si una función está apagada en Configuración, su ítem no aparece (como hoy).'
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -24,10 +24,10 @@ export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'dashboard',       label: 'Inicio' },
   { id: 'reportes',        label: 'Reportes' },
   { id: 'clientes',        label: 'Clientes' },
-  { id: 'empleados',       label: 'Empleados' },
-  { id: 'inventario',      label: 'Inventario' },
+  { id: 'empleados',       label: 'Equipo' }, // 42d: antes "Empleados" (el id no cambia)
+  { id: 'inventario',      label: 'Productos y precios' }, // 42d: antes "Inventario"
   { id: 'proveedores',     label: 'Proveedores y Compras' },
-  { id: 'lista-precios',   label: 'Lista de Precios' },
+  { id: 'lista-precios',   label: 'Precios' }, // 42d: pestaña de Productos y precios (sale del menú)
   { id: 'presupuestos',    label: 'Presupuestos' },
   { id: 'ordenes-trabajo', label: 'Órdenes de Trabajo' },
   { id: 'agenda',          label: 'Agenda' },
@@ -43,12 +43,27 @@ export const MODULES: { id: ModuleId; label: string }[] = [
 /** Ítem del menú: un módulo, o 'recepcion' (abre Proveedores en sus recepciones). */
 export type ItemMenu = ModuleId | 'recepcion'
 
-// Grupos del menú lateral (Sidebar.dc.html), en orden. Ayuda y Configuración van aparte, abajo (42b).
-export const GRUPOS_MENU: { id: string; label: string; modulos: ItemMenu[] }[] = [
-  { id: 'operacion', label: 'Operación', modulos: ['dashboard', 'punto-venta', 'caja-diaria', 'devoluciones', 'clientes', 'presupuestos', 'ordenes-trabajo', 'agenda'] },
-  { id: 'stock',     label: 'Stock',     modulos: ['inventario', 'recepcion', 'proveedores', 'lista-precios'] },
-  { id: 'gestion',   label: 'Gestión',   modulos: ['finanzas', 'reportes', 'empleados', 'documentos'] },
-]
+export interface GrupoMenu { id: string; label: string | null; modulos: ItemMenu[] }
+
+/**
+ * Grupos del menú lateral (42d, MenuRol.dc.html), por lo que hace cada uno en el día. Inicio va solo
+ * arriba; Ayuda y Configuración, aparte y abajo. Con Agenda prendida, Atender va antes que Vender
+ * (y Agenda primero); sin Agenda, Vender va primero. "Mi negocio" se llama "Control" para quien no
+ * ve Finanzas. Lista de precios ya no está: es la pestaña Precios de Productos y precios.
+ */
+export function gruposMenu({ agenda, veFinanzas }: { agenda: boolean; veFinanzas: boolean }): GrupoMenu[] {
+  const atender: GrupoMenu = { id: 'atender', label: 'Atender', modulos: ['agenda', 'clientes', 'ordenes-trabajo', 'presupuestos'] }
+  const vender: GrupoMenu = { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'caja-diaria', 'devoluciones'] }
+  return [
+    { id: 'inicio', label: null, modulos: ['dashboard'] },
+    ...(agenda ? [atender, vender] : [vender, atender]),
+    { id: 'mercaderia', label: 'Mercadería', modulos: ['inventario', 'recepcion', 'proveedores'] },
+    { id: 'negocio', label: veFinanzas ? 'Mi negocio' : 'Control', modulos: ['reportes', 'finanzas', 'empleados', 'documentos'] },
+  ]
+}
+
+/** Menú simple (42d): sin títulos de grupo, para el mostrador. "Mi caja" es la Caja de esta PC. */
+export const MENU_SIMPLE: ItemMenu[] = ['agenda', 'punto-venta', 'clientes', 'ordenes-trabajo', 'caja-diaria']
 
 /** Pedido a un módulo desde afuera (menú, buscador): abrir una sección o un registro. */
 export interface PedidoModulo { modulo: ModuleId; seccion: string; id?: number; /** 39c: un dato más (ej. el nombre del cliente). */ nombre?: string }
@@ -92,7 +107,13 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   subseccion: null,
   setSubseccion: (s) => set({ subseccion: s }),
   pedido: null,
-  pedir: (p) => { const modulo = idModulo(p.modulo); get().setModule(modulo); set({ pedido: { ...p, modulo } }) },
+  pedir: (p) => {
+    // 42d: Lista de precios es la pestaña Precios de Productos y precios.
+    const modulo = idModulo(p.modulo)
+    const destino = modulo === 'lista-precios' ? { ...p, modulo: 'inventario' as ModuleId, seccion: 'precios' } : { ...p, modulo }
+    get().setModule(destino.modulo)
+    set({ pedido: destino })
+  },
   tomarPedido: (modulo) => {
     const p = get().pedido
     if (!p || p.modulo !== modulo) return null
@@ -101,21 +122,26 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   },
 
   // Navega a un módulo apilando el actual en el historial (si cambia).
-  setModule: (idPedido) => set(s => {
+  setModule: (idPedido) => {
+    if (idModulo(idPedido) === 'lista-precios') { get().pedir({ modulo: 'inventario', seccion: 'precios' }); return }
+    set(s => {
     const id = idModulo(idPedido)
     return id === s.activeModule
       ? { isDropdownOpen: false }
       : { activeModule: id, isDropdownOpen: false, history: [...s.history, s.activeModule].slice(-MAX_HISTORIAL) }
-  }),
+    })
+  },
   nextModule: () => {
-    const { activeModule, modulosVisibles, history } = get()
+    const { activeModule, history } = get()
+    const modulosVisibles = get().modulosVisibles.filter(m => m !== 'lista-precios') // 42d: es una pestaña
     const idx = modulosVisibles.findIndex(m => m === activeModule)
     const next = modulosVisibles[(idx + 1) % modulosVisibles.length]
     if (next === activeModule) return
     set({ activeModule: next, history: [...history, activeModule].slice(-MAX_HISTORIAL) })
   },
   prevModule: () => {
-    const { activeModule, modulosVisibles, history } = get()
+    const { activeModule, history } = get()
+    const modulosVisibles = get().modulosVisibles.filter(m => m !== 'lista-precios') // 42d: es una pestaña
     const idx = modulosVisibles.findIndex(m => m === activeModule)
     const prev = modulosVisibles[(idx - 1 + modulosVisibles.length) % modulosVisibles.length]
     if (prev === activeModule) return
