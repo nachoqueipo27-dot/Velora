@@ -15,6 +15,7 @@ import { MODULES } from '../../src/store/navigationStore'
 import { PASOS_INICIALES, pasosHechos, rolDeUsuario } from '../../src/lib/ayuda/primerosPasos'
 import { armarDiagnostico, licenciaEnmascarada } from '../../src/lib/ayuda/diagnostico'
 import { ESQUEMA } from '../../src/sync/esquema'
+import { archivosVencidos } from '../../src/lib/ayuda/soporteArchivos'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 
@@ -117,4 +118,13 @@ const prohibido = ['30-71583920-9', '30715839209', 'lucia.sosa', 'gmail', 'eyJ',
 ok(prohibido.every(p => !diag.includes(p)), 'el diagnóstico no lleva CUIT, mails, tokens, rutas del usuario, productos ni nombres de clientes')
 ok(diag.includes('VLRA-••••-••••-7F2K') && diag.includes('Conectado: sí') && diag.includes('ÚLTIMOS ERRORES (2)'), 'el diagnóstico tiene versión, licencia enmascarada, estados y errores')
 console.log('\n--- Primeras líneas del diagnóstico de ejemplo ---\n' + diag.split('\r\n').slice(0, 30).join('\n'))
+// ── 42d: limpieza de Documentos\Velora\Soporte ──────────────────────────────
+const hoySoporte = new Date(Date.UTC(2026, 10, 30, 12))
+const nombres = ['captura-20261029-101500.png', 'diagnostico-20261030-090000.txt', 'captura-20261031-080000.png', 'diagnostico-20261130-091500.txt', 'mi-nota.txt', 'captura.png']
+ok(archivosVencidos(nombres, hoySoporte).join() === 'captura-20261029-101500.png,diagnostico-20261030-090000.txt', 'al abrir se borra solo lo de soporte de más de 30 días; lo de hace 30 días o menos y los archivos de la persona quedan')
+const fuenteStore = readFileSync(join(RAIZ, 'src', 'modules', 'ayuda', 'store.ts'), 'utf8')
+const fuenteSoporte = readFileSync(join(RAIZ, 'src', 'modules', 'ayuda', 'Soporte.tsx'), 'utf8')
+ok(fuenteStore.includes('carpetaTemporalSoporte()') && !fuenteStore.includes("carpetaVelora('Soporte')"), 'la captura al entrar a Soporte va a la carpeta temporal, no a Documentos')
+ok((fuenteSoporte.match(/carpetaVelora\('Soporte'\)/g) ?? []).length === 1 && (fuenteSoporte.match(/await guardarAdjuntos\(\)/g) ?? []).length === 2,
+  'en Documentos se guarda solo desde «Abrir WhatsApp» y «Copiar el mensaje»')
 console.log('\nAyuda: todo OK')

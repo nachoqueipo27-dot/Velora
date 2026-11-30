@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { join } from '@tauri-apps/api/path'
 import { MODULES, useNavigationStore, type ModuleId } from '../../store/navigationStore'
-import { capturarVentana, carpetaVelora } from '../../lib/documentos/archivos'
+import { capturarVentana } from '../../lib/documentos/archivos'
+import { borrarSiExiste, carpetaTemporalSoporte } from '../../lib/ayuda/soporteArchivos'
 
 // Ayuda (42b): el panel del ? de cada pantalla (también F1) y el tour "Mostrarme cómo".
 
@@ -15,7 +16,7 @@ interface AyudaStore {
   empezarTour: (guia: string, volver?: boolean) => void
   irAlPaso: (paso: number) => void
   salirTour: (terminado?: boolean) => void
-  /** Captura de la pantalla donde estaba antes de ir a Soporte (en Documentos\Velora\Soporte). */
+  /** Captura de la pantalla donde estaba antes de ir a Soporte (en una carpeta temporal de la app: se guarda en Documentos\Velora\Soporte recién al mandar). */
   captura: { ruta: string; pantalla: string } | null
 }
 
@@ -45,8 +46,10 @@ async function capturarAntesDeSoporte(): Promise<void> {
   if (modulo === 'ayuda') return
   try {
     await dosCuadros()
-    const ruta = await join(await carpetaVelora('Soporte'), `captura-${marca()}.png`)
+    const ruta = await join(await carpetaTemporalSoporte(), `captura-${marca()}.png`)
     await capturarVentana(ruta)
+    const anterior = useAyudaStore.getState().captura
+    if (anterior) void borrarSiExiste(anterior.ruta)
     useAyudaStore.setState({ captura: { ruta, pantalla: MODULES.find(m => m.id === modulo)?.label ?? modulo } })
   } catch (e) { console.error('ayuda: captura', e) }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getVersion } from '@tauri-apps/api/app'
 import { join } from '@tauri-apps/api/path'
-import { writeTextFile } from '@tauri-apps/plugin-fs'
+import { copyFile, writeTextFile } from '@tauri-apps/plugin-fs'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { cn } from '../../lib/utils'
 import { tokens } from '../../lib/tokens'
@@ -14,10 +14,13 @@ import { armarDiagnostico, licenciaEnmascarada } from '../../lib/ayuda/diagnosti
 import { dondeEstaLaPC, juntarDiagnostico, versionWindows } from './diagnosticoPC'
 import { PROBLEMAS } from './contenido'
 import { useAyudaStore } from './store'
+import { borrarSiExiste } from '../../lib/ayuda/soporteArchivos'
 
 // Hablar con soporte (42b, Ayuda.dc.html vista "soporte"). El número es el de Licencia y soporte.
 // wa.me no puede adjuntar: la captura y el diagnóstico se guardan en Documentos\Velora\Soporte, se
 // copian al portapapeles (se pegan juntos con Ctrl V en el chat) y se abre la carpeta.
+// 42d: se guardan recién al tocar «Abrir WhatsApp» o «Copiar el mensaje». La captura de la pantalla
+// de antes espera en una carpeta temporal de la app; si se sale sin mandar, se borra.
 
 const MOTIVOS = [
   ...PROBLEMAS.map(p => ({ valor: p.opcion, label: `Algo no anda: ${p.titulo.charAt(0).toLowerCase()}${p.titulo.slice(1)}` })),
@@ -28,6 +31,9 @@ const MOTIVOS = [
 ]
 
 const marca = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')
+
+// Cuántas pantallas de Soporte hay montadas (React, en desarrollo, monta y desmonta dos veces).
+let montados = 0
 
 export const Soporte = ({ motivoInicial, detalleInicial }: { motivoInicial?: string; detalleInicial?: string }) => {
   const negocio = useNegocioStore(s => s.datos.nombreNegocio)
@@ -59,21 +65,43 @@ export const Soporte = ({ motivoInicial, detalleInicial }: { motivoInicial?: str
   ].join('\n'), [negocio, motivo, texto, pc, adjuntos.join()])
   const link = linkWhatsAppSoporte(numero, mensaje)
 
+  // Si se sale de Soporte sin mandar, la captura temporal se borra.
+  useEffect(() => {
+    montados++
+    return () => {
+      montados--
+      setTimeout(() => {
+        const c = useAyudaStore.getState().captura
+        if (montados === 0 && c) { useAyudaStore.setState({ captura: null }); void borrarSiExiste(c.ruta) }
+      }, 500)
+    }
+  }, [])
+
+  /** Guarda los adjuntos tildados en Documentos\Velora\Soporte (recién ahora). Devuelve las rutas. */
+  const guardarAdjuntos = async (): Promise<string[]> => {
+    const carpeta = await carpetaVelora('Soporte')
+    const archivos: string[] = []
+    if (conCaptura) {
+      const r = await join(carpeta, `captura-${marca()}.png`)
+      // La de la pantalla donde estaba (si vino del ?); si no, la de ahora.
+      if (captura) {
+        await copyFile(captura.ruta, r).then(() => archivos.push(r)).catch(e => console.error('captura', e))
+        useAyudaStore.setState({ captura: null })
+        void borrarSiExiste(captura.ruta)
+      } else await capturarVentana(r).then(() => archivos.push(r)).catch(e => console.error('captura', e))
+    }
+    if (conDiag) {
+      const r = await join(carpeta, `diagnostico-${marca()}.txt`)
+      await writeTextFile(r, armarDiagnostico(await juntarDiagnostico()))
+      archivos.push(r)
+    }
+    return archivos
+  }
+
   const abrir = async () => {
     setOcupado(true)
     try {
-      const carpeta = await carpetaVelora('Soporte')
-      const archivos: string[] = []
-      if (conCaptura) {
-        // La de la pantalla donde estaba (si vino del ?); si no, la de ahora.
-        if (captura) archivos.push(captura.ruta)
-        else { const r = await join(carpeta, `captura-${marca()}.png`); await capturarVentana(r).then(() => archivos.push(r)).catch(e => console.error('captura', e)) }
-      }
-      if (conDiag) {
-        const r = await join(carpeta, `diagnostico-${marca()}.txt`)
-        await writeTextFile(r, armarDiagnostico(await juntarDiagnostico()))
-        archivos.push(r)
-      }
+      const archivos = await guardarAdjuntos()
       const copiados = archivos.length ? await copiarArchivos(archivos) : false
       if (archivos.length) await mostrarEnCarpeta(archivos[archivos.length - 1])
       if (link) await openUrl(link)
@@ -86,8 +114,14 @@ export const Soporte = ({ motivoInicial, detalleInicial }: { motivoInicial?: str
     } finally { setOcupado(false) }
   }
 
+  // Copiar el mensaje: el texto va al portapapeles y los adjuntos quedan en la carpeta (para arrastrarlos).
   const copiar = async () => {
-    try { await navigator.clipboard.writeText(mensaje); toast.success('Mensaje copiado') } catch { toast.error('No se pudo copiar') }
+    try {
+      await navigator.clipboard.writeText(mensaje)
+      const archivos = await guardarAdjuntos()
+      if (archivos.length) { await mostrarEnCarpeta(archivos[archivos.length - 1]); setListo('Pegá el mensaje en el chat de soporte y arrastrá los adjuntos desde la carpeta que se abrió.') }
+      toast.success('Mensaje copiado')
+    } catch (e) { console.error('soporte: copiar', e); toast.error('No se pudo copiar') }
   }
 
   return (

@@ -32,6 +32,7 @@ import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 import { ServicioActualizaciones } from '../actualizacion/ServicioActualizaciones'
 import { ServicioConectores } from '../conectores/ServicioConectores'
+import { limpiarSoporte } from '../../lib/ayuda/soporteArchivos'
 import { ServicioFidelidad } from '../fidelidad/ServicioFidelidad'
 
 // Importar todos los módulos
@@ -87,6 +88,8 @@ export const Layout = () => {
 
   // Datos del negocio (nombre, logo, funciones) desde la base, apenas abre.
   useEffect(() => { if (ready) cargarNegocio().catch(e => console.error('cargarNegocio', e)) }, [ready, cargarNegocio])
+  // 42d: al abrir, se borran las capturas y diagnósticos de soporte de más de 30 días.
+  useEffect(() => { if (ready) void limpiarSoporte() }, [ready])
   // 42b: el diseño de los documentos (lo leen los PDF).
   useEffect(() => { if (ready && negocioCargado) void useDisenoDocs.getState().cargar().catch(e => console.error('diseño de los documentos', e)) }, [ready, negocioCargado])
 
