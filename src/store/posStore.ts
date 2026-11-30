@@ -1,4 +1,5 @@
 import { conCaja } from '../lib/numeracion'
+import { nombreConNota } from '../lib/pos'
 import { create } from 'zustand'
 import { sincronizarPronto } from '../sync/motor'
 import { getDb } from '../db'
@@ -670,14 +671,14 @@ export const usePosStore = create<PosStore>((set, get) => ({
         const uid = crypto.randomUUID()
         uids.set(it.productoId, uid)
         await db.execute(
-          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro, empleado_id, comision, premio_programa_id, premio_ahorro, uid)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          // 42e: la nota de la línea va junto al nombre (sale así en el ticket y en el detalle).
-          [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nota ? `${it.nombre} — ${it.nota}` : it.nombre, it.cantidad, it.precioUnitario,
+          `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro, empleado_id, comision, premio_programa_id, premio_ahorro, uid, nota)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          // 42e: la nota de la línea; desde la 4.0 (43) en su columna, no pegada al nombre (el ticket las junta).
+          [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nombre, it.cantidad, it.precioUnitario,
            descuentoItemGuardado(it.descuentoItem), it.subtotal, tipoDescuentoGlobal, it.codigo ?? null,
            opciones.series?.[it.productoId]?.trim() || null, it.promo?.etiqueta ? `${it.promo.etiqueta} · ${it.promo.nombre}` : null, it.promo?.ahorro ?? 0,
            it.tipoItem === 'servicio' ? it.empleadoId ?? null : null, it.tipoItem === 'servicio' ? comisiones.get(it.productoId) ?? 0 : 0,
-           it.premio?.programaId ?? null, it.premio?.ahorro ?? 0, uid]
+           it.premio?.programaId ?? null, it.premio?.ahorro ?? 0, uid, it.nota?.trim() || null]
         )
         // "Producto X" no está en el inventario: no descuenta stock.
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)
@@ -796,7 +797,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         id: ventaId, numero, empleadoId: vendedor?.id ?? null, empleadoNombre: vendedor?.nombre ?? null,
         subtotal, descuento, totalFinal, formaPago, fecha: now,
         items: carrito.map((it, idx) => ({
-          id: idx, ventaId, productoId: it.tipoItem === 'libre' ? 0 : it.productoId, tipoItem: it.tipoItem, nombre: it.nota ? `${it.nombre} — ${it.nota}` : it.nombre,
+          id: idx, ventaId, productoId: it.tipoItem === 'libre' ? 0 : it.productoId, tipoItem: it.tipoItem, nombre: nombreConNota(it.nombre, it.nota),
           codigo: it.codigo ?? null,
           cantidad: it.cantidad, precioUnitario: it.precioUnitario, descuentoItem: descuentoItemGuardado(it.descuentoItem),
           tipoDescuentoItem: tipoDescuentoGlobal, subtotal: it.subtotal,

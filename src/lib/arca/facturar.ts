@@ -1,5 +1,6 @@
 import { getDb } from '../../db'
 import { formatearPesos } from '../dinero'
+import { LARGO_DESCRIPCION_FISCAL, nombreConNota } from '../pos'
 import { ticketConfig } from '../ticket/config'
 import { negocioParaTicket } from '../ticket/logo'
 import { imprimirBloques, type ResultadoImpresion } from '../ticket/imprimir'
@@ -35,10 +36,11 @@ export function tiposAlCobrar(fiscal: DatosFiscales, f: Facturacion): number[] {
 /** Los ítems de una venta con su alícuota (la del producto o la de Configuración). */
 export async function itemsDeVenta(ventaId: number, ivaDefecto: Alicuota): Promise<ItemFiscal[]> {
   const db = await getDb()
-  const f = await db.select<{ nombre: string; cantidad: number; subtotal: number; tipo_item: string; alicuota_iva: string | null; premio_ahorro: number | null }[]>(
-    `SELECT i.nombre, i.cantidad, i.subtotal, i.tipo_item, p.alicuota_iva, i.premio_ahorro FROM items_venta_pos i LEFT JOIN productos p ON p.id = i.producto_id AND i.producto_id > 0 WHERE i.venta_id = ? ORDER BY i.id`, [ventaId])
+  const f = await db.select<{ nombre: string; nota: string | null; cantidad: number; subtotal: number; tipo_item: string; alicuota_iva: string | null; premio_ahorro: number | null }[]>(
+    `SELECT i.nombre, i.nota, i.cantidad, i.subtotal, i.tipo_item, p.alicuota_iva, i.premio_ahorro FROM items_venta_pos i LEFT JOIN productos p ON p.id = i.producto_id AND i.producto_id > 0 WHERE i.venta_id = ? ORDER BY i.id`, [ventaId])
   // 42c: el premio de fidelidad es una bonificación de la línea (el importe ya va con el descuento).
-  return f.map(x => ({ nombre: x.premio_ahorro ? `${x.nombre} (bonificación ${formatearPesos(x.premio_ahorro, { sinCentavosSiCero: true })})` : x.nombre, cantidad: x.cantidad, subtotal: x.subtotal, servicio: x.tipo_item === 'servicio', alicuota: esAlicuota(x.alicuota_iva) ? x.alicuota_iva : ivaDefecto }))
+  // 43: la nota de la línea va en la descripción; si no entra en el largo, se corta la nota.
+  return f.map(x => ({ nombre: nombreConNota(x.premio_ahorro ? `${x.nombre} (bonificación ${formatearPesos(x.premio_ahorro, { sinCentavosSiCero: true })})` : x.nombre, x.nota, LARGO_DESCRIPCION_FISCAL), cantidad: x.cantidad, subtotal: x.subtotal, servicio: x.tipo_item === 'servicio', alicuota: esAlicuota(x.alicuota_iva) ? x.alicuota_iva : ivaDefecto }))
 }
 
 /** Factura una venta del POS. Devuelve el comprobante (autorizado o en cola). */

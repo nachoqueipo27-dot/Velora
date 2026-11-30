@@ -643,6 +643,7 @@ async function initSchema(database: Db) {
       subtotal         INTEGER NOT NULL,
       tipo_descuento_item TEXT DEFAULT 'porcentaje',
       codigo           TEXT,
+      nota             TEXT,
       FOREIGN KEY (venta_id)    REFERENCES ventas_pos(id),
       FOREIGN KEY (producto_id) REFERENCES productos(id)
     )
@@ -1846,6 +1847,8 @@ async function initSchema(database: Db) {
     // 42e (listas de precios): la lista por defecto del cliente y la lista con la que se vendió.
     `ALTER TABLE clientes ADD COLUMN lista_precio_id INTEGER`,
     `ALTER TABLE ventas_pos ADD COLUMN lista_precio_id INTEGER`,
+    // 43: la nota de la línea en su propia columna (antes iba pegada al nombre y partía el ranking).
+    `ALTER TABLE items_venta_pos ADD COLUMN nota TEXT`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

@@ -1006,6 +1006,7 @@ export const itemsVentaPOS = sqliteTable('items_venta_pos', {
   // 42c: premio de fidelidad usado en la línea (programa y cuánto se descontó, centavos).
   premioProgramaId: integer('premio_programa_id'),
   premioAhorro:     integer('premio_ahorro').default(0),
+  nota:             text('nota'), // 43: nota de la línea ("bien fría"); el nombre queda el del producto
 })
 
 export const cobrosCaja = sqliteTable('cobros_caja', {

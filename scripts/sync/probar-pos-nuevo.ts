@@ -13,10 +13,12 @@ import { usePosStore } from '../../src/store/posStore'
 import { porCantidad } from '../../src/lib/dinero'
 import { guardarConexion, guardarFacturacion, guardarFiscal, useArca, CONEXION_VACIA, FACTURACION_FABRICA } from '../../src/lib/arca/config'
 import { tomarPuntoVenta } from '../../src/lib/arca/emitir'
-import { facturarVenta, letraParaReceptor, propuestaAlCobrar, receptorDeCliente, tiposAlCobrar } from '../../src/lib/arca/facturar'
+import { facturarVenta, itemsDeVenta, letraParaReceptor, propuestaAlCobrar, receptorDeCliente, tiposAlCobrar } from '../../src/lib/arca/facturar'
 import { RECEPTOR_CF } from '../../src/lib/arca/emitir'
 import { tipoCbte } from '../../src/lib/arca/tipos'
 import { sugerirComprobante } from '../../src/modules/punto-venta/comprobante'
+import { LARGO_DESCRIPCION_FISCAL, nombreConNota } from '../../src/lib/pos'
+import { useReporteVentasStore } from '../../src/store/reporteVentasStore'
 import { PESO_INICIAL, teclaPeso, kgDe, type EstadoPeso } from '../../src/modules/punto-venta/tecladoPeso'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
@@ -92,8 +94,16 @@ const [venta] = await db.select<any[]>('SELECT empleado_id, empleado_nombre FROM
 const cobros = await db.select<any[]>('SELECT forma_pago, monto, empleado_id FROM cobros_caja WHERE venta_pos_id = ? ORDER BY id', [v!.id])
 ok(venta.empleado_id === null && venta.empleado_nombre === null, 'sin vendedor: la venta queda sin vendedor')
 ok(cobros.length === 2 && cobros[1].forma_pago === 'tarjeta' && cobros[0].empleado_id === 1, 'varios medios: un cobro por medio, a nombre de quien atiende')
-const [linea] = await db.select<any[]>("SELECT nombre FROM items_venta_pos WHERE venta_id = ? AND producto_id = ?", [v!.id, gaseosa])
-ok(linea.nombre === 'Gaseosa cola 1,5 L — bien fría', 'la nota de la línea va con el nombre (sale en el ticket)')
+const [linea] = await db.select<any[]>("SELECT nombre, nota FROM items_venta_pos WHERE venta_id = ? AND producto_id = ?", [v!.id, gaseosa])
+ok(linea.nombre === 'Gaseosa cola 1,5 L' && linea.nota === 'bien fría', 'la nota de la línea va en su columna; el nombre queda el del producto (43)')
+ok((await itemsDeVenta(v!.id, '21')).some(i => i.nombre === 'Gaseosa cola 1,5 L — bien fría'), 'en el comprobante la descripción lleva la nota: "Gaseosa cola 1,5 L — bien fría"')
+const larga = nombreConNota('Gaseosa cola 1,5 L', 'x'.repeat(300), LARGO_DESCRIPCION_FISCAL)
+ok(larga.length <= LARGO_DESCRIPCION_FISCAL && larga.startsWith('Gaseosa cola 1,5 L — x') && larga.endsWith('…'), `una nota muy larga se corta en el comprobante (${larga.length} de ${LARGO_DESCRIPCION_FISCAL} caracteres; el nombre entero)`)
+await S().agregarProducto(gaseosa, 'simple')
+await S().confirmarVenta({ pagos: [{ forma: 'efectivo', monto: S().calcularACobrar() }] })
+await useReporteVentasStore.getState().cargarReporte(ya.slice(0, 10), ya.slice(0, 10), 0)
+const gaseosasTop = useReporteVentasStore.getState().topPorCantidad.filter(t => t.productoNombre.startsWith('Gaseosa'))
+ok(gaseosasTop.length === 1 && gaseosasTop[0].cantidad === 2, 'el ranking de Reportes junta la gaseosa con nota y la sin nota (2 unidades, un solo renglón)')
 S().setSinVendedor(false); S().setVariosMedios(false)
 
 // ── Presupuesto: no cobra ───────────────────────────────────────────────────
