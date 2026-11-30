@@ -9,6 +9,7 @@ import { ventaParaTicket } from '../../lib/ticket/datos'
 import { enviarPorWhatsApp } from '../../lib/ticket/whatsapp'
 import { numeroVenta } from '../../lib/ticket/contenido'
 import { Boton } from '../../components/ui/kit'
+import { FacturaDeVenta } from './FacturaDeVenta'
 
 // Cierre del cobro (Cobro.dc.html / TransferenciaRecibida.dc.html): la venta ya quedó registrada;
 // según Configuración → Ticket se imprime sola ("Imprimiendo el ticket…"), se ofrece imprimirla
@@ -101,6 +102,9 @@ export const CobroListo = ({ venta, vuelto, onCerrar }: { venta: VentaPOS | null
             </>
           )}
         </div>
+
+        {/* 40: la factura de ARCA de esta venta (o "Emitir factura" si salió con ticket). */}
+        <div className="flex justify-end"><FacturaDeVenta ventaId={venta.id} /></div>
 
         <div className="flex flex-wrap justify-end gap-2">
           {estado === 'error' && <>

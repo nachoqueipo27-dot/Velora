@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { toast } from './store/toastStore'
 import { useThemeStore } from './store/themeStore'
 import { useAuthGlobalStore } from './store/authGlobalStore'
 import { useOnboardingStore } from './store/onboardingStore'
@@ -81,6 +82,15 @@ function App() {
   usePresencia(licencia?.tipo === 'activa' && licencia.datos.plan === 'multilocal')
   // Multi-local (3.7.0): sincronización de datos entre las PCs de la licencia.
   useSincronizacion(licenciaActiva, licencia?.tipo === 'activa' && licencia.datos.plan === 'multilocal')
+  // Facturación de ARCA (40): la cola de comprobantes pendientes se reintenta sola cada minuto. Cuando
+  // sale el CAE de uno que estaba en cola, se avisa (se reimprime desde la venta o Configuración).
+  useEffect(() => {
+    if (!licenciaActiva || !sesionVerificada) return
+    void import('./lib/arca/emitir').then(m => m.iniciarColaArca(r => {
+      if (r.emitidos.length) toast.success(`ARCA autorizó ${r.emitidos.length === 1 ? 'la factura que estaba en cola' : `${r.emitidos.length} facturas que estaban en cola`}. Se reimprime desde la venta (Caja del día).`)
+      if (r.rechazados.length) toast.error(`ARCA rechazó ${r.rechazados.length === 1 ? 'una factura' : `${r.rechazados.length} facturas`}: corregilas en Configuración → Facturación.`)
+    }))
+  }, [licenciaActiva, sesionVerificada])
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return

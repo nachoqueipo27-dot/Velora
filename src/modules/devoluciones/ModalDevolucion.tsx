@@ -215,6 +215,24 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
         }),
       })
       onDevolucion?.(d)
+      // 40 (ARCA): si la venta estaba facturada, la nota de crédito por lo devuelto (sola o preguntando).
+      if (origen.ventaPosId) {
+        try {
+          const { comprobanteDeVenta } = await import('../../lib/arca/emitir')
+          const fac = await comprobanteDeVenta(origen.ventaPosId)
+          if (fac?.estado === 'autorizado') {
+            const { leerFacturacion } = await import('../../lib/arca/config')
+            const f = await leerFacturacion()
+            if (f.ncDevolucion === 'sola' || window.confirm(`La venta tenía factura. ¿Hacer la nota de crédito por ${money(d.totalDevuelto)}?`)) {
+              const { notaDeCreditoDeDevolucion } = await import('../../lib/arca/facturar')
+              const nc = await notaDeCreditoDeDevolucion(origen.ventaPosId, d.id, d.totalDevuelto)
+              if (nc?.estado === 'autorizado') toast.success('Nota de crédito autorizada por ARCA')
+              else if (nc?.estado === 'pendiente') toast.info('La nota de crédito quedó en cola: sale sola al volver la conexión con ARCA.')
+              else if (nc) toast.error('ARCA rechazó la nota de crédito: corregila en Configuración → Facturación.')
+            }
+          }
+        } catch (e) { toast.error(e instanceof Error ? `Nota de crédito: ${e.message}` : 'No se pudo hacer la nota de crédito') }
+      }
       if (resolucion === 'cambio') {
         // Cambio: se abre el punto de venta con el crédito, que se descuenta del carrito.
         // El crédito ya quedó guardado (cambios_pendientes): si se cierra la app, se retoma al abrir el POS.

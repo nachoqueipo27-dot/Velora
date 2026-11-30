@@ -210,8 +210,7 @@ export async function consultarComprobante(cred: Credencial, tipo: number, ptoVt
 export function traducirError(e: { code: number; msg: string }): string {
   const m = e.msg ?? ''
   if (/CondicionIVAReceptor/i.test(m)) return 'Falta la condición de IVA del cliente o no corresponde a este tipo de comprobante.'
-  if (/DocNro|DocTipo/i.test(m) && /CUIT/i.test(m)) return 'El CUIT del cliente no es válido o no está registrado en ARCA.'
-  if (/DocNro|DocTipo/i.test(m)) return 'El documento del cliente no es válido para este comprobante.'
+  if (/DocNro|DocTipo/i.test(m)) return 'El CUIT o el documento del cliente no es válido o no está registrado en ARCA. Revisalo y reintentá.'
   if (/CbteDesde|CbteHasta|correlativ|próximo a autorizar|proximo a autorizar/i.test(m)) return 'El número no es el siguiente que espera ARCA. Velora lo vuelve a pedir.'
   if (/CbteFch|fecha/i.test(m)) return 'La fecha del comprobante no es válida para ARCA.'
   if (/PtoVta|punto de venta/i.test(m)) return 'El punto de venta no está habilitado para web services en ARCA.'

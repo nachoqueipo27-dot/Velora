@@ -15,6 +15,9 @@ import type { PagoVenta } from '../../types/pos'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { cn } from '../../lib/utils'
+import { ComprobanteCobro, type EleccionComprobante } from './ComprobanteCobro'
+import { facturarVenta } from '../../lib/arca/facturar'
+import { nombreComprobante } from '../../lib/arca/ticket'
 
 interface ModalConfirmacionProps {
   open: boolean
@@ -45,6 +48,9 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const { cargado: ticketCargado, cargar: cargarTicket } = useTicketStore()
   const productos = useInventarioStore(s => s.productos)
   const [series, setSeries] = useState<Record<number, string>>({})
+  // 40 (ARCA): el comprobante elegido y, si faltan datos, el motivo.
+  const [comprobante, setComprobante] = useState<EleccionComprobante | null>(null)
+  const [errorComprobante, setErrorComprobante] = useState<string | null>(null)
   useEffect(() => { if (open) { setRecibido(''); setDestino(null); setSeries({}) } }, [open])
   useEffect(() => { if (open && !ticketCargado) cargarTicket().catch(() => {}) }, [open, ticketCargado, cargarTicket])
 
@@ -72,7 +78,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const formaLabel = FORMAS_PAGO.find(f => f.value === formaPago)?.label
   const conSerie = garantia ? carrito.filter(it => it.tipoItem !== 'libre' && productos.find(p => p.id === it.productoId)?.trazabilidad === 'serie') : []
 
-  const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && (excedente === 0 || destino !== null)
+  const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && (excedente === 0 || destino !== null) && !(comprobante && comprobante.tipo !== 'ticket' && errorComprobante)
 
   // Acciones sensibles (Usuarios y permisos): un descuento grande y vender más de lo que hay
   // en stock pueden necesitar el PIN de un superior.
@@ -117,6 +123,15 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
       })
       setCobroMP(null)
       if (aviso) toast.info(aviso)
+      // 40: la venta ya está registrada; la factura va después (si ARCA no responde, queda en cola).
+      if (venta && comprobante && comprobante.tipo !== 'ticket') {
+        try {
+          const c = await facturarVenta(venta.id, comprobante.tipo, comprobante.receptor)
+          if (c.estado === 'autorizado') toast.success(`${nombreComprobante(c)} autorizada`)
+          else if (c.estado === 'pendiente') toast.info('Sin conexión con ARCA: la factura quedó en cola y sale sola al volver.')
+          else toast.error(`ARCA rechazó la factura: ${c.errores ? JSON.parse(c.errores).texto : ''} Se corrige en Configuración → Facturación.`)
+        } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo facturar: la venta quedó registrada igual.') }
+      }
       if (venta) onVenta(venta, enEfectivo && recibido !== '' && vuelto > 0 ? vuelto : 0)
     } catch (e) {
       setCobroMP(null)
@@ -228,6 +243,10 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
               ))}
             </div>
           )}
+
+          <ComprobanteCobro formaPago={formaPago} clienteId={cliente?.id ?? null} total={total}
+            onCambio={(e, err) => { setComprobante(e); setErrorComprobante(err) }} />
+          {comprobante && comprobante.tipo !== 'ticket' && errorComprobante && <span className="-mt-1 text-[12.5px] text-error">{errorComprobante}</span>}
 
           <div className="flex justify-between text-[12px] text-texto-3">
             <span>Vendedor</span><span className="text-texto-2">{empleadoNombre}</span>

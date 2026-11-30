@@ -84,6 +84,15 @@ export async function pagarSena(senaId: number, t: Pick<Turno, 'id' | 'clienteNo
   ])
   await registrarActividad({ modulo: 'Agenda', accion: 'Cobró una seña', detalle: `${formatearPesos(s.monto)} · ${ETIQUETA_FORMA_SENA[pago.forma]} · ${etiquetaTurno(t)}`, entidadTipo: 'cita', entidadId: t.id })
   sincronizarPronto()
+  // 40 (ARCA): con "Facturar al cobrar la seña", la factura de la seña ahora (el turno, después, factura el saldo).
+  void (async () => {
+    const { leerFacturacion } = await import('../arca/config')
+    if ((await leerFacturacion()).senas !== 'sena') return
+    const [x] = await db.select<{ cobro_caja_id: number | null; cliente_id: number | null }[]>('SELECT cobro_caja_id, cliente_id FROM senas_turno WHERE id = ?', [senaId])
+    if (!x?.cobro_caja_id) return
+    const { facturarSiCorresponde } = await import('../arca/facturar')
+    await facturarSiCorresponde({ cobroCajaId: x.cobro_caja_id, concepto: `Seña · ${t.titulo}`, monto: s.monto, formaPago: forma, clienteId: x.cliente_id, servicio: true, citaId: t.id })
+  })().catch(e => console.error('arca: seña', e))
 }
 
 /** La referencia de la seña para Mercado Pago: su uid (se completa si todavía no tiene). */

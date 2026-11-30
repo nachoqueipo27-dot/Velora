@@ -130,6 +130,9 @@ export async function cobrarDeuda(porCobrarId: number, monto: number, formaPago:
     sqlEstadoPorCobrar(`id = ${id}`),
   ])
   await registrarActividad({ modulo: 'Finanzas', accion: 'Cobró una deuda', detalle: `${deuda.clienteNombre} · ${formatearPesos(monto)}` })
+  // 40 (ARCA): el recibo del cobro de cuenta corriente, según Configuración → Facturación.
+  const [c] = await db.select<{ id: number }[]>('SELECT cobro_caja_id AS id FROM cobros_deuda WHERE por_cobrar_id = ? ORDER BY id DESC LIMIT 1', [porCobrarId])
+  if (c?.id) void import('../arca/facturar').then(m => m.facturarSiCorresponde({ cobroCajaId: c.id, concepto, monto, formaPago: 'cuenta_corriente', clienteId: deuda.clienteId ?? null, recibo: true }))
 }
 
 export async function anularPorCobrar(id: number): Promise<void> {

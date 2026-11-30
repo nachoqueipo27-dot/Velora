@@ -307,6 +307,13 @@ export const useOTStore = create<OTStore>((set, get) => ({
 
   cobrarOT: async (id, pago) => {
     await cobrarOrden(id, pago)
+    // 40 (ARCA): la factura del cobro de la OT, según Configuración → Facturación.
+    void (async () => {
+      const db = await getDb()
+      const [c] = await db.select<{ id: number; monto: number; forma_pago: string; concepto: string | null }[]>('SELECT id, monto, forma_pago, concepto FROM cobros_caja WHERE ot_id = ? AND monto > 0 ORDER BY id DESC LIMIT 1', [id])
+      const o = get().ots.find(x => x.id === id)
+      if (c) await (await import('../lib/arca/facturar')).facturarSiCorresponde({ cobroCajaId: c.id, concepto: c.concepto ?? `Orden de trabajo #${o?.numero ?? id}`, monto: c.monto, formaPago: c.forma_pago, clienteId: o?.clienteId ?? null, servicio: true, otId: id })
+    })()
     await get().cargarOTs()
     const sel = get().otActiva
     if (sel && sel.id === id) set({ otActiva: get().ots.find(x => x.id === id) ?? null })

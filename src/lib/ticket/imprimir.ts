@@ -52,6 +52,17 @@ export async function imprimirVenta(ventaId: number, opciones: { reimpresion?: b
   const v = await ventaParaTicket(ventaId).catch(() => null)
   if (!v) return { ok: false, mensaje: 'No se encontró esa venta.' }
   const cfg = await ticketConfig()
+  // 40 (ARCA): con factura, sale el ticket fiscal (con CAE y QR, o "pendiente de autorización").
+  const { comprobanteDeVenta } = await import('../arca/emitir')
+  const fac = await comprobanteDeVenta(ventaId).catch(() => null)
+  if (fac && fac.estado !== 'rechazado') {
+    const { bloquesFiscales } = await import('../arca/facturar')
+    const bloques = await bloquesFiscales(fac, { reimpresion: opciones.reimpresion })
+    const conCambioF = opciones.conCambio ?? (!opciones.reimpresion && cfg.regalo === 'siempre')
+    if (conCambioF) { const neg = await negocioParaTicket(cfg.ancho); bloques.push({ tipo: 'corte' }, ...armarTicketCambio(v, cfg, neg, await extras(false))) }
+    const cajonF = !opciones.reimpresion && cfg.cajon && v.formaPago === 'efectivo' && v.cobrado > 0
+    return enviar(bloques, cfg, { cajon: cajonF, nombre: `factura-${fac.ptoVta}-${fac.numero ?? 'pendiente'}` })
+  }
   const conCambio = opciones.conCambio ?? (!opciones.reimpresion && cfg.regalo === 'siempre')
   const { bloques } = await bloquesDeVenta(v, { reimpresion: opciones.reimpresion, conCambio })
   const cajon = !opciones.reimpresion && cfg.cajon && v.formaPago === 'efectivo' && v.cobrado > 0
