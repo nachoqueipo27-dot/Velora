@@ -20,6 +20,9 @@ import { useSincronizacion } from './sync/app'
 import { enviar as enviarAportesPendientes } from './lib/codigosCompartidos'
 import { Activacion } from './modules/licencia/Activacion'
 import { LicenciaBloqueada } from './modules/licencia/LicenciaBloqueada'
+import { usePantallaCompletaF12 } from './lib/pantallaCompleta'
+import { AvisoPantallaCompleta } from './components/layout/AvisoPantallaCompleta'
+import { useRegistroErrores } from './lib/registroErrores'
 
 // limpia: sin usuarios y sin datos → onboarding. sin-usuarios: hay datos pero se perdió
 // velora_master.db → login (nadie se hace dueño de un comercio que ya existe).
@@ -43,6 +46,10 @@ function App() {
   // La sesión queda guardada entre aperturas: antes de usarla se confirma que la persona
   // siga activa y con qué rol.
   const [sesionVerificada, setSesionVerificada] = useState(() => useAuthGlobalStore.getState().usuario === null)
+  // 42b: F12 (pantalla completa) en todas las pantallas, también en el bloqueo; y los últimos errores
+  // para el diagnóstico de soporte.
+  usePantallaCompletaF12()
+  useRegistroErrores()
 
   useEffect(() => {
     if (!sesionVerificada) revalidar().finally(() => setSesionVerificada(true))
@@ -158,6 +165,7 @@ function App() {
   return (
     <>
       {pantalla}
+      <AvisoPantallaCompleta />
       {/* Panel DEV (CTRL+K) — disponible en TODAS las pantallas, solo en desarrollo */}
       {import.meta.env.DEV && <DevPanel />}
     </>
