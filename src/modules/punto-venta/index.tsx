@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePosStore } from '../../store/posStore'
 import { GrillaProductos } from './GrillaProductos'
 import { PanelVenta, type ListaVenta } from './PanelVenta'
@@ -31,6 +31,7 @@ import { useInventarioStore } from '../../store/inventarioStore'
 import { usePresupuestosStore } from '../../store/presupuestosStore'
 import { aCentavos } from '../../lib/dinero'
 import type { ValorComprobante } from './comprobante'
+import { MINORISTA, useListasPrecio } from '../../lib/listasPrecio'
 
 // Punto de venta (42e, PosNuevo.dc.html): a la izquierda el buscador y el escaneo, las categorías y
 // la grilla de productos; a la derecha la venta. El cobro (ModalConfirmacion) es el de siempre.
@@ -86,6 +87,7 @@ const PuntoVenta = () => {
   useRecarga('punto-venta', async () => {
     await useInventarioStore.getState().cargarProductos()
     await usePromosStore.getState().cargar()
+    await useListasPrecio.getState().cargar().catch(() => {})
     usePosStore.getState().recalcularPromos()
     proximoNumeroVenta().then(setNumero).catch(() => {})
   })
@@ -225,9 +227,14 @@ const PuntoVenta = () => {
   }
   const cerrarLista = useCallback(() => setLista(null), [])
 
-  // Fase 2: listas de precios (por ahora solo Minorista).
-  const listas: ListaVenta[] = [{ id: null, nombre: 'Minorista' }]
-  const precioDe = useCallback((p: Producto) => p.precio, [])
+  // Listas de precios (42e): el desplegable aparece con más de una activa; la grilla y el peso
+  // muestran el precio de la lista elegida.
+  const listasGuardadas = useListasPrecio(s => s.listas)
+  const fijos = useListasPrecio(s => s.fijos)
+  const listaId = usePosStore(s => s.listaId)
+  useEffect(() => { void useListasPrecio.getState().cargar().catch(e => console.error('listas de precios', e)) }, [])
+  const listas: ListaVenta[] = useMemo(() => [{ id: null, nombre: MINORISTA }, ...listasGuardadas.filter(l => l.activa).map(l => ({ id: l.id, nombre: l.nombre }))], [listasGuardadas])
+  const precioDe = useCallback((p: Producto) => useListasPrecio.getState().precio(p.precio, p.id, listaId), [listaId, fijos, listasGuardadas]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="relative flex h-full gap-3.5 overflow-hidden bg-fondo p-4 pl-1 text-cuerpo text-texto">
@@ -250,7 +257,7 @@ const PuntoVenta = () => {
 
       <PanelVenta numero={numero} hora={hora} puedeCobrar={puedeCobrar}
         onCobrar={c => { ultimoComprobante.current = c; void cobrar(c) }}
-        listas={listas} listaId={null} onLista={() => {}} />
+        listas={listas} listaId={listaId} onLista={id => usePosStore.getState().setLista(id)} />
 
       <AvisoAgregado />
       <ModalConfirmacion open={confirmar} comprobante={comprobanteCobro} onClose={() => setConfirmar(false)} onVenta={onVenta} />

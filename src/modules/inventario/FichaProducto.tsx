@@ -1,3 +1,4 @@
+import { PreciosPorLista } from './components/PreciosPorLista'
 import { useEffect, useState } from 'react'
 import { cn } from '../../lib/utils'
 import { useInventarioStore } from '../../store/inventarioStore'
@@ -278,6 +279,8 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
           )}
 
           {(p.tipo === 'simple' || p.tipo === 'conjunto') && <BloqueOnline productoId={p.id} version={p.actualizadoEn} />}
+          {/* 42e: el precio en cada lista de precios. */}
+          <PreciosPorLista producto={p} />
 
           {p.tipo === 'conjunto' && (
             <section className="rounded-panel border border-borde bg-superficie p-[18px]">

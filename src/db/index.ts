@@ -1684,6 +1684,31 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_fidelidad_metricas_estado ON fidelidad_metricas(estado)`)
 
+  // Listas de precios (42e). Tablas nuevas (no tocan datos). "Minorista" no se guarda: es el precio
+  // de siempre (productos.precio).
+  //  - listas_precio: cada lista con su ajuste en % sobre el precio de venta (ej. -15) y si está activa.
+  //  - precios_lista: el precio fijo opcional de un producto en una lista (si no hay, se usa el %).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS listas_precio (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre         TEXT NOT NULL,
+      ajuste_pct     REAL NOT NULL DEFAULT 0,
+      activa         INTEGER NOT NULL DEFAULT 1,
+      creado_en      TEXT NOT NULL,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS precios_lista (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      lista_id       INTEGER NOT NULL,
+      producto_id    INTEGER NOT NULL,
+      precio         INTEGER NOT NULL,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_precios_lista_lista ON precios_lista(lista_id, producto_id)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1913,6 +1938,9 @@ async function initSchema(database: Db) {
     `ALTER TABLE items_venta_pos ADD COLUMN premio_programa_id INTEGER`,
     `ALTER TABLE items_venta_pos ADD COLUMN premio_ahorro INTEGER DEFAULT 0`,
     `ALTER TABLE citas ADD COLUMN premio_programa_id INTEGER`,
+    // 42e (listas de precios): la lista por defecto del cliente y la lista con la que se vendió.
+    `ALTER TABLE clientes ADD COLUMN lista_precio_id INTEGER`,
+    `ALTER TABLE ventas_pos ADD COLUMN lista_precio_id INTEGER`,
   ]) {
     try { await database.execute(sql) } catch { /* la columna ya existe */ }
   }

@@ -10,11 +10,13 @@ import { ActualizacionMasiva } from './ActualizacionMasiva'
 import { HistorialListas } from './HistorialListas'
 import { RecalculoDolar } from './RecalculoDolar'
 import { Promociones } from './Promociones'
+import { ListasPrecio } from './ListasPrecio'
 
-type Seccion = 'actuales' | 'masiva' | 'historial' | 'dolar' | 'promos'
+type Seccion = 'actuales' | 'listas' | 'masiva' | 'historial' | 'dolar' | 'promos'
 
 const PESTANAS: { id: Seccion; label: string }[] = [
   { id: 'actuales', label: 'Precios' },
+  { id: 'listas', label: 'Listas' }, // 42e
   { id: 'masiva', label: 'Actualizar por porcentaje' },
   { id: 'historial', label: 'Historial de listas' },
   { id: 'dolar', label: 'Dólar' },
@@ -70,6 +72,7 @@ const ListaPrecios = ({ incrustada = false }: { incrustada?: boolean }) => {
       {seccion === 'historial' && <HistorialListas />}
       {seccion === 'dolar' && <RecalculoDolar />}
       {seccion === 'promos' && <Promociones />}
+      {seccion === 'listas' && <ListasPrecio />}
     </div>
   )
 }

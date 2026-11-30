@@ -29,6 +29,7 @@ export const clientes = sqliteTable('clientes', {
   aceptaAvisos:  integer('acepta_avisos'),
   // 39c: cumpleaños (opcional, 'YYYY-MM-DD'; año 1900 = no se sabe).
   fechaNacimiento: text('fecha_nacimiento'),
+  listaPrecioId: integer('lista_precio_id'), // 42e: lista de precios por defecto (NULL = Minorista)
   // 40 (ARCA): tipo de documento (80 CUIT, 86 CUIL, 96 DNI) y condición frente al IVA (códigos de ARCA).
   tipoDoc:       integer('tipo_doc'),
   condicionIva:  integer('condicion_iva'),
@@ -809,6 +810,25 @@ export const conectoresActividad = sqliteTable('conectores_actividad', {
   creadoEn: text('creado_en').notNull(),
 })
 
+// Listas de precios (42e). "Minorista" (el precio de siempre) no se guarda.
+export const listasPrecio = sqliteTable('listas_precio', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  nombre:        text('nombre').notNull(),
+  ajustePct:     real('ajuste_pct').notNull().default(0), // % sobre el precio de venta (ej. -15)
+  activa:        integer('activa').notNull().default(1),
+  creadoEn:      text('creado_en').notNull(),
+  actualizadoEn: text('actualizado_en').notNull(),
+})
+
+// Precio fijo de un producto en una lista (42e). Sin fila, se usa el % de la lista.
+export const preciosLista = sqliteTable('precios_lista', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  listaId:       integer('lista_id').notNull(),
+  productoId:    integer('producto_id').notNull(),
+  precio:        integer('precio').notNull(), // centavos
+  actualizadoEn: text('actualizado_en').notNull(),
+})
+
 // "¿Te sirvió esta guía?" de Ayuda (42b). Solo en esta PC.
 export const ayudaVotos = sqliteTable('ayuda_votos', {
   id:       integer('id').primaryKey({ autoIncrement: true }),
@@ -1044,6 +1064,7 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   caja:           integer('caja'),
   // 42: canal de la venta. NULL = el local; 'tiendanube' | 'mercadolibre'.
   canal:          text('canal'),
+  listaPrecioId:  integer('lista_precio_id'), // 42e: lista con la que se vendió (NULL = Minorista)
 })
 
 export const itemsVentaPOS = sqliteTable('items_venta_pos', {

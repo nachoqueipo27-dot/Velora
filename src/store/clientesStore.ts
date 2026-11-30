@@ -46,6 +46,7 @@ export const useClientesStore = create<ClientesStore>((set) => ({
         condicionIva: r.condicion_iva ?? null,
         aceptaAvisos: r.acepta_avisos == null ? null : r.acepta_avisos === 1,
         fechaNacimiento: r.fecha_nacimiento ?? null,
+        listaPrecioId: r.lista_precio_id ?? null,
         creadoEn: r.creado_en,
         actualizadoEn: r.actualizado_en,
       }))
@@ -60,10 +61,10 @@ export const useClientesStore = create<ClientesStore>((set) => ({
     const db = await getDb()
     const now = new Date().toISOString()
     await db.execute(
-      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, documento, acepta_avisos, creado_en, actualizado_en, fecha_nacimiento, tipo_doc, condicion_iva)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO clientes (nombre, telefono, email, direccion, categoria, notas, documento, acepta_avisos, creado_en, actualizado_en, fecha_nacimiento, tipo_doc, condicion_iva, lista_precio_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [data.nombre, data.telefono, data.email, data.direccion, data.categoria, data.notas, data.documento?.trim() || null,
-       data.aceptaAvisos == null ? null : data.aceptaAvisos ? 1 : 0, now, now, data.fechaNacimiento || null, data.tipoDoc ?? null, data.condicionIva ?? null]
+       data.aceptaAvisos == null ? null : data.aceptaAvisos ? 1 : 0, now, now, data.fechaNacimiento || null, data.tipoDoc ?? null, data.condicionIva ?? null, data.listaPrecioId ?? null]
     )
     await registrarActividad({ modulo: 'Clientes', accion: 'Creó un cliente', detalle: data.nombre, entidadTipo: 'cliente', campoNuevo: data })
     const store = useClientesStore.getState()

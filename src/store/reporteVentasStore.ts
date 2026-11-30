@@ -18,6 +18,10 @@ export type CanalVentas = 'todos' | 'local' | 'tiendanube' | 'mercadolibre'
 export const NOMBRE_CANAL: Record<string, string> = { local: 'Local', tiendanube: 'Tiendanube', mercadolibre: 'Mercado Libre' }
 const sqlCanal = (c: CanalVentas, alias = '') => (c === 'todos' ? '1' : c === 'local' ? `${alias}canal IS NULL` : `${alias}canal = '${c}'`)
 
+/** 42e: lista de precios de las ventas del reporte: todas, Minorista (sin lista) o una lista. */
+export type ListaVentas = 'todas' | 'minorista' | number
+const sqlLista = (l: ListaVentas, alias = '') => (l === 'todas' ? '1' : l === 'minorista' ? `${alias}lista_precio_id IS NULL` : `${alias}lista_precio_id = ${Math.trunc(Number(l))}`)
+
 /** Corte por canal (local / Tiendanube / Mercado Libre). */
 export interface VentasDeCanal { canal: string; total: number; cantidad: number }
 
@@ -47,8 +51,8 @@ interface ReporteVentasStore {
   porLocal: VentasDeLocal[]
   porCanal: VentasDeCanal[]
 
-  cargarReporte: (desde: string, hasta: string, pagina: number, canal?: CanalVentas) => Promise<void>
-  obtenerTodasLasVentas: (desde: string, hasta: string, canal?: CanalVentas) => Promise<VentaResumen[]>
+  cargarReporte: (desde: string, hasta: string, pagina: number, canal?: CanalVentas, lista?: ListaVentas) => Promise<void>
+  obtenerTodasLasVentas: (desde: string, hasta: string, canal?: CanalVentas, lista?: ListaVentas) => Promise<VentaResumen[]>
 }
 
 const mapVenta = (r: any): VentaResumen => ({
@@ -67,13 +71,13 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
   porLocal: [],
   porCanal: [],
 
-  cargarReporte: async (desde, hasta, pagina, canal = 'todos') => {
+  cargarReporte: async (desde, hasta, pagina, canal = 'todos', lista = 'todas') => {
     set({ cargando: true })
     try {
       const db = await getDb()
       // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1". 42: y el canal.
       const A0 = await filtroAlcance('reportes'), Av0 = await filtroAlcance('reportes', 'v')
-      const A = `${A0} AND ${sqlCanal(canal)}`, Av = `${Av0} AND ${sqlCanal(canal, 'v.')}`
+      const A = `${A0} AND ${sqlCanal(canal)} AND ${sqlLista(lista)}`, Av = `${Av0} AND ${sqlCanal(canal, 'v.')} AND ${sqlLista(lista, 'v.')}`
       // 42: el corte por canal (con el filtro de alcance, sin el del canal).
       const porCanal: VentasDeCanal[] = (await db.select<any[]>(
         `SELECT COALESCE(canal, 'local') AS canal, SUM(total_final) AS t, COUNT(*) AS n FROM ventas_pos
@@ -155,10 +159,10 @@ export const useReporteVentasStore = create<ReporteVentasStore>((set) => ({
   },
 
   // Detalle completo del período (sin paginar) — usado solo al generar el PDF.
-  obtenerTodasLasVentas: async (desde, hasta, canal = 'todos') => {
+  obtenerTodasLasVentas: async (desde, hasta, canal = 'todos', lista = 'todas') => {
     const db = await getDb()
-      // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1". 42: y el canal.
-      const Av = `${await filtroAlcance('reportes', 'v')} AND ${sqlCanal(canal, 'v.')}`
+      // Multi-local (3.9.0): solo lo del alcance elegido (lib/alcance); con 1 PC, "1". 42: y el canal. 42e: y la lista.
+      const Av = `${await filtroAlcance('reportes', 'v')} AND ${sqlCanal(canal, 'v.')} AND ${sqlLista(lista, 'v.')}`
     const rows = await db.select<any[]>(
       `SELECT v.id, v.numero, v.fecha, v.total_final, v.canal,
          (SELECT COALESCE(SUM(i.cantidad), 0) FROM items_venta_pos i WHERE i.venta_id = v.id) as cantidad_items

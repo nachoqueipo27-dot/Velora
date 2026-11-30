@@ -88,7 +88,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   pagos_proveedor: { alcance: 'licencia', fks: { por_pagar_id: 'por_pagar', cuenta_id: 'cuentas' } },
 
   // ── Clientes ───────────────────────────────────────────────────────────────
-  clientes: { alcance: 'licencia' },
+  clientes: { alcance: 'licencia', fks: { lista_precio_id: 'listas_precio' } },
   log_comunicaciones: { alcance: 'licencia', fks: { cliente_id: 'clientes' } },
   saldo_clientes: {
     alcance: 'licencia',
@@ -190,6 +190,9 @@ export const ESQUEMA: Record<string, DefTabla> = {
 
   // Fidelidad (42c): los premios, el historial importado y cada importación viajan a todas las PCs.
   fidelidad_programas: { alcance: 'licencia', fks: { servicio_id: 'productos', premio_producto_id: 'productos' } },
+  // 42e: listas de precios y el precio fijo de un producto en una lista.
+  listas_precio: { alcance: 'licencia' },
+  precios_lista: { alcance: 'licencia', fks: { lista_id: 'listas_precio', producto_id: 'productos' }, natural: ['lista_id', 'producto_id'] },
   fidelidad_importaciones: { alcance: 'licencia' },
   visitas_importadas: { alcance: 'licencia', fks: { cliente_id: 'clientes', servicio_id: 'productos', empleado_id: EMPLEADO, importacion_id: 'fidelidad_importaciones' } },
 
@@ -211,7 +214,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   },
   documentos_sueltos: { alcance: 'dispositivo', fks: { cliente_id: 'clientes', cobro_caja_id: 'cobros_caja' } },
   // cita_id (39b) no viaja: lo une citas.venta_pos_id (si viajara, citas y ventas se apuntarían entre sí).
-  ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones' }, excluir: ['cita_id'] },
+  ventas_pos: { alcance: 'dispositivo', fks: { empleado_id: EMPLEADO, cliente_id: 'clientes', credito_devolucion_id: 'devoluciones', lista_precio_id: 'listas_precio' }, excluir: ['cita_id'] },
   items_venta_pos: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', producto_id: 'productos', empleado_id: EMPLEADO, premio_programa_id: 'fidelidad_programas' } },
   venta_promociones: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', promocion_id: 'promociones' } },
   cobros_caja: {

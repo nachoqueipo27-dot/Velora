@@ -15,6 +15,8 @@ export interface Cliente {
   aceptaAvisos: boolean | null
   /** 39c: cumpleaños ('YYYY-MM-DD', opcional; año 1900 = no se sabe). */
   fechaNacimiento?: string | null
+  /** 42e: lista de precios por defecto (null = Minorista). */
+  listaPrecioId?: number | null
   creadoEn: string
   actualizadoEn: string
 }

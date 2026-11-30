@@ -8,7 +8,8 @@ import { BarraPeriodo, EncabezadoReporte, FilaVenta, GraficoBarras, Paginador, S
 import { ventasEnElTiempo, type PuntoSerie } from '../../../lib/reportes/series'
 import { CardMetrica } from '../../dashboard/components/CardMetrica'
 import { PDFReporteVentas } from '../../../lib/pdf/documentos/PDFReporteVentas'
-import { NOMBRE_CANAL, type CanalVentas, type ProductoTop } from '../../../store/reporteVentasStore'
+import { NOMBRE_CANAL, type CanalVentas, type ListaVentas, type ProductoTop } from '../../../store/reporteVentasStore'
+import { MINORISTA, useListasPrecio } from '../../../lib/listasPrecio'
 import { Segmentado } from '../../../components/ui/kit'
 import { UNIDAD_ABREVIADA } from '../../../types/inventario'
 import { DollarSign, ShoppingCart, Receipt } from 'lucide-react'
@@ -35,21 +36,25 @@ const Ventas = () => {
   // 42: canal (local / Tiendanube / Mercado Libre). El filtro aparece si hay ventas online.
   const [canal, setCanal] = useState<CanalVentas>('todos')
   const hayOnline = porCanal.some(c => c.canal !== 'local') || canal !== 'todos'
+  // 42e: lista de precios. El filtro aparece si hay listas además de Minorista.
+  const [lista, setLista] = useState<ListaVentas>('todas')
+  const listas = useListasPrecio(s => s.listas)
+  useEffect(() => { void useListasPrecio.getState().cargar().catch(() => {}) }, [])
   const [serie, setSerie] = useState<{ porMes: boolean; puntos: PuntoSerie[] } | null>(null)
   // Promociones: cuánto se vendió con cada una y cuánto se descontó (desde 2.9.0).
   const [promos, setPromos] = useState<ResultadoPromo[]>([])
   useEffect(() => { ventasEnElTiempo(desde, hasta).then(setSerie).catch(() => setSerie(null)) }, [desde, hasta])
 
-  useEffect(() => { cargarReporte(desde, hasta, pagina, canal) }, [desde, hasta, pagina, canal, cargarReporte])
+  useEffect(() => { cargarReporte(desde, hasta, pagina, canal, lista) }, [desde, hasta, pagina, canal, lista, cargarReporte])
 
   // Al cambiar el período o el canal, vuelve a la primera página.
-  useEffect(() => { setPagina(0) }, [desde, hasta, canal])
+  useEffect(() => { setPagina(0) }, [desde, hasta, canal, lista])
   useEffect(() => { resultadosPromociones(desde.slice(0, 10), hasta.slice(0, 10)).then(setPromos).catch(() => setPromos([])) }, [desde, hasta])
 
   const totalPaginas = Math.max(1, Math.ceil(totalVentas / PAGE))
 
   const handleDescargar = async () => {
-    const ventasCompletas = await obtenerTodasLasVentas(desde, hasta, canal)
+    const ventasCompletas = await obtenerTodasLasVentas(desde, hasta, canal, lista)
     const r = await descargar(
       <PDFReporteVentas
         negocio={negocio}
@@ -73,6 +78,17 @@ const Ventas = () => {
       {hayOnline && (
         <Segmentado etiqueta="Canal" valor={canal} onCambiar={setCanal} chico
           opciones={[{ id: 'todos', label: 'Todos' }, { id: 'local', label: 'Local' }, { id: 'tiendanube', label: 'Tiendanube' }, { id: 'mercadolibre', label: 'Mercado Libre' }]} />
+      )}
+
+      {listas.length > 0 && (
+        <label className="flex items-center gap-2 self-start text-[13px] text-texto-2">Lista de precios
+          <select value={String(lista)} onChange={e => setLista(e.target.value === 'todas' || e.target.value === 'minorista' ? e.target.value : Number(e.target.value))}
+            className="h-9 rounded-control border border-borde-fuerte bg-superficie px-2 text-[13px] text-texto">
+            <option value="todas">Todas</option>
+            <option value="minorista">{MINORISTA}</option>
+            {listas.map(l => <option key={l.id} value={l.id}>{l.nombre}</option>)}
+          </select>
+        </label>
       )}
 
       {/* Métricas */}

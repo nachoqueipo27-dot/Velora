@@ -8,6 +8,7 @@ import { CATEGORIAS_CLIENTE, type Cliente, type CategoriaCliente } from '../../t
 import { normalizarTelefono } from '../../lib/whatsapp/telefono'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, campo, etiqueta } from '../../components/ui/kit'
+import { MINORISTA, useListasPrecio } from '../../lib/listasPrecio'
 
 interface ModalClienteProps {
   open: boolean
@@ -33,6 +34,10 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
   // 40 (ARCA): tipo de documento y condición frente al IVA.
   const [tipoDoc, setTipoDoc] = useState<number>(96)
   const [condicionIva, setCondicionIva] = useState<number>(5)
+  // 42e: su lista de precios por defecto.
+  const [listaPrecioId, setListaPrecioId] = useState<number | null>(null)
+  const listas = useListasPrecio(s => s.listas)
+  useEffect(() => { void useListasPrecio.getState().cargar().catch(() => {}) }, [])
   // 40b: buscar el CUIT en el padrón de ARCA (si esta PC está conectada).
   const [buscandoArca, setBuscandoArca] = useState(false)
   const buscarArca = async () => {
@@ -62,6 +67,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     setDocumento(cliente?.documento ?? '')
     setTipoDoc(cliente?.tipoDoc ?? (soloDigitos(cliente?.documento ?? '').length === 11 ? 80 : 96))
     setCondicionIva(cliente?.condicionIva ?? 5)
+    setListaPrecioId(cliente?.listaPrecioId ?? null)
     setAcepta(cliente?.aceptaAvisos ?? null)
     const fn = cliente?.fechaNacimiento ?? ''
     setCumpleAnio(fn && !fn.startsWith('1900') ? fn.slice(0, 4) : ''); setCumpleMes(fn ? String(Number(fn.slice(5, 7))) : ''); setCumpleDia(fn ? String(Number(fn.slice(8, 10))) : '')
@@ -74,7 +80,7 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
     if (nombreInvalido) { setTouched(true); return }
     setGuardando(true)
     try {
-      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim(), tipoDoc: documento.trim() ? tipoDoc : null, condicionIva, aceptaAvisos: acepta,
+      const datos = { nombre: nombre.trim(), telefono: telefono.trim(), email: email.trim(), direccion: direccion.trim(), categoria, notas, documento: documento.trim(), tipoDoc: documento.trim() ? tipoDoc : null, condicionIva, aceptaAvisos: acepta, listaPrecioId,
         fechaNacimiento: cumpleDia && cumpleMes ? `${/^\d{4}$/.test(cumpleAnio) ? cumpleAnio : '1900'}-${cumpleMes.padStart(2, '0')}-${cumpleDia.padStart(2, '0')}` : null }
       if (esEdicion && cliente) {
         await actualizarCliente(cliente.id, datos)
@@ -127,6 +133,15 @@ export const ModalCliente = ({ open, onClose, cliente }: ModalClienteProps) => {
           </label>
         </div>
         {tipoDoc !== 96 && documento.trim() && !cuitValido(documento) && <span className="-mt-2 text-[12px] text-error">El número no es un CUIT/CUIL válido (revisá el último dígito).</span>}
+        {listas.length > 0 && (
+          <label className={etiqueta}>Lista de precios
+            <select value={listaPrecioId ?? ''} onChange={e => setListaPrecioId(e.target.value ? Number(e.target.value) : null)} className={campo}>
+              <option value="">{MINORISTA} (el precio de siempre)</option>
+              {listas.map(l => <option key={l.id} value={l.id}>{l.nombre}{l.activa ? '' : ' (inactiva)'}</option>)}
+            </select>
+            <Ayuda>Al elegir este cliente en el punto de venta, los precios pasan a esta lista.</Ayuda>
+          </label>
+        )}
         <label className={etiqueta}>Condición frente al IVA
           <select value={condicionIva} onChange={e => setCondicionIva(Number(e.target.value))} className={campo}>
             {CONDICIONES_RECEPTOR.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}

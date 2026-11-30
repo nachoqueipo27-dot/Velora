@@ -27,6 +27,7 @@ import { exigirCobrarAca } from '../lib/agenda/localTurnos'
 import { ahorroPremio, asignarPremios, comisionConPremio, datosFidelidad, ofertasDe, sqlFidelidadDeVenta, usarPremio, type DatosFidelidad, type LineaCobro } from '../lib/fidelidad/cobro'
 import { despuesDeVenta } from '../lib/fidelidad/procesos'
 import { useAlcanceStore } from '../lib/alcance'
+import { listaDeCliente, useListasPrecio } from '../lib/listasPrecio'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -93,6 +94,10 @@ interface PosStore {
   setPctAutorizado: (pct: number) => void
   /** Nota de una línea. */
   setNotaItem: (productoId: number, nota: string) => void
+  /** 42e: la lista de precios de la venta (null = Minorista, el precio de siempre). */
+  listaId: number | null
+  /** Cambia la lista: recalcula los precios que no se cambiaron a mano. */
+  setLista: (listaId: number | null) => void
 
   agregarProducto: (productoId: number, tipoItem: Producto['tipo']) => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
@@ -282,6 +287,9 @@ export async function consumirInsumos(db: Awaited<ReturnType<typeof getDb>>, ser
   if (faltan.length) toast.info(`Sin stock suficiente de ${faltan.join(', ')}: el insumo se descontó igual. Revisá el inventario.`)
 }
 
+/** 42e: el precio de un producto en la lista de precios de la venta. */
+const precioVenta = (p: Producto) => useListasPrecio.getState().precio(p.precio, p.id, usePosStore.getState().listaId)
+
 /** 42e: el aviso "Agregado: X · cantidad" (con Deshacer) y la línea queda abierta. */
 function anotarAgregado(productoId: number, nombre: string, cantidad: string, antes: ItemCarrito[]) {
   const u = usePosStore.getState().ultimoAgregado
@@ -312,6 +320,20 @@ export const usePosStore = create<PosStore>((set, get) => ({
   variosMedios: false,
   sinVendedor: false,
   pctAutorizado: 0,
+  listaId: null,
+
+  setLista: (listaId) => {
+    const productos = useInventarioStore.getState().productos
+    const precio = useListasPrecio.getState().precio
+    set({
+      listaId,
+      carrito: recomputar(get().carrito.map(i => {
+        if (i.tipoItem === 'libre' || i.precioManual || i.importeFijo != null) return i
+        const p = productos.find(x => x.id === i.productoId)
+        return p ? { ...i, precioUnitario: precio(p.precio, p.id, listaId) } : i
+      }), get().tipoDescuentoGlobal),
+    })
+  },
 
   setAbierto: (productoId) => set({ abierto: productoId }),
   deshacerAgregado: () => {
@@ -348,6 +370,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       .map(s => ({
         productoId: s.servicioId!, tipoItem: 'servicio' as const, nombre: s.nombre, precioUnitario: s.precio, cantidad: 1,
         descuentoItem: 0, subtotal: s.precio, imagen: null, unidadMedida: 'unidad' as const, empleadoId: s.empleadoId ?? t.empleadoId,
+        precioManual: true, // 42e: el precio del turno no cambia con la lista
       }))
     const pagada = t.sena?.estado === 'pagada'
     set({ carrito: recomputar(items, get().tipoDescuentoGlobal), descuentoGlobal: 0, cupon: null, saldoUsado: 0,
@@ -392,10 +415,10 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
     } else {
       const nuevo: ItemCarrito = {
-        productoId: prod.id, tipoItem, nombre: prod.nombre, precioUnitario: prod.precio,
+        productoId: prod.id, tipoItem, nombre: prod.nombre, precioUnitario: precioVenta(prod),
         // La cantidad inicial siempre es 1 (una unidad de medida completa, ej. "1 metro"),
         // sea la unidad fraccionable o no — el cajero ajusta el valor exacto desde ahí.
-        cantidad: 1, descuentoItem: 0, subtotal: prod.precio, imagen: prod.imagen,
+        cantidad: 1, descuentoItem: 0, subtotal: precioVenta(prod), imagen: prod.imagen,
         unidadMedida: prod.unidadMedida,
       }
       // 39c: un paquete trae cómo se paga; un servicio busca si el cliente lo tiene en un paquete.
@@ -418,7 +441,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         : i), get().tipoDescuentoGlobal) })
     } else {
       const nuevo: ItemCarrito = {
-        productoId: prod.id, tipoItem: prod.tipo, nombre: prod.nombre, precioUnitario: prod.precio,
+        productoId: prod.id, tipoItem: prod.tipo, nombre: prod.nombre, precioUnitario: precioVenta(prod),
         cantidad: n, descuentoItem: 0, subtotal: 0, imagen: prod.imagen, unidadMedida: prod.unidadMedida,
       }
       set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
@@ -438,7 +461,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         : i), get().tipoDescuentoGlobal) })
     } else {
       const nuevo: ItemCarrito = {
-        productoId: prod.id, tipoItem: prod.tipo, nombre: prod.nombre, precioUnitario: prod.precio,
+        productoId: prod.id, tipoItem: prod.tipo, nombre: prod.nombre, precioUnitario: precioVenta(prod),
         cantidad: n, descuentoItem: 0, subtotal: 0, imagen: prod.imagen, unidadMedida: prod.unidadMedida, importeFijo: importe,
       }
       set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
@@ -509,6 +532,12 @@ export const usePosStore = create<PosStore>((set, get) => ({
     if (cambia) set({ carrito: recomputar(get().carrito, get().tipoDescuentoGlobal) })
     void get().ofrecerSesiones()
     if (!cliente) return
+    // 42e: su lista de precios por defecto (si tiene una activa).
+    if (cambia) {
+      const lid = await listaDeCliente(cliente.id).catch(() => null)
+      const l = useListasPrecio.getState().porId(lid)
+      if (l?.activa && get().cliente?.id === cliente.id) get().setLista(l.id)
+    }
     // 42c: sus premios. El nivel se aplica solo; si el turno es "el gratis", su premio también.
     if (cambia) await cargarFidelidad(cliente.id)
     try {
@@ -603,14 +632,14 @@ export const usePosStore = create<PosStore>((set, get) => ({
       const res = await db.execute(
         `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
                                  cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct, promo_medio, promo_medio_ahorro, caja,
-                                 cita_id, sena_aplicada)
+                                 cita_id, sena_aplicada, lista_precio_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                 CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END, ?, ?)`,
+                 CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END, ?, ?, ?)`,
         [numero, vendedor?.id ?? null, vendedor?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
          cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
          formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null,
          cupon?.codigo ?? null, cupon?.pct ?? null, promoMedio?.nombre ?? null, promoMedio?.ahorro ?? 0,
-         turno?.citaId ?? null, senaAplicada]
+         turno?.citaId ?? null, senaAplicada, get().listaId]
       )
       const ventaId = Number(res.lastInsertId)
 
@@ -756,7 +785,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
       }
 
       get().limpiarCarrito()
-      set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null, turno: null, fidelidad: null })
+      set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null, turno: null, fidelidad: null, listaId: null })
       // 42c: visitas, ritmo, estado y nivel de la clienta (no frena la venta si falla).
       if (cliente) await despuesDeVenta(cliente.id)
       await useInventarioStore.getState().cargarProductos()
