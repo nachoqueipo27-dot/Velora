@@ -72,6 +72,10 @@ export interface ItemCarrito {
   formaPaquete?: 'todo' | 'mitad' | 'cuenta'
   /** 42c: premio de fidelidad usado en la línea (bonificación); su ahorro ya está restado del subtotal. */
   premio?: PremioEnLinea | null
+  /** 42e: el precio se cambió a mano en esta venta (cambiar la lista de precios no lo pisa). */
+  precioManual?: boolean
+  /** 42e: nota de la línea (sale en el ticket junto al nombre). */
+  nota?: string | null
 }
 
 /** El turno que se cobra (39b): su seña pagada se descuenta como pago ya hecho. */

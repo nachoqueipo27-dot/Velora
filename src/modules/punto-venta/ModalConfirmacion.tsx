@@ -21,13 +21,15 @@ import { nombreComprobante } from '../../lib/arca/ticket'
 
 interface ModalConfirmacionProps {
   open: boolean
+  /** 42e: el comprobante elegido en la venta (Ticket o una factura de ARCA). */
+  comprobante?: number | 'ticket' | null
   onClose: () => void
   /** La venta registrada y el vuelto (centavos) para el cierre del cobro. */
   onVenta: (v: VentaPOS, vuelto: number) => void
 }
 
 /** Confirmación de la venta: ítems, total, forma de pago y, en efectivo, el vuelto. */
-export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionProps) => {
+export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprobanteInicial = null }: ModalConfirmacionProps) => {
   const {
     carrito, formaPago, procesando, calcularTotal, confirmarVenta, empleadoPOS, credito, cliente,
     calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente,
@@ -51,7 +53,10 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   // 40 (ARCA): el comprobante elegido y, si faltan datos, el motivo.
   const [comprobante, setComprobante] = useState<EleccionComprobante | null>(null)
   const [errorComprobante, setErrorComprobante] = useState<string | null>(null)
-  useEffect(() => { if (open) { setRecibido(''); setDestino(null); setSeries({}) } }, [open])
+  // 42e: "Varios medios": cuánto se paga con cada uno (tienen que sumar lo que se cobra).
+  const variosMedios = usePosStore(s => s.variosMedios)
+  const [partes, setPartes] = useState<Record<'efectivo' | 'transferencia' | 'tarjeta', string>>({ efectivo: '', transferencia: '', tarjeta: '' })
+  useEffect(() => { if (open) { setRecibido(''); setDestino(null); setSeries({}); setPartes({ efectivo: '', transferencia: '', tarjeta: '' }) } }, [open])
   useEffect(() => { if (open && !ticketCargado) cargarTicket().catch(() => {}) }, [open, ticketCargado, cargarTicket])
 
   // Esc cierra (igual que el resto de los diálogos).
@@ -72,13 +77,15 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
   const excedente = calcularExcedente()
   const recibidoNum = aCentavos(Number(recibido) || 0) // el cajero tipea pesos
   const vuelto = recibidoNum - aCobrar
-  const enEfectivo = formaPago === 'efectivo' && aCobrar > 0
+  const enEfectivo = formaPago === 'efectivo' && aCobrar > 0 && !variosMedios
+  const pagosVarios = (['efectivo', 'transferencia', 'tarjeta'] as const).map(f => ({ forma: f, monto: aCentavos(Number(partes[f].replace(',', '.')) || 0) })).filter(p => p.monto > 0)
+  const faltaVarios = variosMedios && aCobrar > 0 ? aCobrar - pagosVarios.reduce((t, p) => t + p.monto, 0) : 0
   const insuficiente = enEfectivo && recibido !== '' && recibidoNum < aCobrar
   const empleadoNombre = empleadoPOS?.nombre ?? usuario?.nombre ?? 'Sistema'
-  const formaLabel = FORMAS_PAGO.find(f => f.value === formaPago)?.label
+  const formaLabel = variosMedios ? 'Varios medios' : FORMAS_PAGO.find(f => f.value === formaPago)?.label
   const conSerie = garantia ? carrito.filter(it => it.tipoItem !== 'libre' && productos.find(p => p.id === it.productoId)?.trazabilidad === 'serie') : []
 
-  const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && (excedente === 0 || destino !== null) && !(comprobante && comprobante.tipo !== 'ticket' && errorComprobante)
+  const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && faltaVarios === 0 && (excedente === 0 || destino !== null) && !(comprobante && comprobante.tipo !== 'ticket' && errorComprobante)
 
   // Acciones sensibles (Usuarios y permisos): un descuento grande y vender más de lo que hay
   // en stock pueden necesitar el PIN de un superior.
@@ -91,7 +98,8 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
     // Las promociones automáticas tampoco cuentan para el tope; un descuento manual encima, sí.
     const manual = bruto - pos.calcularAhorroPromos() - conDescuento
     const pct = (bruto > 0 ? (manual / bruto) * 100 : 0) - pctCupon
-    if (pct > await leerUmbralDescuento() + 1e-9) {
+    // 42e: un descuento ya autorizado con PIN en la línea no se vuelve a pedir (hasta ese %).
+    if (pct > Math.max(await leerUmbralDescuento(), pos.pctAutorizado) + 1e-9) {
       const ok = await autorizar({
         accion: 'descuento', titulo: `Descuento del ${pct.toLocaleString('es-AR', { maximumFractionDigits: 1 })}% en la venta`,
         resumen: [`Total ${formatearPesos(bruto)}`, `Con descuento ${formatearPesos(conDescuento)}`],
@@ -143,6 +151,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
 
   const handleConfirmar = async () => {
     if (!(await autorizarVenta())) return
+    if (variosMedios && aCobrar > 0) { await registrar(pagosVarios); return }
     if (formaPago === 'qr' && aCobrar > 0) { setCobroMP('qr'); return }
     if (formaPago === 'transferencia' && mpConectado && aCobrar > 0) { setCobroMP('transferencia'); return }
     await registrar()
@@ -216,6 +225,23 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
             </fieldset>
           )}
 
+          {/* 42e: Varios medios: cuánto con cada uno. */}
+          {variosMedios && aCobrar > 0 && (
+            <div className="flex flex-col gap-2 rounded-tarjeta border border-borde bg-fondo p-3">
+              {(['efectivo', 'transferencia', 'tarjeta'] as const).map((f, i) => (
+                <label key={f} className="flex items-center justify-between gap-3 text-[13px] text-texto-2">
+                  {FORMAS_PAGO.find(x => x.value === f)?.label}
+                  <input value={partes[f]} inputMode="decimal" autoFocus={i === 0} placeholder="0" aria-label={`Con ${f}`}
+                    onChange={e => setPartes(p => ({ ...p, [f]: e.target.value }))}
+                    className="h-9 w-36 rounded-control border border-borde-fuerte bg-superficie px-2 text-right font-mono text-seccion text-texto outline-none focus:border-texto" />
+                </label>
+              ))}
+              <span className={cn('text-right text-[13px]', faltaVarios === 0 ? 'text-ok' : 'text-error')}>
+                {faltaVarios === 0 ? 'Suma justo lo que se cobra' : faltaVarios > 0 ? `Faltan ${formatearPesos(faltaVarios)}` : `Sobran ${formatearPesos(-faltaVarios)}`}
+              </span>
+            </div>
+          )}
+
           {/* Efectivo: vuelto */}
           {enEfectivo && (
             <div className="flex flex-col gap-2 rounded-tarjeta border border-borde bg-fondo p-3">
@@ -246,7 +272,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
             </div>
           )}
 
-          <ComprobanteCobro formaPago={formaPago} clienteId={cliente?.id ?? null} total={total}
+          <ComprobanteCobro formaPago={formaPago} clienteId={cliente?.id ?? null} total={total} inicial={comprobanteInicial}
             onCambio={(e, err) => { setComprobante(e); setErrorComprobante(err) }} />
           {comprobante && comprobante.tipo !== 'ticket' && errorComprobante && <span className="-mt-1 text-[12.5px] text-error">{errorComprobante}</span>}
 
@@ -260,7 +286,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta }: ModalConfirmacionP
             className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave disabled:opacity-50">Cancelar</button>
           <button type="button" onClick={handleConfirmar} disabled={!puedeConfirmar} {...ed}
             className="h-10 rounded-pastilla bg-texto px-5 font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-            {procesando ? 'Cobrando…' : formaPago === 'qr' ? 'Mostrar el QR' : formaPago === 'transferencia' && mpConectado ? 'Esperar la transferencia' : 'Confirmar y cobrar'}
+            {procesando ? 'Cobrando…' : variosMedios ? 'Confirmar y cobrar' : formaPago === 'qr' ? 'Mostrar el QR' : formaPago === 'transferencia' && mpConectado ? 'Esperar la transferencia' : 'Confirmar y cobrar'}
           </button>
         </div>
       </div>

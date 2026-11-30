@@ -1,10 +1,9 @@
-import { numeroVenta } from '../../lib/ticket/contenido'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePosStore } from '../../store/posStore'
-import { BuscadorProducto } from './BuscadorProducto'
-import { Carrito } from './Carrito'
-import { ResumenVenta } from './ResumenVenta'
+import { GrillaProductos } from './GrillaProductos'
+import { PanelVenta, type ListaVenta } from './PanelVenta'
 import { ModalConfirmacion } from './ModalConfirmacion'
+import { DialogoPeso } from './DialogoPeso'
 import type { VentaPOS } from '../../types/pos'
 import { toast } from '../../store/toastStore'
 import { useEscaneoEnModulo } from '../../lib/escaneo'
@@ -16,52 +15,72 @@ import { permiteDecimales, type Producto } from '../../types/inventario'
 import { AltaRapida } from '../../components/escaneo/AltaRapida'
 import { BarraCodigoDesconocido, type OpcionDesconocido } from './escaneo/BarraCodigoDesconocido'
 import { DialogoCantidad, DialogoProductoX } from './escaneo/Dialogos'
-import { useSessionStore } from '../../store/sessionStore'
 import { useAtajosStore } from '../../store/atajosStore'
 import { proximoNumeroVenta } from '../../lib/pos'
 import { AvisoCambioPendiente } from './CambiosPendientes'
-import { BotonEnEspera, ListaEnEspera } from './VentasEnEspera'
 import { CobroListo } from './CobroListo'
 import { asegurarCajaAbierta } from '../../lib/caja/apertura'
 import { usePromosStore } from '../../lib/promociones'
 import { useMPStore } from '../../lib/mercadopago'
 import { mostrarGracias } from '../../lib/pantalla/cliente'
 import { BarraEtiquetaBalanza } from '../../components/escaneo/EtiquetaBalanza'
-import { BotonCamara } from '../../components/escaneo/BotonCamara'
 import type { EtiquetaPendiente } from '../../lib/balanza'
 import type { ResultadoCodigo } from '../../lib/codigos'
 import { useRecarga } from '../../lib/refrescar'
 import { useInventarioStore } from '../../store/inventarioStore'
+import { usePresupuestosStore } from '../../store/presupuestosStore'
+import { aCentavos } from '../../lib/dinero'
+import type { ValorComprobante } from './comprobante'
+
+// Punto de venta (42e, PosNuevo.dc.html): a la izquierda el buscador y el escaneo, las categorías y
+// la grilla de productos; a la derecha la venta. El cobro (ModalConfirmacion) es el de siempre.
+// Escaneo: código desconocido (Alta rápida, Borrador, Producto X, avisar), etiquetas de balanza
+// (también con el PLU sin asignar), packs y códigos internos, como antes. Un producto por kg sin
+// etiqueta abre "Cuánto pesa". F2 o doble Enter (dos Enter en menos de 400 ms sin texto) cobran.
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+const DOBLE_ENTER_MS = 400
+const hayDialogo = () => !!document.querySelector('[role="dialog"][aria-modal="true"]')
+
+/** El aviso "Agregado: X · cantidad" con Deshacer, durante 4 segundos. */
+const AvisoAgregado = () => {
+  const ultimo = usePosStore(s => s.ultimoAgregado)
+  useEffect(() => {
+    if (!ultimo) return
+    const t = setTimeout(() => usePosStore.getState().cerrarAgregado(), 4000)
+    return () => clearTimeout(t)
+  }, [ultimo])
+  if (!ultimo) return null
+  const [nombre, ...resto] = ultimo.texto.split(' · ')
+  return (
+    <div role="status" className="absolute right-[calc(clamp(360px,32vw,430px)+36px)] top-[18px] z-30 flex items-center gap-3 rounded-[14px] bg-texto py-3 pl-4 pr-3.5 text-[13.5px] text-superficie shadow-xl animate-fade-slide-down">
+      <span className="text-ok-suave" aria-hidden="true">✓</span>
+      <span>Agregado: <strong className="font-semibold">{nombre}</strong>{resto.length ? ` · ${resto.join(' · ')}` : ''}</span>
+      <button type="button" onClick={() => usePosStore.getState().deshacerAgregado()}
+        className="h-7 rounded-pastilla border border-texto-2 px-2.5 text-[12.5px] text-superficie hover:bg-texto-2/40">Deshacer</button>
+    </div>
+  )
+}
 
 const PuntoVenta = () => {
-  const { carrito, limpiarCarrito, sumarProducto, sumarEtiqueta, agregarLibre, empleadoPOS } = usePosStore()
-  const usuario = useSessionStore(s => s.usuario)
-  const cajero = empleadoPOS?.nombre ?? usuario?.nombre ?? null
-  const lectorVisto = useEscaneoStore(s => s.lectorVisto)
+  const { sumarProducto, sumarEtiqueta, agregarLibre, agregarProducto } = usePosStore()
   const puedeCobrar = usePermiso('punto-venta') === 'editar'
 
   // Número que va a tener la venta (próximo correlativo) y la hora; se recalcula al cambiar el
   // carrito y después de cada cobro, por si otro cobro lo usó antes.
+  const carritoLargo = usePosStore(s => s.carrito.length)
   const [numero, setNumero] = useState<number | null>(null)
   const [hora, setHora] = useState(horaActual())
   const procesando = usePosStore(s => s.procesando)
   useEffect(() => {
     if (procesando) return
     proximoNumeroVenta().then(setNumero).catch(e => console.error('próximo número de venta', e))
-  }, [carrito.length, procesando])
+  }, [carritoLargo, procesando])
   useEffect(() => { const t = setInterval(() => setHora(horaActual()), 30000); return () => clearInterval(t) }, [])
 
-  // F2 (atajo global) con carrito: abre el cobro.
-  const pedidoCobro = useAtajosStore(s => s.pedidoCobro)
-  useEffect(() => {
-    if (pedidoCobro > 0 && usePosStore.getState().carrito.length > 0 && puedeCobrar) void cobrar()
-  }, [pedidoCobro]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [confirmar, setConfirmar] = useState(false)
-  // Promociones automáticas: se cargan al entrar y se aplican al carrito.
   // Mercado Pago: si la cuenta está conectada aparece "QR Mercado Pago" (lo guardado, y se refresca).
   useEffect(() => { void useMPStore.getState().cargar().then(() => useMPStore.getState().actualizar().catch(() => {})) }, [])
+  // Promociones automáticas: se cargan al entrar y se aplican al carrito.
   useEffect(() => { usePromosStore.getState().cargar().then(() => usePosStore.getState().recalcularPromos()).catch(e => console.error('promociones', e)) }, [])
   // F5 / ↻ (41): vuelve a leer productos, precios y promociones; el carrito queda como está.
   useRecarga('punto-venta', async () => {
@@ -70,37 +89,96 @@ const PuntoVenta = () => {
     usePosStore.getState().recalcularPromos()
     proximoNumeroVenta().then(setNumero).catch(() => {})
   })
-  // La primera venta del día abre la caja (fondo inicial).
-  const cobrar = async () => { if (await asegurarCajaAbierta()) setConfirmar(true) }
 
-  // ─── Lector de códigos ───────────────────────────────────────────────
+  // ─── Cobrar (o guardar el presupuesto) ─────────────────────────────────
+  const [confirmar, setConfirmar] = useState(false)
+  const [comprobanteCobro, setComprobanteCobro] = useState<number | 'ticket' | null>(null)
+  const ultimoComprobante = useRef<ValorComprobante>('ticket')
+  const guardarPresupuesto = async () => {
+    const s = usePosStore.getState()
+    if (!s.cliente) { toast.info('Elegí el cliente: el presupuesto queda a su nombre.'); return }
+    const items = s.carrito.filter(i => i.tipoItem !== 'libre')
+    if (!items.length) { toast.info('Los productos que no están en el inventario (Producto X) no van en un presupuesto.'); return }
+    try {
+      const enCentavos = s.tipoDescuentoGlobal === 'monto'
+      await usePresupuestosStore.getState().crearPresupuesto({
+        clienteId: s.cliente.id, descripcion: 'Desde el punto de venta', vigenciaDias: 15,
+        descuento: enCentavos ? aCentavos(s.descuentoGlobal) : s.descuentoGlobal, tipoDescuento: s.tipoDescuentoGlobal,
+        items: items.map(i => ({ productoId: i.productoId, tipoItem: i.tipoItem as 'simple', nombre: i.nombre, cantidad: i.cantidad, precioUnitario: i.precioUnitario,
+          descuentoItem: enCentavos ? aCentavos(i.descuentoItem) : i.descuentoItem })),
+      })
+      if (items.length < s.carrito.length) toast.info('El Producto X no se pasó al presupuesto.')
+      s.limpiarCarrito()
+      s.setComprobante(null)
+      toast.success('Presupuesto guardado: está en Presupuestos. No se cobró nada.')
+    } catch (e) {
+      console.error('presupuesto desde el POS', e)
+      toast.error(e instanceof Error ? e.message : 'No se pudo guardar el presupuesto')
+    }
+  }
+  const cobrar = async (comprobante: ValorComprobante = ultimoComprobante.current) => {
+    if (usePosStore.getState().carrito.length === 0 || !puedeCobrar) return
+    if (comprobante === 'presupuesto') { await guardarPresupuesto(); return }
+    // La primera venta del día abre la caja (fondo inicial).
+    if (await asegurarCajaAbierta()) { setComprobanteCobro(comprobante); setConfirmar(true) }
+  }
+  // F2 (atajo global) con carrito: abre el cobro.
+  const pedidoCobro = useAtajosStore(s => s.pedidoCobro)
+  useEffect(() => { if (pedidoCobro > 0) void cobrar() }, [pedidoCobro]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Doble Enter: dos Enter seguidos en menos de 400 ms, sin texto en el buscador ni un diálogo abierto.
+  useEffect(() => {
+    let ultimo = 0
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') { ultimo = 0; return }
+      const el = document.activeElement
+      const conTexto = (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.value.trim() !== '') || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
+      if (conTexto || hayDialogo()) { ultimo = 0; return }
+      const ahora = performance.now()
+      if (ultimo && ahora - ultimo < DOBLE_ENTER_MS) { ultimo = 0; e.preventDefault(); void cobrar() }
+      else ultimo = ahora
+    }
+    window.addEventListener('keydown', f)
+    return () => window.removeEventListener('keydown', f)
+  }) // usa el cobrar de este render
+
+  // ─── Agregar y escanear ────────────────────────────────────────────────
   const puedeDarAlta = usePermiso('inventario') === 'editar'
   const accionEnter = useEscaneoStore(s => s.config.accionDesconocido)
   const [desconocido, setDesconocido] = useState<string | null>(null) // barra de opciones
   const [alta, setAlta] = useState<string | null>(null)               // panel de alta rápida
   const [productoX, setProductoX] = useState<string | null>(null)     // diálogo "Producto X"
-  const [pedirCantidad, setPedirCantidad] = useState<Producto | null>(null) // kg / metros
+  const [pedirCantidad, setPedirCantidad] = useState<Producto | null>(null) // metros, litros
+  const [pesar, setPesar] = useState<Producto | null>(null)           // kg sin etiqueta
   const [etiqueta, setEtiqueta] = useState<EtiquetaPendiente | null>(null) // balanza: PLU sin cargar
 
-  /** Suma un producto escaneado: por peso o metro pide la cantidad; un pack suma sus unidades. */
+  const vendible = (p: Producto) => {
+    if (!p.activo) { toast.error(`«${p.nombre}» está desactivado`); return false }
+    if (p.borrador || p.precio <= 0) { toast.info(`«${p.nombre}» es un borrador sin precio: completalo en Productos y precios`); return false }
+    return true
+  }
+  /** Un toque en la grilla: por kg pide el peso; lo demás se agrega (como antes). */
+  const tocar = useCallback((p: Producto) => {
+    if (p.unidadMedida === 'kilogramo') { setPesar(p); return }
+    void agregarProducto(p.id, p.tipo)
+  }, [agregarProducto])
+  /** Un producto escaneado: por kg pide el peso, por metro o litro la cantidad; un pack suma sus unidades. */
   const sumarEscaneado = useCallback((p: Producto, unidades: number) => {
-    if (!p.activo) { toast.error(`«${p.nombre}» está desactivado`); return }
-    if (p.borrador || p.precio <= 0) { toast.info(`«${p.nombre}» es un borrador sin precio: completalo en Inventario`); return }
-    if (permiteDecimales(p.unidadMedida)) setPedirCantidad(p)
+    if (!vendible(p)) return
+    if (p.unidadMedida === 'kilogramo') setPesar(p)
+    else if (permiteDecimales(p.unidadMedida)) setPedirCantidad(p)
     else sumarProducto(p, unidades)
   }, [sumarProducto])
-
-  /** Etiqueta de balanza: directo al carrito (sin preguntar la cantidad); con precio, el subtotal es el de la etiqueta. */
+  /** Etiqueta de balanza: directo a la venta con su peso (y, si trae precio, su importe). */
   const sumarDeBalanza = useCallback((r: ResultadoCodigo) => {
-    const p = r.producto
-    if (!p.activo) { toast.error(`«${p.nombre}» está desactivado`); return }
-    if (p.borrador || p.precio <= 0) { toast.info(`«${p.nombre}» es un borrador sin precio: completalo en Inventario`); return }
-    sumarEtiqueta(p, r.unidades, r.balanza?.trae === 'precio' ? r.balanza.importe : null)
+    if (!vendible(r.producto)) return
+    sumarEtiqueta(r.producto, r.unidades, r.balanza?.trae === 'precio' ? r.balanza.importe : null)
   }, [sumarEtiqueta])
 
   useEscaneoEnModulo('punto-venta', ({ codigo, resultado, etiqueta: pendiente }) => {
     setDesconocido(null) // un escaneo nuevo cierra la barra
     setEtiqueta(null)
+    setPesar(null)
     if (resultado?.balanza) { sumarDeBalanza(resultado); return }
     if (resultado) { sumarEscaneado(resultado.producto, resultado.unidades); return }
     if (pendiente) { setEtiqueta(pendiente); return }
@@ -120,7 +198,7 @@ const PuntoVenta = () => {
         case 'producto_x': setProductoX(codigo); break
         case 'borrador':
           await crearBorrador(codigo)
-          toast.success('Guardado como borrador. Completalo en Inventario → Productos por completar.')
+          toast.success('Guardado como borrador. Completalo en Productos y precios → Productos por completar.')
           break
         case 'avisar':
           await registrarActividad({
@@ -142,27 +220,21 @@ const PuntoVenta = () => {
     // Pantalla del cliente: "¡Gracias por tu compra!" con el vuelto, el cupón y la reseña.
     mostrarGracias(v, vuelto)
     setConfirmar(false)
+    usePosStore.getState().setComprobante(null)
     setLista({ venta: v, vuelto })
   }
   const cerrarLista = useCallback(() => setLista(null), [])
 
-  // Main.dc.html: a la izquierda el buscador, la barra de código desconocido y los productos;
-  // a la derecha la venta actual (carrito, resumen y cobro), siempre entera a la vista.
+  // Fase 2: listas de precios (por ahora solo Minorista).
+  const listas: ListaVenta[] = [{ id: null, nombre: 'Minorista' }]
+  const precioDe = useCallback((p: Producto) => p.precio, [])
+
   return (
-    <div className="flex h-full gap-4 overflow-hidden bg-fondo p-5 text-cuerpo text-texto">
-      <section className="flex min-w-0 flex-1 flex-col gap-4">
-        <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-4 gap-y-1 px-1">
-          <p className="text-seccion text-texto-2">Escaneá un código o buscá por nombre. Cada escaneo suma una unidad.</p>
-          <span className="flex items-center gap-3">
-            <span className="font-mono text-etiqueta uppercase text-texto-3">
-              {lectorVisto ? 'Lector listo' : 'Esperando lector'}{cajero ? ` · Cajero: ${cajero}` : ''}
-            </span>
-            <BotonCamara />
-          </span>
-        </header>
-        <AvisoCambioPendiente />
-        <div className="min-h-0 flex-1">
-          <BuscadorProducto aviso={etiqueta ? (
+    <div className="relative flex h-full gap-3.5 overflow-hidden bg-fondo p-4 pl-1 text-cuerpo text-texto">
+      <section className="flex min-w-0 flex-1 flex-col">
+        <GrillaProductos onAgregar={tocar} precioDe={precioDe} aviso={<>
+          <AvisoCambioPendiente />
+          {etiqueta ? (
             <div className="shrink-0 [&>div]:mb-0">
               <BarraEtiquetaBalanza pendiente={etiqueta} puedeAsignar={puedeDarAlta} onCerrar={() => setEtiqueta(null)}
                 onAsignado={r => { setEtiqueta(null); sumarDeBalanza(r) }} />
@@ -172,44 +244,23 @@ const PuntoVenta = () => {
               <BarraCodigoDesconocido codigo={desconocido} puedeDarAlta={puedeDarAlta} accionEnter={accionEnter}
                 onElegir={op => void elegir(op)} onCerrar={cerrarBarra} />
             </div>
-          )} />
-        </div>
+          )}
+        </>} />
       </section>
 
-      <aside aria-label="Venta actual"
-        className="flex w-[clamp(340px,32vw,440px)] shrink-0 flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-borde px-5 py-4">
-          <div className="min-w-0">
-            <div className="text-titulo font-semibold">
-              Venta {numero !== null ? <span className="font-mono">{numeroVenta(numero)}</span> : 'actual'}
-            </div>
-            <div className="mt-0.5 font-mono text-etiqueta uppercase text-texto-3">
-              Hoy · {hora} · {carrito.length} producto{carrito.length === 1 ? '' : 's'}
-            </div>
-          </div>
-          <div className="flex shrink-0 gap-1.5">
-          <BotonEnEspera />
-          <button type="button" onClick={limpiarCarrito} disabled={carrito.length === 0}
-            className="h-[34px] shrink-0 rounded-pastilla border border-borde-fuerte px-3 text-[13px] text-texto hover:bg-superficie-suave disabled:opacity-40">
-            Vaciar
-          </button>
-          </div>
-        </div>
+      <PanelVenta numero={numero} hora={hora} puedeCobrar={puedeCobrar}
+        onCobrar={c => { ultimoComprobante.current = c; void cobrar(c) }}
+        listas={listas} listaId={null} onLista={() => {}} />
 
-        <ListaEnEspera />
-
-        <Carrito />
-        <ResumenVenta onConfirmar={() => void cobrar()} />
-      </aside>
-
-      <ModalConfirmacion open={confirmar} onClose={() => setConfirmar(false)} onVenta={onVenta} />
+      <AvisoAgregado />
+      <ModalConfirmacion open={confirmar} comprobante={comprobanteCobro} onClose={() => setConfirmar(false)} onVenta={onVenta} />
       <CobroListo venta={lista?.venta ?? null} vuelto={lista?.vuelto ?? 0} onCerrar={cerrarLista} />
 
       {alta && (
         <AltaRapida codigo={alta} contexto="pos" onCerrar={() => setAlta(null)}
           onCreado={(p, borrador) => {
             setAlta(null)
-            if (borrador) toast.success('Guardado como borrador. Completalo en Inventario → Productos por completar.')
+            if (borrador) toast.success('Guardado como borrador. Completalo en Productos y precios → Productos por completar.')
             else { toast.success(`«${p.nombre}» dado de alta`); sumarEscaneado(p, 1) }
           }} />
       )}
@@ -220,6 +271,10 @@ const PuntoVenta = () => {
       {pedirCantidad && (
         <DialogoCantidad producto={pedirCantidad} onCerrar={() => setPedirCantidad(null)}
           onConfirmar={cantidad => { sumarProducto(pedirCantidad, cantidad); setPedirCantidad(null) }} />
+      )}
+      {pesar && (
+        <DialogoPeso producto={pesar} precio={precioDe(pesar)} onCerrar={() => setPesar(null)}
+          onConfirmar={kg => { sumarProducto(pesar, kg); setPesar(null) }} />
       )}
     </div>
   )

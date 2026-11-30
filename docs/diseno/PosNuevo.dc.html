@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Punto de venta nuevo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.pv-tile:hover{border-color:#CFCAC0;transform:translateY(-1px)}
+.pv-tile{transition:transform .12s, border-color .12s}
+</style>
+</helmet>
+<div style="position: relative; display: flex; height: 900px; overflow: hidden; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="MenuRol" rol="cajero" rubro="comercio" active="Punto de venta" hint-size="240px,900px"></dc-import>
+  <main style="flex: 1; min-width: 0; padding: 16px 16px 16px 4px; box-sizing: border-box; display: flex; gap: 14px">
+
+    <!-- IZQUIERDA: buscar y productos -->
+    <section style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+      <label style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1.5px solid #D8D4CC; border-radius: 14px; padding: 0 14px; height: 52px; flex-shrink: 0">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#6B6860" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg>
+        <input aria-label="Buscar o escanear" placeholder="Escaneá, o escribí el nombre o el código" style="flex: 1; border: 0; outline: none; font: inherit; font-size: 15.5px; background: transparent; min-width: 0">
+        <span style="font-size: 12px; color: #2F7D4F; display: flex; align-items: center; gap: 6px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #2F7D4F"></span>Lector listo</span>
+      </label>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0">
+        <sc-for list="{{cats}}" as="c" hint-placeholder-count="6">
+          <button type="button" onClick="{{c.pick}}" style="{{c.style}}">{{c.t}}</button>
+        </sc-for>
+      </div>
+      <div style="flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 196px; gap: 10px; align-content: start">
+        <sc-for list="{{prods}}" as="p" hint-placeholder-count="12">
+          <button type="button" class="pv-tile" onClick="{{p.add}}" style="position: relative; text-align: left; background: #FFFFFF; border: 1px solid {{p.borde}}; border-radius: 16px; padding: 0; overflow: hidden; display: flex; flex-direction: column; font: inherit; color: #1A1915; cursor: pointer">
+            <span role="img" aria-label="Foto de {{p.n}}" style="height: 104px; flex-shrink: 0; background: {{p.foto}}; display: flex; align-items: center; justify-content: center; font-size: 34px">{{p.emoji}}</span>
+            <sc-if value="{{p.enVenta}}" hint-placeholder-val="{{false}}">
+              <span style="position: absolute; top: 8px; right: 8px; min-width: 30px; height: 30px; padding: 0 9px; box-sizing: border-box; border-radius: 15px; background: #D9572B; color: #FFFFFF; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0,0,0,.2)">{{p.cant}}</span>
+            </sc-if>
+            <sc-if value="{{p.porKg}}" hint-placeholder-val="{{false}}">
+              <span style="position: absolute; top: 8px; left: 8px; font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.92); color: #33312C">por kg</span>
+            </sc-if>
+            <span style="padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1">
+              <span style="font-size: 13.5px; font-weight: 500; line-height: 1.25">{{p.n}}</span>
+              <span style="display: flex; justify-content: space-between; align-items: baseline; margin-top: auto"><span style="font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums">{{p.p}}</span><span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: {{p.sc}}">{{p.st}}</span></span>
+            </span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+
+    <!-- DERECHA: la venta -->
+    <aside aria-label="Venta actual" style="width: 430px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; display: flex; flex-direction: column; overflow: hidden">
+      <div style="padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid #ECE9E3">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="font-size: 17px; font-weight: 600">Venta #0142</span>
+          <span style="display: flex; gap: 6px">
+            <button type="button" style="height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; cursor: pointer">En espera (F8)</button>
+            <button type="button" style="height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 12.5px; cursor: pointer">Vaciar</button>
+          </span>
+        </div>
+        <button type="button" style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px; border-radius: 12px; border: 1px solid #E3E0D9; background: #F7F5F1; font: inherit; cursor: pointer; text-align: left">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#55524B" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20 21v-1a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v1M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
+          <span style="flex: 1"><span style="display: block; font-size: 14px; font-weight: 600">{{clienteN}}</span><span style="display: block; font-size: 11.5px; color: #6B6860">{{clienteD}}</span></span>
+          <span style="font-size: 13px; color: #A8401C; font-weight: 500">Cambiar</span>
+        </button>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px">
+          <label style="display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-family: 'Geist Mono', monospace; letter-spacing: 0.06em; color: #6E6A62">COMPROBANTE
+            <select style="height: 36px; border: 1px solid #D8D4CC; border-radius: 9px; padding: 0 6px; font-family: 'Geist', sans-serif; font-size: 13px; letter-spacing: 0; background: #FFFFFF; color: #1A1915"><option>Ticket</option><option>Factura B</option><option>Factura A</option><option>Presupuesto</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-family: 'Geist Mono', monospace; letter-spacing: 0.06em; color: #6E6A62">LISTA
+            <select style="height: 36px; border: 1px solid #D8D4CC; border-radius: 9px; padding: 0 6px; font-family: 'Geist', sans-serif; font-size: 13px; letter-spacing: 0; background: #FFFFFF; color: #1A1915"><option>Minorista</option><option>Mayorista</option></select>
+          </label>
+          <label style="display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-family: 'Geist Mono', monospace; letter-spacing: 0.06em; color: #6E6A62">VENDEDOR
+            <select style="height: 36px; border: 1px solid #D8D4CC; border-radius: 9px; padding: 0 6px; font-family: 'Geist', sans-serif; font-size: 13px; letter-spacing: 0; background: #FFFFFF; color: #1A1915"><option>Sofi (yo)</option><option>Martín</option><option>Sin vendedor</option></select>
+          </label>
+        </div>
+      </div>
+
+      <div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column">
+        <sc-if value="{{vacio}}" hint-placeholder-val="{{false}}">
+          <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 30px; text-align: center; color: #6B6860">
+            <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#C9C4BA" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg>
+            <span style="font-size: 15px; font-weight: 500; color: #33312C">Escaneá o tocá un producto</span>
+            <span style="font-size: 13px">Las etiquetas de balanza entran solas, con su peso.</span>
+          </div>
+        </sc-if>
+        <sc-for list="{{items}}" as="i" hint-placeholder-count="4">
+          <div style="border-bottom: 1px solid #F1EEE9; background: {{i.bg}}">
+            <button type="button" onClick="{{i.toggle}}" aria-expanded="{{i.abierto}}" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border: 0; background: transparent; font: inherit; color: #1A1915; text-align: left; cursor: pointer">
+              <span style="width: 40px; height: 40px; border-radius: 10px; background: {{i.foto}}; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0">{{i.emoji}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{i.n}}</span><span style="display: block; font-size: 12.5px; color: #6B6860; font-variant-numeric: tabular-nums">{{i.det}}</span></span>
+              <span style="text-align: right"><span style="display: block; font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums">{{i.tot}}</span><sc-if value="{{i.conDesc}}" hint-placeholder-val="{{false}}"><span style="display: block; font-size: 11.5px; color: #1F5E39">{{i.descTxt}}</span></sc-if></span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A867D" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="{{i.flecha}}"/></svg>
+            </button>
+            <sc-if value="{{i.abierto}}" hint-placeholder-val="{{false}}">
+              <div style="padding: 2px 16px 14px; display: flex; flex-direction: column; gap: 10px">
+                <div style="display: grid; grid-template-columns: 1.15fr 1fr 0.8fr; gap: 8px">
+                  <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #6B6860">Cantidad
+                    <span style="display: flex; align-items: center; height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; background: #FFFFFF">
+                      <button type="button" aria-label="Restar" style="width: 36px; height: 38px; border: 0; background: transparent; font: inherit; font-size: 18px; cursor: pointer">−</button>
+                      <input value="{{i.cant}}" aria-label="Cantidad" style="flex: 1; min-width: 0; border: 0; text-align: center; font: inherit; font-size: 15px; font-weight: 600">
+                      <button type="button" aria-label="Sumar" style="width: 36px; height: 38px; border: 0; background: transparent; font: inherit; font-size: 18px; cursor: pointer">+</button>
+                    </span>
+                  </label>
+                  <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #6B6860">Precio {{i.unidad}}
+                    <input value="{{i.pu}}" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 15px; text-align: right">
+                  </label>
+                  <label style="display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #6B6860">Descuento
+                    <input value="{{i.descVal}}" style="height: 40px; border: 1px solid #D8D4CC; border-radius: 10px; padding: 0 10px; font: inherit; font-size: 15px; text-align: right">
+                  </label>
+                </div>
+                <div style="display: flex; gap: 6px; align-items: center">
+                  <sc-for list="{{i.chips}}" as="ch" hint-placeholder-count="4">
+                    <button type="button" onClick="{{ch.pick}}" style="{{ch.style}}">{{ch.t}}</button>
+                  </sc-for>
+                  <span style="font-size: 11.5px; color: #6B6860; margin-left: 4px">más de 10 % pide PIN</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center">
+                  <button type="button" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #55524B; cursor: pointer; padding: 0; display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L4 21l1.8-5.5A8 8 0 1 1 21 12z"/></svg>Nota</button>
+                  <button type="button" style="border: 0; background: transparent; font: inherit; font-size: 13px; color: #9E1F3C; cursor: pointer; padding: 0">Quitar de la venta</button>
+                </div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="padding: 12px 16px 14px; border-top: 1px solid #ECE9E3; display: flex; flex-direction: column; gap: 8px; background: #FBFAF7">
+        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13.5px; color: #55524B">
+          <span style="display: flex; align-items: center; gap: 8px">Subtotal <span style="font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #F2EFEA; color: #33312C">{{unidades}}</span></span>
+          <span style="font-variant-numeric: tabular-nums">{{subtotal}}</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <button type="button" style="border: 0; background: transparent; font: inherit; font-size: 13.5px; color: #A8401C; cursor: pointer; padding: 0">+ Descuento a toda la venta</button>
+          <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: #55524B">Paga con
+            <select style="height: 32px; border: 1px solid #D8D4CC; border-radius: 9px; padding: 0 6px; font: inherit; font-size: 13px; background: #FFFFFF"><option>Efectivo</option><option>QR Mercado Pago</option><option>Transferencia</option><option>Débito</option><option>Crédito</option><option>Varios medios</option></select>
+          </label>
+        </div>
+        <button type="button" style="height: 64px; border: 0; border-radius: 16px; background: #1A1915; color: #FFFFFF; font: inherit; cursor: pointer; display: flex; align-items: center; justify-content: space-between; padding: 0 20px">
+          <span style="text-align: left"><span style="display: block; font-size: 18px; font-weight: 600">Cobrar</span><span style="display: block; font-size: 11.5px; color: #B5B0A6">F2 o doble Enter</span></span>
+          <span style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{total}}</span>
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- aviso de agregado -->
+  <sc-if value="{{conToast}}" hint-placeholder-val="{{false}}">
+    <div role="status" style="position: absolute; top: 18px; right: 470px; display: flex; align-items: center; gap: 12px; background: #1A1915; color: #FFFFFF; border-radius: 14px; padding: 12px 14px 12px 16px; box-shadow: 0 12px 30px rgba(0,0,0,.25); font-size: 13.5px">
+      <span style="color: #8FD3A8">✓</span><span>Agregado: <strong style="font-weight: 600">{{toast}}</strong></span>
+      <button type="button" style="height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid #55524B; background: transparent; color: #FFFFFF; font: inherit; font-size: 12.5px; cursor: pointer">Deshacer</button>
+    </div>
+  </sc-if>
+
+  <!-- PESO: producto por kg sin etiqueta de balanza -->
+  <sc-if value="{{enPeso}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(26,25,21,.45); display: flex; align-items: center; justify-content: center">
+      <div role="dialog" aria-label="Cuánto pesa" style="width: 440px; background: #FFFFFF; border-radius: 22px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 12px"><span style="width: 48px; height: 48px; border-radius: 12px; background: #F8E1DC; display: flex; align-items: center; justify-content: center; font-size: 24px">🥩</span><div style="flex: 1"><div style="font-size: 17px; font-weight: 600">Carré con hueso</div><div style="font-size: 13px; color: #6B6860">$ 9.900 el kg</div></div></div>
+        <div style="background: #F7F5F1; border-radius: 16px; padding: 16px; display: flex; justify-content: space-between; align-items: baseline">
+          <span><span style="font-size: 40px; font-weight: 600; letter-spacing: -0.02em">0,950</span><span style="font-size: 18px; color: #55524B"> kg</span></span>
+          <span style="font-size: 20px; font-weight: 600">$ 9.405</span>
+        </div>
+        <div style="font-size: 13px; color: #6B6860">Escribí el peso en kilos. Si tiene etiqueta de balanza, escaneala y entra sola.</div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px">
+          <sc-for list="{{teclas}}" as="t" hint-placeholder-count="12">
+            <button type="button" style="height: 52px; border-radius: 12px; border: 1px solid #E3E0D9; background: #FFFFFF; font: inherit; font-size: 20px; font-weight: 500; cursor: pointer">{{t}}</button>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 8px"><button type="button" style="height: 48px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Cancelar</button><button type="button" style="flex: 1; height: 48px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Agregar (Enter)</button></div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"vista":{"editor":"enum","options":["venta","vacio","peso"],"default":"venta"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    const v = props.vista || 'venta';
+    this.state = { vista: v, cat: 'todos', abierto: 0, desc: { 0: 0 }, carrito: v === 'vacio' ? [] : [[0, 9.5], [4, 2], [7, 1], [9, 1]], toast: v === 'venta' ? 'Carré con hueso · 9,5 kg' : '' };
+  }
+  renderVals() {
+    const P = [
+      ['Carré con hueso', 9900, 'kg', '🥩', '#F8E1DC', 'carne', '12,4 kg'],
+      ['Bife de chorizo', 14500, 'kg', '🥩', '#F8E1DC', 'carne', '8,1 kg'],
+      ['Pollo entero', 4200, 'kg', '🍗', '#FBEBD7', 'carne', '22 kg'],
+      ['Milanesa de nalga', 11800, 'kg', '🥩', '#F8E1DC', 'carne', '5,6 kg'],
+      ['Yerba mate 1 kg', 4800, 'u', '🧉', '#E7F0DC', 'almacen', '32'],
+      ['Leche entera 1 L', 1350, 'u', '🥛', '#EAF0F8', 'almacen', '18'],
+      ['Pan lactal grande', 2500, 'u', '🍞', '#F6ECD9', 'almacen', '4'],
+      ['Gaseosa cola 1,5 L', 3000, 'u', '🥤', '#F6DEDE', 'bebidas', '24'],
+      ['Agua mineral 2 L', 1600, 'u', '💧', '#E3F1F6', 'bebidas', '40'],
+      ['Jamón cocido', 16000, 'kg', '🍖', '#F8E1DC', 'fiambre', '3,2 kg'],
+      ['Queso cremoso', 12500, 'kg', '🧀', '#FBF2D2', 'fiambre', '6,8 kg'],
+      ['Galletitas de agua', 1100, 'u', '🍪', '#F6ECD9', 'almacen', '3']
+    ];
+    const peso = (n) => n.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 3 });
+    const plata = (n) => '$ ' + Math.round(n).toLocaleString('es-AR');
+    const enCarrito = {}; this.state.carrito.forEach(([i, c]) => { enCarrito[i] = c; });
+    const cat = this.state.cat;
+    const add = (idx) => () => {
+      const c = this.state.carrito.slice(); const k = c.findIndex(x => x[0] === idx);
+      if (P[idx][2] === 'kg') { this.setState({ vista: 'peso' }); return; }
+      if (k >= 0) c[k] = [idx, c[k][1] + 1]; else c.push([idx, 1]);
+      this.setState({ carrito: c, toast: P[idx][0] + ' · 1', abierto: c.findIndex(x => x[0] === idx) });
+    };
+    const chipStyle = (on) => 'height: 32px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; ' + (on ? 'border: 0; background: #1A1915; color: #FFFFFF; font-weight: 500' : 'border: 1px solid #D8D4CC; background: #FFFFFF; color: #33312C');
+    let sub = 0, totalDesc = 0, unidades = 0;
+    const items = this.state.carrito.map(([idx, cant], pos) => {
+      const p = P[idx]; const d = this.state.desc[pos] || 0; const bruto = p[1] * cant; const desc = bruto * d / 100;
+      sub += bruto; totalDesc += desc; unidades += p[2] === 'kg' ? 1 : cant;
+      const ab = this.state.abierto === pos;
+      return {
+        n: p[0], emoji: p[3], foto: p[4], cant: p[2] === 'kg' ? peso(cant) : String(cant), unidad: p[2] === 'kg' ? 'por kg' : 'unitario', pu: p[1].toLocaleString('es-AR'),
+        det: (p[2] === 'kg' ? peso(cant) + ' kg' : cant + ' u.') + ' × ' + plata(p[1]), tot: plata(bruto - desc), conDesc: d > 0, descTxt: '−' + d + ' %', descVal: d ? d + ' %' : '—',
+        abierto: ab, flecha: ab ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6', bg: ab ? '#FBFAF7' : '#FFFFFF',
+        toggle: () => this.setState({ abierto: ab ? -1 : pos }),
+        chips: [0, 5, 10, 15].map(x => ({ t: x ? x + ' %' : 'Sin desc.', style: chipStyle(d === x), pick: () => { const dd = Object.assign({}, this.state.desc); dd[pos] = x; this.setState({ desc: dd }); } }))
+      };
+    });
+    const CATS = [['todos', 'Todos'], ['carne', 'Carnicería'], ['fiambre', 'Fiambrería'], ['almacen', 'Almacén'], ['bebidas', 'Bebidas'], ['mas', 'Más vendidos']];
+    return {
+      enPeso: this.state.vista === 'peso', vacio: this.state.carrito.length === 0,
+      conToast: !!this.state.toast && this.state.vista !== 'peso', toast: this.state.toast,
+      cats: CATS.map(([id, t]) => ({ t, pick: () => this.setState({ cat: id }), style: 'height: 36px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13.5px; cursor: pointer; ' + (cat === id ? 'border: 0; background: #1A1915; color: #FFFFFF; font-weight: 500' : 'border: 1px solid #DDD9D1; background: #FFFFFF; color: #33312C') })),
+      prods: P.map((p, i) => ({ p, i })).filter(({ p }) => cat === 'todos' || cat === 'mas' || p[5] === cat).map(({ p, i }) => ({
+        n: p[0], p: plata(p[1]) + (p[2] === 'kg' ? ' /kg' : ''), emoji: p[3], foto: p[4], porKg: p[2] === 'kg', st: p[2] === 'kg' ? p[6] : 'STOCK ' + p[6],
+        sc: (p[2] !== 'kg' && parseInt(p[6], 10) <= 4) ? '#9A5B0B' : '#2F7D4F',
+        enVenta: enCarrito[i] !== undefined, cant: enCarrito[i] !== undefined ? (p[2] === 'kg' ? peso(enCarrito[i]) : String(enCarrito[i])) : '',
+        borde: enCarrito[i] !== undefined ? '#E8A68A' : '#E3E0D9', add: add(i)
+      })),
+      clienteN: 'Consumidor final', clienteD: 'Tocá para elegir un cliente o buscar por DNI',
+      items, unidades: unidades + (unidades === 1 ? ' producto' : ' productos'), subtotal: plata(sub), total: plata(sub - totalDesc),
+      teclas: ['1', '2', '3', '4', '5', '6', '7', '8', '9', ',', '0', '⌫']
+    };
+  }
+}
+</script>
+</body>
+</html>

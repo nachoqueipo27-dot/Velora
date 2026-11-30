@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react'
+import { factura, useArca } from '../../lib/arca/config'
+import { letraParaReceptor, propuestaAlCobrar, receptorDeCliente, tiposAlCobrar } from '../../lib/arca/facturar'
+import { tipoCbte } from '../../lib/arca/tipos'
+import { usePosStore } from '../../store/posStore'
+
+// El desplegable "Comprobante" de la venta (42e): Ticket, las facturas habilitadas y Presupuesto,
+// según el modo de facturación de Configuración → Facturación ARCA. Sin ARCA: Ticket y Presupuesto.
+// Con ARCA sugiere lo mismo que el cobro (lo de Facturación) y, con un cliente con datos fiscales,
+// la letra que le corresponde (A a inscriptos y monotributistas, B al resto; C si el comercio es
+// monotributista). Lo elegido a mano queda hasta cambiar de cliente o cobrar.
+
+export type ValorComprobante = number | 'ticket' | 'presupuesto'
+export interface OpcionComprobante { valor: ValorComprobante; nombre: string }
+
+export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: ValorComprobante; elegir: (v: ValorComprobante) => void; arca: boolean } {
+  const { listo, cargar, fiscal, conexion, facturacion } = useArca()
+  const elegido = usePosStore(s => s.comprobante)
+  const cliente = usePosStore(s => s.cliente)
+  const formaPago = usePosStore(s => s.formaPago)
+  const [letraCliente, setLetraCliente] = useState<string | null>(null)
+  useEffect(() => { if (!listo) void cargar() }, [listo, cargar])
+  const arca = listo && factura(conexion, facturacion)
+
+  // El cliente con datos fiscales: su letra. Cambiar de cliente vuelve a la sugerencia.
+  useEffect(() => {
+    let vivo = true
+    if (usePosStore.getState().comprobante !== 'presupuesto') usePosStore.getState().setComprobante(null)
+    void receptorDeCliente(cliente?.id ?? null).then(r => { if (vivo) setLetraCliente(r && arca ? letraParaReceptor(fiscal.condicion, r.condicionIva) : null) }).catch(() => setLetraCliente(null))
+    return () => { vivo = false }
+  }, [cliente?.id, arca, fiscal.condicion])
+
+  const facturas = arca ? tiposAlCobrar(fiscal, facturacion).filter(t => tipoCbte(t)?.familia === 'factura') : []
+  const opciones: OpcionComprobante[] = [
+    { valor: 'ticket', nombre: 'Ticket' },
+    ...facturas.map(t => ({ valor: t, nombre: tipoCbte(t)!.nombre })),
+    { valor: 'presupuesto', nombre: 'Presupuesto' },
+  ]
+  let sugerido: ValorComprobante = 'ticket'
+  if (arca) {
+    const p = propuestaAlCobrar(fiscal, facturacion, formaPago).tipo
+    sugerido = p
+    if (p !== 'ticket' && letraCliente) sugerido = facturas.find(t => tipoCbte(t)?.letra === letraCliente) ?? p
+  }
+  const valor = elegido !== null && opciones.some(o => o.valor === elegido) ? elegido : sugerido
+  return { opciones, valor, elegir: v => usePosStore.getState().setComprobante(v), arca }
+}

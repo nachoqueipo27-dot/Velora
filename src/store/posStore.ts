@@ -71,6 +71,29 @@ interface PosStore {
   usarPremioFidelidad: (programaId: number) => void
   quitarPremioFidelidad: (programaId: number) => void
 
+  // ── 42e: la pantalla nueva del punto de venta ──
+  /** La línea abierta de la venta (productoId). Una sola a la vez; la última agregada queda abierta. */
+  abierto: number | null
+  setAbierto: (productoId: number | null) => void
+  /** El último agregado, para el aviso "Agregado: X · cantidad" con Deshacer. */
+  ultimoAgregado: { productoId: number; texto: string; antes: ItemCarrito[]; n: number } | null
+  deshacerAgregado: () => void
+  cerrarAgregado: () => void
+  /** Comprobante elegido en la venta: un tipo de ARCA, el ticket o un presupuesto. null = el de siempre (según Facturación). */
+  comprobante: number | 'ticket' | 'presupuesto' | null
+  setComprobante: (c: number | 'ticket' | 'presupuesto' | null) => void
+  /** "Paga con: Varios medios": el cobro reparte el total entre efectivo, transferencia y tarjeta. */
+  variosMedios: boolean
+  setVariosMedios: (v: boolean) => void
+  /** Vendedor "Sin vendedor": la venta queda sin vendedor (el cobro sigue a nombre de quien atiende). */
+  sinVendedor: boolean
+  setSinVendedor: (v: boolean) => void
+  /** % de descuento ya autorizado con PIN en esta venta (al cobrar no se vuelve a pedir hasta ese %). */
+  pctAutorizado: number
+  setPctAutorizado: (pct: number) => void
+  /** Nota de una línea. */
+  setNotaItem: (productoId: number, nota: string) => void
+
   agregarProducto: (productoId: number, tipoItem: Producto['tipo']) => Promise<void>
   /** Escaneo: suma `cantidad` (un pack suma sus unidades; kg/metros con decimales). */
   sumarProducto: (producto: Producto, cantidad: number) => void
@@ -158,6 +181,10 @@ function precioCobradoPorUnidad(i: ItemCarrito, s: { calcularSubtotal: () => num
   const cobrado = sub > 0 ? Math.round((i.subtotal * s.calcularTotal()) / sub) : i.subtotal
   return Math.round(cobrado / Math.max(1, Math.round(i.cantidad)))
 }
+
+/** "9,5 kg" o "2": la cantidad que se agregó, para el aviso. */
+export const textoCantidad = (cantidad: number, unidad: ItemCarrito['unidadMedida']) =>
+  permiteDecimales(unidad) ? `${cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })} ${unidad === 'kilogramo' ? 'kg' : unidad === 'metro' ? 'm' : unidad === 'litro' ? 'L' : ''}`.trim() : String(cantidad)
 
 /** Recalcula subtotales y promociones automáticas (la mejor por producto, sin acumular). */
 const recomputar = (items: ItemCarrito[], tipo: 'porcentaje' | 'monto'): ItemCarrito[] => {
@@ -255,6 +282,14 @@ export async function consumirInsumos(db: Awaited<ReturnType<typeof getDb>>, ser
   if (faltan.length) toast.info(`Sin stock suficiente de ${faltan.join(', ')}: el insumo se descontó igual. Revisá el inventario.`)
 }
 
+/** 42e: el aviso "Agregado: X · cantidad" (con Deshacer) y la línea queda abierta. */
+function anotarAgregado(productoId: number, nombre: string, cantidad: string, antes: ItemCarrito[]) {
+  const u = usePosStore.getState().ultimoAgregado
+  usePosStore.setState({ ultimoAgregado: { productoId, texto: `${nombre} · ${cantidad}`, antes, n: (u?.n ?? 0) + 1 }, abierto: productoId })
+}
+/** Corre `f` después del set de la función que llama (sumarProducto y sumarEtiqueta ponen el carrito al final). */
+const anotarDespues = (f: () => void) => queueMicrotask(f)
+
 export const usePosStore = create<PosStore>((set, get) => ({
   carrito: [],
   descuentoGlobal: 0,
@@ -271,6 +306,25 @@ export const usePosStore = create<PosStore>((set, get) => ({
   cupon: null,
   turno: null,
   fidelidad: null,
+  abierto: null,
+  ultimoAgregado: null,
+  comprobante: null,
+  variosMedios: false,
+  sinVendedor: false,
+  pctAutorizado: 0,
+
+  setAbierto: (productoId) => set({ abierto: productoId }),
+  deshacerAgregado: () => {
+    const u = get().ultimoAgregado
+    if (!u) return
+    set({ carrito: recomputar(u.antes, get().tipoDescuentoGlobal), ultimoAgregado: null, abierto: null })
+  },
+  cerrarAgregado: () => set({ ultimoAgregado: null }),
+  setComprobante: (c) => set({ comprobante: c }),
+  setVariosMedios: (v) => set({ variosMedios: v }),
+  setSinVendedor: (v) => set({ sinVendedor: v }),
+  setPctAutorizado: (pct) => set({ pctAutorizado: Math.max(get().pctAutorizado, pct) }),
+  setNotaItem: (productoId, nota) => set({ carrito: get().carrito.map(i => (i.productoId === productoId ? { ...i, nota: nota.trim() || null } : i)) }),
 
   usarPremioFidelidad: (programaId) => {
     const fid = get().fidelidad
@@ -324,15 +378,17 @@ export const usePosStore = create<PosStore>((set, get) => ({
     let prod = productos.find(p => p.id === productoId)
     if (!prod) { await cargarProductos(); prod = useInventarioStore.getState().productos.find(p => p.id === productoId) }
     if (!prod) return
-    const existe = get().carrito.find(i => i.productoId === productoId)
+    const antes = get().carrito
+    const existe = antes.find(i => i.productoId === productoId)
     if (existe) {
       if (permiteDecimales(existe.unidadMedida)) {
         // Fraccionable: sumar 1 "a ciegas" no tiene sentido (¿1 metro más sobre los
-        // 2.5 ya cargados?). En vez de eso, se lleva el foco al input de cantidad de
-        // ese ítem para que el cajero escriba/corrija el valor exacto.
-        set({ itemEnEdicion: productoId })
+        // 2.5 ya cargados?). En vez de eso, se abre la línea y se lleva el foco a su
+        // cantidad para que el cajero escriba/corrija el valor exacto.
+        set({ itemEnEdicion: productoId, abierto: productoId })
       } else {
         set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, cantidad: i.cantidad + 1, importeFijo: i.importeFijo == null ? null : i.importeFijo + i.precioUnitario } : i), get().tipoDescuentoGlobal) })
+        anotarAgregado(productoId, prod.nombre, '1', antes)
       }
     } else {
       const nuevo: ItemCarrito = {
@@ -345,13 +401,16 @@ export const usePosStore = create<PosStore>((set, get) => ({
       // 39c: un paquete trae cómo se paga; un servicio busca si el cliente lo tiene en un paquete.
       if (tipoItem === 'paquete') nuevo.formaPaquete = (await condicionesDeVenta([prod.id]).catch(() => new Map())).get(prod.id)?.formaPago ?? 'todo'
       set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
+      anotarAgregado(prod.id, prod.nombre, '1', antes)
       if (tipoItem === 'servicio' && get().cliente) await get().ofrecerSesiones()
     }
   },
 
   sumarProducto: (prod, cantidad) => {
     const fraccionable = permiteDecimales(prod.unidadMedida)
-    const n = fraccionable ? Math.max(0.01, cantidad) : Math.max(1, Math.round(cantidad))
+    const n = fraccionable ? Math.max(0.001, Math.round(cantidad * 1000) / 1000) : Math.max(1, Math.round(cantidad))
+    const antes = get().carrito
+    anotarDespues(() => anotarAgregado(prod.id, prod.nombre, textoCantidad(n, prod.unidadMedida), antes))
     const existe = get().carrito.find(i => i.productoId === prod.id)
     if (existe) {
       set({ carrito: recomputar(get().carrito.map(i => i.productoId === prod.id
@@ -368,6 +427,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
   sumarEtiqueta: (prod, cantidad, importe) => {
     const n = Math.max(0.001, Math.round(cantidad * 1000) / 1000)
+    const antes = get().carrito
+    anotarDespues(() => anotarAgregado(prod.id, prod.nombre, textoCantidad(n, prod.unidadMedida), antes))
     const existe = get().carrito.find(i => i.productoId === prod.id)
     if (existe) {
       // Varias etiquetas del mismo producto: se suman los pesos y los importes.
@@ -391,12 +452,15 @@ export const usePosStore = create<PosStore>((set, get) => ({
       productoId: id, tipoItem: 'libre', codigo, nombre: descripcion.trim() || 'Producto X',
       precioUnitario: precio, cantidad: 1, descuentoItem: 0, subtotal: precio, imagen: null, unidadMedida: 'unidad',
     }
+    const antes = get().carrito
     set({ carrito: recomputar([...get().carrito, nuevo], get().tipoDescuentoGlobal) })
+    anotarAgregado(id, nuevo.nombre, '1', antes)
   },
 
-  quitarProducto: (productoId) => set({ carrito: recomputar(get().carrito.filter(i => i.productoId !== productoId), get().tipoDescuentoGlobal) }),
+  quitarProducto: (productoId) => set({ carrito: recomputar(get().carrito.filter(i => i.productoId !== productoId), get().tipoDescuentoGlobal), ...(get().abierto === productoId ? { abierto: null } : {}) }),
   recalcularPromos: () => set({ carrito: recomputar(get().carrito, get().tipoDescuentoGlobal) }),
   calcularPromoMedio: () => {
+    if (get().variosMedios) return null // 42e: con varios medios no hay promo de un medio
     const sub = get().calcularSubtotal()
     return promoMedioPago(sub - get().calcularDescuentoGlobal(), get().formaPago, usePromosStore.getState().promos)
   },
@@ -417,14 +481,14 @@ export const usePosStore = create<PosStore>((set, get) => ({
     set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, descuentoItem: Math.max(0, descuento) } : i), get().tipoDescuentoGlobal) }),
 
   cambiarPrecioItem: (productoId, precio) =>
-    set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, precioUnitario: Math.max(0, Math.round(precio)), importeFijo: null } : i), get().tipoDescuentoGlobal) }),
+    set({ carrito: recomputar(get().carrito.map(i => i.productoId === productoId ? { ...i, precioUnitario: Math.max(0, Math.round(precio)), importeFijo: null, precioManual: true } : i), get().tipoDescuentoGlobal) }),
 
   setDescuentoGlobal: (descuento, tipo) =>
     set({ descuentoGlobal: Math.max(0, descuento), tipoDescuentoGlobal: tipo, carrito: recomputar(get().carrito, tipo) }),
   setFormaPago: (forma) => set({ formaPago: forma }),
   setEmpleadoPOS: (empleado) => set({ empleadoPOS: empleado }),
   // Vaciar el carrito no saca el cliente ni el crédito del cambio (siguen esperando la venta).
-  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0, cupon: null }),
+  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0, cupon: null, abierto: null, ultimoAgregado: null, pctAutorizado: 0, variosMedios: false }),
 
   aplicarCupon: async (codigo) => {
     const r = await validarCupon(codigo)
@@ -530,6 +594,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
         const u = useSessionStore.getState().usuario
         return u ? { id: u.id, nombre: u.nombre } : null
       })()
+      // 42e: "Sin vendedor": la venta no tiene vendedor; el cobro sigue a nombre de quien atiende.
+      const vendedor = get().sinVendedor ? null : empleado
 
       // Multi-local: caja × 1.000.000 + secuencia (lib/numeracion); con 1 PC, como siempre.
       const numero = await proximoNumero(db, 'ventas_pos')
@@ -540,7 +606,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
                                  cita_id, sena_aplicada)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                  CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END, ?, ?)`,
-        [numero, empleado?.id ?? null, empleado?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
+        [numero, vendedor?.id ?? null, vendedor?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
          cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
          formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null,
          cupon?.codigo ?? null, cupon?.pct ?? null, promoMedio?.nombre ?? null, promoMedio?.ahorro ?? 0,
@@ -557,7 +623,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
         await db.execute(
           `INSERT INTO items_venta_pos (venta_id, producto_id, tipo_item, nombre, cantidad, precio_unitario, descuento_item, subtotal, tipo_descuento_item, codigo, serie, promo_nombre, promo_ahorro, empleado_id, comision, premio_programa_id, premio_ahorro, uid)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nombre, it.cantidad, it.precioUnitario,
+          // 42e: la nota de la línea va junto al nombre (sale así en el ticket y en el detalle).
+          [ventaId, libre ? 0 : it.productoId, it.tipoItem, it.nota ? `${it.nombre} — ${it.nota}` : it.nombre, it.cantidad, it.precioUnitario,
            descuentoItemGuardado(it.descuentoItem), it.subtotal, tipoDescuentoGlobal, it.codigo ?? null,
            opciones.series?.[it.productoId]?.trim() || null, it.promo?.etiqueta ? `${it.promo.etiqueta} · ${it.promo.nombre}` : null, it.promo?.ahorro ?? 0,
            it.tipoItem === 'servicio' ? it.empleadoId ?? null : null, it.tipoItem === 'servicio' ? comisiones.get(it.productoId) ?? 0 : 0,
@@ -677,10 +744,10 @@ export const usePosStore = create<PosStore>((set, get) => ({
       } catch (e) { console.error('cupón de la venta', e) }
 
       const venta: VentaPOS = {
-        id: ventaId, numero, empleadoId: empleado?.id ?? null, empleadoNombre: empleado?.nombre ?? null,
+        id: ventaId, numero, empleadoId: vendedor?.id ?? null, empleadoNombre: vendedor?.nombre ?? null,
         subtotal, descuento, totalFinal, formaPago, fecha: now,
         items: carrito.map((it, idx) => ({
-          id: idx, ventaId, productoId: it.tipoItem === 'libre' ? 0 : it.productoId, tipoItem: it.tipoItem, nombre: it.nombre,
+          id: idx, ventaId, productoId: it.tipoItem === 'libre' ? 0 : it.productoId, tipoItem: it.tipoItem, nombre: it.nota ? `${it.nombre} — ${it.nota}` : it.nombre,
           codigo: it.codigo ?? null,
           cantidad: it.cantidad, precioUnitario: it.precioUnitario, descuentoItem: descuentoItemGuardado(it.descuentoItem),
           tipoDescuentoItem: tipoDescuentoGlobal, subtotal: it.subtotal,
