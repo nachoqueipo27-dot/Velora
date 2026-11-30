@@ -2,13 +2,16 @@ import { Moon, Search, Sun } from 'lucide-react'
 import { useAtajosStore } from '../../store/atajosStore'
 import { useNavigationStore, MODULES } from '../../store/navigationStore'
 import { useThemeStore } from '../../store/themeStore'
-import { AvisoActualizacion } from './AvisoActualizacion'
+import { BotonRefrescar } from './BotonRefrescar'
 import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoReimprimir } from './AvisoReimprimir'
 import { IndicadorSync } from '../sync/IndicadorSync'
 
-/** Barra superior: título de la pantalla, el buscador global (Ctrl+K) y, a la derecha, los avisos y el tema. */
-export const BarraSuperior = () => {
+/**
+ * Barra superior: título de la pantalla, el buscador global (Ctrl+K) y, a la derecha, los avisos,
+ * "Actualizar datos" (↻, F5) y el tema. La versión nueva se avisa abajo, en la barra de estado (41).
+ */
+export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
   const activeModule = useNavigationStore(s => s.activeModule)
   const { theme, toggleTheme } = useThemeStore()
   const titulo = MODULES.find(m => m.id === activeModule)?.label
@@ -25,9 +28,9 @@ export const BarraSuperior = () => {
       </button>
       <div className="flex shrink-0 items-center gap-2">
         <IndicadorSync />
-        <AvisoActualizacion />
         <AvisoLicencia />
         <AvisoReimprimir />
+        <BotonRefrescar onRemontar={onRemontar} />
         <button type="button" onClick={toggleTheme}
           aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
           title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}

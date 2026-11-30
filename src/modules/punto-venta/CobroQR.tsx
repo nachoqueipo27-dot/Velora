@@ -6,6 +6,7 @@ import { cancelarQR, crearQR, ErrorMP, estadoQR, refVenta, type EstadoQR, type O
 import { Boton } from '../../components/ui/kit'
 import type { PagoVenta } from '../../types/pos'
 import { conSeguridad, useClienteStore } from '../../lib/pantalla/cliente'
+import { marcarOcupado } from '../../lib/actualizador'
 
 // Cobro con QR de Mercado Pago (Cobro.dc.html): QR por el monto exacto, "Esperando el pago…" con
 // el vencimiento a los 15 minutos. Se confirma por webhook; la app consulta cada 2 s como respaldo.
@@ -57,6 +58,8 @@ export const CobroQR = ({ monto, numero, abierto, onCobrado, onCambiarForma, onC
   }, [monto, numero])
 
   useEffect(() => { if (abierto) void crear() }, [abierto]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 41: con el cobro de Mercado Pago esperando no se instala una actualización.
+  useEffect(() => { marcarOcupado('cobro_mp_qr', abierto); return () => marcarOcupado('cobro_mp_qr', false) }, [abierto])
 
   const aprobar = useCallback((o: OrdenQR, e: EstadoQR, aviso?: string) => {
     if (terminado.current) return

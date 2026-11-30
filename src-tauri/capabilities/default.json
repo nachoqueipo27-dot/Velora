@@ -26,6 +26,7 @@
     "dialog:allow-open",
     "shell:allow-execute",
     "updater:default",
-    "process:allow-restart"
+    "process:allow-restart",
+    "core:window:allow-destroy"
   ]
 }

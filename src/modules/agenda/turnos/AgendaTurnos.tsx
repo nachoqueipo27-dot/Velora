@@ -30,6 +30,7 @@ import { ListaEspera } from './ListaEspera'
 import { ModalTurno, type InicialTurno } from './ModalTurno'
 import { CobroSena, type PedidoSena } from './CobroSena'
 import { hora, nombreCorto } from './comun'
+import { useRecarga } from '../../../lib/refrescar'
 
 // Agenda de turnos (39b): desplegable "Vista" con 5 opciones (Día por profesional, Semana, Línea
 // de tiempo, Mes y Lista). La vista elegida se recuerda por PC; la de fábrica es Día.
@@ -61,6 +62,8 @@ export const AgendaTurnos = () => {
     const t = setInterval(() => void useAgendaTurnos.getState().recargar(), 60000)
     return () => clearInterval(t)
   }, [])
+  // F5 / ↻ (41): vuelve a leer los turnos sin cambiar la vista ni el día.
+  useRecarga('agenda', () => useAgendaTurnos.getState().iniciar())
   // Al cambiar de local se vuelven a leer los profesionales, los recursos y los turnos.
   useEffect(() => { void iniciar() }, [iniciar, alc.clave])
 

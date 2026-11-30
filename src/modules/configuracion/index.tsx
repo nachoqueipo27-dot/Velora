@@ -30,13 +30,14 @@ import { Dispositivos } from './Dispositivos'
 import { ConfigAvisos } from './ConfigAvisos'
 import { ConfigAgenda } from './ConfigAgenda'
 import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
+import { ActualizarSistema } from './ActualizarSistema'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
 import { useNavigationStore } from '../../store/navigationStore'
 
 type Seccion =
   | 'negocio' | 'usuarios' | 'funciones' | 'categorias' | 'cat-gastos' | 'etiquetas'
   | 'plantillas' | 'motivos' | 'general' | 'punto-venta' | 'multimoneda' | 'alertas'
-  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos' | 'agenda' | 'facturacion'
+  | 'pdf' | 'historial' | 'backup' | 'licencia' | 'inventario' | 'finanzas' | 'empleados' | 'ticket' | 'conectores' | 'pantalla' | 'dispositivos' | 'apariencia' | 'avisos' | 'agenda' | 'facturacion' | 'actualizar'
 
 interface Opcion { id: Seccion | null; titulo: string; ayuda: string; proximamente?: boolean }
 
@@ -81,6 +82,7 @@ const GRUPOS: { titulo: string; items: Opcion[] }[] = [
   { titulo: 'Backup y licencia', items: [
     { id: 'backup', titulo: 'Copias de seguridad', ayuda: 'Backup automático de tus datos, el espacio que ocupa y cómo recuperarlo.' },
     { id: 'licencia', titulo: 'Licencia y soporte', ayuda: 'Tu licencia, la PC vinculada y el contacto de soporte.' },
+    { id: 'actualizar', titulo: 'Actualizar sistema', ayuda: 'Velora se actualiza sola en un momento tranquilo: qué trae cada versión, cuándo se instala y reiniciar la app.' },
     { id: 'dispositivos', titulo: 'Dispositivos', ayuda: 'Las computadoras de tu licencia multi-local: quién usa cada una ahora, en qué local está, y desvincular las que ya no uses.' },
   ]},
 ]
@@ -135,6 +137,7 @@ const Configuracion = () => {
       case 'avisos': return <ConfigAvisos />
       case 'agenda': return <ConfigAgenda />
       case 'facturacion': return <ConfigFacturacion />
+      case 'actualizar': return <ActualizarSistema />
     }
   }
 

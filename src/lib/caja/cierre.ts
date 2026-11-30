@@ -157,6 +157,8 @@ export async function registrarCierre(d: DatosCierre): Promise<{ diferencias: Di
   await ejecutarScript(db, s)
   // Multi-local: el cierre sube enseguida.
   sincronizarPronto()
+  // 41: después del cierre es un momento tranquilo para instalar una actualización lista.
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('velora:cierre-caja'))
   await registrarActividad({
     modulo: 'Caja Diaria', accion: 'Cerró la caja del día',
     detalle: `${hoy} · contado ${formatearPesos(d.conteo.efectivo)} en efectivo · diferencia ${formatearPesos(dif.efectivo)}${d.motivo ? ` (${d.motivo})` : ''}${retiro > 0 ? ` · retiro ${formatearPesos(retiro)}` : ''}`,

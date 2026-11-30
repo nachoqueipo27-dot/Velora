@@ -30,6 +30,7 @@ import { TodosLosLocales } from './TodosLosLocales'
 import { Servicios } from './Servicios'
 import { Paquetes } from './paquetes/Paquetes'
 import { leerInfoCajas } from '../../lib/miCaja'
+import { useRecarga } from '../../lib/refrescar'
 
 // Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -90,6 +91,8 @@ const Inventario = () => {
     cargarProductos()
     cargarCategorias()
   }, [cargarProductos, cargarCategorias])
+  // F5 / ↻ (41): vuelve a leer sin perder la sección, el filtro ni el producto abierto.
+  useRecarga('inventario', () => Promise.all([cargarProductos(), cargarCategorias()]))
 
   const verFicha = (p: Producto) => seleccionarProducto(p)
 

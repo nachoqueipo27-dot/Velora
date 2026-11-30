@@ -30,6 +30,8 @@ import { BarraEtiquetaBalanza } from '../../components/escaneo/EtiquetaBalanza'
 import { BotonCamara } from '../../components/escaneo/BotonCamara'
 import type { EtiquetaPendiente } from '../../lib/balanza'
 import type { ResultadoCodigo } from '../../lib/codigos'
+import { useRecarga } from '../../lib/refrescar'
+import { useInventarioStore } from '../../store/inventarioStore'
 
 const horaActual = () => new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
 
@@ -61,6 +63,13 @@ const PuntoVenta = () => {
   // Mercado Pago: si la cuenta está conectada aparece "QR Mercado Pago" (lo guardado, y se refresca).
   useEffect(() => { void useMPStore.getState().cargar().then(() => useMPStore.getState().actualizar().catch(() => {})) }, [])
   useEffect(() => { usePromosStore.getState().cargar().then(() => usePosStore.getState().recalcularPromos()).catch(e => console.error('promociones', e)) }, [])
+  // F5 / ↻ (41): vuelve a leer productos, precios y promociones; el carrito queda como está.
+  useRecarga('punto-venta', async () => {
+    await useInventarioStore.getState().cargarProductos()
+    await usePromosStore.getState().cargar()
+    usePosStore.getState().recalcularPromos()
+    proximoNumeroVenta().then(setNumero).catch(() => {})
+  })
   // La primera venta del día abre la caja (fondo inicial).
   const cobrar = async () => { if (await asegurarCajaAbierta()) setConfirmar(true) }
 

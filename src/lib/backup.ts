@@ -20,7 +20,8 @@ import { aplicarRetencion } from './retencionBackups'
 // coherente que ya incluye lo que estaba en el -wal, así que no hace falta copiar -wal/-shm.
 // Formato viejo: un único `.db` (solo velora.db). Restaurar acepta los dos.
 
-export type TipoBackup = 'manual' | 'automatico' | 'pre_operacion'
+/** antes_de_actualizar (41): el que se hace justo antes de instalar una versión nueva. */
+export type TipoBackup = 'manual' | 'automatico' | 'pre_operacion' | 'antes_de_actualizar'
 
 const BASE = 'velora.db'
 const MASTER = 'velora_master.db'
@@ -55,7 +56,8 @@ async function crearBackup(tipo: TipoBackup): Promise<string | null> {
   } else {
     carpetaPadre = await join(await appDataDir(), 'backups')
   }
-  const nombre = tipo === 'pre_operacion' ? `Velora_pre_restauracion_${fechaArchivo()}` : `Velora_backup_${fechaArchivo()}`
+  const nombre = tipo === 'pre_operacion' ? `Velora_pre_restauracion_${fechaArchivo()}`
+    : tipo === 'antes_de_actualizar' ? `Velora_antes_de_actualizar_${fechaArchivo()}` : `Velora_backup_${fechaArchivo()}`
   const destino = await join(carpetaPadre, nombre)
   await copiarBasesA(destino, tipo === 'manual')
 
@@ -65,7 +67,7 @@ async function crearBackup(tipo: TipoBackup): Promise<string | null> {
     [destino, tipo, new Date().toISOString()]
   )
   // Los automáticos no se acumulan: quedan los últimos 5 (ver retencionBackups.ts).
-  if (tipo === 'automatico') await aplicarRetencion(db)
+  if (tipo === 'automatico' || tipo === 'antes_de_actualizar') await aplicarRetencion(db)
   return destino
 }
 

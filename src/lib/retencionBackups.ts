@@ -4,12 +4,13 @@ import type Database from '@tauri-apps/plugin-sql'
 
 // Retención de backups: cada backup copia también adjuntos/, así que no pueden acumularse.
 //  - Automáticos: se conservan los últimos 5.
-//  - Previos a una actualización: los últimos 3 (cada uno son las dos bases + sus adjuntos).
+//  - Previos a una actualización: los últimos 3 (cada uno son las dos bases + sus adjuntos), los del
+//    arranque con versión nueva y los que se hacen justo antes de instalar (41).
 //  - Manuales y previos a restaurar: nunca se borran solos.
 // Solo se borra lo que está dentro de <datos de la app>/backups (nunca una carpeta elegida a mano).
 // No importa ../db (lo usa también el respaldo previo a la actualización, antes de abrir la base).
 
-export const CONSERVAR = { automatico: 5, pre_actualizacion: 3 } as const
+export const CONSERVAR = { automatico: 5, pre_actualizacion: 3, antes_de_actualizar: 3 } as const
 
 const normal = (p: string) => p.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase()
 

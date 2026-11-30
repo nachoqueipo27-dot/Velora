@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { PanelSync } from '../sync/PanelSync'
 import { Sidebar } from './Sidebar'
 import { BarraSuperior } from './BarraSuperior'
@@ -30,6 +30,7 @@ import { usePantallasExternas } from '../../lib/pantalla/monitores'
 import { usePantallaCliente } from '../../lib/pantalla/cliente'
 import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
+import { ServicioActualizaciones } from '../actualizacion/ServicioActualizaciones'
 
 // Importar todos los módulos
 import Dashboard from '../../modules/dashboard'
@@ -77,6 +78,8 @@ export const Layout = () => {
   const ActiveComponent = MODULE_COMPONENTS[activeModule]
   const { ready, error } = useInitDb()
   const { niveles, listo: permisosListos } = usePermisosStore()
+  // F5 / ↻ en una pantalla sin recarga propia: se vuelve a montar (los stores, como el carrito, quedan).
+  const [remontes, setRemontes] = useState(0)
 
   // Datos del negocio (nombre, logo, funciones) desde la base, apenas abre.
   useEffect(() => { if (ready) cargarNegocio().catch(e => console.error('cargarNegocio', e)) }, [ready, cargarNegocio])
@@ -124,13 +127,13 @@ export const Layout = () => {
     <div className="flex h-screen overflow-hidden bg-fondo text-texto" inert={bloqueado}>
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col border-l border-borde">
-        <BarraSuperior />
+        <BarraSuperior onRemontar={() => setRemontes(n => n + 1)} />
         <main className="min-h-0 flex-1 overflow-hidden">
           {niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido />
             // Doble llave: Finanzas y Reportes vuelven a pedir la contraseña (Configuración → General).
             : activeModule === 'finanzas' || activeModule === 'reportes'
-              ? <DobleLlave key={activeModule} modulo={activeModule} titulo={activeModule === 'finanzas' ? 'Finanzas' : 'Reportes'}><ActiveComponent /></DobleLlave>
-              : <ActiveComponent />}
+              ? <DobleLlave key={activeModule} modulo={activeModule} titulo={activeModule === 'finanzas' ? 'Finanzas' : 'Reportes'}><ActiveComponent key={remontes} /></DobleLlave>
+              : <ActiveComponent key={remontes} />}
         </main>
         <StatusBar />
       </div>
@@ -150,6 +153,8 @@ export const Layout = () => {
       <AvisoPantallaNueva />
       {/* Multi-local: primera sincronización, unirse con datos propios y PC sin local. */}
       <PanelSync />
+      {/* Actualizaciones (41): búsqueda, instalación en un momento tranquilo y novedades. */}
+      <ServicioActualizaciones />
       <ToastContainer />
     </div>
   )

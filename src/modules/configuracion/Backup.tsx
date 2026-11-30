@@ -13,7 +13,7 @@ import { Boton, Dialogo, Pastilla, Segmentado, campo, etiqueta } from '../../com
 
 const megas = (bytes: number) => `${(bytes / (1024 * 1024)).toLocaleString('es-AR', { maximumFractionDigits: 1 })} MB`
 const fechaHora = (iso: string) => new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-const TIPO: Record<string, string> = { manual: 'Manual', automatico: 'Automática', pre_operacion: 'Antes de restaurar', pre_actualizacion: 'Antes de actualizar' }
+const TIPO: Record<string, string> = { manual: 'Manual', automatico: 'Automática', pre_operacion: 'Antes de restaurar', pre_actualizacion: 'Antes de actualizar', antes_de_actualizar: 'Antes de instalar una versión' }
 
 const FRECUENCIAS: { id: BackupConfig['frecuencia']; label: string }[] = [
   { id: 'horas', label: 'Cada X horas' },

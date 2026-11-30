@@ -12,6 +12,7 @@ import type { ConfigBalanza } from '../balanza'
 import type { OpcionesMonitor } from '../pantalla/tipos'
 import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
+import { CLAVE_ESTADO_ACTUALIZACION, CLAVE_MODO_ACTUALIZACION, MODOS as MODOS_ACTUALIZACION, MODO_FABRICA } from '../actualizadorConfig'
 import { CLAVE_CONDICIONES, CLAVE_CONEXION, CLAVE_FACTURACION, CLAVE_FISCAL, CLAVE_TICKET, FACTURACION_FABRICA, FISCAL_VACIO } from '../arca/config'
 
 // Catálogo de la configuración (38b): la ÚNICA fuente de verdad de qué se copia de una PC a otra
@@ -386,6 +387,12 @@ export const CATALOGO: EntradaCatalogo[] = [
   NUNCA('configuracion', CLAVE_CONDICIONES, 'Lo que ARCA respondió sobre las condiciones de IVA (se vuelve a pedir).'),
 
   // ── Nunca: de esta PC o estado ─────────────────────────────────────────────
+  // Actualizaciones (41): la preferencia se copia; lo descargado y las novedades son de esta PC.
+  {
+    fuente: 'configuracion', clave: CLAVE_MODO_ACTUALIZACION, destino: 'copiar', formato: 'texto', porDefecto: MODO_FABRICA, nota: 'Cuándo se instalan las actualizaciones.',
+    ajustes: [aj('backups', CLAVE_MODO_ACTUALIZACION, 'Instalar las actualizaciones', { mostrar: de(Object.fromEntries(MODOS_ACTUALIZACION.map(m => [m.id, m.texto]))) })],
+  },
+  NUNCA('configuracion', CLAVE_ESTADO_ACTUALIZACION, 'La versión descargada en esta PC, sus novedades y la última búsqueda.'),
   NUNCA('configuracion', 'licencia_token', 'Token de la licencia de esta PC (secreto).'),
   NUNCA('configuracion', 'licencia_clave', 'Clave de la licencia (secreto).'),
   NUNCA('configuracion', 'licencia_ultima_validacion', 'Estado de la licencia.'),

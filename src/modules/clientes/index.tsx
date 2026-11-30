@@ -11,6 +11,7 @@ import { ListadoClientes } from './ListadoClientes'
 import { FichaCompleta } from './FichaCompleta'
 import { LogComunicaciones } from './LogComunicaciones'
 import { ModalCliente } from './ModalCliente'
+import { useRecarga } from '../../lib/refrescar'
 
 // Excel (desde 3.4.0): se carga recién al usarlo.
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -35,6 +36,8 @@ const Clientes = () => {
     datosListaClientes().then(setDatos).catch(e => { console.error('datos de clientes', e); toast.error('No se pudieron cargar los totales de los clientes') })
   }, [])
   useEffect(() => { void cargarClientes(); recargarDatos() }, [cargarClientes, recargarDatos])
+  // F5 / ↻ (41): vuelve a leer sin cerrar la ficha abierta.
+  useRecarga('clientes', async () => { await cargarClientes(); recargarDatos() })
   useEffect(() => () => seleccionarCliente(null), [seleccionarCliente])
 
   // Otra pantalla (un presupuesto, una OT) pide abrir la ficha de un cliente.

@@ -7,6 +7,7 @@ import { leerInfoCajas } from '../../lib/miCaja'
 import { Boton } from '../../components/ui/kit'
 import type { PagoVenta } from '../../types/pos'
 import { conSeguridad, useClienteStore } from '../../lib/pantalla/cliente'
+import { marcarOcupado } from '../../lib/actualizador'
 
 // Cobro por transferencia al alias, verificada con Mercado Pago (TransferenciaEspera.dc.html y
 // TransferenciaRecibida.dc.html). Al tocar se guarda la hora; Velora revisa la cuenta cada 3 s y
@@ -44,6 +45,8 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
   onCambiarForma: () => void
   onCancelar: () => void
 }) => {
+  // 41: con el cobro de Mercado Pago esperando no se instala una actualización.
+  useEffect(() => { marcarOcupado('cobro_mp_transferencia', abierto); return () => marcarOcupado('cobro_mp_transferencia', false) }, [abierto])
   const cuenta = useMPStore(s => s.cuenta)
   const [fase, setFase] = useState<Fase>('esperando')
   const [t0, setT0] = useState(() => new Date().toISOString())
