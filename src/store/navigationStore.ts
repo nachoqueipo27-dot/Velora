@@ -163,7 +163,9 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
       .filter(id => (SIEMPRE_VISIBLES.includes(id) || funcionesHabilitadas.map(idModulo).includes(id)) && puede(id, 'ver'))
     set({ modulosVisibles: visibles })
     // Si el módulo activo dejó de ser visible: Resumen General o, si el rol no lo ve, el POS.
-    if (!visibles.includes(get().activeModule)) {
+    // 42e: Productos y precios se ve también con solo el permiso de Precios (abre en esa pestaña).
+    const activo = get().activeModule
+    if (!visibles.includes(activo) && !(activo === 'inventario' && visibles.includes('lista-precios'))) {
       const inicio = (['dashboard', 'punto-venta'] as ModuleId[]).find(id => visibles.includes(id)) ?? visibles[0]
       if (inicio) set({ activeModule: inicio, history: [] })
     }

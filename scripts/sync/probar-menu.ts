@@ -5,7 +5,7 @@ import { prepararBase } from '../../src/db/index'
 import { instalarDisparadores } from '../../src/sync/disparadores'
 import { aplicarLote, serializar } from '../../src/sync/filas'
 import { MENU_SIMPLE, MODULES, gruposMenu, useNavigationStore } from '../../src/store/navigationStore'
-import { guardarMenuSimpleRol, menuSimpleRol, nivelesDeRol } from '../../src/lib/permisos'
+import { guardarMenuSimpleRol, menuSimpleRol, nivelesDeRol, usePermisosStore } from '../../src/lib/permisos'
 import { contarAvisosMenu } from '../../src/lib/avisosMenu'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
@@ -43,6 +43,16 @@ useNavigationStore.setState({ activeModule: 'dashboard', pedido: null })
 useNavigationStore.getState().pedir({ modulo: 'lista-precios', seccion: 'masiva' })
 nav = useNavigationStore.getState()
 ok(nav.activeModule === 'inventario' && nav.pedido?.seccion === 'precios', 'un pedido viejo a lista-precios también')
+
+// 42e: con permiso de Precios pero no de Productos y precios, la pantalla no se cierra (abre en Precios).
+const niveles = Object.fromEntries(Object.keys(usePermisosStore.getState().niveles).map(k => [k, 'sin_acceso'])) as any
+usePermisosStore.setState({ niveles: { ...niveles, dashboard: 'editar', 'lista-precios': 'editar' }, listo: true })
+useNavigationStore.setState({ activeModule: 'dashboard', pedido: null })
+useNavigationStore.getState().pedir({ modulo: 'inventario', seccion: 'precios' })
+useNavigationStore.getState().actualizarModulosVisibles(['inventario', 'lista-precios'])
+nav = useNavigationStore.getState()
+ok(!nav.modulosVisibles.includes('inventario') && nav.modulosVisibles.includes('lista-precios') && nav.activeModule === 'inventario',
+  'solo Precios: Productos y precios no se cierra (la pantalla muestra solo la pestaña Precios)')
 
 // ── Menú simple por rol ─────────────────────────────────────────────────────
 const C = abrirBase(':memory:')

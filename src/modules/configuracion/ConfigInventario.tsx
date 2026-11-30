@@ -43,7 +43,7 @@ export const ConfigInventario = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-texto">Inventario</h2>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Vencimientos y balanza</h2>
         <p className="text-[12px] text-texto-3">Lotes y vencimientos, qué pedir, códigos de balanza y la base compartida de códigos.</p>
       </header>
 

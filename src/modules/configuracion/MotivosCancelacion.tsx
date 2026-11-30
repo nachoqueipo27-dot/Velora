@@ -15,7 +15,7 @@ export const MotivosCancelacion = () => {
   return (
     <div className="max-w-xl flex flex-col gap-5">
       <header>
-        <h2 className="text-lg font-semibold text-texto">Motivos de cancelación</h2>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Motivos de cancelación</h2>
         <p className="text-[12px] text-texto-3">Los motivos fijos no se pueden editar ni eliminar.</p>
       </header>
 

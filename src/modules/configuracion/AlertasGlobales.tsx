@@ -22,7 +22,7 @@ export const AlertasGlobales = () => {
   return (
     <div className="max-w-xl flex flex-col gap-6">
       <header>
-        <h2 className="text-lg font-semibold text-texto">Alertas globales</h2>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Stock mínimo y alertas</h2>
         <p className="text-[12px] text-texto-3">Umbrales que disparan alertas en el dashboard y otros módulos.</p>
       </header>
 

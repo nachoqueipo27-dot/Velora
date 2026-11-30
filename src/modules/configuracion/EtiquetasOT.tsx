@@ -39,7 +39,7 @@ export const EtiquetasOT = () => {
     <div className="max-w-xl flex flex-col gap-5">
       <header className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-texto">Etiquetas de OT</h2>
+          <h2 className="font-mono text-etiqueta uppercase text-texto-3">Etiquetas</h2>
           <p className="text-[12px] text-texto-3">Clasificá visualmente las órdenes de trabajo.</p>
         </div>
         <Button size="sm" onClick={() => setEditor({ nombre: '', color: COLORES[0] })}><Plus size={14} className="mr-1" />Nueva</Button>

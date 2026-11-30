@@ -32,6 +32,7 @@ import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
 import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
 import { ServicioActualizaciones } from '../actualizacion/ServicioActualizaciones'
 import { ServicioConectores } from '../conectores/ServicioConectores'
+import { SoloPrecios } from '../../modules/inventario/SoloPrecios'
 import { limpiarSoporte } from '../../lib/ayuda/soporteArchivos'
 import { ServicioFidelidad } from '../fidelidad/ServicioFidelidad'
 
@@ -138,7 +139,9 @@ export const Layout = () => {
       <div className="flex min-w-0 flex-1 flex-col border-l border-borde">
         <BarraSuperior onRemontar={() => setRemontes(n => n + 1)} />
         <main className="min-h-0 flex-1 overflow-hidden">
-          {niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido />
+          {/* 42e: con permiso de Precios pero no de Productos y precios, solo la pestaña Precios. */}
+          {activeModule === 'inventario' && niveles.inventario === 'sin_acceso' && niveles['lista-precios'] !== 'sin_acceso' ? <SoloPrecios />
+            : niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido />
             // Doble llave: Finanzas y Reportes vuelven a pedir la contraseña (Configuración → General).
             : activeModule === 'finanzas' || activeModule === 'reportes'
               ? <DobleLlave key={activeModule} modulo={activeModule} titulo={activeModule === 'finanzas' ? 'Finanzas' : 'Reportes'}><ActiveComponent key={remontes} /></DobleLlave>

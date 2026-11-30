@@ -9,7 +9,7 @@ export const ConfigApariencia = () => {
   return (
     <div className="flex max-w-2xl flex-col gap-5 text-cuerpo text-texto">
       <fieldset className="m-0 flex flex-col gap-1 rounded-panel border border-borde bg-superficie px-5 py-4">
-        <legend className="float-left mb-1 p-0 text-[15px] font-semibold">Animaciones</legend>
+        <legend className="float-left mb-1 p-0 font-mono text-etiqueta uppercase text-texto-3">Animaciones</legend>
         <p className="clear-both mb-2 text-[13px] text-texto-2">
           Cómo se mueven las ventanas, la tilde de cobro y la pantalla del cliente en esta computadora. Los indicadores de espera
           (el círculo que gira mientras se espera una transferencia o un pago) giran siempre, en cualquier opción.

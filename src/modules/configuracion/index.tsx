@@ -57,7 +57,7 @@ import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
 /** Pantalla completa (lo de F12 de 42b), dentro de "Pantalla y sonido". */
 const PantallaCompletaF12 = () => (
   <div className="flex flex-col gap-3 text-cuerpo text-texto">
-    <h2 className="text-lg font-semibold text-texto">Pantalla completa</h2>
+    <h2 className="font-mono text-etiqueta uppercase text-texto-3">Pantalla completa</h2>
     <div className="flex flex-wrap items-center gap-3">
       <span className="min-w-0 flex-[1_1_280px] text-[13px] text-texto-2">
         Con <kbd className="rounded-[5px] border border-borde-fuerte bg-fondo px-1.5 font-mono text-[11px]">F12</kbd> Velora entra y sale de pantalla completa,

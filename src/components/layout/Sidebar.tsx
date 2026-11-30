@@ -136,7 +136,9 @@ export const Sidebar = () => {
   }
 
   // Recepción se ve si se ve Proveedores (usa su permiso).
-  const visible = (id: ItemMenu) => modulosVisibles.includes(id === 'recepcion' ? 'proveedores' : id)
+  // 42e: con permiso de Precios pero no de Productos y precios, el ítem igual aparece (abre en Precios).
+  const soloPrecios = !modulosVisibles.includes('inventario') && modulosVisibles.includes('lista-precios')
+  const visible = (id: ItemMenu) => modulosVisibles.includes(id === 'recepcion' ? 'proveedores' : id) || (id === 'inventario' && soloPrecios)
   const grupos = (simple
     ? [{ id: 'simple', label: null, modulos: MENU_SIMPLE }]
     : gruposMenu({ agenda: visible('agenda'), veFinanzas: visible('finanzas') }))
@@ -151,6 +153,7 @@ export const Sidebar = () => {
 
   const ir = (id: ItemMenu) => {
     if (id === 'recepcion') pedir({ modulo: 'proveedores', seccion: 'recepciones' })
+    else if (id === 'inventario' && soloPrecios) pedir({ modulo: 'inventario', seccion: 'precios' })
     else setModule(id)
   }
 

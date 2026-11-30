@@ -54,7 +54,7 @@ export const ConfigPuntoVenta = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-texto">Punto de venta</h2>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Pantalla de venta</h2>
         <p className="text-[12px] text-texto-3">Cómo se comporta la caja al vender.</p>
       </header>
 

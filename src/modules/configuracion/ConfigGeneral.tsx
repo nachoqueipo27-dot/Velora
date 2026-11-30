@@ -73,7 +73,7 @@ export const ConfigGeneral = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-texto">General</h2>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Lector y pantallas</h2>
         <p className="text-[12px] text-texto-3">Opciones que valen para todas las pantallas.</p>
       </header>
 

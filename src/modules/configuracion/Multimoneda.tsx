@@ -42,7 +42,7 @@ export const Multimoneda = () => {
   return (
     <div className="max-w-xl flex flex-col gap-6">
       <header>
-        <h2 className="text-lg font-semibold text-texto">Multimoneda</h2>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Costos en dólares</h2>
         <p className="text-[12px] text-texto-3">Tipo de cambio USD → ARS para costos y recálculo de precios.</p>
       </header>
 

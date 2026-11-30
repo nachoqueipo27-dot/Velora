@@ -39,7 +39,7 @@ export const ConfigFinanzas = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="text-lg font-semibold text-texto">Finanzas</h2>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Dólar preferido y redondeo</h2>
         <p className="text-[12px] text-texto-3">Cómo se muestran los números de Finanzas.</p>
       </header>
 

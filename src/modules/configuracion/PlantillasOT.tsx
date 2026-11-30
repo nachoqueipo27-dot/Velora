@@ -29,7 +29,7 @@ export const PlantillasOT = () => {
     <div className="max-w-2xl flex flex-col gap-5">
       <header className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-texto">Plantillas de OT</h2>
+          <h2 className="font-mono text-etiqueta uppercase text-texto-3">Plantillas</h2>
           <p className="text-[12px] text-texto-3">Plantillas para crear órdenes de trabajo rápidas.</p>
         </div>
         <Button size="sm" onClick={() => setOpen(true)}><Plus size={14} className="mr-1" />Nueva</Button>
