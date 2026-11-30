@@ -162,8 +162,11 @@ export const Sidebar = () => {
 
   return (
     <nav aria-label="Menú principal"
-      className={cn('flex h-full shrink-0 select-none flex-col gap-4 overflow-y-auto overflow-x-hidden bg-fondo py-4 text-texto transition-[width] duration-200',
+      className={cn('flex h-full shrink-0 select-none flex-col gap-4 overflow-hidden bg-fondo py-4 text-texto transition-[width] duration-200',
         contraido ? 'w-[68px] px-2.5' : 'w-[240px] px-3.5')}>
+      {/* Lo de arriba (marca, módulos y Configuración) scrollea; la tarjeta de la caja y el usuario
+          queda siempre fija abajo. */}
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-1">
       {/* Marca (Logo.dc.html): ícono + "velora" y debajo el nombre del negocio; contraído, solo el ícono. */}
       <div className={cn('flex items-center gap-2', contraido ? 'flex-col px-0' : 'px-1.5 py-1')}>
         {contraido
@@ -187,9 +190,10 @@ export const Sidebar = () => {
 
       <div className="flex-grow" />
       {visible('configuracion') && item('configuracion')}
+      </div>
 
       {contraido ? (
-        <div className="flex flex-col items-center gap-2 rounded-tarjeta border border-borde bg-superficie py-2.5" title={`${usuario?.nombre ?? ''} · ${usuario?.rol ?? ''}`}>
+        <div className="flex shrink-0 flex-col items-center gap-2 rounded-tarjeta border border-borde bg-superficie py-2.5" title={`${usuario?.nombre ?? ''} · ${usuario?.rol ?? ''}`}>
           {!enLinea && <span title={`Sin conexión. ${AYUDA_SIN_CONEXION}`}><WifiOff size={15} className="text-alerta" aria-label="Sin conexión" /></span>}
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-superficie-suave text-[11px] font-semibold text-texto-2">{iniciales}</span>
           <button type="button" onClick={bloquear} aria-label="Bloquear" title="Bloquear (Ctrl+L)"
@@ -200,7 +204,7 @@ export const Sidebar = () => {
             className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-error"><LogOut size={15} /></button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5 rounded-tarjeta border border-borde bg-superficie p-3.5">
+        <div className="flex shrink-0 flex-col gap-2.5 rounded-tarjeta border border-borde bg-superficie p-3.5">
           {/* Caja del día (solo quien ve la Caja). */}
           {verCaja && (
             <button type="button" onClick={() => setModule('caja-diaria')} className="flex flex-col gap-1.5 text-left" title="Ir a la Caja">
