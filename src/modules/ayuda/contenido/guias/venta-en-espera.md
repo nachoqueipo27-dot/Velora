@@ -15,4 +15,4 @@ relacionadas: hacer-venta
 1. **Dejala en espera.** Con productos en la venta, tocá «En espera» o apretá F8.
 2. **Ponele un nombre.** Es opcional: por ejemplo «Señora del perro». Tocá «Poner en espera».
 3. **Atendé al siguiente.** La venta queda vacía para el próximo cliente.
-4. **Retomala.** Tocá la venta en la lista de arriba del carrito. Si tenías otra a medias, elegí «Poner la actual en espera y retomar». [captura: la lista de ventas en espera]
+4. **Retomala.** Tocá la venta en la lista de arriba de los productos de la venta. Si tenías otra a medias, elegí «Poner la actual en espera y retomar». [captura: la lista de ventas en espera]

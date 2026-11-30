@@ -171,3 +171,8 @@ Cada cuánto viene una clienta: lo que suele tardar entre una visita y otra (mir
 tema: turnos
 donde: Configuración → Clientes y turnos → Fidelidad, el cobro
 Cada vez que la clienta se hace ese servicio suma un sello; al completar la tarjeta, el siguiente tiene premio (por ejemplo, el corte gratis).
+
+## Lista de precios
+tema: stock
+donde: Productos y precios → Precios → Listas, y la venta
+Otros precios para el mismo producto (por ejemplo Mayorista, 15 % menos). Minorista es el precio de siempre.

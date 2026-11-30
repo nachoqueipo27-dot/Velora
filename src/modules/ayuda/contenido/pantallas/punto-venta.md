@@ -5,4 +5,4 @@ tour: cobrar-qr
 palabra: Venta en espera
 ---
 
-Acá se hacen las ventas. Escaneá o buscá los productos, elegí la forma de pago y tocá Cobrar (F2). Con F8 dejás la venta en espera para atender a otro cliente. Si elegís la clienta y le toca un premio de fidelidad, aparece el bloque verde para usarlo.
+Acá se hacen las ventas. Escaneá o tocá los productos de la grilla (con las categorías arriba); los de kg piden el peso. Tocá una línea de la venta para cambiar la cantidad, el descuento o poner una nota. Elegí el cliente, el comprobante, la lista de precios y cómo paga, y tocá Cobrar (F2 o dos veces Enter). Con F8 dejás la venta en espera para atender a otro cliente. Si elegís la clienta y le toca un premio de fidelidad, aparece el bloque verde para usarlo.

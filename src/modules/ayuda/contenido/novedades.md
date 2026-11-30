@@ -12,3 +12,5 @@ Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda m
 - Pantalla completa con F12 y esta Ayuda nueva, con el ? en cada pantalla
 - El menú ordenado por lo que hace cada uno, con menú simple para el mostrador
 - Configuración en 7 grupos, con buscador (guia: conectar-impresora)
+- Punto de venta nuevo: grilla con fotos, la venta con líneas que se abren y el peso a mano (guia: hacer-venta)
+- Listas de precios: Mayorista y las que necesites (guia: listas-precio)
