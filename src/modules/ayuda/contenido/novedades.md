@@ -2,15 +2,16 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
-## 3.7.0
-- Facturación electrónica con ARCA (guia: conectar-arca)
-- Notas de crédito y débito desde el comprobante (guia: nota-credito)
-- Agenda con profesionales y señas (guia: turno-con-sena)
-- Paquetes de sesiones (guia: vender-paquete)
-- Documentos: reenviar por WhatsApp con el PDF (guia: reenviar-whatsapp)
-- Todo el mes para el contador en un ZIP (guia: mes-contador)
-- Pantalla completa con F12 y esta Ayuda nueva, con el ? en cada pantalla
-- El menú ordenado por lo que hace cada uno, con menú simple para el mostrador
-- Configuración en 7 grupos, con buscador (guia: conectar-impresora)
-- Punto de venta nuevo: grilla con fotos, la venta con líneas que se abren y el peso a mano (guia: hacer-venta)
-- Listas de precios: Mayorista y las que necesites (guia: listas-precio)
+## 4.0.0
+- Factura electrónica con ARCA: facturas, notas de crédito y el Libro IVA, sin salir de Velora (guia: conectar-arca)
+- Agenda con profesionales: cada uno con sus horarios, turnos con seña y comisiones (guia: turno-con-sena)
+- Paquetes de sesiones: el cliente paga una vez y va usando sus sesiones (guia: vender-paquete)
+- Varios locales: cada local con su stock y su caja, y el dueño ve todo junto (guia: sumar-pc)
+- Velora se actualiza sola, en un momento tranquilo y con una copia de seguridad antes
+- Ayuda nueva: guías paso a paso, recorridos por la pantalla y el ? en cada pantalla (guia: usar-inicio)
+- Fidelidad: sellos, niveles y premios para que los clientes vuelvan (guia: crear-premio)
+- Importar desde Excel: productos, clientes y el historial de otro sistema, y se puede deshacer (guia: importar-excel)
+- Documentos: todo lo emitido en un lugar, y el mes para el contador en un ZIP (guia: mes-contador)
+- Pantalla completa con F12
+- Punto de venta nuevo, con fotos, el peso a mano y listas de precios (guia: hacer-venta)
+- El menú y la Configuración ordenados por lo que hace cada uno, con buscador
