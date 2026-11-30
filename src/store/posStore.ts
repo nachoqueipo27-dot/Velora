@@ -28,6 +28,7 @@ import { ahorroPremio, asignarPremios, comisionConPremio, datosFidelidad, oferta
 import { despuesDeVenta } from '../lib/fidelidad/procesos'
 import { useAlcanceStore } from '../lib/alcance'
 import { listaDeCliente, useListasPrecio } from '../lib/listasPrecio'
+import { usePresupuestosStore } from './presupuestosStore'
 
 interface PosStore {
   carrito: ItemCarrito[]
@@ -94,6 +95,8 @@ interface PosStore {
   setPctAutorizado: (pct: number) => void
   /** Nota de una línea. */
   setNotaItem: (productoId: number, nota: string) => void
+  /** 42e: comprobante "Presupuesto": guarda un presupuesto con los mismos productos (no cobra) y vacía la venta. Devuelve su id. */
+  guardarComoPresupuesto: () => Promise<number>
   /** 42e: la lista de precios de la venta (null = Minorista, el precio de siempre). */
   listaId: number | null
   /** Cambia la lista: recalcula los precios que no se cambiaron a mano. */
@@ -321,6 +324,23 @@ export const usePosStore = create<PosStore>((set, get) => ({
   sinVendedor: false,
   pctAutorizado: 0,
   listaId: null,
+
+  guardarComoPresupuesto: async () => {
+    const s = get()
+    if (!s.cliente) throw new Error('Elegí el cliente: el presupuesto queda a su nombre.')
+    const items = s.carrito.filter(i => i.tipoItem !== 'libre')
+    if (!items.length) throw new Error('Los productos que no están en el inventario (Producto X) no van en un presupuesto.')
+    const enCentavos = s.tipoDescuentoGlobal === 'monto'
+    const id = await usePresupuestosStore.getState().crearPresupuesto({
+      clienteId: s.cliente.id, descripcion: 'Desde el punto de venta', vigenciaDias: 15,
+      descuento: enCentavos ? aCentavos(s.descuentoGlobal) : s.descuentoGlobal, tipoDescuento: s.tipoDescuentoGlobal,
+      items: items.map(i => ({ productoId: i.productoId, tipoItem: i.tipoItem as 'simple', nombre: i.nota ? `${i.nombre} — ${i.nota}` : i.nombre, cantidad: i.cantidad,
+        precioUnitario: i.precioUnitario, descuentoItem: enCentavos ? aCentavos(i.descuentoItem) : i.descuentoItem })),
+    })
+    get().limpiarCarrito()
+    set({ comprobante: null })
+    return id
+  },
 
   setLista: (listaId) => {
     const productos = useInventarioStore.getState().productos

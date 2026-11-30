@@ -11,6 +11,13 @@ import { usePosStore } from '../../store/posStore'
 // monotributista). Lo elegido a mano queda hasta cambiar de cliente o cobrar.
 
 export type ValorComprobante = number | 'ticket' | 'presupuesto'
+
+/** Lo que sugiere la venta (PURO): lo de Facturación y, con la letra del cliente, esa factura. */
+export function sugerirComprobante(o: { arca: boolean; propuesta: number | 'ticket'; facturas: { codigo: number; letra: string }[]; letraCliente: string | null }): number | 'ticket' {
+  if (!o.arca) return 'ticket'
+  if (o.propuesta !== 'ticket' && o.letraCliente) return o.facturas.find(f => f.letra === o.letraCliente)?.codigo ?? o.propuesta
+  return o.propuesta
+}
 export interface OpcionComprobante { valor: ValorComprobante; nombre: string }
 
 export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: ValorComprobante; elegir: (v: ValorComprobante) => void; arca: boolean } {
@@ -36,12 +43,10 @@ export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: V
     ...facturas.map(t => ({ valor: t, nombre: tipoCbte(t)!.nombre })),
     { valor: 'presupuesto', nombre: 'Presupuesto' },
   ]
-  let sugerido: ValorComprobante = 'ticket'
-  if (arca) {
-    const p = propuestaAlCobrar(fiscal, facturacion, formaPago).tipo
-    sugerido = p
-    if (p !== 'ticket' && letraCliente) sugerido = facturas.find(t => tipoCbte(t)?.letra === letraCliente) ?? p
-  }
+  const sugerido: ValorComprobante = sugerirComprobante({
+    arca, propuesta: arca ? propuestaAlCobrar(fiscal, facturacion, formaPago).tipo : 'ticket',
+    facturas: facturas.map(t => ({ codigo: t, letra: tipoCbte(t)?.letra ?? '' })), letraCliente,
+  })
   const valor = elegido !== null && opciones.some(o => o.valor === elegido) ? elegido : sugerido
   return { opciones, valor, elegir: v => usePosStore.getState().setComprobante(v), arca }
 }

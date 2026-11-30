@@ -34,7 +34,8 @@ interface PresupuestosStore {
 
   cargarPresupuestos: () => Promise<void>
   cargarItems: (presupuestoId: number) => Promise<void>
-  crearPresupuesto: (data: DatosPresupuesto) => Promise<void>
+  /** Devuelve el id del presupuesto nuevo. */
+  crearPresupuesto: (data: DatosPresupuesto) => Promise<number>
   actualizarPresupuesto: (id: number, data: DatosPresupuesto) => Promise<void>
   cambiarEstado: (id: number, estado: EstadoPresupuesto, motivo?: string) => Promise<void>
   reenviar: (id: number) => Promise<void>
@@ -161,8 +162,10 @@ export const usePresupuestosStore = create<PresupuestosStore>((set, get) => ({
        VALUES (?, ?, 'borrador', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
       [numero, data.clienteId, data.descripcion, data.descuento, data.tipoDescuento, subtotal, totalFinal, data.vigenciaDias, fechaVigencia, usuarioActual(), now, now]
     )
-    await guardarItems(db, Number(res.lastInsertId), data.items)
+    const id = Number(res.lastInsertId)
+    await guardarItems(db, id, data.items)
     await get().cargarPresupuestos()
+    return id
   },
 
   actualizarPresupuesto: async (id, data) => {

@@ -28,8 +28,6 @@ import type { EtiquetaPendiente } from '../../lib/balanza'
 import type { ResultadoCodigo } from '../../lib/codigos'
 import { useRecarga } from '../../lib/refrescar'
 import { useInventarioStore } from '../../store/inventarioStore'
-import { usePresupuestosStore } from '../../store/presupuestosStore'
-import { aCentavos } from '../../lib/dinero'
 import type { ValorComprobante } from './comprobante'
 import { MINORISTA, useListasPrecio } from '../../lib/listasPrecio'
 
@@ -98,20 +96,10 @@ const PuntoVenta = () => {
   const ultimoComprobante = useRef<ValorComprobante>('ticket')
   const guardarPresupuesto = async () => {
     const s = usePosStore.getState()
-    if (!s.cliente) { toast.info('Elegí el cliente: el presupuesto queda a su nombre.'); return }
-    const items = s.carrito.filter(i => i.tipoItem !== 'libre')
-    if (!items.length) { toast.info('Los productos que no están en el inventario (Producto X) no van en un presupuesto.'); return }
+    const conLibre = s.carrito.some(i => i.tipoItem === 'libre')
     try {
-      const enCentavos = s.tipoDescuentoGlobal === 'monto'
-      await usePresupuestosStore.getState().crearPresupuesto({
-        clienteId: s.cliente.id, descripcion: 'Desde el punto de venta', vigenciaDias: 15,
-        descuento: enCentavos ? aCentavos(s.descuentoGlobal) : s.descuentoGlobal, tipoDescuento: s.tipoDescuentoGlobal,
-        items: items.map(i => ({ productoId: i.productoId, tipoItem: i.tipoItem as 'simple', nombre: i.nombre, cantidad: i.cantidad, precioUnitario: i.precioUnitario,
-          descuentoItem: enCentavos ? aCentavos(i.descuentoItem) : i.descuentoItem })),
-      })
-      if (items.length < s.carrito.length) toast.info('El Producto X no se pasó al presupuesto.')
-      s.limpiarCarrito()
-      s.setComprobante(null)
+      await s.guardarComoPresupuesto()
+      if (conLibre) toast.info('El Producto X no se pasó al presupuesto.')
       toast.success('Presupuesto guardado: está en Presupuestos. No se cobró nada.')
     } catch (e) {
       console.error('presupuesto desde el POS', e)
