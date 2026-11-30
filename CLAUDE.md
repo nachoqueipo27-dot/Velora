@@ -14,7 +14,8 @@ Supabase (proyecto "Velora") se usa para licencias, la base compartida de códig
 - Verificación: solo `npx tsc --noEmit` al final (y `npm run build` si el prompt lo pide). NO correr Playwright ni suites largas. NO hacer capturas ni pruebas de rendimiento/accesibilidad.
 - Commits locales: sí, todos los que necesites, con mensajes claros en español.
 - Releases: NUNCA por iniciativa propia, aunque un prompt lo sugiera. Solo cuando Ignacio lo pide en el chat con esas palabras ("publicá", "armá el release"). Las versiones se juntan: varios prompts pueden ir en un mismo release.
-- NO hacer `git push`, `npm run deploy` ni `npm run release` salvo en ese caso.
+- Publicar una versión es `npm run publicar` (queda en prueba solo para la licencia de Ignacio), después `npm run liberar X.Y.Z` para todos o `npm run frenar X.Y.Z`. Sigue siendo **solo cuando Ignacio lo pide** (ver `docs/prompts/ADMIN-licencias.md`).
+- NO hacer `git push`, `npm run deploy`, `npm run release`, `npm run publicar`, `npm run liberar` ni `npm run frenar` salvo en ese caso.
 - Para probar, se usa `npm run tauri dev` en esta PC, no un release ni un borrador.
 - Nunca escribir claves, tokens ni contraseñas en el repo ni en el reporte. Las claves privadas viven fuera del repo o en secretos de GitHub/Supabase.
 
