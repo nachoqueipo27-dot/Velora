@@ -38,10 +38,15 @@ const correr = (cmd, env) => execSync(cmd, { stdio: 'inherit', env: { ...process
 const leer = (cmd) => execSync(cmd, { encoding: 'utf8' }).trim()
 
 function claveServicio() {
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) return process.env.SUPABASE_SERVICE_ROLE_KEY.trim()
   const f = join(CARPETA_VELORA, 'supabase-service-role.key')
-  if (existsSync(f)) return readFileSync(f, 'utf8').trim()
-  fallar(`Falta la clave de servicio de Supabase: poné SUPABASE_SERVICE_ROLE_KEY o guardala en ${f} (fuera del repo).`)
+  const texto = process.env.SUPABASE_SERVICE_ROLE_KEY ?? (existsSync(f) ? readFileSync(f, 'utf8') : null)
+  if (!texto) fallar(`Falta la clave de servicio de Supabase: poné SUPABASE_SERVICE_ROLE_KEY o guardala en ${f} (fuera del repo).`)
+  // Si el archivo tiene más de una clave (una por línea), se usa la service_role (JWT) y si no, la sb_secret_.
+  // Nunca se muestra: una clave mal pegada avisa sin imprimirla.
+  const partes = texto.split(/\s+/).filter(Boolean)
+  const clave = partes.find(p => p.startsWith('eyJ')) ?? partes.find(p => p.startsWith('sb_secret_'))
+  if (!clave || !/^[A-Za-z0-9._-]+$/.test(clave)) fallar(`La clave de servicio de ${f} no tiene el formato esperado (eyJ… o sb_secret_…).`)
+  return clave
 }
 function config() {
   const f = join(CARPETA_VELORA, 'publicar.json')
