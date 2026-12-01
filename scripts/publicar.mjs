@@ -100,11 +100,25 @@ function novedadesDeCommits() {
   return { desde, notas }
 }
 
+// Si la Ayuda ya tiene las novedades de esta versión (src/modules/ayuda/contenido/novedades.md,
+// "## X.Y.Z" y "- Texto (guia: id)"), se usan esas: son las que se escribieron para el cliente (43).
+function novedadesDeAyuda(version) {
+  const f = 'src/modules/ayuda/contenido/novedades.md'
+  if (!existsSync(f)) return null
+  const bloque = readFileSync(f, 'utf8').replace(/\r\n/g, '\n').split(/\n(?=## )/).find(b => b.startsWith(`## ${version}\n`))
+  if (!bloque) return null
+  const notas = bloque.split('\n').filter(l => l.startsWith('- '))
+    .map(l => l.slice(2).replace(/\s*\(guia: [^)]*\)\s*$/, '').trim()).filter(Boolean)
+    .map(t => ({ tipo: 'Nuevo', titulo: t.endsWith('.') ? t : `${t}.`, detalle: '' }))
+  return notas.length ? { origen: 'la Ayuda (novedades.md)', notas } : null
+}
+
 async function aprobarNotas(version) {
-  const { desde, notas } = novedadesDeCommits()
+  const ayuda = novedadesDeAyuda(version)
+  const { desde, notas } = ayuda ?? novedadesDeCommits()
   const archivo = join(tmpdir(), `velora-novedades-${version}.json`)
   writeFileSync(archivo, JSON.stringify(notas, null, 2) + '\n')
-  console.log(`\nNovedades de la ${version} (commits desde ${desde || 'el principio'}): ${notas.length}.`)
+  console.log(`\nNovedades de la ${version} (${ayuda ? `de ${ayuda.origen}` : `commits desde ${desde || 'el principio'}`}): ${notas.length}.`)
   console.log('Se abren en el Bloc de notas: escribilas en castellano simple, borrá las que no van, guardá y cerrá.')
   console.log('Cada una: { "tipo": "Nuevo" | "Mejora" | "Arreglo", "titulo": "…", "detalle": "…" }')
   spawnSync('notepad.exe', [archivo], { stdio: 'inherit' })
@@ -159,7 +173,8 @@ async function publicar(pedido) {
   })
 
   correr('git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock')
-  correr(`git commit -m "chore: versión ${version}"`)
+  // Si la versión ya estaba subida en un commit (ej. "Versión 4.0.0"), no hay nada que commitear.
+  if (leer('git diff --cached --name-only')) correr(`git commit -m "chore: versión ${version}"`)
   correr(`git tag -a v${version} -m "Velora v${version}"`)
   correr('git push origin main')
   correr(`git push origin v${version}`)
