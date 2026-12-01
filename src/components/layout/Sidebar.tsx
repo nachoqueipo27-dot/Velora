@@ -26,6 +26,8 @@ import { Logo } from '../marca/Logo'
 // la Caja), usuario, aviso sin conexión y cerrar sesión. Solo muestra lo que el rol puede ver y lo prendido en
 // Funciones. Se contrae a solo íconos. Con "Menú simple" (por rol; de fábrica, el Cajero): sin
 // títulos, ítems grandes, "Mi caja" y abajo solo Ayuda. Números rojos: recepciones y OT a entregar.
+// Al elegir una función el menú se contrae solo; contraído, tocar un ícono primero lo despliega
+// (no navega) y recién en el menú completo se elige adónde ir.
 
 const ICONOS: Record<ItemMenu, LucideIcon> = {
   'dashboard': LayoutDashboard,
@@ -105,11 +107,11 @@ export const Sidebar = () => {
   useCargarAvisosMenu(!simple)
   const avisos = useAvisosMenu()
 
-  const alternar = () => {
-    const nuevo = !contraido
+  const fijarContraido = (nuevo: boolean) => {
     setContraido(nuevo)
     try { localStorage.setItem(CLAVE_CONTRAIDO, nuevo ? '1' : '0') } catch { /* sin almacenamiento: no se recuerda */ }
   }
+  const alternar = () => fijarContraido(!contraido)
 
   // Recepción se ve si se ve Proveedores (usa su permiso).
   // 42e: con permiso de Precios pero no de Productos y precios, el ítem igual aparece (abre en Precios).
@@ -128,9 +130,12 @@ export const Sidebar = () => {
   const iniciales = (usuario?.nombre ?? 'Velora').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
   const ir = (id: ItemMenu) => {
+    // Contraído: el ícono despliega el menú; no va a la función.
+    if (contraido) { fijarContraido(false); return }
     if (id === 'recepcion') pedir({ modulo: 'proveedores', seccion: 'recepciones' })
     else if (id === 'inventario' && soloPrecios) pedir({ modulo: 'inventario', seccion: 'precios' })
     else setModule(id)
+    fijarContraido(true)
   }
 
   const item = (id: ItemMenu, grande = false) => {
@@ -140,7 +145,7 @@ export const Sidebar = () => {
     const texto = n ? `${etiqueta(id)} (${n} ${id === 'recepcion' ? 'por controlar' : 'para entregar'})` : etiqueta(id)
     return (
       <button key={id} type="button" onClick={() => ir(id)} aria-current={activo ? 'page' : undefined}
-        title={contraido ? texto : undefined} aria-label={n ? texto : undefined}
+        title={contraido ? `${texto} · tocá para desplegar el menú` : undefined} aria-label={n ? texto : undefined}
         className={cn(
           'relative flex w-full items-center gap-2.5 rounded-control border text-left transition-colors duration-150',
           grande ? 'py-3 text-[15.5px]' : 'py-[7px] text-seccion',
@@ -206,7 +211,7 @@ export const Sidebar = () => {
         <div className="flex shrink-0 flex-col gap-2.5 rounded-tarjeta border border-borde bg-superficie p-3.5">
           {/* Caja del día (solo quien ve la Caja). */}
           {verCaja && (
-            <button type="button" onClick={() => setModule('caja-diaria')} className="flex flex-col gap-1.5 text-left"
+            <button type="button" onClick={() => { setModule('caja-diaria'); fijarContraido(true) }} className="flex flex-col gap-1.5 text-left"
               title={caja.abierta && !caja.cerrada ? `Efectivo en caja · ${caja.abierta}. Ir a la Caja` : 'Ir a la Caja'}>
               <span className="flex items-center gap-2 text-seccion font-medium">
                 <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', caja.cerrada ? 'bg-texto-3' : caja.abierta ? 'bg-ok' : 'bg-alerta')} />
