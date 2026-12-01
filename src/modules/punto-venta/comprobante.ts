@@ -3,12 +3,15 @@ import { factura, useArca } from '../../lib/arca/config'
 import { letraParaReceptor, propuestaAlCobrar, receptorDeCliente, tiposAlCobrar } from '../../lib/arca/facturar'
 import { tipoCbte } from '../../lib/arca/tipos'
 import { usePosStore } from '../../store/posStore'
+import { toast } from '../../store/toastStore'
 
 // El desplegable "Comprobante" de la venta (42e): Ticket, las facturas habilitadas y Presupuesto,
 // según el modo de facturación de Configuración → Facturación ARCA. Sin ARCA: Ticket y Presupuesto.
 // Con ARCA sugiere lo mismo que el cobro (lo de Facturación) y, con un cliente con datos fiscales,
 // la letra que le corresponde (A a inscriptos y monotributistas, B al resto; C si el comercio es
 // monotributista). Lo elegido a mano queda hasta cambiar de cliente o cobrar.
+// Sin ARCA también aparece «Ticket factura (fiscal)»: elegirla avisa que hay que conectar ARCA y
+// la venta sigue con Ticket (con ARCA, las facturas de la lista salen como ticket fiscal).
 
 export type ValorComprobante = number | 'ticket' | 'presupuesto'
 
@@ -18,9 +21,9 @@ export function sugerirComprobante(o: { arca: boolean; propuesta: number | 'tick
   if (o.propuesta !== 'ticket' && o.letraCliente) return o.facturas.find(f => f.letra === o.letraCliente)?.codigo ?? o.propuesta
   return o.propuesta
 }
-export interface OpcionComprobante { valor: ValorComprobante; nombre: string }
+export interface OpcionComprobante { valor: ValorComprobante | 'fiscal'; nombre: string }
 
-export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: ValorComprobante; elegir: (v: ValorComprobante) => void; arca: boolean } {
+export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: ValorComprobante; elegir: (v: ValorComprobante | 'fiscal') => void; arca: boolean } {
   const { listo, cargar, fiscal, conexion, facturacion } = useArca()
   const elegido = usePosStore(s => s.comprobante)
   const cliente = usePosStore(s => s.cliente)
@@ -40,7 +43,7 @@ export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: V
   const facturas = arca ? tiposAlCobrar(fiscal, facturacion).filter(t => tipoCbte(t)?.familia === 'factura') : []
   const opciones: OpcionComprobante[] = [
     { valor: 'ticket', nombre: 'Ticket' },
-    ...facturas.map(t => ({ valor: t, nombre: tipoCbte(t)!.nombre })),
+    ...(arca ? facturas.map(t => ({ valor: t, nombre: tipoCbte(t)!.nombre })) : [{ valor: 'fiscal' as const, nombre: 'Ticket factura (fiscal)' }]),
     { valor: 'presupuesto', nombre: 'Presupuesto' },
   ]
   const sugerido: ValorComprobante = sugerirComprobante({
@@ -48,5 +51,9 @@ export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: V
     facturas: facturas.map(t => ({ codigo: t, letra: tipoCbte(t)?.letra ?? '' })), letraCliente,
   })
   const valor = elegido !== null && opciones.some(o => o.valor === elegido) ? elegido : sugerido
-  return { opciones, valor, elegir: v => usePosStore.getState().setComprobante(v), arca }
+  const elegir = (v: ValorComprobante | 'fiscal') => {
+    if (v === 'fiscal') { toast.warning('Para hacer ticket factura, conectá ARCA en Configuración → Facturación ARCA. La venta sigue con Ticket.'); return }
+    usePosStore.getState().setComprobante(v)
+  }
+  return { opciones, valor, elegir, arca }
 }

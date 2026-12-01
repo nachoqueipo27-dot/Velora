@@ -114,7 +114,7 @@ export const LineaVenta = ({ item, abierta, permisos }: { item: ItemCarrito; abi
       {abierta && (
         <div className="flex flex-col gap-2.5 px-4 pb-3.5 pt-0.5">
           {conChips && <div className="flex flex-wrap items-center gap-1.5">{chips}</div>}
-          <div className="grid grid-cols-[1.15fr_1fr_0.8fr] gap-2">
+          <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.8fr)] items-end gap-2 [&>label]:whitespace-nowrap">
             <label className="flex flex-col gap-1 text-[11px] text-texto-2">Cantidad{decimales ? ` (${unidad(item)})` : ''}
               <span className="flex h-10 items-center rounded-control border border-borde-fuerte bg-superficie">
                 <button type="button" aria-label="Restar" disabled={item.cantidad <= minimo + 1e-9}
