@@ -1,6 +1,7 @@
 // Publicar una versión de Velora (41). Lo corre Ignacio, y solo cuando él dice "publicá".
 //
-//   npm run publicar [patch|minor|major|X.Y.Z]   (de fábrica: minor)
+//   npm run publicar [patch|minor|major|X.Y.Z] [--si]   (de fábrica: minor; --si: sin preguntas, con las
+//     novedades de la Ayuda)
 //     1. Sube la versión en package.json, package-lock.json, src-tauri/tauri.conf.json y Cargo.toml.
 //     2. Arma las novedades con los commits desde la versión anterior y las abre en el Bloc de notas
 //        para aprobarlas o editarlas.
@@ -145,12 +146,22 @@ async function publicar(pedido) {
   const actual = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).version
   const version = siguiente(actual, pedido)
   if (!SEMVER.test(version)) fallar(`Versión inválida: ${version}`)
-  const rl = createInterface({ input: process.stdin, output: process.stdout })
-  const si = async (p) => /^s/i.test((await rl.question(`${p} (s/n) `)).trim())
-  if (!(await si(`Publicar la ${version} (ahora está la ${actual})?`))) { rl.close(); return }
-  const notas = await aprobarNotas(version)
-  if (!(await si('¿Publicar con estas novedades?'))) { rl.close(); return }
-  rl.close()
+  let notas
+  if (SIN_PREGUNTAR) {
+    // --si: Ignacio ya dijo "publicá" en el chat y aprobó las novedades de la Ayuda (43).
+    const ayuda = novedadesDeAyuda(version)
+    if (!ayuda) fallar(`Con --si, las novedades de la ${version} tienen que estar en novedades.md.`)
+    notas = ayuda.notas.map(n => ({ tipo: n.tipo, titulo: n.titulo }))
+    console.log(`Publicando la ${version} (ahora está la ${actual}) con las novedades de la Ayuda:`)
+    for (const n of notas) console.log(`  · ${n.tipo}: ${n.titulo}`)
+  } else {
+    const rl = createInterface({ input: process.stdin, output: process.stdout })
+    const si = async (p) => /^s/i.test((await rl.question(`${p} (s/n) `)).trim())
+    if (!(await si(`Publicar la ${version} (ahora está la ${actual})?`))) { rl.close(); return }
+    notas = await aprobarNotas(version)
+    if (!(await si('¿Publicar con estas novedades?'))) { rl.close(); return }
+    rl.close()
+  }
 
   subirVersion(version)
   console.log('\nCompilando el instalador firmado (tarda unos minutos)…')
@@ -208,7 +219,9 @@ async function estadoGeneral() {
   for (const [v, n] of [...cuenta].sort((a, b) => b[1] - a[1])) console.log(`  ${String(v).padEnd(14)} ${n}`)
 }
 
-const [comando, arg] = process.argv.slice(2)
+// --si: sin preguntas ni Bloc de notas (las novedades salen de la Ayuda). Para publicar desde Claude Code.
+const SIN_PREGUNTAR = process.argv.includes('--si')
+const [comando, arg] = process.argv.slice(2).filter(a => a !== '--si')
 if (comando === 'liberar') await liberar(arg, 'publicada')
 else if (comando === 'frenar') await liberar(arg, 'frenada')
 else if (comando === 'estado') await estadoGeneral()
