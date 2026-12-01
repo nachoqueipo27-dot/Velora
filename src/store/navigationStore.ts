@@ -47,17 +47,16 @@ export interface GrupoMenu { id: string; label: string | null; modulos: ItemMenu
 
 /**
  * Grupos del menú lateral (42d, MenuRol.dc.html), por lo que hace cada uno en el día. Inicio va solo
- * arriba; Ayuda y Configuración, aparte y abajo. Con Agenda prendida, Atender va antes que Vender
- * (y Agenda primero); sin Agenda, Vender va primero. "Mi negocio" se llama "Control" para quien no
+ * arriba; Ayuda y Configuración, aparte y abajo. Siempre en este orden: Vender, Mercadería, Atender
+ * (con Agenda primero) y Mi negocio. "Mi negocio" se llama "Control" para quien no
  * ve Finanzas. Lista de precios ya no está: es la pestaña Precios de Productos y precios.
  */
-export function gruposMenu({ agenda, veFinanzas }: { agenda: boolean; veFinanzas: boolean }): GrupoMenu[] {
-  const atender: GrupoMenu = { id: 'atender', label: 'Atender', modulos: ['agenda', 'clientes', 'ordenes-trabajo', 'presupuestos'] }
-  const vender: GrupoMenu = { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'caja-diaria', 'devoluciones'] }
+export function gruposMenu({ veFinanzas }: { veFinanzas: boolean }): GrupoMenu[] {
   return [
     { id: 'inicio', label: null, modulos: ['dashboard'] },
-    ...(agenda ? [atender, vender] : [vender, atender]),
+    { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'caja-diaria', 'devoluciones'] },
     { id: 'mercaderia', label: 'Mercadería', modulos: ['inventario', 'recepcion', 'proveedores'] },
+    { id: 'atender', label: 'Atender', modulos: ['agenda', 'clientes', 'ordenes-trabajo', 'presupuestos'] },
     { id: 'negocio', label: veFinanzas ? 'Mi negocio' : 'Control', modulos: ['reportes', 'finanzas', 'empleados', 'documentos'] },
   ]
 }

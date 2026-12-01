@@ -21,7 +21,7 @@ import { useEnLinea } from '../../hooks/useEnLinea'
 import { Logo } from '../marca/Logo'
 
 // Menú lateral (42d, MenuRol.dc.html): logo y nombre del negocio, Inicio, los grupos por tarea
-// (Atender, Vender, Mercadería, Mi negocio o Control; con Agenda, Atender va primero), Ayuda y
+// (Vender, Mercadería, Atender y Mi negocio o Control, siempre en ese orden), Ayuda y
 // Configuración abajo, separadas, y la tarjeta de estado: el efectivo de la caja del día (si se ve
 // la Caja), usuario, aviso sin conexión y cerrar sesión. Solo muestra lo que el rol puede ver y lo prendido en
 // Funciones. Se contrae a solo íconos. Con "Menú simple" (por rol; de fábrica, el Cajero): sin
@@ -119,7 +119,7 @@ export const Sidebar = () => {
   const visible = (id: ItemMenu) => modulosVisibles.includes(id === 'recepcion' ? 'proveedores' : id) || (id === 'inventario' && soloPrecios)
   const grupos = (simple
     ? [{ id: 'simple', label: null, modulos: MENU_SIMPLE }]
-    : gruposMenu({ agenda: visible('agenda'), veFinanzas: visible('finanzas') }))
+    : gruposMenu({ veFinanzas: visible('finanzas') }))
     .map(g => ({ ...g, modulos: g.modulos.filter(visible) }))
     .filter(g => g.modulos.length > 0)
   const enRecepcion = activeModule === 'proveedores' && SECCIONES_RECEPCION.includes(subseccion ?? '')

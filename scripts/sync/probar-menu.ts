@@ -14,21 +14,19 @@ const usar = (b: Base) => { ;(globalThis as any).__baseVelora = b }
 
 // ── Grupos según el negocio y el rol (MenuRol.dc.html) ──────────────────────
 const plano = (g: ReturnType<typeof gruposMenu>) => g.map(x => `${x.label ?? '-'}: ${x.modulos.join(', ')}`).join(' | ')
-const conAgenda = gruposMenu({ agenda: true, veFinanzas: true })
-ok(conAgenda.map(g => g.id).join() === 'inicio,atender,vender,mercaderia,negocio', 'con Agenda: Inicio, Atender, Vender, Mercadería y Mi negocio')
-ok(conAgenda[1].modulos[0] === 'agenda', 'con Agenda: Agenda es lo primero de Atender')
-const sinAgenda = gruposMenu({ agenda: false, veFinanzas: true })
-ok(sinAgenda.map(g => g.id).join() === 'inicio,vender,atender,mercaderia,negocio', 'sin Agenda: Vender va primero')
+const grupos = gruposMenu({ veFinanzas: true })
+ok(grupos.map(g => g.id).join() === 'inicio,vender,mercaderia,atender,negocio', 'siempre: Inicio, Vender, Mercadería, Atender y Mi negocio')
+ok(grupos[3].modulos[0] === 'agenda', 'Agenda es lo primero de Atender')
 // El menú filtra lo que no se ve: sin Agenda, Atender queda con Clientes, OT y Presupuestos.
 const visibles = (ids: string[]) => (g: ReturnType<typeof gruposMenu>) => g.map(x => ({ ...x, modulos: x.modulos.filter(m => ids.includes(m === 'recepcion' ? 'proveedores' : m)) })).filter(x => x.modulos.length)
 const encargado = ['dashboard', 'punto-venta', 'caja-diaria', 'devoluciones', 'clientes', 'presupuestos', 'ordenes-trabajo', 'agenda', 'inventario', 'proveedores', 'reportes', 'empleados', 'documentos']
-ok(plano(visibles(encargado)(gruposMenu({ agenda: true, veFinanzas: false }))) ===
-  '-: dashboard | Atender: agenda, clientes, ordenes-trabajo, presupuestos | Vender: punto-venta, caja-diaria, devoluciones | Mercadería: inventario, recepcion, proveedores | Control: reportes, empleados, documentos',
-  'encargado con turnos: igual que el diseño, con "Control" y sin Finanzas')
-ok(gruposMenu({ agenda: true, veFinanzas: true })[4].label === 'Mi negocio', 'dueño: "Mi negocio" con Finanzas')
-const comercio = visibles([...encargado.filter(m => m !== 'agenda'), 'finanzas'])(gruposMenu({ agenda: false, veFinanzas: true }))
-ok(plano(comercio).includes('Vender: punto-venta, caja-diaria, devoluciones | Atender: clientes, ordenes-trabajo, presupuestos'), 'comercio sin turnos: Vender primero y Atender sin Agenda')
-ok(!gruposMenu({ agenda: true, veFinanzas: true }).some(g => g.modulos.includes('lista-precios' as never)), 'Lista de precios sale del menú')
+ok(plano(visibles(encargado)(gruposMenu({ veFinanzas: false }))) ===
+  '-: dashboard | Vender: punto-venta, caja-diaria, devoluciones | Mercadería: inventario, recepcion, proveedores | Atender: agenda, clientes, ordenes-trabajo, presupuestos | Control: reportes, empleados, documentos',
+  'encargado con turnos: Vender, Mercadería, Atender y "Control" sin Finanzas')
+ok(gruposMenu({ veFinanzas: true })[4].label === 'Mi negocio', 'dueño: "Mi negocio" con Finanzas')
+const comercio = visibles([...encargado.filter(m => m !== 'agenda'), 'finanzas'])(gruposMenu({ veFinanzas: true }))
+ok(plano(comercio).includes('Mercadería: inventario, recepcion, proveedores | Atender: clientes, ordenes-trabajo, presupuestos'), 'comercio sin turnos: Atender sin Agenda, después de Mercadería')
+ok(!gruposMenu({ veFinanzas: true }).some(g => g.modulos.includes('lista-precios' as never)), 'Lista de precios sale del menú')
 ok(MENU_SIMPLE.join() === 'agenda,punto-venta,clientes,ordenes-trabajo,caja-diaria', 'menú simple: Agenda, Punto de venta, Clientes, OT y Mi caja')
 const cajeroTurnos = MENU_SIMPLE.filter(m => ['agenda', 'punto-venta', 'clientes', 'caja-diaria'].includes(m))
 ok(cajeroTurnos.join() === 'agenda,punto-venta,clientes,caja-diaria', 'cajero con turnos y sin OT: como el diseño')
