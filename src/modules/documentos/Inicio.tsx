@@ -36,7 +36,7 @@ export const InicioDocumentos = ({ ir }: { ir: (v: Vista) => void }) => {
   ]
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-4 px-1 pt-2">
+      <header className="flex flex-wrap items-end justify-between gap-4 px-1">
         <div>
           <h1 className="text-[28px] font-semibold tracking-tight">Documentos</h1>
           <p className="mt-1 text-[14px] text-texto-2">Todo lo que Velora emitió, cómo se ve cada documento y lo que le mandás al contador.</p>
@@ -52,7 +52,7 @@ export const InicioDocumentos = ({ ir }: { ir: (v: Vista) => void }) => {
           <button type="button" onClick={() => ir({ v: 'emitidos', estado: 'cola' })} className="h-[34px] rounded-full border border-borde-fuerte bg-superficie px-3.5 text-[13px]">Ver cuáles</button>
         </div>
       )}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {kpis.map(k => (
           <div key={k.t} className={cn(panel, 'px-[18px] py-4')}>
             <div className="text-[13px] text-texto-2">{k.t}</div>
@@ -61,7 +61,7 @@ export const InicioDocumentos = ({ ir }: { ir: (v: Vista) => void }) => {
           </div>
         ))}
       </section>
-      <section aria-label="Funciones" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <section aria-label="Funciones" className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         {tiles.map(t => (
           <button key={t.t} type="button" onClick={() => ir(t.v)} className={cn(panel, 'flex min-h-[160px] flex-col items-start gap-2.5 p-5 text-left hover:border-borde-fuerte hover:bg-superficie-suave/40')}>
             <span className={cn('flex h-11 w-11 items-center justify-center rounded-[13px]', t.c)}><t.Icono size={22} aria-hidden="true" /></span>

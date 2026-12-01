@@ -43,9 +43,9 @@ const Documentos = () => {
     : vista.v === 'suelto' ? `Documentos sueltos / ${NOMBRE_SUELTO[vista.tipo]}` : MIGA[vista.v]
   const atras = (): Vista => (vista.v === 'ver' ? { v: 'emitidos' } : vista.v === 'suelto' ? { v: 'sueltos' } : { v: 'inicio' })
   return (
-    <div className="flex h-full flex-col gap-3.5 overflow-y-auto pb-7 text-texto" data-ayuda="pantalla-documentos">
+    <div className="flex h-full min-w-0 flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto" data-ayuda="pantalla-documentos">
       {miga && (
-        <div className="flex items-center gap-2 px-1 pt-2 text-[13px] text-texto-2">
+        <div className="flex items-center gap-2 px-1 text-[13px] text-texto-2">
           <button type="button" onClick={() => setVista({ v: 'inicio' })} className="hover:text-texto">← Documentos</button><span>/</span>
           {vista.v === 'ver' || vista.v === 'suelto'
             ? <><button type="button" onClick={() => setVista(atras())} className="hover:text-texto">{vista.v === 'ver' ? 'Emitidos' : 'Documentos sueltos'}</button><span>/</span><span className="text-texto">{miga.split(' / ')[1]}</span></>
