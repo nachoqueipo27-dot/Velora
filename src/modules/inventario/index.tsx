@@ -204,15 +204,18 @@ const Inventario = () => {
     }
   }
 
-  // La sesión de ingreso ocupa todo el módulo (Stock.dc.html).
-  if (enIngreso) return <SesionIngreso onSalir={() => { setEnIngreso(false); revisarPendiente() }} />
-
-  const enFicha = (seccion === 'productos' || seccion === 'conjuntos') && productoSeleccionado
+  // Antes del return de la sesión de ingreso: un hook después de un return temprano rompe la
+  // pantalla (React ve menos hooks que antes y queda en blanco).
   const resumen = useMemo(() => {
     const visibles = productos.filter(p => !p.borrador && p.tipo !== 'servicio' && p.tipo !== 'paquete')
     const valor = visibles.reduce((s, p) => s + (p.tipo === 'simple' && p.stock > 0 ? Math.round(p.stock * p.precioCosto) : 0), 0)
     return { cantidad: visibles.length, valor }
   }, [productos])
+
+  // La sesión de ingreso ocupa todo el módulo (Stock.dc.html).
+  if (enIngreso) return <SesionIngreso onSalir={() => { setEnIngreso(false); revisarPendiente() }} />
+
+  const enFicha = (seccion === 'productos' || seccion === 'conjuntos') && productoSeleccionado
 
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
