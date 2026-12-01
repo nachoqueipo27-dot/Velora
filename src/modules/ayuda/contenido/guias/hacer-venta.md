@@ -13,7 +13,7 @@ relacionadas: abrir-cerrar-caja, venta-en-espera, cobrar-qr, listas-precio, devo
 ---
 
 1. **Andá al Punto de venta.** Tocá «Punto de venta» en el menú, o apretá F2 desde cualquier pantalla.
-2. **Sumá los productos.** Escaneá el código con el lector, o tocá el producto en la grilla (filtrá por categoría arriba, o escribí el nombre en «Escaneá, o escribí el nombre o el código»). Arriba aparece «Agregado» con «Deshacer», por si te equivocaste. [captura: la grilla y la venta con productos]
+2. **Sumá los productos.** Escaneá el código con el lector, o tocá el producto en la grilla (están todos; para encontrar uno, escribí el nombre en «Escaneá, o escribí el nombre o el código»). Arriba aparece «Agregado» con «Deshacer», por si te equivocaste. [captura: la grilla y la venta con productos]
 3. **Los que van por kg.** Al tocarlos se abre «Cuánto pesa»: escribí el peso en kilos y apretá Enter. Si tienen etiqueta de balanza, escaneala y entran solos con su peso.
 4. **Revisá la venta.** Tocá una línea para abrirla: cambiá la cantidad con − y +, poné un descuento (Sin desc., 5 %, 10 % o 15 %; más del límite pide el PIN de un superior) o una nota. Para un cliente conocido, tocá «Cambiar» en «Consumidor final».
 5. **Elegí cómo paga.** En «Paga con»: Efectivo, Transferencia, Tarjeta, QR Mercado Pago o Varios medios. En «Comprobante», Ticket o la factura, que sale como ticket fiscal (o Presupuesto, que no cobra). Sin ARCA conectado, «Ticket factura (fiscal)» te avisa que primero hay que conectarlo en Configuración → Facturación ARCA.
