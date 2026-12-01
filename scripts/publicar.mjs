@@ -163,7 +163,8 @@ async function publicar(pedido) {
     rl.close()
   }
 
-  subirVersion(version)
+  // Si la versión ya está en los archivos (ej. el commit "Versión 4.0.0"), no se tocan.
+  if (version !== actual) subirVersion(version)
   console.log('\nCompilando el instalador firmado (tarda unos minutos)…')
   correr('npx tauri build', {
     TAURI_SIGNING_PRIVATE_KEY: readFileSync(claveFirma, 'utf8').trim(),
