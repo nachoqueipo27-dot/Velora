@@ -137,7 +137,7 @@ export const EditorPremio = ({ programa, onVolver }: { programa: Programa | null
               <input value={nombre} onChange={e => { setNombre(e.target.value); setNombreTocado(true) }} maxLength={60} className={campo} />
             </label>
             <label className={lbl}>Tipo
-              <select value={tipo} disabled={!!programa} onChange={e => setTipo(e.target.value as TipoPrograma)} className={campo}>
+              <select value={tipo} data-ayuda="tipo-premio" disabled={!!programa} onChange={e => setTipo(e.target.value as TipoPrograma)} className={campo}>
                 {TIPOS.map(t => <option key={t.id} value={t.id}>{t.nombre}</option>)}
               </select>
               <span className={ayuda}>{TIPOS.find(t => t.id === tipo)?.detalle}</span>

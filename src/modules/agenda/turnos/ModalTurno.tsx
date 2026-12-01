@@ -301,7 +301,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
 
         <div className="grid min-h-0 flex-1 grid-cols-[1.15fr_1fr] gap-6 overflow-y-auto px-6 pb-2">
           <div className="flex flex-col gap-4">
-            <div className={etiqueta}>Cliente
+            <div className={etiqueta} data-ayuda="turno-cliente">Cliente
               <ElegirCliente valor={cliente} onCambiar={setCliente} placeholder="Buscar o crear el cliente" />
               {cliente && (telGuardado
                 ? <span className="text-[12px] text-texto-2"><span className="font-mono">{mostrarTelefono(telGuardado)}</span> · Última visita: {ultima ?? '…'}</span>
@@ -332,7 +332,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
                   </div>
                 ))}
                 {!guardado && (
-                  <select value="" onChange={e => { const id = Number(e.target.value); if (id) setElegidos([...elegidos, id]) }} className={campo}>
+                  <select value="" data-ayuda="turno-servicio" onChange={e => { const id = Number(e.target.value); if (id) setElegidos([...elegidos, id]) }} className={campo}>
                     <option value="">{sel.length ? '+ Agregar otro servicio…' : 'Elegí el servicio…'}</option>
                     {disponibles.map(s => <option key={s.id} value={s.id}>{s.nombre} · {textoDuracion(s.duracion)} · {formatearPesos(s.precio)}</option>)}
                   </select>
@@ -351,7 +351,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
             </div>
 
             <label className={etiqueta}>Profesional
-              <select value={String(proValido)} disabled={!!guardado} onChange={e => setPro(e.target.value === 'any' ? 'any' : Number(e.target.value))} className={campo}>
+              <select value={String(proValido)} data-ayuda="turno-profesional" disabled={!!guardado} onChange={e => setPro(e.target.value === 'any' ? 'any' : Number(e.target.value))} className={campo}>
                 {pros.length > 0 && <option value="any">Cualquiera ({pueden.length} pueden)</option>}
                 <option value={SIN_PROFESIONAL}>Sin profesional</option>
                 {pros.map(p => {

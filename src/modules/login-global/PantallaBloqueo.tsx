@@ -327,7 +327,7 @@ export const PantallaBloqueo = ({ sola = false, sinUsuarios = false }: { sola?: 
           <form className="mt-4 flex flex-col gap-1.5 text-[13px] text-texto-2" onSubmit={e => { e.preventDefault(); void buscarDni() }}>
             <label htmlFor="dni-bloqueo">¿No aparecés? Escribí tu DNI</label>
             <div className="flex gap-2">
-              <input id="dni-bloqueo" type="text" inputMode="numeric" placeholder="30.123.456" autoComplete="off"
+              <input id="dni-bloqueo" data-ayuda="dni-entrada" type="text" inputMode="numeric" placeholder="30.123.456" autoComplete="off"
                 value={dniConPuntos(dniEscrito)} onChange={e => { setDniEscrito(e.target.value.replace(/\D/g, '').slice(0, 9)); setError(null) }}
                 className={cn(campo, 'h-11 rounded-tarjeta font-mono text-[15px]')} />
               <Boton type="submit" className="h-11" disabled={dniEscrito.length < 7}>Seguir</Boton>

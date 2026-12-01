@@ -228,7 +228,7 @@ const TurnosReporte = () => {
           </section>
         </div>
 
-        <section aria-label="Por profesional" className={cn(panel, 'overflow-x-auto')}>
+        <section aria-label="Por profesional" data-ayuda="comisiones-profesionales" className={cn(panel, 'overflow-x-auto')}>
           <h2 className="px-5 pt-4 text-[15px] font-semibold">Por profesional</h2>
           <table className="mt-2 w-full min-w-[760px] border-collapse text-[13px] tabular-nums">
             <thead><tr className={cabeceraTabla}>

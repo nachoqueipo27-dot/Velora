@@ -77,7 +77,7 @@ export const ActualizacionMasiva = ({ seleccion, onAplicado }: { seleccion: Set<
 
   return (
     <div className="flex flex-wrap items-start gap-4">
-      <section className={cn(panel, 'flex min-w-0 max-w-[420px] flex-[1_1_340px] flex-col gap-3.5 p-5')}>
+      <section data-ayuda="aumento-porcentaje" className={cn(panel, 'flex min-w-0 max-w-[420px] flex-[1_1_340px] flex-col gap-3.5 p-5')}>
         <h2 className="text-[15px] font-semibold">Actualizar por porcentaje</h2>
         <label className={etiqueta}>Aplicar a
           <select value={alcance} onChange={e => setAlcance(e.target.value as Alcance)} className={campo}>
@@ -116,7 +116,7 @@ export const ActualizacionMasiva = ({ seleccion, onAplicado }: { seleccion: Set<
         </Boton>
       </section>
 
-      <section className={cn(panel, 'min-w-0 flex-[999_1_460px] overflow-hidden')}>
+      <section data-ayuda="aumento-vista-previa" className={cn(panel, 'min-w-0 flex-[999_1_460px] overflow-hidden')}>
         <div className="flex items-baseline justify-between gap-3 border-b border-borde px-[18px] py-4">
           <h2 className="text-[15px] font-semibold">Así quedan</h2>
           <span className="text-[12px] text-texto-2">Vista previa · todavía no se aplicó</span>

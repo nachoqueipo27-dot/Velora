@@ -183,7 +183,7 @@ const MercadoPago = () => {
 
   return (
     <div className="flex flex-col gap-4">
-      <section className={cn(panel, 'flex flex-col gap-3 p-5')}>
+      <section data-ayuda="mp-conexion" className={cn(panel, 'flex flex-col gap-3 p-5')}>
         {cuenta.conectada ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="h-2.5 w-2.5 rounded-full bg-ok" aria-hidden="true" />

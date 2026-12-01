@@ -206,7 +206,7 @@ export const AsistenteArca = ({ pasoInicial = 1, onSalir }: { pasoInicial?: numb
           {paso === 2 && <>
             <h3 className="text-[20px] font-semibold">Pedí tu certificado en ARCA</h3>
             <p className="text-[13px] text-texto-2">Velora ya preparó el pedido. Lo subís a ARCA con tu clave fiscal y ARCA te devuelve el certificado.</p>
-            <div className="flex items-center justify-between gap-3 rounded-tarjeta border border-borde bg-fondo p-4">
+            <div data-ayuda="pedido-certificado" className="flex items-center justify-between gap-3 rounded-tarjeta border border-borde bg-fondo p-4">
               <div className="flex flex-col"><span className="font-mono text-[13px] font-medium">pedido-certificado-{c.alias || 'velora'}.csr</span><span className="text-[12px] text-texto-3">Lo generó Velora en esta PC. La clave privada nunca sale de acá.</span></div>
               <span className="flex gap-2">
                 {csr ? <Boton onClick={() => void guardarPedido(csr, c.alias).then(g => g && toast.success('Pedido guardado'))}><FileDown size={14} />Guardar archivo</Boton>

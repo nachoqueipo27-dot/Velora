@@ -90,7 +90,7 @@ export const ListaEnEspera = () => {
   }
 
   return (
-    <div className="flex shrink-0 flex-col gap-1.5 border-b border-borde px-5 py-3">
+    <div data-ayuda="ventas-en-espera" className="flex shrink-0 flex-col gap-1.5 border-b border-borde px-5 py-3">
       <span className="flex items-center gap-1.5 font-mono text-etiqueta uppercase text-texto-3"><PauseCircle size={12} aria-hidden="true" />En espera ({ventas.length})</span>
       <div className="flex flex-wrap gap-1.5">
         {ventas.map(v => (

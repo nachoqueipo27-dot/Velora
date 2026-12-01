@@ -207,7 +207,7 @@ export const CierreCaja = () => {
           <textarea value={notas} onChange={e => setNotas(e.target.value)} rows={2} placeholder="Observaciones del día…" className={cn(campo, 'h-auto resize-none py-2')} />
         </label>
         <div className="flex justify-end">
-          <Boton principal onClick={() => { setFondo(''); setPaso('resultado') }} {...ed}>Confirmar conteo</Boton>
+          <Boton principal data-ayuda="confirmar-conteo" onClick={() => { setFondo(''); setPaso('resultado') }} {...ed}>Confirmar conteo</Boton>
         </div>
       </div>
     )
@@ -217,7 +217,7 @@ export const CierreCaja = () => {
   return (
     <div className="flex max-w-3xl flex-col gap-4 p-[18px]">
       {ve ? (
-        <div className="overflow-hidden rounded-tarjeta border border-borde">
+        <div data-ayuda="diferencias-caja" className="overflow-hidden rounded-tarjeta border border-borde">
           <table className="w-full border-collapse text-[13px] tabular-nums">
             <thead><tr className="border-b border-borde text-left font-mono text-[11px] uppercase tracking-[0.06em] text-texto-3">
               <th className="px-4 py-2.5 font-normal">Medio</th><th className="px-3 py-2.5 text-right font-normal">Esperado</th>

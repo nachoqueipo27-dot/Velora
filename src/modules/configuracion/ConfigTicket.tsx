@@ -279,7 +279,7 @@ export const ConfigTicket = () => {
           </section>
         </fieldset>
 
-        <aside aria-label="Vista previa" className="sticky top-0 flex min-w-0 flex-[1_1_360px] flex-col items-center gap-3 rounded-panel bg-superficie-suave p-6">
+        <aside aria-label="Vista previa" data-ayuda="vista-previa-ticket" className="sticky top-0 flex min-w-0 flex-[1_1_360px] flex-col items-center gap-3 rounded-panel bg-superficie-suave p-6">
           <div className="font-mono text-[11px] tracking-[0.08em] text-texto-2">VISTA PREVIA · {config.ancho} MM · TAMAÑO REAL</div>
           {bloques.length ? <VistaTicket bloques={bloques} ancho={config.ancho} /> : <div className="py-20 text-[13px] text-texto-3">Armando la vista previa…</div>}
         </aside>

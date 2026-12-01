@@ -87,8 +87,10 @@ function App() {
   useEffect(() => (licenciaActiva ? iniciarValidacionPeriodica() : undefined), [licenciaActiva])
   // Multi-local (3.6.0): latido de presencia para Configuración → Dispositivos. Con 1 PC no manda nada.
   usePresencia(licencia?.tipo === 'activa' && licencia.datos.plan === 'multilocal')
-  // Multi-local (3.7.0): sincronización de datos entre las PCs de la licencia.
-  useSincronizacion(licenciaActiva, licencia?.tipo === 'activa' && licencia.datos.plan === 'multilocal')
+  // Multi-local (3.7.0): sincronización de datos entre las PCs de la licencia. En el modo capturas
+  // (44, solo desarrollo) la licencia es de demostración y no se sincroniza nada.
+  const capturas = import.meta.env.DEV && import.meta.env.VITE_CAPTURAS === '1'
+  useSincronizacion(licenciaActiva, !capturas && licencia?.tipo === 'activa' && licencia.datos.plan === 'multilocal')
   // Facturación de ARCA (40): la cola de comprobantes pendientes se reintenta sola cada minuto. Cuando
   // sale el CAE de uno que estaba en cola, se avisa (se reimprime desde la venta o Configuración).
   useEffect(() => {

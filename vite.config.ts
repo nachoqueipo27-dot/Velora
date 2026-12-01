@@ -7,6 +7,9 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react()],
+  // 44: el modo capturas (`npm run capturas`) corre otro Vite a la vez que `tauri dev`: su propia caché.
+  // @ts-expect-error process is a nodejs global
+  cacheDir: process.env.VITE_CAPTURAS === "1" ? "node_modules/.vite-capturas" : undefined,
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //

@@ -166,7 +166,7 @@ export const CobroTransferencia = ({ monto, abierto, onCobrado, onCambiarForma, 
                 <div className="font-medium">{fase === 'esperando' ? 'Esperando la transferencia…' : 'Pausé la revisión'}</div>
                 <div className="text-[13px] text-texto-2">
                   {fase === 'esperando' ? 'Revisando la cuenta de Mercado Pago cada 3 segundos.' : 'Pasaron 3 minutos sin que entre. Si el cliente ya transfirió, tocá «Seguir esperando».'}
-                  <span className="block font-mono">Esperando hace {reloj(ahora - Date.parse(t0))}</span>
+                  <span className="block font-mono">Esperando hace {reloj(Math.max(0, ahora - Date.parse(t0)))}</span>
                 </div>
               </div>
             </div>

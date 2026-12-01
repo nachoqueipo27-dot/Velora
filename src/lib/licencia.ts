@@ -100,6 +100,14 @@ export const useLicenciaStore = create<LicenciaStore>()(set => ({
 
 const setEstado = (estado: EstadoLicencia) => useLicenciaStore.setState({ estado, mostrarActivacion: false })
 
+// Solo en desarrollo (44, `npm run capturas`): una licencia de demostración que no está firmada y
+// funciones de la nube simuladas (Mercado Pago "conectado"), sin internet ni Supabase. En el build
+// de release import.meta.env.DEV es false: no hay forma de prenderla.
+let simulada: ContenidoToken | null = null
+export function simularLicencia(datos: ContenidoToken): void {
+  if (import.meta.env.DEV) simulada = datos
+}
+
 // ── Esta PC ──────────────────────────────────────────────────────────────────
 
 let idEquipoCache: Promise<string> | null = null
@@ -270,6 +278,11 @@ async function guardadoValido(idEquipo: string | null): Promise<{ g: Guardado; d
  * `hayDatos`: la instalación ya tenía usuarios o datos (cliente que actualiza).
  */
 export async function evaluarLicencia(hayDatos: boolean): Promise<EstadoLicencia> {
+  if (import.meta.env.DEV && simulada) {
+    const estado: EstadoLicencia = { tipo: 'activa', datos: simulada }
+    setEstado(estado)
+    return estado
+  }
   await cargarConfigPublica()
   let idEquipo: string | null = null
   try { idEquipo = await obtenerIdEquipo() } catch (e) { console.error('licencia: id_equipo', e) }
@@ -552,6 +565,7 @@ export async function canjearCodigoDesbloqueo(codigo: string, solicitud: string)
  */
 /** Token y id de esta PC (para un envío que no puede esperar, como al cerrar Velora). */
 export async function credencialesLicencia(): Promise<{ token: string; id_equipo: string } | null> {
+  if (import.meta.env.DEV && simulada) return { token: 'demo', id_equipo: 'demo' }
   try {
     const idEquipo = await obtenerIdEquipo()
     const valido = await guardadoValido(idEquipo)
@@ -560,6 +574,8 @@ export async function credencialesLicencia(): Promise<{ token: string; id_equipo
 }
 
 export async function llamarConLicencia(funcion: string, cuerpo: Record<string, unknown> = {}, op: OpcionesLlamada = {}): Promise<Respuesta> {
+  // Modo capturas (solo desarrollo): sin token; la respuesta la da el fetch simulado.
+  if (import.meta.env.DEV && simulada) return llamar(funcion, { ...cuerpo, token: 'demo', id_equipo: 'demo' }, op)
   let idEquipo: string
   try { idEquipo = await obtenerIdEquipo() } catch { return { ok: false, error: 'licencia_invalida' } }
   const valido = await guardadoValido(idEquipo)
