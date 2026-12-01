@@ -1,13 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { getDb } from '../../db'
 import { cn } from '../../lib/utils'
 import { NOMBRE_ROL } from '../../lib/ayuda/contenido'
-import { guiaPorId, palabrasEn } from './contenido'
+import { guiaPorId, imagenCaptura, palabrasEn } from './contenido'
 import { irARuta, useAyudaStore } from './store'
 import type { VistaAyuda } from './index'
 
-// Guía abierta (42b, Ayuda.dc.html vista "guia"): los pasos con lugar para la captura, "Ojo",
-// "¿Te sirvió?" (tabla local ayuda_votos, no se sincroniza), relacionadas y el glosario de la guía.
+// Guía abierta (42b, Ayuda.dc.html vista "guia"): los pasos con su captura (44: al tocarla se agranda;
+// se cierra con Esc o tocando afuera), "Ojo", "¿Te sirvió?" (tabla local ayuda_votos, no se
+// sincroniza), relacionadas y el glosario de la guía.
 
 async function votar(guia: string, util: boolean) {
   try {
@@ -18,11 +19,25 @@ async function votar(guia: string, util: boolean) {
 export const GuiaAbierta = ({ id, ir }: { id: string; ir: (v: VistaAyuda) => void }) => {
   const g = guiaPorId(id)
   const [voto, setVoto] = useState<boolean | null>(null)
+  const [ampliada, setAmpliada] = useState<{ src: string; alt: string } | null>(null)
+  // Esc cierra la imagen agrandada (antes que el resto de la pantalla).
+  useEffect(() => {
+    if (!ampliada) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setAmpliada(null) } }
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  }, [ampliada])
   if (!g) return <p className="px-1 text-texto-2">No encontramos esa guía.</p>
   const palabras = palabrasEn([g.titulo, g.resumen, g.ojo ?? '', ...g.pasos.map(p => `${p.titulo} ${p.texto}`)].join(' ')).slice(0, 4)
   const relacionadas = g.relacionadas.map(guiaPorId).filter((x): x is NonNullable<typeof x> => !!x)
   return (
     <div className="flex flex-wrap items-start gap-4">
+      {ampliada && (
+        <div role="dialog" aria-modal="true" aria-label={ampliada.alt} onMouseDown={() => setAmpliada(null)}
+          className="fixed inset-0 z-[900] flex cursor-zoom-out items-center justify-center bg-texto/70 p-8">
+          <img src={ampliada.src} alt={ampliada.alt} className="max-h-full max-w-full rounded-panel border border-borde bg-superficie shadow-2xl" />
+        </div>
+      )}
       <article className="flex min-w-0 flex-[999_1_560px] flex-col gap-5 rounded-[20px] border border-borde bg-superficie px-[30px] py-7">
         <header className="flex flex-col gap-2">
           <div className="flex flex-wrap gap-2">
@@ -55,12 +70,12 @@ export const GuiaAbierta = ({ id, ir }: { id: string; ir: (v: VistaAyuda) => voi
               <div className="min-w-0 flex-1 pb-[22px]">
                 <div className="mt-[5px] text-[16px] font-semibold">{p.titulo}</div>
                 <div className="mt-1 text-[14px] leading-relaxed text-texto">{p.texto}</div>
-                {/* Lugar para la captura: se suman después (por ahora, el texto alternativo). */}
-                {p.captura && (
-                  <div role="img" aria-label={p.captura}
-                    className="mt-2.5 flex h-[110px] items-center justify-center rounded-control border border-borde bg-superficie-suave text-[12.5px] text-texto-2">
-                    [Captura: {p.captura}]
-                  </div>
+                {/* 44: la captura del paso (si todavía no hay imagen, no se muestra nada). */}
+                {p.captura && imagenCaptura(g.id, i + 1) && (
+                  <button type="button" onClick={() => setAmpliada({ src: imagenCaptura(g.id, i + 1)!, alt: p.captura! })} title="Tocá para agrandar"
+                    className="mt-2.5 block w-full max-w-[560px] cursor-zoom-in overflow-hidden rounded-control border border-borde bg-superficie-suave">
+                    <img src={imagenCaptura(g.id, i + 1)!} alt={p.captura} loading="lazy" className="block h-auto w-full" />
+                  </button>
                 )}
               </div>
             </li>

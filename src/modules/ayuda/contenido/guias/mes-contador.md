@@ -13,6 +13,6 @@ relacionadas: reenviar-whatsapp
 ---
 
 1. **Abrí Para el contador.** Andá a Documentos → Para el contador.
-2. **Elegí el mes.** Y si va todo junto o una carpeta por local.
+2. **Elegí el mes.** Y si va todo junto o una carpeta por local. [captura: el mes y el armado del ZIP]
 3. **Cargá al contador.** La primera vez, poné su nombre y su WhatsApp.
 4. **Armá el ZIP.** Tocá «Armar y mandar al contador». Se abre la carpeta con el ZIP y el chat del contador: arrastralo al chat.

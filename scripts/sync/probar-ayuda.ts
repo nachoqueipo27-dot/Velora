@@ -1,7 +1,7 @@
 // Ayuda (42b): el contenido se lee bien, el buscador encuentra sin acentos y con errores chicos,
 // los tours apuntan a elementos que existen, Primeros pasos se tilda solo con datos y el diagnóstico
 // de soporte no lleva datos de clientes, CUIT ni tokens.
-import { readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrirBase } from './baseNode'
 const RAIZ = process.cwd()
@@ -47,6 +47,25 @@ for (const g of G) for (const p of g.tour) {
   if (p.selector) ok(fuente.includes(`data-ayuda="${p.selector}"`), `${g.id}: data-ayuda="${p.selector}" está en la pantalla`)
 }
 ok(fuente.includes('data-ayuda="hacer-nota-credito"') && /data-ayuda="hacer-nota-credito"><BotonesNota/.test(fuente), 'el tour de nota de crédito llega al botón real (BotonesNota)')
+
+// 44: capturas. Cada entrada de capturas.ts va a un paso con [captura: …] (y al revés), lo que recorta
+// o marca existe en la pantalla, a lo sumo 3 por guía, y todas juntas pesan menos de 4 MB.
+{
+  const lista = [...readFileSync(join(RAIZ, 'src', 'modules', 'ayuda', 'contenido', 'capturas.ts'), 'utf8').matchAll(/guia: '([\w-]+)', paso: (\d+)[^\n]*/g)]
+    .map(m => ({ guia: m[1], paso: Number(m[2]), linea: m[0] }))
+  const conCaptura = G.flatMap(g => g.pasos.map((p, i) => ({ guia: g.id, paso: i + 1, alt: p.captura })).filter(p => p.alt))
+  ok(lista.every(c => conCaptura.some(p => p.guia === c.guia && p.paso === c.paso)), `las ${lista.length} entradas de capturas.ts van a un paso con [captura: …]`)
+  ok(conCaptura.every(p => lista.some(c => c.guia === p.guia && c.paso === p.paso)), `cada [captura: …] de las guías tiene su entrada (${conCaptura.length})`)
+  ok(new Set(lista.map(c => `${c.guia}-${c.paso}`)).size === lista.length, 'una captura por paso')
+  ok(G.every(g => lista.filter(c => c.guia === g.id).length <= 3), 'a lo sumo 3 capturas por guía')
+  const marcas = [...readFileSync(join(RAIZ, 'src', 'modules', 'ayuda', 'contenido', 'capturas.ts'), 'utf8').matchAll(/(?:recorte|resaltar): '([\w-]+)'/g)].map(m => m[1]).filter(m => m !== 'pantalla')
+  ok(marcas.every(m => fuente.includes(`data-ayuda="${m}"`)), `lo que se recorta o se marca tiene su data-ayuda en la pantalla (${new Set(marcas).size})`)
+  const carpeta = join(RAIZ, 'src', 'modules', 'ayuda', 'capturas')
+  const imagenes = readdirSync(carpeta).filter(f => /\.(webp|png)$/.test(f))
+  const peso = imagenes.reduce((t, f) => t + statSync(join(carpeta, f)).size, 0)
+  ok(peso < 4 * 1024 * 1024, `las ${imagenes.length} capturas pesan ${(peso / 1024 / 1024).toFixed(2)} MB (menos de 4 MB)`)
+  ok(imagenes.every(f => lista.some(c => `${c.guia}-${c.paso}` === f.replace(/\.(webp|png)$/, ''))), 'no sobran imágenes sin entrada')
+}
 
 // Glosario, pantallas, novedades, atajos.
 const glosario = parsearGlosario(leer('glosario.md'))

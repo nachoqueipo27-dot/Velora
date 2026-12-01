@@ -14,4 +14,4 @@ relacionadas: turno-con-sena, ver-reportes
 
 1. **Abrí el reporte.** Andá a Reportes → Turnos.
 2. **Elegí el período.** Por ejemplo, este mes.
-3. **Mirá la columna Comisión.** En la tabla de profesionales está lo que facturó cada uno y su comisión.
+3. **Mirá la columna Comisión.** En la tabla de profesionales está lo que facturó cada uno y su comisión. [captura: los profesionales con su comisión]

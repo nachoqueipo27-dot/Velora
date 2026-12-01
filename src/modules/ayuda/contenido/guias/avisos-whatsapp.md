@@ -12,6 +12,6 @@ relacionadas: cargar-cliente, turno-con-sena
 ---
 
 1. **Abrí los avisos.** En Configuración → Clientes y turnos → Avisos por WhatsApp.
-2. **Elegí qué se avisa.** Turnos, órdenes de trabajo listas, saldos, cumpleaños y más.
+2. **Elegí qué se avisa.** Turnos, órdenes de trabajo listas, saldos, cumpleaños y más. [captura: los avisos que se mandan y su texto]
 3. **Revisá los textos.** Cada aviso tiene su texto. Cambialo a tu manera.
 4. **Usalos.** En Inicio aparece «Para avisar hoy» con los mensajes listos para mandar.

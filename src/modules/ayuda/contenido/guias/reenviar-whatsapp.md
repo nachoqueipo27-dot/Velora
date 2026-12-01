@@ -13,5 +13,5 @@ relacionadas: mes-contador, nota-credito
 ---
 
 1. **Abrí el documento.** En Documentos → Emitidos, tocá el documento.
-2. **Tocá «Enviar por WhatsApp».** Elegí el número del cliente u «Otro número…».
-3. **Pegá el PDF.** Velora guarda el PDF, lo copia y abre el chat. Pegalo con Ctrl V y apretá Enviar. [captura: el chat de WhatsApp con el PDF pegado]
+2. **Tocá «Enviar por WhatsApp».** Elegí el número del cliente u «Otro número…». [captura: elegir a qué número se manda]
+3. **Pegá el PDF.** Velora guarda el PDF, lo copia y abre el chat. Pegalo con Ctrl V y apretá Enviar.
