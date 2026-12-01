@@ -119,6 +119,8 @@ async function preparar(): Promise<void> {
   })
   instalarSimulaciones()
   localStorage.setItem('velora-theme', JSON.stringify({ state: { theme: 'light' }, version: 0 }))
+  // Las capturas van con el menú completo (aunque en esta PC haya quedado contraído).
+  localStorage.setItem('velora-menu-contraido', '0')
   const estilo = document.createElement('style')
   estilo.textContent = '*, *::before, *::after { transition: none !important; animation-duration: 0s !important; animation-delay: 0s !important; caret-color: transparent !important; }'
   document.head.appendChild(estilo)
