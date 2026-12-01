@@ -2,6 +2,13 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.0.1
+- Punto de venta: la grilla muestra siempre todos los productos; para encontrar uno, escaneá o escribí el nombre (guia: hacer-venta)
+- El menú queda en este orden: Vender, Mercadería, Atender y Mi negocio, y se achica solo al elegir una pantalla
+- La caja del menú muestra solo el efectivo, más limpia
+- Arreglo: «Agregar stock» ya no deja la pantalla en blanco
+- Arreglo: Documentos ya no queda pegado al menú ni con las tarjetas cortadas
+
 ## 4.0.0
 - Factura electrónica con ARCA: facturas, notas de crédito y el Libro IVA, sin salir de Velora (guia: conectar-arca)
 - Agenda con profesionales: cada uno con sus horarios, turnos con seña y comisiones (guia: turno-con-sena)

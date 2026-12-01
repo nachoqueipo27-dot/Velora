@@ -1,7 +1,8 @@
 // Publicar una versión de Velora (41). Lo corre Ignacio, y solo cuando él dice "publicá".
 //
-//   npm run publicar [patch|minor|major|X.Y.Z] [--si]   (de fábrica: minor; --si: sin preguntas, con las
-//     novedades de la Ayuda)
+//   npm run publicar [patch|minor|major|X.Y.Z] [--si] [--sin-release]   (de fábrica: minor; --si: sin
+//     preguntas, con las novedades de la Ayuda; --sin-release: el tag queda solo en esta PC, así GitHub
+//     no arma Release: la versión llega únicamente por el actualizador de Supabase)
 //     1. Sube la versión en package.json, package-lock.json, src-tauri/tauri.conf.json y Cargo.toml.
 //     2. Arma las novedades con los commits desde la versión anterior y las abre en el Bloc de notas
 //        para aprobarlas o editarlas.
@@ -194,10 +195,11 @@ async function publicar(pedido) {
   if (leer('git diff --cached --name-only')) correr(`git commit -m "chore: versión ${version}"`)
   correr(`git tag -a v${version} -m "Velora v${version}"`)
   correr('git push origin main')
-  correr(`git push origin v${version}`)
+  if (!SIN_RELEASE) correr(`git push origin v${version}`)
 
   console.log(`\n✓ La ${version} está en PRUEBA: solo la recibe tu licencia (#${cfg.licenciaPrueba}).`)
-  if (cfg.github) console.log('  Transición: GitHub está compilando el Release en borrador para las PCs viejas (~15-20 min).')
+  if (SIN_RELEASE) console.log(`  Sin Release de GitHub: el tag v${version} quedó solo en esta PC. Las PCs anteriores a la 4.0 no la reciben.`)
+  else if (cfg.github) console.log('  Transición: GitHub está compilando el Release en borrador para las PCs viejas (~15-20 min).')
   console.log(`  Cuando la pruebes en tu PC: npm run liberar ${version}    ·    Si algo anda mal: npm run frenar ${version}`)
 }
 
@@ -227,7 +229,8 @@ async function estadoGeneral() {
 
 // --si: sin preguntas ni Bloc de notas (las novedades salen de la Ayuda). Para publicar desde Claude Code.
 const SIN_PREGUNTAR = process.argv.includes('--si')
-const [comando, arg] = process.argv.slice(2).filter(a => a !== '--si')
+const SIN_RELEASE = process.argv.includes('--sin-release')
+const [comando, arg] = process.argv.slice(2).filter(a => a !== '--si' && a !== '--sin-release')
 if (comando === 'liberar') await liberar(arg, 'publicada')
 else if (comando === 'frenar') await liberar(arg, 'frenada')
 else if (comando === 'estado') await estadoGeneral()
