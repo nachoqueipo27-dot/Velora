@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  BarChart3, CalendarDays, CircleHelp, ClipboardList, FileStack, FileText, IdCard, Landmark, LayoutDashboard, Lock, LogOut, Package,
+  BarChart3, CalendarDays, CircleHelp, ClipboardList, FileStack, FileText, IdCard, Landmark, LayoutDashboard, LogOut, Package,
   PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, Tags, TimerOff, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { useNavigationStore, MODULES, MENU_SIMPLE, gruposMenu, type ItemMenu } from '../../store/navigationStore'
@@ -12,7 +12,6 @@ import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { toast } from '../../store/toastStore'
 import { useCajaStore } from '../../store/cajaStore'
 import { usePosStore } from '../../store/posStore'
-import { useLicenciaStore } from '../../lib/licencia'
 import { useAperturaStore } from '../../lib/caja/apertura'
 import { usePuedoVerDiferencias } from '../../lib/caja/usoDiferencias'
 import { listarCuentas } from '../../lib/finanzas/cuentas'
@@ -23,8 +22,8 @@ import { Logo } from '../marca/Logo'
 
 // Menú lateral (42d, MenuRol.dc.html): logo y nombre del negocio, Inicio, los grupos por tarea
 // (Atender, Vender, Mercadería, Mi negocio o Control; con Agenda, Atender va primero), Ayuda y
-// Configuración abajo, separadas, y la tarjeta de estado: caja del día (si se ve la Caja), usuario,
-// licencia, conexión y cerrar sesión. Solo muestra lo que el rol puede ver y lo prendido en
+// Configuración abajo, separadas, y la tarjeta de estado: el efectivo de la caja del día (si se ve
+// la Caja), usuario, aviso sin conexión y cerrar sesión. Solo muestra lo que el rol puede ver y lo prendido en
 // Funciones. Se contrae a solo íconos. Con "Menú simple" (por rol; de fábrica, el Cajero): sin
 // títulos, ítems grandes, "Mi caja" y abajo solo Ayuda. Números rojos: recepciones y OT a entregar.
 
@@ -55,24 +54,7 @@ const SECCIONES_RECEPCION = ['recepcion', 'directa', 'recepciones']
 const CLAVE_CONTRAIDO = 'velora-menu-contraido'
 const leerContraido = () => { try { return localStorage.getItem(CLAVE_CONTRAIDO) === '1' } catch { return false } }
 
-const fechaCorta = (iso: string) => iso.slice(0, 10).split('-').reverse().join('/')
 const AYUDA_SIN_CONEXION = 'Velora sigue funcionando. Lo que necesita internet se pausa.'
-
-/** "Licencia activa · soporte hasta 31/12/2026" y parecidos. */
-function lineaLicencia(estado: ReturnType<typeof useLicenciaStore.getState>['estado']): string {
-  if (!estado) return 'Licencia'
-  switch (estado.tipo) {
-    case 'activa': {
-      const hasta = estado.datos.soporte_hasta
-      const hoy = new Date().toISOString().slice(0, 10)
-      if (!hasta) return 'Licencia activa · sin soporte'
-      return hasta >= hoy ? `Licencia activa · soporte hasta ${fechaCorta(hasta)}` : 'Licencia activa · soporte vencido'
-    }
-    case 'gracia': return `Sin activar · ${estado.diasRestantes === 1 ? 'queda 1 día' : `quedan ${estado.diasRestantes} días`}`
-    case 'activar': return 'Licencia sin activar'
-    case 'bloqueada': return 'Licencia bloqueada'
-  }
-}
 
 /** Efectivo del día: cobros en efectivo menos los gastos pagados con la Caja (de lo que ya carga la Caja). */
 function useCajaDelDia(visible: boolean) {
@@ -103,16 +85,11 @@ function useCajaDelDia(visible: boolean) {
   }
 }
 
-const Tecla = ({ children }: { children: string }) => (
-  <kbd className="rounded-[5px] border border-borde-fuerte bg-fondo px-1.5 py-px font-mono text-[11px] text-texto-2">{children}</kbd>
-)
-
 export const Sidebar = () => {
   const { activeModule, modulosVisibles, setModule, subseccion, pedir } = useNavigationStore()
   const negocio = useNegocioStore(s => s.datos)
   const usuario = useSessionStore(s => s.usuario)
   const logout = useAuthGlobalStore(s => s.logout)
-  const bloquear = useAuthGlobalStore(s => s.bloquear)
   // El dueño no ficha: "Terminar mi turno" es para los empleados.
   const ficha = useAuthGlobalStore(s => !!s.usuario?.empleadoId && !s.usuario.esAdminGeneral)
   const terminarTurno = () => {
@@ -120,7 +97,6 @@ export const Sidebar = () => {
       .then(h => { if (h) toast.success(`Salida registrada a las ${h}`) })
       .catch(e => { console.error('terminar turno', e); toast.error('No se pudo registrar la salida') })
   }
-  const licencia = useLicenciaStore(s => s.estado)
   const enLinea = useEnLinea()
   const [contraido, setContraido] = useState(leerContraido)
   const verCaja = modulosVisibles.includes('caja-diaria')
@@ -221,8 +197,6 @@ export const Sidebar = () => {
         <div className="flex shrink-0 flex-col items-center gap-2 rounded-tarjeta border border-borde bg-superficie py-2.5" title={`${usuario?.nombre ?? ''} · ${usuario?.rol ?? ''}`}>
           {!enLinea && <span title={`Sin conexión. ${AYUDA_SIN_CONEXION}`}><WifiOff size={15} className="text-alerta" aria-label="Sin conexión" /></span>}
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-superficie-suave text-[11px] font-semibold text-texto-2">{iniciales}</span>
-          <button type="button" onClick={bloquear} aria-label="Bloquear" title="Bloquear (Ctrl+L)"
-            className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto"><Lock size={15} /></button>
           {ficha && <button type="button" onClick={terminarTurno} aria-label="Terminar mi turno" title="Terminar mi turno: registra tu salida y bloquea"
             className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto"><TimerOff size={15} /></button>}
           <button type="button" onClick={() => logout()} aria-label="Cerrar sesión" title="Cerrar sesión"
@@ -232,21 +206,15 @@ export const Sidebar = () => {
         <div className="flex shrink-0 flex-col gap-2.5 rounded-tarjeta border border-borde bg-superficie p-3.5">
           {/* Caja del día (solo quien ve la Caja). */}
           {verCaja && (
-            <button type="button" onClick={() => setModule('caja-diaria')} className="flex flex-col gap-1.5 text-left" title="Ir a la Caja">
+            <button type="button" onClick={() => setModule('caja-diaria')} className="flex flex-col gap-1.5 text-left"
+              title={caja.abierta && !caja.cerrada ? `Efectivo en caja · ${caja.abierta}. Ir a la Caja` : 'Ir a la Caja'}>
               <span className="flex items-center gap-2 text-seccion font-medium">
                 <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', caja.cerrada ? 'bg-texto-3' : caja.abierta ? 'bg-ok' : 'bg-alerta')} />
                 {simple ? (caja.cerrada ? 'Tu caja está cerrada' : caja.abierta ? 'Tu caja está abierta' : 'Tu caja está sin abrir')
                   : caja.cerrada ? 'Caja cerrada' : caja.abierta ? 'Caja abierta' : 'Caja sin abrir'}
               </span>
               <span className="font-mono text-[20px] font-semibold tracking-[-0.01em] tabular-nums">{caja.listo ? formatearPesos(caja.efectivo) : '—'}</span>
-              <span className="text-[12px] text-texto-3">{caja.abierta && !caja.cerrada ? `Efectivo en caja · ${caja.abierta}` : 'Efectivo de hoy'}</span>
             </button>
-          )}
-          {verCaja && (
-            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-texto-2">
-              <Tecla>F2</Tecla>Cobrar
-              <span className="ml-1.5"><Tecla>F4</Tecla></span>Gasto
-            </div>
           )}
           <div className={cn('flex items-center gap-2.5', verCaja && 'border-t border-borde pt-2.5')}>
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-superficie-suave text-[11px] font-semibold text-texto-2">{iniciales}</span>
@@ -254,8 +222,6 @@ export const Sidebar = () => {
               <div className="truncate text-seccion font-medium">{usuario?.nombre ?? 'Sin sesión'}</div>
               {usuario?.rol && <div className="truncate text-[12px] text-texto-2">{usuario.rol}</div>}
             </div>
-            <button type="button" onClick={bloquear} aria-label="Bloquear" title="Bloquear (Ctrl+L)"
-              className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-texto"><Lock size={15} /></button>
             <button type="button" onClick={() => logout()} aria-label="Cerrar sesión" title="Cerrar sesión"
               className="rounded-control p-1.5 text-texto-3 hover:bg-superficie-suave hover:text-error"><LogOut size={15} /></button>
           </div>
@@ -265,9 +231,6 @@ export const Sidebar = () => {
               <TimerOff size={13} aria-hidden="true" />Terminar mi turno
             </button>
           )}
-          <div className="font-mono text-etiqueta uppercase text-texto-3">
-            {lineaLicencia(licencia)}{enLinea ? ' · En línea' : ''}
-          </div>
           {!enLinea && (
             <div role="status" className="flex items-start gap-2 rounded-control bg-alerta-suave px-2.5 py-2 text-[12px] text-alerta">
               <WifiOff size={14} className="mt-px shrink-0" aria-hidden="true" />
