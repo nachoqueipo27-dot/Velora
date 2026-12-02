@@ -12,8 +12,8 @@ import { Foto } from './Foto'
 import type { PermisosVenta } from '../permisosVenta'
 
 // Una línea de la venta (42e, PosNuevo.dc.html): cerrada muestra foto, nombre, "9,5 kg × $ 9.900" o
-// "2 u. × $ 3.000", el total y el descuento. Con un toque se abre (una sola a la vez; la última
-// agregada queda abierta): cantidad con − y +, precio (solo con el permiso "Cambiar el precio en el
+// "2 u. × $ 3.000", el total y el descuento. Con un toque se abre (una sola a la vez; al agregarla
+// entra plegada): cantidad con − y +, precio (solo con el permiso "Cambiar el precio en el
 // POS"), descuento con Sin desc. / 5 / 10 / 15 % (más del límite pide el PIN de un superior), Nota y
 // Quitar. Los servicios con su profesional, las sesiones de paquete, las promos y los premios, como antes.
 

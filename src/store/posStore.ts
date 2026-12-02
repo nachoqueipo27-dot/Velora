@@ -294,10 +294,10 @@ export async function consumirInsumos(db: Awaited<ReturnType<typeof getDb>>, ser
 /** 42e: el precio de un producto en la lista de precios de la venta. */
 const precioVenta = (p: Producto) => useListasPrecio.getState().precio(p.precio, p.id, usePosStore.getState().listaId)
 
-/** 42e: el aviso "Agregado: X · cantidad" (con Deshacer) y la línea queda abierta. */
+/** 42e: el aviso "Agregado: X · cantidad" (con Deshacer). La línea entra plegada: se abre tocándola. */
 function anotarAgregado(productoId: number, nombre: string, cantidad: string, antes: ItemCarrito[]) {
   const u = usePosStore.getState().ultimoAgregado
-  usePosStore.setState({ ultimoAgregado: { productoId, texto: `${nombre} · ${cantidad}`, antes, n: (u?.n ?? 0) + 1 }, abierto: productoId })
+  usePosStore.setState({ ultimoAgregado: { productoId, texto: `${nombre} · ${cantidad}`, antes, n: (u?.n ?? 0) + 1 } })
 }
 /** Corre `f` después del set de la función que llama (sumarProducto y sumarEtiqueta ponen el carrito al final). */
 const anotarDespues = (f: () => void) => queueMicrotask(f)

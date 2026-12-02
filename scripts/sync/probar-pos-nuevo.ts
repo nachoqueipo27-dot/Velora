@@ -46,12 +46,12 @@ const micro = () => new Promise(r => setTimeout(r, 0))
 S().sumarProducto(P(carre), 0.95)          // ventana "Cuánto pesa": 0,950 kg
 await micro()
 ok(item(carre).cantidad === 0.95 && item(carre).subtotal === porCantidad(990000, 0.95), 'por kg con el peso escrito: 0,950 kg × $ 9.900 = $ 9.405')
-ok(S().ultimoAgregado?.texto === 'Carré con hueso · 0,95 kg' && S().abierto === carre, 'aviso "Agregado: Carré con hueso · 0,95 kg" y la línea queda abierta')
+ok(S().ultimoAgregado?.texto === 'Carré con hueso · 0,95 kg' && S().abierto === null, 'aviso "Agregado: Carré con hueso · 0,95 kg" y la línea entra plegada')
 S().sumarEtiqueta(P(queso), 0.512, 640000) // etiqueta de balanza con precio
 await micro()
 ok(item(queso).cantidad === 0.512 && item(queso).subtotal === 640000, 'etiqueta de balanza: entra con su peso y su importe')
 await S().agregarProducto(gaseosa, 'simple')
-ok(S().abierto === gaseosa, 'la última agregada queda abierta (una sola a la vez)')
+ok(S().abierto === null, 'la agregada entra plegada')
 S().sumarProducto(P(gaseosa), 6)           // pack de 6
 await micro()
 ok(item(gaseosa).cantidad === 7, 'un pack suma sus unidades')
