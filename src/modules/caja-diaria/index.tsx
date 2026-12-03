@@ -95,7 +95,9 @@ const CajaDiaria = () => {
         </p>
       )}
 
-      <section className="flex min-h-[420px] flex-1 flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
+      {/* flex-[1_0_auto]: llena lo que queda de la pantalla, pero con muchos cobros crece con ellos y
+          scrollea la página. Con flex-1 + overflow-hidden se achicaba al alto libre y cortaba la lista. */}
+      <section className="flex min-h-[420px] flex-[1_0_auto] flex-col overflow-hidden rounded-panel border border-borde bg-superficie">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-borde px-[18px] py-3.5">
           <div role="tablist" aria-label="Caja" className="flex flex-wrap gap-1 rounded-[12px] bg-superficie-suave p-1">
             {pestanas.map(p => (

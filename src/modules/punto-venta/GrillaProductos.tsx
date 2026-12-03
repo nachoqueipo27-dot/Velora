@@ -8,11 +8,13 @@ import { atenderCodigoDeTicket } from '../../lib/ticket/escaneo'
 import { normalizar } from '../../lib/ayuda/buscar'
 import { BotonCamara } from '../../components/escaneo/BotonCamara'
 import { ProductoCard } from './components/ProductoCard'
+import { alTerminarFoto, fotoLista, precargarFotos } from './components/Foto'
 import type { Producto } from '../../types/inventario'
 
 // Izquierda del punto de venta (42e, PosNuevo.dc.html): el buscador y el escaneo con el estado del
 // lector y la grilla, siempre con todos los productos (sin botonera de categorías): para encontrar
-// uno se escanea o se escribe. La grilla dibuja solo las filas que se
+// uno se escanea o se escribe. La grilla dibuja solo las filas que se ven; las fotos de las filas que
+// vienen se piden antes, y mientras las que se ven no están listas, la grilla no scrollea (hasta 2 s). La grilla dibuja solo las filas que se
 // ven (con 3.000 productos anda fluida) y las fotos son miniaturas chicas que se arman al verse.
 
 const MIN_ANCHO = 165, ALTO = 196, GAP = 10
@@ -64,14 +66,41 @@ export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
     if (cuadro.current) return
     cuadro.current = requestAnimationFrame(() => { cuadro.current = 0; setScroll(caja.current?.scrollTop ?? 0) })
   }, [])
-  // Al cambiar la búsqueda, arriba de todo.
-  useEffect(() => { caja.current?.scrollTo({ top: 0 }); setScroll(0) }, [q])
+  // Al buscar, arriba de todo; al borrar la búsqueda (o después de un escaneo que pasó por el
+  // buscador) vuelve a donde estaba, en vez de saltar al principio.
+  const qAntes = useRef(q), sinBusqueda = useRef(0)
+  useEffect(() => {
+    const el = caja.current
+    if (qAntes.current === q) return
+    if (!qAntes.current) sinBusqueda.current = el?.scrollTop ?? 0
+    const top = q ? 0 : sinBusqueda.current
+    qAntes.current = q
+    requestAnimationFrame(() => { el?.scrollTo({ top }); setScroll(top) })
+  }, [q])
   const cols = Math.max(2, Math.floor((medida.ancho + GAP) / (MIN_ANCHO + GAP)))
   const filas = Math.ceil(lista.length / cols)
   const paso = ALTO + GAP
   const desde = Math.max(0, Math.floor(scroll / paso) - 2)
   const hasta = Math.min(filas, Math.ceil((scroll + medida.alto) / paso) + 2)
   const tramo = lista.slice(desde * cols, hasta * cols)
+
+  // Fotos: las de las próximas filas (y unas pocas de arriba) se piden antes de que se vean.
+  useEffect(() => {
+    precargarFotos(lista.slice(Math.max(0, desde - 2) * cols, Math.min(filas, hasta + 8) * cols))
+  }, [lista, desde, hasta, cols, filas])
+  // Mientras las fotos de las filas que se ven no están listas, no se scrollea (hasta 2 s como mucho,
+  // por si una tarda: nunca queda trabada).
+  const [, setFotos] = useState(0)
+  useEffect(() => alTerminarFoto(() => setFotos(n => n + 1)), [])
+  const vDesde = Math.floor(scroll / paso), vHasta = Math.min(filas, Math.ceil((scroll + medida.alto) / paso))
+  const cargandoFotos = lista.slice(vDesde * cols, vHasta * cols).some(p => !fotoLista(p.id, p.imagen))
+  const [destrabada, setDestrabada] = useState(false)
+  useEffect(() => {
+    if (!cargandoFotos) { setDestrabada(false); return }
+    const t = setTimeout(() => setDestrabada(true), 2000)
+    return () => clearTimeout(t)
+  }, [cargandoFotos])
+  const trabada = cargandoFotos && !destrabada
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -98,7 +127,10 @@ export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
 
       {q && <span role="status" className="shrink-0 px-1 font-mono text-etiqueta uppercase text-texto-3">{lista.length} resultado{lista.length === 1 ? '' : 's'}</span>}
 
-      <div ref={caja} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto pr-1">
+      {/* overflow-anchor: none, así el navegador no "corrige" el scroll al cambiar las tarjetas que se
+          dibujan (hacía saltar la grilla). scrollbar-gutter: el ancho no cambia al trabarse. */}
+      <div ref={caja} onScroll={onScroll} aria-busy={trabada || undefined}
+        className={cn('relative min-h-0 flex-1 pr-1 [overflow-anchor:none] [scrollbar-gutter:stable]', trabada ? 'overflow-y-hidden' : 'overflow-y-auto')}>
         {loading && productos.length === 0 ? (
           <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
             {Array.from({ length: cols * 2 }).map((_, i) => <div key={i} className="animate-shimmer rounded-[16px]" style={{ height: ALTO }} />)}
@@ -114,6 +146,11 @@ export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
               {tramo.map(p => <ProductoCard key={p.id} producto={p} enVenta={enVenta.get(p.id) ?? 0} precio={precioDe(p)} onAgregar={onAgregar} />)}
             </div>
           </div>
+        )}
+        {trabada && (
+          <span role="status" className="pointer-events-none sticky bottom-2 z-10 mx-auto mt-[-34px] block w-fit rounded-pastilla border border-borde bg-superficie px-3 py-1.5 text-[12px] text-texto-2 shadow-md">
+            Cargando productos…
+          </span>
         )}
       </div>
     </div>
