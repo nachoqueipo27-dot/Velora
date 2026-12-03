@@ -2,6 +2,9 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.0.2
+- Punto de venta: cada producto entra a la venta plegado; tocalo para cambiar la cantidad, el precio o el descuento (guia: hacer-venta)
+
 ## 4.0.1
 - Punto de venta: la grilla muestra siempre todos los productos; para encontrar uno, escaneá o escribí el nombre (guia: hacer-venta)
 - El menú queda en este orden: Vender, Mercadería, Atender y Mi negocio, y se achica solo al elegir una pantalla
