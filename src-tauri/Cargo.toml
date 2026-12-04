@@ -1,6 +1,6 @@
 [package]
 name = "velora"
-version = "4.0.2"
+version = "4.0.3"
 description = "Velora — Sistema de gestión operativa para PyMEs"
 authors = ["you"]
 edition = "2021"
