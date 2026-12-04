@@ -1,9 +1,9 @@
 import { useId } from 'react'
 import { tokens } from '../../lib/tokens'
 import { cn } from '../../lib/utils'
-import { BARRAS, V_PATH as V } from './geometria'
+import { BARRAS, RADIO_CUADRO, V_PATH as V } from './geometria'
 
-// Logo de Velora (desde 3.1.0, aprobado y fijo: docs/marca/ y docs/diseno/Logo.dc.html).
+// Logo de Velora (el de diciembre 2026; la geometría está en geometria.ts y docs/marca/).
 // Una V hecha con barras de código de barras, crema sobre un cuadrado redondeado terracota.
 // Siempre el mismo, con los cortes de las barras, en todos los tamaños. El nombre va en
 // minúscula ("velora"), Geist Semibold con letter-spacing -0.045em, a la derecha del ícono.
@@ -40,7 +40,7 @@ const Icono = ({ tamano, titulo }: { tamano: number; titulo?: boolean }) => {
     <svg width={tamano} height={tamano} viewBox="0 0 100 100" className="shrink-0" role={titulo ? 'img' : undefined}
       aria-label={titulo ? 'Velora' : undefined} aria-hidden={titulo ? undefined : true}>
       <defs><Mascara id={id} /></defs>
-      <rect width="100" height="100" rx="24" fill={tokens.marca.terracota} />
+      <rect width="100" height="100" rx={RADIO_CUADRO} fill={tokens.marca.terracota} />
       <path mask={`url(#${id})`} fill={tokens.marca.crema} d={V} />
     </svg>
   )

@@ -2,8 +2,8 @@ import sharp from 'sharp'
 import { readFileSync, writeFileSync } from 'fs'
 import { execSync } from 'child_process'
 
-// Ícono del programa (desde 3.1.0): la V de barras sobre el cuadrado terracota.
-// Fuente única: docs/marca/velora-icono.svg (aprobado, no se modifica).
+// Ícono del programa: la V de barras sobre el cuadrado terracota.
+// Fuente única: docs/marca/velora-icono.svg (logo de diciembre 2026; dibujo original en velora-logo-original.jpg).
 //
 // Uso: node scripts/generar-iconos.mjs
 //  1. Limpia el SVG (saca el bloque <metadata> que trae el editor) → public/velora-logo.svg (favicon).
