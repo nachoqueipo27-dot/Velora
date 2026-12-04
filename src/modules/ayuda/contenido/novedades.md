@@ -2,6 +2,11 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.0.3
+- Logo nuevo de Velora: la V de barras, más grande y clara, en el programa, el ícono y los PDF
+- Punto de venta: la grilla carga las fotos antes de que llegues y ya no salta hacia arriba al bajar (guia: hacer-venta)
+- Arreglo: la Caja diaria muestra todos los cobros del día, no solo los primeros
+
 ## 4.0.2
 - Punto de venta: cada producto entra a la venta plegado; tocalo para cambiar la cantidad, el precio o el descuento (guia: hacer-venta)
 
