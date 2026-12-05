@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronRight, Info, Maximize, Search } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { tokens } from '../../lib/tokens'
@@ -156,6 +156,16 @@ const Configuracion = () => {
 
   const abrir = (id: AjusteId) => setVista({ v: 'seccion', id })
   useEffect(() => { caja.current?.scrollTo({ top: 0 }) }, [vista])
+  // El alto visible de la pantalla: la lista de ajustes de una sección no pasa de ahí y scrollea sola,
+  // así al tocar un ajuste de abajo la lista queda donde estaba (solo el contenido vuelve arriba).
+  const [alto, setAlto] = useState(0)
+  useLayoutEffect(() => {
+    const el = caja.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setAlto(el.clientHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   // Otra pantalla pide abrir un ajuste (con el id de antes o el nuevo).
   const pedido = useNavigationStore(s => s.pedido)
@@ -171,7 +181,7 @@ const Configuracion = () => {
     <div ref={caja} className="flex h-full flex-col gap-3.5 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
       {vista.v === 'inicio' && <Inicio visibles={visibles} soyDueno={soyDueno} abrir={abrir} buscar={() => setVista({ v: 'buscar' })} />}
       {vista.v === 'buscar' && <Buscar visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} />}
-      {vista.v === 'seccion' && <Seccion id={vista.id} visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} />}
+      {vista.v === 'seccion' && <Seccion id={vista.id} visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} altoLista={alto - 40} />}
     </div>
   )
 }
@@ -268,15 +278,23 @@ const Inicio = ({ visibles, soyDueno, abrir, buscar }: { visibles: AjusteId[]; s
 
 // ─── Una sección abierta ─────────────────────────────────────────────────────
 
-const Seccion = ({ id, visibles, abrir, volver }: { id: AjusteId; visibles: AjusteId[]; abrir: (id: AjusteId) => void; volver: () => void }) => {
+const Seccion = ({ id, visibles, abrir, volver, altoLista }: { id: AjusteId; visibles: AjusteId[]; abrir: (id: AjusteId) => void; volver: () => void; altoLista: number }) => {
   const a = ajustePorId(id)!
+  // Si el ajuste abierto no se ve en la lista (se entró desde el inicio o el buscador), la lista lo muestra.
+  const lista = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = lista.current, item = el?.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!el || !item) return
+    if (item.offsetTop < el.scrollTop || item.offsetTop + item.offsetHeight > el.scrollTop + el.clientHeight)
+      el.scrollTop = item.offsetTop - el.clientHeight / 2
+  }, [id])
   const permitido = visibles.includes(id)
   const grupo = GRUPOS.find(g => g.id === a.grupo)!
   const nav = GRUPOS.map(g => ({ ...g, items: AJUSTES.filter(x => x.grupo === g.id && visibles.includes(x.id)) })).filter(g => g.items.length)
   return (
     <div className="flex flex-1 items-start gap-3.5">
-      <nav aria-label="Secciones de configuración"
-        className="sticky top-0 flex w-[250px] shrink-0 flex-col gap-0.5 self-start rounded-[18px] border border-borde bg-superficie px-2.5 py-3.5">
+      <nav ref={lista} aria-label="Secciones de configuración" style={altoLista > 0 ? { maxHeight: altoLista } : undefined}
+        className="sticky top-0 flex w-[250px] shrink-0 flex-col gap-0.5 self-start overflow-y-auto rounded-[18px] border border-borde bg-superficie px-2.5 py-3.5">
         <button type="button" onClick={volver} className="flex items-center gap-2 px-2 pb-2.5 pt-1 text-left text-[13px] text-texto-2 hover:text-texto">
           <ArrowLeft size={14} />Toda la configuración
         </button>
