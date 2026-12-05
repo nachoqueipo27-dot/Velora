@@ -87,6 +87,11 @@ tema: cobros
 donde: Configuración → Vender y cobrar → Formas de cobro
 El nombre fácil de tu cuenta para que te transfieran (por ejemplo, lucia.peluqueria). Velora lo usa para ver si entró la transferencia.
 
+## Transferencia a otro banco
+tema: cobros
+donde: Configuración → Vender y cobrar → Formas de cobro
+Una segunda cuenta para que te transfieran, de un banco al que Velora no se conecta. Velora le muestra el alias y el CBU al cliente y el cajero confirma que entró mirando la app del banco.
+
 ## QR
 tema: cobros
 donde: Punto de venta

@@ -36,6 +36,8 @@ interface PosStore {
   descuentoGlobal: number
   tipoDescuentoGlobal: 'porcentaje' | 'monto'
   formaPago: FormaPago
+  /** 4.0.4: la transferencia va a la cuenta de otro banco (Configuración → Formas de cobro), confirmada a mano. */
+  transferenciaBanco: boolean
   empleadoPOS: { id: number; nombre: string } | null
   procesando: boolean
   errorPIN: string | null
@@ -117,7 +119,8 @@ interface PosStore {
   /** Precio de un ítem solo para esta venta (centavos); el inventario no cambia. Antes, `autorizar`. */
   cambiarPrecioItem: (productoId: number, precio: number) => void
   setDescuentoGlobal: (descuento: number, tipo: 'porcentaje' | 'monto') => void
-  setFormaPago: (forma: FormaPago) => void
+  /** `banco`: «Transferencia a <banco>» (la segunda opción de transferencia). */
+  setFormaPago: (forma: FormaPago, banco?: boolean) => void
   setEmpleadoPOS: (empleado: { id: number; nombre: string } | null) => void
   limpiarCarrito: () => void
   setCliente: (cliente: { id: number; nombre: string } | null) => Promise<void>
@@ -307,6 +310,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
   descuentoGlobal: 0,
   tipoDescuentoGlobal: 'porcentaje',
   formaPago: 'efectivo',
+  transferenciaBanco: false,
   empleadoPOS: null,
   procesando: false,
   errorPIN: null,
@@ -529,7 +533,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
   setDescuentoGlobal: (descuento, tipo) =>
     set({ descuentoGlobal: Math.max(0, descuento), tipoDescuentoGlobal: tipo, carrito: recomputar(get().carrito, tipo) }),
-  setFormaPago: (forma) => set({ formaPago: forma }),
+  setFormaPago: (forma, banco = false) => set({ formaPago: forma, transferenciaBanco: forma === 'transferencia' && banco }),
   setEmpleadoPOS: (empleado) => set({ empleadoPOS: empleado }),
   // Vaciar el carrito no saca el cliente ni el crédito del cambio (siguen esperando la venta).
   limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0, cupon: null, abierto: null, ultimoAgregado: null, pctAutorizado: 0, variosMedios: false }),

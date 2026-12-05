@@ -11,6 +11,8 @@ import { useTicketStore } from '../../lib/ticket/config'
 import { CobroQR } from './CobroQR'
 import { CobroTransferencia } from './CobroTransferencia'
 import { transferenciaMPLista, useMPStore } from '../../lib/mercadopago'
+import { bancoListo, useCuentaBanco } from '../../lib/transferenciaBanco'
+import { CobroTransferenciaBanco } from './CobroTransferenciaBanco'
 import type { PagoVenta } from '../../types/pos'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
@@ -40,10 +42,13 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
   const [recibido, setRecibido] = useState('')
   const [destino, setDestino] = useState<DestinoExcedente | null>(null)
   // Con Mercado Pago (QR): primero se cobra en su ventana; la venta se registra cuando entra el pago.
-  const [cobroMP, setCobroMP] = useState<'qr' | 'transferencia' | null>(null)
+  // 'banco' (4.0.4): la transferencia a la cuenta de otro banco, que el cajero confirma a mano.
+  const [cobroMP, setCobroMP] = useState<'qr' | 'transferencia' | 'banco' | null>(null)
   // Con Mercado Pago conectado y el alias y el titular cargados, la transferencia se verifica (entra al alias); si no,
   // es a mano como antes (sin alias ni titular la pantalla de espera no tiene qué mostrarle al cliente).
   const mpConectado = useMPStore(s => transferenciaMPLista(s.cuenta))
+  const cuentaBanco = useCuentaBanco(s => s.cuenta)
+  const aBanco = usePosStore(s => s.transferenciaBanco) && formaPago === 'transferencia' && bancoListo(cuentaBanco)
 
   // Garantía impresa: el número de serie de los productos con trazabilidad por serie.
   const garantia = useTicketStore(s => s.config.garantia)
@@ -82,7 +87,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
   const faltaVarios = variosMedios && aCobrar > 0 ? aCobrar - pagosVarios.reduce((t, p) => t + p.monto, 0) : 0
   const insuficiente = enEfectivo && recibido !== '' && recibidoNum < aCobrar
   const empleadoNombre = empleadoPOS?.nombre ?? usuario?.nombre ?? 'Sistema'
-  const formaLabel = variosMedios ? 'Varios medios' : FORMAS_PAGO.find(f => f.value === formaPago)?.label
+  const formaLabel = variosMedios ? 'Varios medios' : aBanco ? `Transferencia ${cuentaBanco.banco}` : FORMAS_PAGO.find(f => f.value === formaPago)?.label
   const conSerie = garantia ? carrito.filter(it => it.tipoItem !== 'libre' && productos.find(p => p.id === it.productoId)?.trazabilidad === 'serie') : []
 
   const puedeConfirmar = !procesando && carrito.length > 0 && !insuficiente && faltaVarios === 0 && (excedente === 0 || destino !== null) && !(comprobante && comprobante.tipo !== 'ticket' && errorComprobante)
@@ -153,6 +158,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
     if (!(await autorizarVenta())) return
     if (variosMedios && aCobrar > 0) { await registrar(pagosVarios); return }
     if (formaPago === 'qr' && aCobrar > 0) { setCobroMP('qr'); return }
+    if (aBanco && aCobrar > 0) { setCobroMP('banco'); return }
     if (formaPago === 'transferencia' && mpConectado && aCobrar > 0) { setCobroMP('transferencia'); return }
     await registrar()
   }
@@ -286,7 +292,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
             className="h-10 rounded-pastilla border border-borde-fuerte px-4 hover:bg-superficie-suave disabled:opacity-50">Cancelar</button>
           <button type="button" onClick={handleConfirmar} disabled={!puedeConfirmar} {...ed}
             className="h-10 rounded-pastilla bg-texto px-5 font-medium text-superficie hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-            {procesando ? 'Cobrando…' : variosMedios ? 'Confirmar y cobrar' : formaPago === 'qr' ? 'Mostrar el QR' : formaPago === 'transferencia' && mpConectado ? 'Esperar la transferencia' : 'Confirmar y cobrar'}
+            {procesando ? 'Cobrando…' : variosMedios ? 'Confirmar y cobrar' : formaPago === 'qr' ? 'Mostrar el QR' : formaPago === 'transferencia' && (aBanco || mpConectado) ? 'Esperar la transferencia' : 'Confirmar y cobrar'}
           </button>
         </div>
       </div>
@@ -294,6 +300,8 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
         <CobroQR abierto={cobroMP === 'qr'} monto={aCobrar} numero={null}
           onCobrado={(p, aviso) => void registrar([p], aviso)} onCambiarForma={() => setCobroMP(null)} onCancelar={() => { setCobroMP(null); onClose() }} />
         <CobroTransferencia abierto={cobroMP === 'transferencia'} monto={aCobrar}
+          onCobrado={pagos => void registrar(pagos)} onCambiarForma={() => setCobroMP(null)} onCancelar={() => { setCobroMP(null); onClose() }} />
+        <CobroTransferenciaBanco abierto={cobroMP === 'banco'} monto={aCobrar} cuenta={cuentaBanco}
           onCobrado={pagos => void registrar(pagos)} onCambiarForma={() => setCobroMP(null)} onCancelar={() => { setCobroMP(null); onClose() }} />
       </div>
     </div>

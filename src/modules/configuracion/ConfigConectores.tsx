@@ -11,6 +11,7 @@ import {
 } from '../../lib/mercadopago'
 import { useNegocioStore } from '../../store/negocioStore'
 import { Boton, Dialogo, campo, panel } from '../../components/ui/kit'
+import { CUENTA_BANCO_VACIA, bancoListo, cbuValido, guardarCuentaBanco, useCuentaBanco, type CuentaBanco } from '../../lib/transferenciaBanco'
 
 // Configuración → Conectores (Conectores.dc.html). Mercado Pago y Excel (desde 3.4.0).
 // 42d: Conectores se divide en dos ajustes: "Formas de cobro" (Mercado Pago) e "Importar y exportar
@@ -268,7 +269,75 @@ const MercadoPago = () => {
   )
 }
 
-/** Formas de cobro (42d): Mercado Pago, QR y transferencias verificadas. */
+/**
+ * Segunda opción de transferencia (4.0.4): la cuenta de otro banco al que Velora no se conecta. En el
+ * punto de venta aparece como «Transferencia <banco>»: Velora muestra los datos y el cajero confirma.
+ */
+const OtroBanco = () => {
+  const { cuenta, listo, cargar } = useCuentaBanco()
+  const ed = useEdicion('configuracion')
+  const [form, setForm] = useState<CuentaBanco>(CUENTA_BANCO_VACIA)
+  const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { if (!listo) void cargar().catch(e => console.error('cuenta de banco', e)) }, [listo, cargar])
+  useEffect(() => { setForm(cuenta) }, [cuenta])
+
+  const cbu = form.cbu.replace(/\D/g, '')
+  const cambiado = JSON.stringify({ ...form, cbu }) !== JSON.stringify(cuenta)
+  const completa = bancoListo({ ...form, cbu })
+  const cargada = bancoListo(cuenta)
+  const cambiar = (c: Partial<CuentaBanco>) => setForm(f => ({ ...f, ...c }))
+  const guardar = async (c: CuentaBanco, mensaje: string) => {
+    setOcupado(true)
+    try { await guardarCuentaBanco(c); toast.success(mensaje) } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar') } finally { setOcupado(false) }
+  }
+  const off = 'disabled' in ed
+
+  return (
+    <section data-ayuda="transferencia-banco" className={cn(panel, 'flex flex-col gap-3 p-5')}>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={cn('h-2.5 w-2.5 rounded-full', cargada ? 'bg-ok' : 'bg-texto-3')} aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-seccion font-semibold">{cargada ? `Transferencia ${cuenta.banco}` : 'Sin cuenta de otro banco'}</span>
+          <span className="block text-[12px] text-texto-2">
+            {cargada ? `${cuenta.alias ? `Alias ${cuenta.alias}` : `CBU ${cuenta.cbu}`} · ${cuenta.titular}` : 'Cargala para ofrecer una segunda opción de transferencia en el punto de venta.'}
+          </span>
+        </span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Banco o billetera
+          <input value={form.banco} onChange={e => cambiar({ banco: e.target.value })} maxLength={40} placeholder="Ej.: Galicia, Brubank" className={campo} disabled={off} />
+          <span className="text-[12px] text-texto-3">Es el nombre de la opción en «Paga con»: «Transferencia Galicia».</span>
+        </label>
+        <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Titular de la cuenta
+          <input value={form.titular} onChange={e => cambiar({ titular: e.target.value })} maxLength={80} placeholder="Ej.: María Gómez" className={campo} disabled={off} />
+          <span className="text-[12px] text-texto-3">Como lo ve el cliente al transferir, para que confirme que es la cuenta correcta.</span>
+        </label>
+        <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Alias
+          <input value={form.alias} onChange={e => cambiar({ alias: e.target.value })} maxLength={60} placeholder="almacen.esquina.galicia" className={cn(campo, 'font-mono')} disabled={off} />
+          <span className="text-[12px] text-texto-3">El que el cliente escribe para transferirte. Alcanza con el alias o el CBU.</span>
+        </label>
+        <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">CBU o CVU
+          <input value={form.cbu} onChange={e => cambiar({ cbu: e.target.value })} inputMode="numeric" maxLength={30} placeholder="22 números"
+            className={cn(campo, 'font-mono', !cbuValido(cbu) && 'border-error')} disabled={off} />
+          <span className={cn('text-[12px]', cbuValido(cbu) ? 'text-texto-3' : 'text-error')}>{cbuValido(cbu) ? 'Opcional si cargaste el alias. Se muestra debajo del alias.' : `Tiene ${cbu.length} números: el CBU o CVU lleva 22.`}</span>
+        </label>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        {cargada && <Boton onClick={() => void guardar(CUENTA_BANCO_VACIA, 'Se quitó la cuenta de otro banco')} disabled={ocupado} {...ed}>Quitar la cuenta</Boton>}
+        <Boton principal onClick={() => void guardar({ ...form, cbu }, 'Cuenta de otro banco guardada')} disabled={ocupado || !cambiado || !completa || !cbuValido(cbu)} {...ed}>
+          {ocupado ? 'Guardando…' : 'Guardar'}
+        </Boton>
+      </div>
+      <Ayuda>
+        Velora no se conecta a este banco: en el punto de venta muestra el alias y el CBU (también en la pantalla del cliente) y el cajero
+        confirma que la plata entró mirando la app del banco. Queda como transferencia sin verificar y se revisa en el cierre de caja.
+        En Finanzas suma en la cuenta de «Transferencia» (Finanzas → Medios de cobro).
+      </Ayuda>
+    </section>
+  )
+}
+
+/** Formas de cobro (42d): Mercado Pago, QR y transferencias verificadas; 4.0.4: la transferencia a otro banco. */
 export const FormasDeCobro = () => (
   <div className="flex flex-col gap-4 text-cuerpo text-texto">
     <header>
@@ -276,6 +345,11 @@ export const FormasDeCobro = () => (
       <p className="text-[12px] text-texto-3">Cobrar con QR y verificar las transferencias al alias del comercio.</p>
     </header>
     <MercadoPago />
+    <header className="mt-2">
+      <h2 className="text-titulo font-semibold">Transferencia a otro banco</h2>
+      <p className="text-[12px] text-texto-3">Una segunda cuenta para recibir transferencias, de un banco al que Velora no se conecta. El cajero confirma a mano que entró.</p>
+    </header>
+    <OtroBanco />
   </div>
 )
 

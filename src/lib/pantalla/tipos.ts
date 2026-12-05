@@ -27,8 +27,8 @@ export interface EstadoCliente {
   promosVenta: string[]
   /** Cobrando con QR: los datos del QR (los mismos que ve el cajero) y cuándo vence (ISO). */
   qr: { datos: string; vence: string } | null
-  /** Transferencia al alias. */
-  transferencia: { alias: string; titular: string } | null
+  /** Transferencia al alias. Con `banco` (4.0.4): la cuenta de otro banco, que el cajero confirma a mano. */
+  transferencia: { alias: string; titular: string; banco?: string; cbu?: string } | null
   /** Procesando / rechazado: el medio ("QR Mercado Pago"). */
   medio: string | null
   /** Gracias: vuelto en efectivo, cupón y link de reseñas (si están activados). */

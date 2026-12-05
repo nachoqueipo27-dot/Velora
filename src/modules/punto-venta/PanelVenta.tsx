@@ -7,7 +7,8 @@ import { usePosStore } from '../../store/posStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { FORMAS_PAGO } from '../../types/pos'
 import { permiteDecimales } from '../../types/inventario'
-import { useMPStore } from '../../lib/mercadopago'
+import { transferenciaMPLista, useMPStore } from '../../lib/mercadopago'
+import { bancoListo, useCuentaBanco } from '../../lib/transferenciaBanco'
 import { aCentavos, aPesos, formatearPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 import { numeroVenta } from '../../lib/ticket/contenido'
@@ -43,7 +44,13 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
   const usuario = useSessionStore(x => x.usuario)
   const comp = useComprobanteVenta()
   const mpConectado = useMPStore(x => x.cuenta.conectada)
-  const formas = FORMAS_PAGO.filter(f => f.value !== 'qr' || mpConectado)
+  const mpTransferencia = useMPStore(x => transferenciaMPLista(x.cuenta))
+  // 4.0.4: la segunda opción de transferencia (otro banco), si está cargada en Formas de cobro.
+  const cuentaBanco = useCuentaBanco(x => x.cuenta)
+  const conBanco = bancoListo(cuentaBanco)
+  useEffect(() => { if (!useCuentaBanco.getState().listo) void useCuentaBanco.getState().cargar().catch(() => {}) }, [])
+  const formas = FORMAS_PAGO.filter(f => f.value !== 'qr' || mpConectado).flatMap(f => f.value !== 'transferencia' || !conBanco ? [f]
+    : [{ value: 'transferencia', label: mpTransferencia ? 'Transferencia Mercado Pago' : 'Transferencia' }, { value: 'transferencia_banco', label: `Transferencia ${cuentaBanco.banco}` }])
   const [eligiendoCliente, setEligiendoCliente] = useState(false)
   const [conDescuento, setConDescuento] = useState(false)
   const [quitarCredito, setQuitarCredito] = useState(false)
@@ -78,7 +85,7 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
     else if (v === 'yo') { s.setSinVendedor(false); s.setEmpleadoPOS(null) }
     else { s.setSinVendedor(false); s.setEmpleadoPOS(empleados.find(e => String(e.id) === v) ?? null) }
   }
-  const pagaCon = s.variosMedios ? 'varios' : s.formaPago
+  const pagaCon = s.variosMedios ? 'varios' : s.formaPago === 'transferencia' && s.transferenciaBanco && conBanco ? 'transferencia_banco' : s.formaPago
 
   return (
     <aside aria-label="Venta actual" className="flex w-[clamp(360px,32vw,430px)] shrink-0 flex-col overflow-hidden rounded-[18px] border border-borde bg-superficie">
@@ -244,7 +251,11 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
           {!presupuesto && (
             <label className="flex items-center gap-1.5 text-[12.5px] text-texto-2">Paga con
               <select value={pagaCon} data-ayuda="forma-pago" aria-label="Paga con"
-                onChange={e => { if (e.target.value === 'varios') s.setVariosMedios(true); else { s.setVariosMedios(false); s.setFormaPago(e.target.value as never) } }}
+                onChange={e => {
+                  const v = e.target.value
+                  if (v === 'varios') s.setVariosMedios(true)
+                  else { s.setVariosMedios(false); if (v === 'transferencia_banco') s.setFormaPago('transferencia', true); else s.setFormaPago(v as never) }
+                }}
                 className="h-8 rounded-[9px] border border-borde-fuerte bg-superficie px-1.5 text-[13px] text-texto">
                 {formas.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
                 <option value="varios">Varios medios</option>

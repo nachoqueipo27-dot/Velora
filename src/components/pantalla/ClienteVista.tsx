@@ -141,12 +141,18 @@ const Transferencia = ({ e, vertical }: { e: EstadoCliente; vertical: boolean })
       <span className="text-[104px] font-semibold leading-none tracking-[-0.04em] tabular-nums">{pesos(e.total)}</span>
       {e.transferencia && (
         <div className="mt-5 flex flex-col gap-1.5 rounded-[24px] bg-superficie px-7 py-6">
-          <span className="font-mono text-[15px] tracking-[0.08em] text-texto-3">ALIAS</span>
-          <span className="break-all font-mono text-[44px] font-medium tracking-[-0.01em]">{e.transferencia.alias}</span>
-          <span className="text-[20px] text-texto-2">{e.transferencia.titular} · Mercado Pago</span>
+          {e.transferencia.alias && <>
+            <span className="font-mono text-[15px] tracking-[0.08em] text-texto-3">ALIAS</span>
+            <span className="break-all font-mono text-[44px] font-medium tracking-[-0.01em]">{e.transferencia.alias}</span>
+          </>}
+          {e.transferencia.cbu && <>
+            <span className={cn('font-mono text-[15px] tracking-[0.08em] text-texto-3', e.transferencia.alias && 'mt-2')}>CBU / CVU</span>
+            <span className="break-all font-mono text-[30px] font-medium">{e.transferencia.cbu}</span>
+          </>}
+          <span className="text-[20px] text-texto-2">{e.transferencia.titular} · {e.transferencia.banco ?? 'Mercado Pago'}</span>
         </div>
       )}
-      <span className="mt-2 text-[22px] text-texto-2">Transferí desde Mercado Pago o la app de tu banco.</span>
+      <span className="mt-2 text-[22px] text-texto-2">{e.transferencia?.banco ? 'Transferí desde la app de tu banco o billetera.' : 'Transferí desde Mercado Pago o la app de tu banco.'}</span>
     </div>
     <div role="status" className="flex flex-col items-center gap-[22px]">
       {/* Un círculo clásico girando (el mismo que "Procesando tu pago…"): gira siempre, aunque las
@@ -156,7 +162,7 @@ const Transferencia = ({ e, vertical }: { e: EstadoCliente; vertical: boolean })
         <span className="vlr-spin absolute inset-0 rounded-full border-[12px] border-transparent border-r-acento border-t-acento" />
       </div>
       <span className="text-[28px] font-medium">Esperando tu transferencia<span className="vlr-d1">.</span><span className="vlr-d2">.</span><span className="vlr-d3">.</span></span>
-      <span className="text-[18px] text-texto-3">Se confirma sola apenas llega.</span>
+      <span className="text-[18px] text-texto-3">{e.transferencia?.banco ? 'Avisanos cuando la hagas.' : 'Se confirma sola apenas llega.'}</span>
     </div>
   </div>
 )

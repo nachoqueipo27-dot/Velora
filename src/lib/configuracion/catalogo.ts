@@ -12,6 +12,7 @@ import type { ConfigBalanza } from '../balanza'
 import type { OpcionesMonitor } from '../pantalla/tipos'
 import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
+import { CLAVE_TRANSFERENCIA_BANCO, CUENTA_BANCO_VACIA } from '../transferenciaBanco'
 import { CLAVE_FIDELIDAD, CONFIG_FIDELIDAD_FABRICA } from '../fidelidad/config'
 import { CLAVE_ESTADO_ACTUALIZACION, CLAVE_MODO_ACTUALIZACION, MODOS as MODOS_ACTUALIZACION, MODO_FABRICA } from '../actualizadorConfig'
 import { CLAVE_DISENO, DISENO_FABRICA } from '../documentos/diseno'
@@ -294,6 +295,11 @@ export const CATALOGO: EntradaCatalogo[] = [
     camposNunca: ['conectada', 'nickname', 'email', 'alias', 'conectadoEn', 'sucursal'],
     nota: 'Mercado Pago: se copia el titular (la cuenta es de la licencia). Lo demás lo trae Mercado Pago en cada PC; la caja de MP es de cada PC.',
     ajustes: [aj('finanzas', 'mp_cuenta.titular', 'Titular de Mercado Pago (transferencias)', { campo: 'titular', mostrar: textoLibre })],
+  },
+  {
+    fuente: 'configuracion', clave: CLAVE_TRANSFERENCIA_BANCO, destino: 'copiar', formato: 'json', porDefecto: CUENTA_BANCO_VACIA,
+    nota: 'Transferencia a otro banco (4.0.4): la segunda cuenta para transferencias, confirmadas a mano.',
+    ajustes: campos(CLAVE_TRANSFERENCIA_BANCO, 'finanzas', [['banco', 'Transferencia a otro banco: banco', textoLibre], ['alias', 'Transferencia a otro banco: alias', textoLibre], ['cbu', 'Transferencia a otro banco: CBU', textoLibre], ['titular', 'Transferencia a otro banco: titular', textoLibre]]),
   },
 
   // ── Pantalla externa ───────────────────────────────────────────────────────

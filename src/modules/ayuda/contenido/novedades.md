@@ -2,6 +2,10 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.0.4
+- Segunda opción de transferencia: cargá una cuenta de otro banco en Formas de cobro y aparece en «Paga con» con el nombre del banco (guia: cobrar-transferencia)
+- Configuración: al tocar un ajuste de abajo, la lista de la izquierda queda donde estaba
+
 ## 4.0.3
 - Logo nuevo de Velora: la V de barras, más grande y clara, en el programa, el ícono y los PDF
 - Punto de venta: la grilla carga las fotos antes de que llegues y ya no salta hacia arriba al bajar (guia: hacer-venta)

@@ -56,8 +56,8 @@ export const AJUSTES: Ajuste[] = [
 
   { id: 'punto-venta', grupo: 'vender', titulo: 'Punto de venta', descripcion: 'Códigos desconocidos, cambios y motivos de cancelación', soloDueno: false,
     ayuda: 'Cómo se comporta la pantalla de venta. Incluye los motivos de cancelación, que antes estaban aparte.', palabras: 'pos venta codigo desconocido alta rapida plazo cambios devoluciones motivos cancelacion cancelar anular' },
-  { id: 'cobro', grupo: 'vender', titulo: 'Formas de cobro', descripcion: 'Mercado Pago, QR y transferencias verificadas', soloDueno: true,
-    ayuda: 'La cuenta de Mercado Pago del comercio: cobrar con QR y verificar las transferencias al alias.', palabras: 'mercado pago mp qr transferencia alias cvu titular sucursal cobrar link pago' },
+  { id: 'cobro', grupo: 'vender', titulo: 'Formas de cobro', descripcion: 'Mercado Pago, QR y transferencias a otro banco', soloDueno: true,
+    ayuda: 'La cuenta de Mercado Pago del comercio (QR y transferencias verificadas) y una segunda cuenta de otro banco para transferencias que el cajero confirma.', palabras: 'mercado pago mp qr transferencia alias cvu cbu titular sucursal cobrar link pago banco otro banco segunda cuenta' },
   { id: 'facturacion', grupo: 'vender', titulo: 'Facturación ARCA', descripcion: 'Factura electrónica y punto de venta', soloDueno: true,
     ayuda: 'Ticket de Velora o factura electrónica de ARCA: la conexión, cuándo facturar y los comprobantes en cola.', palabras: 'arca afip factura electronica cae certificado cuit punto venta monotributo iva cola' },
   { id: 'ticket', grupo: 'vender', titulo: 'Ticket e impresora', descripcion: 'La ticketera, el papel y qué sale en el ticket', soloDueno: false,
