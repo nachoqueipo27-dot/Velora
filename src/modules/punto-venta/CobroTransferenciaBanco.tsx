@@ -1,15 +1,47 @@
 import { useEffect, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
+import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
 import { Boton } from '../../components/ui/kit'
 import { useClienteStore } from '../../lib/pantalla/cliente'
-import type { CuentaBanco } from '../../lib/transferenciaBanco'
+import { transferenciaMPLista, useMPStore } from '../../lib/mercadopago'
+import { bancoListo, useCuentaBanco, type CuentaBanco } from '../../lib/transferenciaBanco'
+import { usePosStore } from '../../store/posStore'
 import type { PagoVenta } from '../../types/pos'
 
 // Cobro por transferencia a la cuenta de otro banco (4.0.4). Velora no se conecta a ese banco: muestra
 // los datos (al cajero y en la pantalla del cliente) y el cajero confirma que entró mirando la app del
 // banco. Se registra como transferencia sin verificar (sin Mercado Pago), como las cargadas a mano.
 // Misma estructura que la espera de Mercado Pago (CobroTransferencia, TransferenciaEspera.dc.html).
+
+/**
+ * Con «Transferencia» elegida y una cuenta de otro banco cargada: a qué cuenta transfiere el cliente,
+ * Mercado Pago (verificada) o el otro banco (confirmada a mano). Sin la otra cuenta no se muestra.
+ */
+export const CuentaTransferencia = ({ className }: { className?: string }) => {
+  const forma = usePosStore(s => s.formaPago)
+  const varios = usePosStore(s => s.variosMedios)
+  const aBanco = usePosStore(s => s.transferenciaBanco)
+  const cuenta = useCuentaBanco(s => s.cuenta)
+  const mp = useMPStore(s => transferenciaMPLista(s.cuenta))
+  useEffect(() => { if (!useCuentaBanco.getState().listo) void useCuentaBanco.getState().cargar().catch(() => {}) }, [])
+  if (forma !== 'transferencia' || varios || !bancoListo(cuenta)) return null
+  const opciones: [boolean, string][] = [[false, mp ? 'Mercado Pago' : 'Sin verificar'], [true, cuenta.banco]]
+  return (
+    <div role="radiogroup" aria-label="A qué cuenta transfiere" className={cn('flex items-center gap-1.5 text-[12.5px] text-texto-2', className)}>
+      A la cuenta
+      <span className="flex rounded-[9px] border border-borde-fuerte p-0.5">
+        {opciones.map(([banco, texto]) => (
+          <button key={texto} type="button" role="radio" aria-checked={aBanco === banco}
+            onClick={() => usePosStore.getState().setFormaPago('transferencia', banco)}
+            className={cn('h-7 rounded-[7px] px-2.5 text-[13px]', aBanco === banco ? 'bg-acento-suave font-semibold text-acento-texto' : 'text-texto hover:bg-fondo')}>
+            {texto}
+          </button>
+        ))}
+      </span>
+    </div>
+  )
+}
 
 const Dato = ({ etiqueta, valor, grande }: { etiqueta: string; valor: string; grande?: boolean }) => {
   const [copiado, setCopiado] = useState(false)

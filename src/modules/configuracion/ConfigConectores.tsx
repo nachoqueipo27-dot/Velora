@@ -306,7 +306,7 @@ const OtroBanco = () => {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Banco o billetera
           <input value={form.banco} onChange={e => cambiar({ banco: e.target.value })} maxLength={40} placeholder="Ej.: Galicia, Brubank" className={campo} disabled={off} />
-          <span className="text-[12px] text-texto-3">Es el nombre de la opción en «Paga con»: «Transferencia Galicia».</span>
+          <span className="text-[12px] text-texto-3">Al cobrar con «Transferencia», el cajero elige entre Mercado Pago y este nombre.</span>
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] text-texto-2">Titular de la cuenta
           <input value={form.titular} onChange={e => cambiar({ titular: e.target.value })} maxLength={80} placeholder="Ej.: María Gómez" className={campo} disabled={off} />

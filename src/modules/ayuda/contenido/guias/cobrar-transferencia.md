@@ -17,4 +17,4 @@ relacionadas: conectar-mercado-pago, cobrar-qr
 3. **Entró.** Aparece «Entró la transferencia» con el monto, la hora y quién pagó. La venta se registra.
 4. **Si no coincide el monto.** Velora te avisa si faltan o sobran pesos. Podés tomarla y dar el vuelto en efectivo, o seguir esperando.
 5. **Sin Mercado Pago conectado.** Mirá la transferencia en tu banco y tocá «Confirmar y cobrar».
-6. **A otro banco.** Si cargaste una cuenta de otro banco, en «Paga con» aparece «Transferencia» con el nombre del banco (por ejemplo, «Transferencia Galicia»). Velora muestra el alias y el CBU al cliente; mirá en la app del banco que entró y tocá «Ya entró: cobrar». Queda sin verificar y se revisa en el cierre de caja.
+6. **A otro banco.** Si cargaste una cuenta de otro banco, al elegir «Transferencia» aparece «A la cuenta»: Mercado Pago o ese banco (por ejemplo, Galicia). También lo podés cambiar en «Confirmar venta». Con el otro banco, Velora muestra el alias y el CBU al cliente; mirá en la app del banco que entró y tocá «Ya entró: cobrar». Queda sin verificar y se revisa en el cierre de caja.

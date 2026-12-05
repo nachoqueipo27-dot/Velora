@@ -12,7 +12,7 @@ import { CobroQR } from './CobroQR'
 import { CobroTransferencia } from './CobroTransferencia'
 import { transferenciaMPLista, useMPStore } from '../../lib/mercadopago'
 import { bancoListo, useCuentaBanco } from '../../lib/transferenciaBanco'
-import { CobroTransferenciaBanco } from './CobroTransferenciaBanco'
+import { CobroTransferenciaBanco, CuentaTransferencia } from './CobroTransferenciaBanco'
 import type { PagoVenta } from '../../types/pos'
 import { useEdicion, usePermiso } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
@@ -213,6 +213,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
               <span className="font-medium">{formaLabel}</span>
             </div>
           )}
+          {aCobrar > 0 && <CuentaTransferencia className="justify-end" />}
 
           {/* El crédito del cambio supera la venta: qué se hace con la diferencia */}
           {excedente > 0 && (
