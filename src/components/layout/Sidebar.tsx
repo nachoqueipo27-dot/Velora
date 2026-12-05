@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   BarChart3, CalendarDays, CircleHelp, ClipboardList, FileStack, FileText, IdCard, Landmark, LayoutDashboard, LogOut, Package,
   PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, Tags, TimerOff, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
@@ -107,7 +107,13 @@ export const Sidebar = () => {
   useCargarAvisosMenu(!simple)
   const avisos = useAvisosMenu()
 
+  // Contraído, la lista es más corta y el scroll vuelve a 0: se guarda dónde estaba el menú completo
+  // al contraerlo y se vuelve ahí al desplegarlo (en vez de arrancar desde arriba).
+  const lista = useRef<HTMLDivElement>(null)
+  const scrollDesplegado = useRef(0)
+  useLayoutEffect(() => { if (!contraido && lista.current) lista.current.scrollTop = scrollDesplegado.current }, [contraido])
   const fijarContraido = (nuevo: boolean) => {
+    if (nuevo && !contraido && lista.current) scrollDesplegado.current = lista.current.scrollTop
     setContraido(nuevo)
     try { localStorage.setItem(CLAVE_CONTRAIDO, nuevo ? '1' : '0') } catch { /* sin almacenamiento: no se recuerda */ }
   }
@@ -168,7 +174,7 @@ export const Sidebar = () => {
         contraido ? 'w-[68px] px-2.5' : 'w-[240px] px-3.5')}>
       {/* Lo de arriba (marca, módulos y Configuración) scrollea; la tarjeta de la caja y el usuario
           queda siempre fija abajo. */}
-      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-1">
+      <div ref={lista} className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden px-1">
       {/* Marca (Logo.dc.html): ícono + "velora" y debajo el nombre del negocio; contraído, solo el ícono. */}
       <div className={cn('flex items-center gap-2', contraido ? 'flex-col px-0' : 'px-1.5 py-1')}>
         {contraido
