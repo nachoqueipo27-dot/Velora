@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import { generarYAbrirPDF } from '../pdf/generarPDF'
-import { PDFTicket } from '../pdf/documentos/PDFTicket'
+import { PDFTicket, PDFTicketHoja } from '../pdf/documentos/PDFTicket'
+import { HOJAS, cajaEnHoja, dibujarTicket, imprimirEnHoja } from './hoja'
 import { leerDiasDevolucion } from '../plazoDevolucion'
 import { aEscPos, bytesAbrirCajon, type Bloque } from './escpos'
 import { ticketConfig, type TicketConfig } from './config'
@@ -17,6 +18,18 @@ export type ResultadoImpresion = { ok: true } | { ok: false; mensaje: string }
 
 async function enviar(bloques: Bloque[], cfg: TicketConfig, opciones: { cajon?: boolean; nombre?: string } = {}): Promise<ResultadoImpresion> {
   try {
+    // 4.0.4: en una hoja común (sin cajón: el cajón va enchufado a la térmica).
+    if (cfg.hoja !== 'rollo') {
+      const hoja = cfg.hoja
+      if (cfg.modo === 'ventana') {
+        const lienzo = dibujarTicket(bloques, cfg.ancho)
+        const ok = await generarYAbrirPDF(createElement(PDFTicketHoja, { imagen: lienzo.toDataURL('image/png'), hoja: HOJAS[hoja], caja: cajaEnHoja(lienzo, cfg) }) as never, `${opciones.nombre ?? 'ticket'}-${Date.now()}.pdf`)
+        return ok ? { ok: true } : { ok: false, mensaje: 'No se pudo abrir el ticket en PDF.' }
+      }
+      if (!cfg.impresora) return { ok: false, mensaje: 'Todavía no elegiste la impresora: andá a Configuración → Ticket.' }
+      await imprimirEnHoja(bloques, { ...cfg, impresora: cfg.impresora, hoja })
+      return { ok: true }
+    }
     if (cfg.modo === 'ventana') {
       const ok = await generarYAbrirPDF(createElement(PDFTicket, { bloques, ancho: cfg.ancho }) as never, `${opciones.nombre ?? 'ticket'}-${Date.now()}.pdf`)
       return ok ? { ok: true } : { ok: false, mensaje: 'No se pudo abrir el ticket en PDF.' }

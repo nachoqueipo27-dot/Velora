@@ -20,6 +20,25 @@ pub fn imprimir_raw(impresora: String, bytes: Vec<u8>) -> Result<(), String> {
     sistema::imprimir(&impresora, &bytes)
 }
 
+/// 4.0.4: el ticket en una hoja común (A4, carta…) con una impresora cualquiera. Llega como imagen de
+/// 1 bit (`bits`: filas de `ancho_px` puntos, 8 por byte, cada fila completa a 4 bytes; 1 = negro) y se
+/// dibuja en `x_mm`, `y_mm` (desde el borde de la hoja) con `ancho_mm` × `alto_mm`. `papel`: el código
+/// DMPAPER de Windows (9 = A4, 1 = carta, 5 = oficio, 11 = A5); 0 = el que tenga la impresora.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub fn imprimir_hoja(
+    impresora: String, papel: u16, x_mm: f64, y_mm: f64, ancho_mm: f64, alto_mm: f64, ancho_px: u32, alto_px: u32, bits: Vec<u8>,
+) -> Result<(), String> {
+    if impresora.trim().is_empty() {
+        return Err("Elegí una impresora en Configuración → Ticket.".into());
+    }
+    let fila = ancho_px.div_ceil(32) * 4;
+    if ancho_px == 0 || alto_px == 0 || bits.len() != (fila * alto_px) as usize {
+        return Err("No hay nada para imprimir.".into());
+    }
+    sistema::imprimir_hoja(&impresora, papel, [x_mm, y_mm, ancho_mm, alto_mm], ancho_px, alto_px, &bits, None)
+}
+
 #[cfg(target_os = "windows")]
 mod sistema {
     use windows::core::{PCWSTR, PWSTR};
@@ -95,6 +114,129 @@ mod sistema {
             return Some("La impresora informa un error. Revisala (papel, tapa, cable) y probá de nuevo.".into());
         }
         None
+    }
+
+    /// Abre la impresora con un mensaje claro si no existe o no hay permiso.
+    unsafe fn abrir(impresora: &str, nombre: &[u16]) -> Result<PRINTER_HANDLE, String> {
+        let mut h = PRINTER_HANDLE::default();
+        if let Err(e) = OpenPrinterW(PCWSTR(nombre.as_ptr()), &mut h, None) {
+            return Err(match e.code().0 & 0xFFFF {
+                ERROR_INVALID_PRINTER_NAME => format!("No se encontró la impresora «{}». Elegila de nuevo en Configuración → Ticket.", impresora),
+                ERROR_ACCESS_DENIED => format!("Windows no da permiso para imprimir en «{}».", impresora),
+                _ => format!("No se pudo abrir la impresora «{}»: {}", impresora, e.message()),
+            });
+        }
+        Ok(h)
+    }
+
+    /// El ticket como imagen en una hoja (GDI: el driver de la impresora lo dibuja a su resolución).
+    /// `caja`: x, y, ancho y alto en mm desde el borde de la hoja. `salida`: un archivo en vez del
+    /// papel (solo para las pruebas, con «Microsoft Print to PDF»).
+    #[allow(clippy::too_many_arguments)]
+    pub fn imprimir_hoja(impresora: &str, papel: u16, caja: [f64; 4], ancho_px: u32, alto_px: u32, bits: &[u8], salida: Option<&str>) -> Result<(), String> {
+        use windows::Win32::Graphics::Gdi::{
+            CreateDCW, DeleteDC, GetDeviceCaps, StretchDIBits, BITMAPINFOHEADER, BI_RGB, DEVMODEW, DIB_RGB_COLORS, DM_IN_BUFFER,
+            DM_ORIENTATION, DM_OUT_BUFFER, DM_PAPERSIZE, LOGPIXELSX, LOGPIXELSY, PHYSICALOFFSETX, PHYSICALOFFSETY, RGBQUAD, SRCCOPY,
+        };
+        use windows::Win32::Graphics::Printing::DocumentPropertiesW;
+        use windows::Win32::Storage::Xps::{EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
+
+        // BITMAPINFO con los dos colores de una imagen de 1 bit (0 = blanco, 1 = negro).
+        #[repr(C)]
+        struct InfoBn { cabecera: BITMAPINFOHEADER, colores: [RGBQUAD; 2] }
+
+        let nombre = ancho(impresora);
+        unsafe {
+            // La hoja elegida (y vertical) en la configuración de la impresora, solo para este trabajo.
+            let h = abrir(impresora, &nombre)?;
+            if let Some(p) = problema(h) {
+                let _ = ClosePrinter(h);
+                return Err(p);
+            }
+            let tam = DocumentPropertiesW(None, h, PCWSTR(nombre.as_ptr()), None, None, 0);
+            let mut modo: Vec<u8> = Vec::new();
+            if tam > 0 {
+                modo = vec![0u8; tam as usize];
+                let dm = modo.as_mut_ptr() as *mut DEVMODEW;
+                if DocumentPropertiesW(None, h, PCWSTR(nombre.as_ptr()), Some(dm), None, DM_OUT_BUFFER.0) < 0 {
+                    modo.clear();
+                } else {
+                    let campos = &mut (*dm).Anonymous1.Anonymous1;
+                    campos.dmOrientation = 1; // vertical
+                    (*dm).dmFields |= DM_ORIENTATION;
+                    if papel != 0 {
+                        campos.dmPaperSize = papel as i16;
+                        (*dm).dmFields |= DM_PAPERSIZE;
+                    }
+                    let _ = DocumentPropertiesW(None, h, PCWSTR(nombre.as_ptr()), Some(dm), Some(dm), DM_IN_BUFFER.0 | DM_OUT_BUFFER.0);
+                }
+            }
+            let _ = ClosePrinter(h);
+
+            let dm = if modo.is_empty() { None } else { Some(modo.as_ptr() as *const DEVMODEW) };
+            let hdc = CreateDCW(windows::core::w!("WINSPOOL"), PCWSTR(nombre.as_ptr()), PCWSTR::null(), dm);
+            if hdc.is_invalid() {
+                return Err(format!("No se pudo preparar la impresora «{}».", impresora));
+            }
+            let resultado = (|| {
+                let ppp_x = GetDeviceCaps(Some(hdc), LOGPIXELSX) as f64;
+                let ppp_y = GetDeviceCaps(Some(hdc), LOGPIXELSY) as f64;
+                // Las coordenadas arrancan donde la impresora puede imprimir, no en el borde de la hoja.
+                let borde_x = GetDeviceCaps(Some(hdc), PHYSICALOFFSETX) as f64;
+                let borde_y = GetDeviceCaps(Some(hdc), PHYSICALOFFSETY) as f64;
+                if ppp_x <= 0.0 || ppp_y <= 0.0 {
+                    return Err("La impresora no informó su resolución.".to_string());
+                }
+                let a_x = |mm: f64| (mm / 25.4 * ppp_x).round();
+                let a_y = |mm: f64| (mm / 25.4 * ppp_y).round();
+                let [x, y, w, alto] = caja;
+
+                let doc_nombre = ancho("Ticket Velora");
+                let archivo = salida.map(ancho);
+                let doc = DOCINFOW {
+                    cbSize: std::mem::size_of::<DOCINFOW>() as i32,
+                    lpszDocName: PCWSTR(doc_nombre.as_ptr()),
+                    lpszOutput: archivo.as_ref().map_or(PCWSTR::null(), |a| PCWSTR(a.as_ptr())),
+                    ..Default::default()
+                };
+                if StartDocW(hdc, &doc) <= 0 {
+                    return Err(format!("La impresora no aceptó el ticket: {}", windows::core::Error::from_win32().message()));
+                }
+                if StartPage(hdc) <= 0 {
+                    let _ = EndDoc(hdc);
+                    return Err("La impresora no aceptó la hoja.".into());
+                }
+                let blanco = RGBQUAD { rgbBlue: 255, rgbGreen: 255, rgbRed: 255, rgbReserved: 0 };
+                let info = InfoBn {
+                    cabecera: BITMAPINFOHEADER {
+                        biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                        biWidth: ancho_px as i32,
+                        biHeight: -(alto_px as i32), // de arriba hacia abajo
+                        biPlanes: 1,
+                        biBitCount: 1,
+                        biCompression: BI_RGB.0,
+                        ..Default::default()
+                    },
+                    colores: [blanco, RGBQUAD::default()],
+                };
+                let dibujadas = StretchDIBits(
+                    hdc, (a_x(x) - borde_x) as i32, (a_y(y) - borde_y) as i32, a_x(w) as i32, a_y(alto) as i32,
+                    0, 0, ancho_px as i32, alto_px as i32, Some(bits.as_ptr() as *const core::ffi::c_void),
+                    &info as *const InfoBn as *const _, DIB_RGB_COLORS, SRCCOPY,
+                );
+                let _ = EndPage(hdc);
+                let fin = EndDoc(hdc);
+                if dibujadas <= 0 {
+                    return Err("La impresora no pudo dibujar el ticket.".into());
+                }
+                if fin <= 0 {
+                    return Err("La impresora no terminó el trabajo. Revisá que esté prendida y con hojas.".into());
+                }
+                Ok(())
+            })();
+            let _ = DeleteDC(hdc);
+            resultado
+        }
     }
 
     pub fn imprimir(impresora: &str, bytes: &[u8]) -> Result<(), String> {
@@ -179,6 +321,10 @@ mod sistema {
             format!("La impresora no aceptó el ticket: {}", err.trim())
         })
     }
+
+    pub fn imprimir_hoja(_: &str, _: u16, _: [f64; 4], _: u32, _: u32, _: &[u8], _: Option<&str>) -> Result<(), String> {
+        Err("Imprimir el ticket en una hoja todavía no está disponible en este sistema: usá «Con la ventana del sistema».".into())
+    }
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -188,6 +334,9 @@ mod sistema {
     }
     pub fn imprimir(_impresora: &str, _bytes: &[u8]) -> Result<(), String> {
         Err("La impresión directa todavía no está disponible en este sistema.".into())
+    }
+    pub fn imprimir_hoja(_: &str, _: u16, _: [f64; 4], _: u32, _: u32, _: &[u8], _: Option<&str>) -> Result<(), String> {
+        Err("Imprimir el ticket en una hoja todavía no está disponible en este sistema.".into())
     }
 }
 
@@ -201,5 +350,22 @@ mod pruebas {
         let err = super::imprimir_raw("Impresora que no existe 123".into(), vec![0x1b, 0x40]).unwrap_err();
         println!("error: {}", err);
         assert!(err.contains("No se encontró"));
+    }
+
+    /// El ticket en una hoja A4 con «Microsoft Print to PDF» a un archivo (sin papel). Lo corre
+    /// `cargo test hoja_a_pdf -- --nocapture` con VELORA_PDF_PRUEBA=<ruta.pdf>.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn hoja_a_pdf() {
+        let Ok(ruta) = std::env::var("VELORA_PDF_PRUEBA") else { return };
+        // 80 × 100 puntos: un marco y una diagonal (1 = negro), filas completas a 4 bytes.
+        let (w, h) = (80u32, 100u32);
+        let fila = (w.div_ceil(32) * 4) as usize;
+        let mut bits = vec![0u8; fila * h as usize];
+        let mut negro = |x: u32, y: u32| bits[y as usize * fila + (x / 8) as usize] |= 0x80 >> (x % 8);
+        for x in 0..w { negro(x, 0); negro(x, h - 1); }
+        for y in 0..h { negro(0, y); negro(w - 1, y); negro((y * (w - 1)) / (h - 1), y); }
+        super::sistema::imprimir_hoja("Microsoft Print to PDF", 9, [20.0, 30.0, 80.0, 100.0], w, h, &bits, Some(&ruta)).unwrap();
+        assert!(std::fs::metadata(&ruta).map(|m| m.len() > 0).unwrap_or(false));
     }
 }

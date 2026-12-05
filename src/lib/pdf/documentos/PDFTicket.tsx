@@ -74,6 +74,18 @@ const Lineas = ({ bloques, ancho }: { bloques: Bloque[]; ancho: Ancho }) => (
   </>
 )
 
+/**
+ * 4.0.4: el ticket en una hoja (A4, carta…) con la ventana de Windows: la misma imagen que se manda
+ * directo a la impresora, en su lugar y tamaño. Imprimilo en «Tamaño real» para que quede donde se eligió.
+ */
+export const PDFTicketHoja = ({ imagen, hoja, caja }: { imagen: string; hoja: { ancho: number; alto: number }; caja: { x: number; y: number; ancho: number; alto: number } }) => (
+  <Document title="Ticket">
+    <Page size={[hoja.ancho * MM, hoja.alto * MM]} style={{ backgroundColor: C.papel }}>
+      <Image src={imagen} style={{ position: 'absolute', left: caja.x * MM, top: caja.y * MM, width: caja.ancho * MM, height: caja.alto * MM }} />
+    </Page>
+  </Document>
+)
+
 export const PDFTicket = ({ bloques, ancho }: { bloques: Bloque[]; ancho: Ancho }) => {
   const margen = ((ancho - COLUMNAS[ancho] * COL_MM) / 2) * MM
   return (

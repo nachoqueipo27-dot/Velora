@@ -60,8 +60,8 @@ export const AJUSTES: Ajuste[] = [
     ayuda: 'La cuenta de Mercado Pago del comercio (QR y transferencias verificadas) y una segunda cuenta de otro banco para transferencias que el cajero confirma.', palabras: 'mercado pago mp qr transferencia alias cvu cbu titular sucursal cobrar link pago banco otro banco segunda cuenta' },
   { id: 'facturacion', grupo: 'vender', titulo: 'Facturación ARCA', descripcion: 'Factura electrónica y punto de venta', soloDueno: true,
     ayuda: 'Ticket de Velora o factura electrónica de ARCA: la conexión, cuándo facturar y los comprobantes en cola.', palabras: 'arca afip factura electronica cae certificado cuit punto venta monotributo iva cola' },
-  { id: 'ticket', grupo: 'vender', titulo: 'Ticket e impresora', descripcion: 'La ticketera, el papel y qué sale en el ticket', soloDueno: false,
-    ayuda: 'La impresora de tickets, el ancho del papel, el cajón y qué sale en el ticket. El diseño de presupuestos, remitos y recibos está en Documentos → Diseño.', palabras: 'impresora ticketera termica papel 58 80 mm cajon imprimir prueba logo qr reseñas' },
+  { id: 'ticket', grupo: 'vender', titulo: 'Ticket e impresora', descripcion: 'La ticketera o una impresora común, el papel y qué sale en el ticket', soloDueno: false,
+    ayuda: 'La impresora de tickets (térmica o común con hojas), el papel, dónde va el ticket en la hoja, el cajón y qué sale en el ticket. El diseño de presupuestos, remitos y recibos está en Documentos → Diseño.', palabras: 'impresora ticketera termica papel 58 80 mm cajon imprimir prueba logo qr reseñas hoja a4 carta oficio a5 tamaño posicion ubicar agrandar achicar' },
   { id: 'pantalla-cliente', grupo: 'vender', titulo: 'Pantalla del cliente', descripcion: 'El segundo monitor con el QR y los videos', soloDueno: false,
     ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.', palabras: 'pantalla externa monitor segundo cliente videos imagenes qr vuelto' },
 

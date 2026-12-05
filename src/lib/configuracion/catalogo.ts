@@ -193,6 +193,11 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['qrNativo', 'QR', v => (v ? 'Lo dibuja la impresora' : 'Como imagen'), 'adaptar', 'impresoras'],
       ['modo', 'Forma de imprimir', de({ directa: 'Directa', ventana: 'Con la ventana de Windows' }), 'adaptar', 'impresoras'],
       ['cajon', 'Abrir el cajón al cobrar en efectivo', siNo, 'adaptar', 'impresoras'],
+      // 4.0.4: el ticket en una hoja común.
+      ['hoja', 'Tipo de hoja', de({ rollo: 'Rollo de térmica', a4: 'A4', carta: 'Carta', oficio: 'Oficio', a5: 'A5' }), 'adaptar', 'impresoras'],
+      ['escala', 'Tamaño del ticket en la hoja', v => `${v} %`, 'adaptar', 'impresoras'],
+      ['posX', 'Ticket desde la izquierda de la hoja', v => `${v} mm`, 'adaptar', 'impresoras'],
+      ['posY', 'Ticket desde arriba de la hoja', v => `${v} mm`, 'adaptar', 'impresoras'],
     ]),
   },
   ...(['presupuesto', 'remito', 'recibo'] as const).map((tipo): EntradaCatalogo => ({

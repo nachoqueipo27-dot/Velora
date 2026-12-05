@@ -97,7 +97,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             greet, hash_password, verify_password, id_equipo, nombre_equipo, carpeta_datos_prueba, existe_carpeta,
-            impresion::listar_impresoras, impresion::imprimir_raw,
+            impresion::listar_impresoras, impresion::imprimir_raw, impresion::imprimir_hoja,
             pantalla::listar_monitores, pantalla::abrir_pantalla, pantalla::cerrar_pantalla,
             pantalla::pantallas_abiertas, pantalla::identificar_pantallas,
             arca::arca_generar_pedido, arca::arca_pedido, arca::arca_cargar_certificado, arca::arca_estado,

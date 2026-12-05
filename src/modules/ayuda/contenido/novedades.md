@@ -5,6 +5,8 @@ Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda m
 ## 4.0.4
 - Segunda opción de transferencia: cargá una cuenta de otro banco en Formas de cobro y, al cobrar con «Transferencia», elegís si va a Mercado Pago o a ese banco (guia: cobrar-transferencia)
 - Configuración: al tocar un ajuste de abajo, la lista de la izquierda queda donde estaba
+- Ticket en una impresora común: elegí la hoja (A4, carta, oficio o A5), agrandá o achicá el ticket y ubicalo donde quieras (guia: conectar-impresora)
+- El menú vuelve a donde estaba al desplegarlo
 
 ## 4.0.3
 - Logo nuevo de Velora: la V de barras, más grande y clara, en el programa, el ícono y los PDF

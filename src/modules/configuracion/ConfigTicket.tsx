@@ -15,6 +15,8 @@ import { problemaLinkResenas } from '../../lib/ticket/resenas'
 import type { Bloque } from '../../lib/ticket/escpos'
 import { VistaTicket } from '../../components/ticket/VistaTicket'
 import { Boton, Segmentado, campo, panel } from '../../components/ui/kit'
+import { HOJAS, type TipoHoja } from '../../lib/ticket/hoja'
+import { AjusteHoja } from './AjusteHoja'
 
 // Configuración → Ticket (Ticket.dc.html): impresora, qué sale en el ticket y la vista previa en
 // vivo a escala real, armada con la misma lógica que lo que se imprime.
@@ -104,6 +106,8 @@ export const ConfigTicket = () => {
   }
 
   const sinImpresora = config.modo === 'directa' && !config.impresora
+  // 4.0.4: con una hoja común (A4, carta…) en vez del rollo de la térmica.
+  const enHoja = config.hoja !== 'rollo'
 
   return (
     <div className="flex flex-col gap-4 text-cuerpo text-texto">
@@ -130,30 +134,55 @@ export const ConfigTicket = () => {
               <Boton className="h-10 px-3" onClick={buscarImpresoras} title="Volver a buscar"><RefreshCw size={14} />Actualizar</Boton>
             </div>
             <Ayuda>
-              La impresora térmica de tickets, tal como se llama en Windows. Si no aparece, instalala con el programa que trae
-              (o en Configuración de Windows → Impresoras y escáneres) y tocá Actualizar.
+              La impresora de tickets, tal como se llama en Windows: una térmica de rollo o una común de hojas. Si no aparece, instalala con
+              el programa que trae (o en Configuración de Windows → Impresoras y escáneres) y tocá Actualizar.
             </Ayuda>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="text-[14px] font-medium">Ancho del papel</span>
+              <span className="text-[14px] font-medium">Tipo de hoja</span>
+              <select value={config.hoja} onChange={e => cambiar({ hoja: e.target.value as TipoHoja })} aria-label="Tipo de hoja" data-ayuda="tipo-hoja"
+                className={cn(campo, 'h-9 w-auto min-w-[220px]')}>
+                <option value="rollo">Rollo de térmica</option>
+                {(Object.keys(HOJAS) as (keyof typeof HOJAS)[]).map(h => <option key={h} value={h}>Hoja {HOJAS[h].nombre} ({HOJAS[h].ancho} × {HOJAS[h].alto} mm)</option>)}
+              </select>
+            </div>
+            <Ayuda>
+              «Rollo de térmica» es la impresora de tickets de siempre. Si imprimís en una impresora común, elegí la hoja que usás: al lado vas a
+              poder agrandar o achicar el ticket y ubicarlo donde quieras dentro de la hoja.
+            </Ayuda>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="text-[14px] font-medium">{enHoja ? 'Ancho del ticket' : 'Ancho del papel'}</span>
               <Segmentado etiqueta="Ancho del papel" chico valor={String(config.ancho) as '58' | '80'} onCambiar={v => cambiar({ ancho: v === '58' ? 58 : 80 })}
                 opciones={[{ id: '58', label: '58 mm' }, { id: '80', label: '80 mm' }]} />
             </div>
-            <Ayuda>
-              Es el ancho del rollo de tu impresora térmica. Si no sabés cuál tenés, medí el rollo: 58 mm es el chico (como el del posnet)
-              y 80 mm el más común en comercios. Si elegís mal, el ticket sale cortado o con mucho margen.
-            </Ayuda>
+            {enHoja ? (
+              <Ayuda>El ticket se arma como en un rollo de este ancho (58 mm es más angosto y largo) y después se agranda o achica en la hoja.</Ayuda>
+            ) : (
+              <Ayuda>
+                Es el ancho del rollo de tu impresora térmica. Si no sabés cuál tenés, medí el rollo: 58 mm es el chico (como el del posnet)
+                y 80 mm el más común en comercios. Si elegís mal, el ticket sale cortado o con mucho margen.
+              </Ayuda>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[14px] font-medium">Cómo imprime</span>
               <Segmentado etiqueta="Cómo imprime" chico valor={config.modo} onCambiar={v => cambiar({ modo: v })}
-                opciones={[{ id: 'directa', label: 'Directo a la térmica' }, { id: 'ventana', label: 'Con la ventana de Windows' }]} />
+                opciones={[{ id: 'directa', label: enHoja ? 'Directo a la impresora' : 'Directo a la térmica' }, { id: 'ventana', label: 'Con la ventana de Windows' }]} />
             </div>
-            <Ayuda>
-              «Directo» manda el ticket a la térmica sin preguntar nada. Si tu impresora no es térmica o la impresión directa falla,
-              usá «Con la ventana de Windows»: el ticket se abre como PDF del ancho del papel y lo imprimís desde ahí.
-            </Ayuda>
+            {enHoja ? (
+              <Ayuda>
+                «Directo» imprime la hoja sin preguntar nada, con el ticket donde lo ubicaste. «Con la ventana de Windows» abre la hoja en PDF
+                para imprimirla desde ahí: elegí «Tamaño real» (no «Ajustar a la página») para que el ticket quede en su lugar.
+              </Ayuda>
+            ) : (
+              <Ayuda>
+                «Directo» manda el ticket a la térmica sin preguntar nada. Si tu impresora no es térmica, elegí una hoja en «Tipo de hoja».
+                Si la impresión directa falla, usá «Con la ventana de Windows»: el ticket se abre como PDF del ancho del papel y lo imprimís desde ahí.
+              </Ayuda>
+            )}
 
+            {!enHoja && <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[14px] font-medium">Acentos y eñe</span>
               <Segmentado etiqueta="Página de códigos" chico valor={config.pagina} onCambiar={v => cambiar({ pagina: v })}
@@ -176,6 +205,7 @@ export const ConfigTicket = () => {
             {config.cajon && (
               <Boton className="ml-[30px] h-9 self-start px-3" onClick={() => void probarCajon()} disabled={!config.impresora}><Vault size={14} />Abrir cajón (prueba)</Boton>
             )}
+            </>}
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="text-[14px] font-medium">Al confirmar la venta</span>
@@ -280,8 +310,10 @@ export const ConfigTicket = () => {
         </fieldset>
 
         <aside aria-label="Vista previa" data-ayuda="vista-previa-ticket" className="sticky top-0 flex min-w-0 flex-[1_1_360px] flex-col items-center gap-3 rounded-panel bg-superficie-suave p-6">
-          <div className="font-mono text-[11px] tracking-[0.08em] text-texto-2">VISTA PREVIA · {config.ancho} MM · TAMAÑO REAL</div>
-          {bloques.length ? <VistaTicket bloques={bloques} ancho={config.ancho} /> : <div className="py-20 text-[13px] text-texto-3">Armando la vista previa…</div>}
+          {enHoja ? <AjusteHoja bloques={bloques} config={config} cambiar={cambiar} bloqueado={bloqueado} /> : <>
+            <div className="font-mono text-[11px] tracking-[0.08em] text-texto-2">VISTA PREVIA · {config.ancho} MM · TAMAÑO REAL</div>
+            {bloques.length ? <VistaTicket bloques={bloques} ancho={config.ancho} /> : <div className="py-20 text-[13px] text-texto-3">Armando la vista previa…</div>}
+          </>}
         </aside>
       </div>
     </div>
