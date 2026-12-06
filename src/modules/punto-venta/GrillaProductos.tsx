@@ -18,6 +18,8 @@ import type { Producto } from '../../types/inventario'
 // ven (con 3.000 productos anda fluida) y las fotos son miniaturas chicas que se arman al verse.
 
 const MIN_ANCHO = 165, ALTO = 196, GAP = 10
+/** Lugar libre debajo de la última fila: el precio de las últimas tarjetas no queda pegado al borde. */
+const AIRE_FINAL = 16
 
 export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
   /** Va entre el buscador y la grilla (la barra de código desconocido, la etiqueta de balanza, el cambio pendiente). */
@@ -141,7 +143,7 @@ export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
             <p className="text-seccion text-texto-2">{q ? 'No hay productos que coincidan' : 'Todavía no hay productos para vender'}</p>
           </div>
         ) : (
-          <div style={{ height: filas * paso - GAP, position: 'relative' }}>
+          <div style={{ height: filas * paso - GAP + AIRE_FINAL, position: 'relative' }}>
             <div className="absolute inset-x-0 grid" style={{ top: desde * paso, gap: GAP, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridAutoRows: ALTO }}>
               {tramo.map(p => <ProductoCard key={p.id} producto={p} enVenta={enVenta.get(p.id) ?? 0} precio={precioDe(p)} onAgregar={onAgregar} />)}
             </div>
