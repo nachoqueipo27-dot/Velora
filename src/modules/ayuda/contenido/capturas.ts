@@ -192,7 +192,7 @@ export const CAPTURAS: Captura[] = [
     resaltar: 'pedido-certificado',
   },
   {
-    guia: 'conectar-impresora', paso: 4, ruta: 'configuracion/ticket',
+    guia: 'conectar-impresora', paso: 6, ruta: 'configuracion/ticket',
     resaltar: 'vista-previa-ticket',
   },
   {
