@@ -18,9 +18,14 @@ import { getDb } from '../../db'
 import { copiaParaDeshacer, deshacerCopia } from '../../lib/configuracion/copiar'
 import { recargarConfiguracion } from '../../lib/configuracion/app'
 import { AsistenteCopiarConfig } from './CopiarConfiguracion'
+import { abrirAyuda } from '../ayuda/store'
+import { ModulosCompartir } from '../../components/ui/ModulosCompartir'
+import { MODULOS, comparte, guardarCompartir, resumenDelCambio, textoComparte, useCompartirStore, valoresDe, type Valores } from '../../lib/compartir'
+import { textoLugares } from '../../lib/vincular'
 
 // Configuración → Dispositivos (Dispositivos.dc.html, desde 3.6.0). Solo el dueño, y solo con
 // licencia multi-local: las PCs de la licencia, quién las usa ahora y los locales.
+// 46: "N de 4 dispositivos", qué comparte cada uno y «Qué comparte» para cambiarlo (por local).
 
 const REFRESCO_MS = 30_000
 
@@ -51,6 +56,7 @@ type Dialogo =
   | { tipo: 'renombrar'; d: Dispositivo } | { tipo: 'local'; d: Dispositivo } | { tipo: 'desvincular'; d: Dispositivo }
   | { tipo: 'nuevo-local' } | { tipo: 'editar-local'; id: string; nombre: string; direccion: string }
   | { tipo: 'copiar'; d: Dispositivo } | { tipo: 'deshacer' }
+  | { tipo: 'compartir'; local: string; nombre: string; cajas: number }
 
 /** Licencia de 1 PC: la tarjeta del plan. */
 const PlanUnaPC = () => {
@@ -100,6 +106,8 @@ const PanelDispositivos = () => {
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
   const [copiado, setCopiado] = useState<string | null>(null)
   const sync = useSyncStore()
+  const filasCompartir = useCompartirStore(s => s.filas)
+  useEffect(() => { void useCompartirStore.getState().cargar().catch(() => {}) }, [])
   // 38b: la última configuración copiada a esta PC (se puede deshacer durante 7 días).
   const [copia, setCopia] = useState<{ origen: string; en: string } | null>(null)
   const leerCopia = useCallback(() => { void getDb().then(copiaParaDeshacer).then(setCopia).catch(() => setCopia(null)) }, [])
@@ -133,6 +141,16 @@ const PanelDispositivos = () => {
   const visibles = disps.filter(d => filtro === 'todos' || (filtro === 'uso' ? enUso(d) : !enUso(d)))
   const libres = Math.max(0, max - disps.length)
   const nombreLocal = useMemo(() => new Map((lista?.locales ?? []).map(l => [l.id, l.nombre])), [lista])
+  const cajasDe = (local: string) => disps.filter(d => d.local_id === local).length
+  const hayOtrosLocales = (lista?.locales.length ?? 0) > 1
+  /** La línea COMPARTE de cada tarjeta (Dispositivos.dc.html). */
+  const textoDe = (d: Dispositivo): string => {
+    if (!d.local_id) return 'Nada todavía: elegí su local con «Cambiar de local».'
+    const nombre = nombreLocal.get(d.local_id) ?? 'su local'
+    const entreLocales = textoComparte(valoresDe(d.local_id, filasCompartir))
+    if (cajasDe(d.local_id) > 1) return `Todo, con las otras cajas de ${nombre}.${hayOtrosLocales ? ` Con los otros locales: ${entreLocales.charAt(0).toLowerCase()}${entreLocales.slice(1)}` : ''}`
+    return hayOtrosLocales ? entreLocales : 'Todo: es el único local por ahora.'
+  }
   const copiar = (id: string) => void navigator.clipboard.writeText(id).then(() => { setCopiado(id); setTimeout(() => setCopiado(null), 1500) }).catch(() => {})
 
   return (
@@ -140,15 +158,15 @@ const PanelDispositivos = () => {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-semibold tracking-[-0.02em]">Dispositivos</h2>
-          <p className="mt-1 text-[14px] text-texto-2">Las computadoras que usan tu licencia multi-local. Solo lo ve el dueño.</p>
+          <p className="mt-1 text-[14px] text-texto-2">Tu plan de $ 50.000 por mes incluye hasta {max} dispositivos a la vez. Solo lo ve el dueño.</p>
         </div>
         <div className="flex items-center gap-3.5 rounded-[14px] border border-borde bg-superficie px-4 py-3">
           <div aria-hidden="true" className="flex gap-[5px]">
             {Array.from({ length: max }, (_, i) => <span key={i} className={cn('h-2 w-[22px] rounded-[4px]', i < disps.length ? 'bg-acento' : 'bg-borde')} />)}
           </div>
           <div>
-            <div className="text-[15px] font-semibold">{disps.length} de {max} computadoras</div>
-            <div className="text-[12px] text-texto-2">Licencia VLRA-····-{lista?.licencia.clave_final ?? '····'} · Plan multi-local</div>
+            <div className="text-[15px] font-semibold">{disps.length} de {max} dispositivos</div>
+            <div className="text-[12px] text-texto-2">Licencia VLRA-····-{lista?.licencia.clave_final ?? '····'} · {max} incluidos</div>
           </div>
           <Boton className="h-9 px-3" disabled={sync.fase === 'sincronizando'} onClick={() => void sincronizar().then(() => refrescar())}>
             {sync.fase === 'sincronizando' ? 'Sincronizando…' : 'Sincronizar ahora'}
@@ -240,8 +258,14 @@ const PanelDispositivos = () => {
                 <dt className="text-texto-2">Sistema y versión</dt><dd className="m-0 text-right font-mono">{d.sistema ?? '—'} · {d.version_app ?? '—'}</dd>
                 {!d.es_esta && <><dt className="text-texto-2">Configuración</dt><dd className="m-0 text-right">{d.config_en ? haceLegible(d.config_en).replace(/^hace/, 'de hace').replace(/^ayer/, 'de ayer') : 'todavía no la subió'}</dd></>}
               </dl>
+              <div className="flex items-start gap-2.5 border-t border-borde pt-3">
+                <span className="pt-0.5 font-mono text-[11px] tracking-[0.08em] text-texto-3">COMPARTE</span>
+                <span className="flex-1 text-[13px] leading-[1.45]">{textoDe(d)}</span>
+              </div>
               <div className="flex flex-wrap gap-2">
                 <Boton className="h-9 px-3.5" onClick={() => setDialogo({ tipo: 'renombrar', d })} disabled={sinConexion}>Renombrar</Boton>
+                <Boton className="h-9 px-3.5" disabled={!d.local_id} title={!d.local_id ? 'Primero elegí su local' : undefined}
+                  onClick={() => { if (d.local_id) setDialogo({ tipo: 'compartir', local: d.local_id, nombre: nombreLocal.get(d.local_id) ?? 'Este local', cajas: cajasDe(d.local_id) }) }}>Qué comparte</Boton>
                 <Boton className="h-9 px-3.5" onClick={() => setDialogo({ tipo: 'local', d })} disabled={sinConexion}>Cambiar de local</Boton>
                 <Boton className="ml-auto h-9 border-error/30 px-3.5 text-error" onClick={() => setDialogo({ tipo: 'desvincular', d })}
                   disabled={sinConexion || d.es_esta} title={d.es_esta ? 'Esta PC se desvincula desde Licencia y soporte → Pasar la licencia a otra PC' : undefined}>Desvincular</Boton>
@@ -256,13 +280,14 @@ const PanelDispositivos = () => {
             </article>
           )
         })}
-        {filtro !== 'uso' && lista && Array.from({ length: libres }, (_, i) => (
-          <article key={`libre-${i}`} className="flex min-h-[260px] flex-col items-center justify-center gap-2.5 rounded-panel border-[1.5px] border-dashed border-borde-fuerte p-[18px] text-center">
+        {filtro !== 'uso' && lista && libres > 0 && (
+          <article className="flex min-h-[300px] flex-col items-center justify-center gap-2.5 rounded-panel border-[1.5px] border-dashed border-borde-fuerte p-[18px] text-center">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-acento-suave"><Plus size={22} className="text-acento-hover" aria-hidden="true" /></span>
-            <div className="text-[15px] font-semibold">Lugar disponible</div>
-            <div className="max-w-[300px] text-[13px] leading-normal text-texto-2">Activá Velora con la misma clave en otra computadora. Aparece acá sola.</div>
+            <div className="text-[15px] font-semibold">{textoLugares(libres)}</div>
+            <div className="max-w-[320px] text-[13px] leading-normal text-texto-2">Instalá Velora en otra computadora y activala con la misma clave. Ahí elegís si es otra caja o un local nuevo, y qué comparte.</div>
+            <Boton principal className="h-10 px-4" onClick={() => abrirAyuda('guia', 'sumar-pc')}>Ver cómo se vincula</Boton>
           </article>
-        ))}
+        )}
       </div>
 
       <section className={cn(panel, 'flex flex-col gap-3 px-5 py-[18px]')}>
@@ -277,7 +302,7 @@ const PanelDispositivos = () => {
               <div key={l.id} className="flex flex-col gap-1 rounded-[12px] bg-superficie-suave px-3.5 py-3">
                 <div className="text-[14px] font-semibold">{l.nombre}</div>
                 {l.direccion && <div className="text-[12.5px] text-texto-2">{l.direccion}</div>}
-                <div className="text-[12.5px] text-texto-2">{n === 0 ? 'Sin computadoras' : n === 1 ? '1 caja' : `${n} cajas · comparten stock`}</div>
+                <div className="text-[12.5px] text-texto-2">{n === 0 ? 'Sin computadoras' : n === 1 ? '1 caja' : `${n} cajas · comparten productos y stock`}</div>
                 <div className="mt-1 flex gap-3 text-[12px]">
                   <button type="button" disabled={sinConexion} className="text-texto underline-offset-2 hover:underline disabled:opacity-50"
                     onClick={() => setDialogo({ tipo: 'editar-local', id: l.id, nombre: l.nombre, direccion: l.direccion ?? '' })}>Renombrar</button>
@@ -301,8 +326,8 @@ const PanelDispositivos = () => {
         <div className="flex items-start gap-2 text-[12.5px] leading-normal text-texto-2">
           <Info size={14} className="mt-0.5 shrink-0 text-texto-3" aria-hidden="true" />
           <span>
-            Las computadoras de un mismo local van a compartir productos, precios y stock; cada una tiene su propia caja y su propio cierre.
-            La de tu casa es un local más. Los datos ya viajan entre las PCs; el stock compartido por local y la numeración por caja llegan en la próxima versión.
+            Las cajas de un mismo local comparten todo. Entre locales, cada uno comparte solo lo que elegiste (inventario, clientes, presupuestos, OTs, tareas y demás).
+            Cada dispositivo tiene su propia caja y su propio cierre. Los datos viajan cifrados y cada local sigue funcionando sin internet: lo que se hace sin conexión se sincroniza al volver.
           </span>
         </div>
       </section>
@@ -358,6 +383,9 @@ const PanelDispositivos = () => {
           </>}>
           <p className="pb-2 text-[13px]">Esta PC vuelve exactamente a la configuración que tenía antes de copiar la de <span className="font-medium">{copia.origen}</span>. Si después cambiaste a mano alguno de esos ajustes, también vuelve atrás.</p>
         </Dialogo>
+      )}
+      {dialogo?.tipo === 'compartir' && (
+        <DialogoCompartir local={dialogo.local} nombre={dialogo.nombre} cajas={dialogo.cajas} onCerrar={() => setDialogo(null)} />
       )}
       {dialogo?.tipo === 'nuevo-local' && (
         <DialogoLocalNuevo titulo="Nuevo local" inicial={{ nombre: '', direccion: '' }} onCerrar={() => setDialogo(null)}
@@ -415,6 +443,62 @@ const DialogoLocalNuevo = ({ titulo, inicial, onCerrar, onGuardar }: { titulo: s
         </label>
         <CamposDireccionMP valor={direccion} onCambiar={setDireccion} />
       </div>
+    </Dialogo>
+  )
+}
+
+/**
+ * «Qué comparte» (46): el paso 2 de Vincular para un local que ya existe. Primero se elige, después
+ * se ve el resumen de lo que va a pasar y recién ahí se aplica (con el PIN del dueño).
+ */
+const DialogoCompartir = ({ local, nombre, cajas, onCerrar }: { local: string; nombre: string; cajas: number; onCerrar: () => void }) => {
+  const filas = useCompartirStore(s => s.filas)
+  const [valores, setValores] = useState<Valores>(() => valoresDe(local, filas))
+  const [resumen, setResumen] = useState<string[] | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const cambia = MODULOS.some(m => m.siempre === null && valores[m.id] !== comparte(local, m.id, filas))
+
+  const revisar = async () => {
+    setOcupado(true)
+    try { setResumen(await resumenDelCambio(local, valores)) }
+    catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo armar el resumen') }
+    finally { setOcupado(false) }
+  }
+  const aplicar = async () => {
+    const pin = await confirmarConPinDueno({ accion: 'compartir_local', titulo: `Cambiar qué comparte «${nombre}»`, resumen: ['Comparte', textoComparte(valores)] })
+    if (!pin) return
+    setOcupado(true)
+    try {
+      await guardarCompartir(local, valores)
+      await registrarActividad({ modulo: 'Configuración', accion: 'Cambió qué comparte un local', detalle: `${nombre}: ${textoComparte(valores)}` })
+      toast.success(`Listo: ${nombre} ya comparte lo nuevo`)
+      void sincronizar().catch(() => {})
+      onCerrar()
+    } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar') }
+    finally { setOcupado(false) }
+  }
+
+  return (
+    <Dialogo abierto titulo={resumen ? 'Antes de aplicar' : `Qué comparte ${nombre}`} onCerrar={onCerrar} ancho="w-[640px]"
+      acciones={resumen
+        ? <><Boton onClick={() => setResumen(null)} disabled={ocupado}>Volver</Boton><Boton principal disabled={ocupado} onClick={() => void aplicar()}>{ocupado ? 'Aplicando…' : 'Aplicar'}</Boton></>
+        : <><Boton onClick={onCerrar}>Cancelar</Boton><Boton principal disabled={!cambia || ocupado} onClick={() => void revisar()}>{ocupado ? 'Revisando…' : 'Revisar el cambio'}</Boton></>}>
+      {resumen ? (
+        <div className="flex flex-col gap-3 pb-2 text-[13.5px] leading-normal">
+          <p className="text-texto-2">Esto es lo que va a pasar en {nombre}. No se mueve ni se borra nada: si después volvés atrás, queda como estaba.</p>
+          <ul className="flex flex-col gap-2">
+            {resumen.map(l => <li key={l} className="rounded-[12px] bg-superficie-suave px-3.5 py-2.5">{l}</li>)}
+          </ul>
+          <p className="text-[12.5px] text-texto-3">Las otras computadoras se enteran en la próxima sincronización. Te pide el PIN del dueño.</p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 pb-2">
+          <p className="text-[13.5px] text-texto-2">
+            {cajas > 1 ? `Las ${cajas} cajas de ${nombre} comparten todo entre ellas. ` : ''}Elegí qué comparte {nombre} con los otros locales.
+          </p>
+          <ModulosCompartir valores={valores} onCambiar={setValores} />
+        </div>
+      )}
     </Dialogo>
   )
 }

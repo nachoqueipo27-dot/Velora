@@ -456,6 +456,8 @@ export const CATALOGO: EntradaCatalogo[] = [
   NUNCA('configuracion', 'mp_direccion', 'Dirección que aceptó Mercado Pago para la sucursal (la del local).'),
   NUNCA('configuracion', 'config_publicada', 'Cuándo y qué foto de la configuración subió esta PC (38b).'),
   NUNCA('configuracion', 'config_copia_previa', 'Copia para «Deshacer» la última configuración copiada (38b).'),
+  NUNCA('configuracion', 'vinculando', 'Esta PC se está vinculando: muestra «Listo» mientras baja lo compartido (46).'),
+  NUNCA('configuracion', 'compartir_pendiente', 'Lo que eligió compartir esta PC al vincularse, hasta que termina de bajar (46).'),
   NUNCA('localStorage', 'velora-auth-global', 'Sesión de esta PC.'),
   NUNCA('localStorage', 'velora-session', 'Sesión de esta PC.'),
   NUNCA('localStorage', 'velora-onboarding', 'Estado de la configuración inicial.'),

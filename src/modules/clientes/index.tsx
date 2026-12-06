@@ -17,6 +17,8 @@ import { ESTADOS, type EstadoClienta } from '../../lib/fidelidad/metricas'
 import { PUNTO_ESTADO } from '../../components/fidelidad/ChipEstado'
 import { AvisarClientas } from './AvisarClientas'
 import { cn } from '../../lib/utils'
+import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
+import { haySeparados, useCompartirStore } from '../../lib/compartir'
 
 // Excel (desde 3.4.0): se carga recién al usarlo.
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -45,7 +47,12 @@ const Clientes = () => {
     datosListaClientes().then(setDatos).catch(e => { console.error('datos de clientes', e); toast.error('No se pudieron cargar los totales de los clientes') })
     fidelidadDeLista().then(setFid).catch(e => { console.error('fidelidad de clientes', e); setFid(null) })
   }, [])
-  useEffect(() => { void cargarClientes(); recargarDatos() }, [cargarClientes, recargarDatos])
+  // 46: con los clientes separados entre locales, el dueño elige de qué local los ve (o todos).
+  const alcance = useAlcance('clientes')
+  const filasCompartir = useCompartirStore(s => s.filas)
+  useEffect(() => { if (!useCompartirStore.getState().cargado) void useCompartirStore.getState().cargar().catch(() => {}) }, [])
+  const conSelector = alcance.multi && alcance.puedeElegir && haySeparados('clientes', undefined, filasCompartir)
+  useEffect(() => { void cargarClientes(); recargarDatos() }, [cargarClientes, recargarDatos, alcance.clave])
   // F5 / ↻ (41): vuelve a leer sin cerrar la ficha abierta.
   useRecarga('clientes', async () => { await cargarClientes(); recargarDatos() })
   useEffect(() => () => seleccionarCliente(null), [seleccionarCliente])
@@ -93,10 +100,13 @@ const Clientes = () => {
   return (
     <div className="flex h-full flex-col gap-4 overflow-hidden bg-fondo p-5 text-cuerpo text-texto">
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-3 px-1">
-        <p className="text-seccion text-texto-2">
-          {clientes.length} cliente{clientes.length === 1 ? '' : 's'}
-          {datos ? ` · ${datos.compraronEsteMes} compr${datos.compraronEsteMes === 1 ? 'ó' : 'aron'} este mes` : ''}
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-seccion text-texto-2">
+            {clientes.length} cliente{clientes.length === 1 ? '' : 's'}
+            {datos ? ` · ${datos.compraronEsteMes} compr${datos.compraronEsteMes === 1 ? 'ó' : 'aron'} este mes` : ''}
+          </p>
+          {conSelector && <span data-ayuda="clientes-alcance"><SelectorAlcance pantalla="clientes" sinCajas /></span>}
+        </div>
         <div className="flex flex-wrap gap-2">
         {!('disabled' in ed) && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
         <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>

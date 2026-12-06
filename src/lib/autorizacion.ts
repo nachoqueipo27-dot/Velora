@@ -57,13 +57,14 @@ export const NIVELES_ACCION: { id: NivelAccion; label: string }[] = [
 
 const IDS = ACCIONES.map(a => a.id)
 /** Acciones que solo confirma el dueño con su PIN (no se configuran por rol), desde 3.6.0. */
-export type AccionDueno = 'desvincular_pc' | 'cambiar_local_pc' | 'archivar_local' | 'reintegro_otro_local' | 'copiar_configuracion'
+export type AccionDueno = 'desvincular_pc' | 'cambiar_local_pc' | 'archivar_local' | 'reintegro_otro_local' | 'copiar_configuracion' | 'compartir_local'
 const ACCIONES_DUENO: Record<AccionDueno, { id: AccionDueno; label: string; frase: string; boton: string; ayuda: string }> = {
   desvincular_pc: { id: 'desvincular_pc', label: 'Desvincular una computadora', frase: 'desvincular una computadora de la licencia', boton: 'Desvincular', ayuda: '' },
   cambiar_local_pc: { id: 'cambiar_local_pc', label: 'Cambiar una computadora de local', frase: 'cambiar una computadora de local', boton: 'Cambiar de local', ayuda: '' },
   reintegro_otro_local: { id: 'reintegro_otro_local', label: 'Reintegro de Mercado Pago de otro local', frase: 'devolver por Mercado Pago una venta de otro local', boton: 'Autorizar reintegro', ayuda: '' },
   archivar_local: { id: 'archivar_local', label: 'Archivar un local', frase: 'archivar un local', boton: 'Archivar', ayuda: '' },
   copiar_configuracion: { id: 'copiar_configuracion', label: 'Copiar la configuración de otra PC', frase: 'copiar la configuración de otra computadora', boton: 'Copiar', ayuda: '' },
+  compartir_local: { id: 'compartir_local', label: 'Cambiar qué comparte un local', frase: 'cambiar qué comparte un local con los demás', boton: 'Aplicar', ayuda: '' },
 }
 const etiqueta = (a: AccionSensible | AccionDueno) => ACCIONES.find(x => x.id === a) ?? ACCIONES_DUENO[a as AccionDueno]
 

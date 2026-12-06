@@ -302,7 +302,7 @@ export async function guardarPendiente(local: string, valores: Valores): Promise
 /** Si quedó algo elegido al vincular y ya se bajó lo compartido, lo guarda (una vez). */
 export async function aplicarPendiente(): Promise<boolean> {
   const db = await getDb()
-  const [f] = await db.select<{ valor: string }[]>('SELECT valor FROM configuracion WHERE clave = ?', [PENDIENTE])
+  const [f] = await db.select<{ valor: string }[]>('SELECT valor FROM configuracion WHERE clave = ?', ['compartir_pendiente'])
   if (!f) return false
   const [e] = await db.select<{ inicializado: number }[]>('SELECT inicializado FROM _sync_estado WHERE id = 1')
   if (e?.inicializado !== 1) return false

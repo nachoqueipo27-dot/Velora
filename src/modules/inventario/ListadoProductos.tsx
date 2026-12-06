@@ -14,6 +14,9 @@ import { asignarCodigosEnLote, codigosPrincipales } from '../../lib/codigosInter
 import { lotesPorVencer } from '../../lib/lotes'
 import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Segmentado, cabeceraTabla, campo } from '../../components/ui/kit'
+import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
+import { stockEnAlcance, useAlcanceStore } from '../../lib/alcance'
+import { haySeparados, localesDelStock, useCompartirStore } from '../../lib/compartir'
 
 // Lista de productos (Inventario.dc.html): bandeja "Productos por completar", filtros, y una tabla
 // con nombre y código, categoría, stock, costo y margen (solo con permiso) y precio.
@@ -62,14 +65,36 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
   const [generados, setGenerados] = useState<Map<number, string> | null>(null)
   useEffect(() => { setSeleccion(new Set()) }, [filtro, tipo])
 
+  // 46: con el stock separado entre locales, el dueño elige de qué local lo ve. Los productos
+  // (y los ajustes) siguen siendo los de esta PC: solo cambia el número que se muestra.
+  const alc = useAlcance('inventario')
+  const infoAlc = useAlcanceStore(s => s.info)
+  const filasComp = useCompartirStore(s => s.filas)
+  useEffect(() => { if (!useCompartirStore.getState().cargado) void useCompartirStore.getState().cargar().catch(() => {}) }, [])
+  const conSelector = tipo === 'simple' && alc.multi && alc.puedeElegir && haySeparados('stock', infoAlc, filasComp)
+  const [vista, setVista] = useState<Map<number, number> | null>(null)
+  useEffect(() => {
+    const a = alc.alcance, mio = infoAlc?.localId
+    const grupo = (l: string) => [...localesDelStock(l)].sort().join(',')
+    if (!conSelector || (a.tipo !== 'todos' && !!mio && grupo(a.localId) === grupo(mio))) { setVista(null); return }
+    let cancel = false
+    void (async () => {
+      const db = await getDb()
+      const r = await db.select<{ id: number; s: number }[]>(`SELECT p.id, ${await stockEnAlcance('inventario', 'p')} AS s FROM productos p WHERE p.tipo = 'simple'`)
+      if (!cancel) setVista(new Map(r.map(f => [f.id, Number(f.s) || 0])))
+    })().catch(e => console.error('stock del local elegido', e))
+    return () => { cancel = true }
+  }, [conSelector, alc.clave, infoAlc, filasComp, productos]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stockDe = (p: Producto) => vista?.get(p.id) ?? p.stock
+
   const delTipo = useMemo(() => productos.filter(p => p.tipo === tipo), [productos, tipo])
   const cuenta = useMemo(() => ({
-    bajo: delTipo.filter(p => tipo === 'simple' && p.stock <= p.stockMinimo).length,
+    bajo: delTipo.filter(p => tipo === 'simple' && stockDe(p) <= p.stockMinimo).length,
     completar: delTipo.filter(p => p.borrador).length,
     sincodigo: codigos ? delTipo.filter(p => !codigos.has(p.id)).length : 0,
     lote: delTipo.filter(p => p.trazabilidad === 'lote').length,
     vencer: delTipo.filter(p => porVencer.has(p.id)).length,
-  }), [delTipo, tipo, codigos, porVencer])
+  }), [delTipo, tipo, codigos, porVencer, vista]) // eslint-disable-line react-hooks/exhaustive-deps
   // Si un filtro queda vacío (ej. se completaron los borradores), vuelve a Todos.
   useEffect(() => { if (filtro !== 'todos' && cuenta[filtro] === 0 && !loading) setFiltro('todos') }, [cuenta, filtro, loading])
 
@@ -94,7 +119,7 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase()
     return delTipo.filter(p =>
-      (filtro !== 'bajo' || p.stock <= p.stockMinimo) &&
+      (filtro !== 'bajo' || stockDe(p) <= p.stockMinimo) &&
       (filtro !== 'completar' || p.borrador) &&
       (filtro !== 'sincodigo' || (codigos !== null && !codigos.has(p.id))) &&
       (filtro !== 'lote' || p.trazabilidad === 'lote') &&
@@ -103,7 +128,7 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
       (filtroCat === 'Todas' || p.categoriaNombre === filtroCat) &&
       (q === '' || p.nombre.toLowerCase().includes(q) || p.codigoSku.toLowerCase().includes(q) || (codigos?.get(p.id) ?? '').includes(q))
     )
-  }, [delTipo, busqueda, filtroCat, estado, filtro, codigos, porVencer])
+  }, [delTipo, busqueda, filtroCat, estado, filtro, codigos, porVencer, vista]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Advertencia de componentes bajo mínimo para conjuntos
   useEffect(() => {
@@ -152,6 +177,14 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
 
   return (
     <div className="flex flex-col gap-4">
+      {conSelector && (
+        <div className="flex flex-wrap items-center gap-3" data-ayuda="inventario-alcance">
+          <SelectorAlcance pantalla="inventario" sinCajas />
+          <span className="text-[12.5px] text-texto-2">
+            {vista ? `Stock de: ${alc.etiqueta}. Los ajustes y los ingresos se cargan en el local de esta PC.` : 'Stock del local de esta PC (y de los que comparten stock con él).'}
+          </span>
+        </div>
+      )}
       {cuenta.completar > 0 && filtro !== 'completar' && (
         <div className="flex flex-wrap items-center gap-3 rounded-tarjeta border border-acento/30 bg-superficie px-4 py-3">
           <span className="flex-[1_1_260px] text-seccion">
@@ -284,7 +317,7 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
                       {p.borrador
                         ? <span className="rounded-pastilla bg-superficie-suave px-2.5 py-0.5 text-[12px] font-medium text-texto-2">Borrador</span>
                         : p.tipo === 'conjunto' ? <span className="text-texto-3">—</span>
-                        : <StockBadge stock={p.stock} stockMinimo={p.stockMinimo} texto={`${p.stock.toLocaleString('es-AR', { maximumFractionDigits: 3 })}${unidad}`} />}
+                        : <StockBadge stock={stockDe(p)} stockMinimo={p.stockMinimo} texto={`${stockDe(p).toLocaleString('es-AR', { maximumFractionDigits: 3 })}${unidad}`} />}
                     </td>
                     {verCostos && <td className="px-2 py-3 text-right font-mono text-texto-2">{p.precioCosto ? formatearPesos(p.precioCosto) : '—'}</td>}
                     <td className="px-2 py-3 text-right font-mono font-medium">{formatearPesos(p.precio)}</td>

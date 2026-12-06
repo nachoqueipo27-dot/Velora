@@ -4,4 +4,4 @@ titulo: Productos y precios
 palabra: Stock mínimo
 ---
 
-Tus productos, servicios y paquetes, con su stock y sus precios. Desde acá cargás productos, cambiás precios (pestaña Precios, la Lista de precios de antes), importás un Excel, imprimís etiquetas y ves qué hay que pedir.
+Tus productos, servicios y paquetes, con su stock y sus precios. Desde acá cargás productos, cambiás precios (pestaña Precios, la Lista de precios de antes), importás un Excel, imprimís etiquetas y ves qué hay que pedir. Con varios locales que llevan el stock por separado, el dueño elige arriba de qué local ve el stock; los ajustes se cargan en el local de esta PC.
