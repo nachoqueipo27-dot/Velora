@@ -22,6 +22,9 @@ import { Activacion } from './modules/licencia/Activacion'
 import { VinculoListo } from './modules/licencia/VincularDispositivo'
 import { leerVinculando, useVinculandoStore } from './lib/vinculando'
 import { LicenciaBloqueada } from './modules/licencia/LicenciaBloqueada'
+import { LicenciaVencida } from './modules/licencia/LicenciaVencida'
+import { AvisoVencimiento } from './modules/licencia/AvisoVencimiento'
+import { useAlVencerYRenovar } from './modules/licencia/alVencer'
 import { usePantallaCompletaF12 } from './lib/pantallaCompleta'
 import { AvisoPantallaCompleta } from './components/layout/AvisoPantallaCompleta'
 import { useRegistroErrores } from './lib/registroErrores'
@@ -89,9 +92,13 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inicioConocido])
 
-  // Con la licencia activa: validación en segundo plano (como mucho una vez cada 7 días).
+  // Con la licencia activa: validación en segundo plano (como mucho una vez cada 7 días; la mensual,
+  // más seguido). 47: también vencida, para desbloquearse sola apenas se registra el pago.
   const licenciaActiva = licencia?.tipo === 'activa'
-  useEffect(() => (licenciaActiva ? iniciarValidacionPeriodica() : undefined), [licenciaActiva])
+  const licenciaViva = licenciaActiva || licencia?.tipo === 'vencida'
+  useEffect(() => (licenciaViva ? iniciarValidacionPeriodica() : undefined), [licenciaViva])
+  // 47: al vencer, la venta a medio cobrar queda en espera; al renovarse, vuelve y se avisa.
+  useAlVencerYRenovar(licencia)
   // Multi-local (3.6.0): latido de presencia para Configuración → Dispositivos. Con 1 PC no manda nada.
   usePresencia(licencia?.tipo === 'activa' && licencia.datos.plan === 'multilocal')
   // Multi-local (3.7.0): sincronización de datos entre las PCs de la licencia. En el modo capturas
@@ -157,6 +164,9 @@ function App() {
   const hayDatos = inicio !== 'limpia'
   const pantalla = licencia.tipo === 'bloqueada'
     ? <LicenciaBloqueada motivo={licencia.motivo} />
+    // 47: licencia mensual vencida: solo la pantalla para pagar (y el backup).
+    : licencia.tipo === 'vencida'
+      ? <LicenciaVencida datos={licencia.datos} />
     : licencia.tipo === 'activar'
       ? <Activacion motivo={licencia.motivo} hayDatos={hayDatos} />
     : licencia.tipo === 'gracia' && mostrarActivacion
@@ -172,7 +182,7 @@ function App() {
       ? <PantallaBloqueo sola sinUsuarios={inicio === 'sin-usuarios'} />
       : relanzado && usuarioGlobal.esAdminGeneral
         ? <Onboarding />
-        : <><Layout />{bloqueado && <PantallaBloqueo />}</>
+        : <><Layout />{bloqueado && <PantallaBloqueo />}<AvisoVencimiento /></>
 
   return (
     <>

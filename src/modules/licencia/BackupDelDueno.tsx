@@ -5,7 +5,7 @@ import { realizarBackupConClave } from '../../lib/backup'
  * Backup de las bases sin entrar a Velora (licencia sin activar o bloqueada).
  * Solo el dueño: confirma con su DNI y contraseña.
  */
-export const BackupDelDueno = () => {
+export const BackupDelDueno = ({ textoBoton = 'Hacer un backup de mis datos' }: { textoBoton?: string } = {}) => {
   const [abierto, setAbierto] = useState(false)
   const [dni, setDni] = useState('')
   const [clave, setClave] = useState('')
@@ -33,7 +33,7 @@ export const BackupDelDueno = () => {
     return (
       <button type="button" onClick={() => setAbierto(true)}
         className="self-center text-[13px] text-texto-2 underline underline-offset-2 hover:text-texto">
-        Hacer un backup de mis datos
+        {textoBoton}
       </button>
     )
   }
