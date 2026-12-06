@@ -117,22 +117,33 @@ export interface Licencia {
   id: number
   clave: string
   estado: 'activa' | 'suspendida' | 'revocada'
-  /** 'completa' | 'fundador' | 'multilocal' (desde 3.6.0: hasta 4 PCs y locales). */
+  /** 'completa' | 'fundador' | 'multilocal' (desde 3.6.0: hasta 4 PCs y locales) | 'mensual' (47). */
   tipo: string | null
   max_equipos: number | null
   soporte_hasta: string | null
+  /** 47: último día de uso de la licencia mensual ('YYYY-MM-DD'); null en los planes de pago único. */
+  vence: string | null
+  /** 47: cuándo el dueño aceptó sincronizar (plan mensual con más de un dispositivo). */
+  sync_aceptado_en: string | null
   clientes: { nombre_comercio: string } | null
 }
 
 export async function buscarLicencia(db: SupabaseClient, clave: string): Promise<Licencia | null> {
   const { data, error } = await db
     .from('licencias')
-    .select('id, clave, estado, tipo, max_equipos, soporte_hasta, clientes(nombre_comercio)')
+    .select('id, clave, estado, tipo, max_equipos, soporte_hasta, vence, sync_aceptado_en, clientes(nombre_comercio)')
     .eq('clave', clave)
     .maybeSingle()
   if (error) throw error
   return data as Licencia | null
 }
+
+/**
+ * ¿La licencia sincroniza sus datos entre PCs? Multi-local, siempre. Mensual (47), recién cuando el
+ * dueño vinculó el segundo dispositivo y aceptó el aviso; con 1 PC, todo queda local.
+ */
+export const sincroniza = (lic: { tipo: string | null; sync_aceptado_en?: string | null }) =>
+  lic.tipo === 'multilocal' || (lic.tipo === 'mensual' && !!lic.sync_aceptado_en)
 
 // ── Token firmado ────────────────────────────────────────────────────────────
 // base64url(JSON) + "." + base64url(firma Ed25519 de los bytes del primer tramo).
@@ -171,8 +182,12 @@ export async function firmarToken(lic: Licencia, idEquipo: string): Promise<stri
     soporte_hasta: lic.soporte_hasta,
     // Plan (desde 3.6.0): la app sabe si es multi-local sin preguntar. No se llama `tipo`: ese campo
     // marca los tokens de desbloqueo.
-    plan: lic.tipo === 'multilocal' ? 'multilocal' : 'una_pc',
+    // 47: el plan mensual con 1 PC es 'una_pc' (todo local) hasta que sincroniza.
+    plan: sincroniza(lic) ? 'multilocal' : 'una_pc',
     max_equipos: lic.max_equipos ?? 1,
+    // 47: cómo se paga y hasta cuándo, firmados: la app controla el vencimiento sin internet.
+    plan_pago: lic.tipo === 'mensual' ? 'mensual' : 'unico',
+    vence: lic.tipo === 'mensual' ? lic.vence : null,
     emitido: new Date().toISOString(),
   }
   return firmarDatos(contenido)

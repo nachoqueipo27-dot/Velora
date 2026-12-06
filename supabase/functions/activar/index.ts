@@ -1,9 +1,12 @@
 // POST { clave, id_equipo, nombre_equipo, sistema, version_app } → { ok, token, config, multilocal, locales?, local_id? }
 // Multi-local (desde 3.6.0): la respuesta trae los locales para elegir en qué local está esta PC.
+// 47: también `plan`, `plan_pago` y `vence` (además de firmados en el token). Plan mensual que todavía
+// no sincroniza: `otros` = cuántos dispositivos más tiene. Si hay otros, la app pide aceptar el aviso
+// de sincronización antes de seguir (y lo confirma en `validar` con aceptar_sync).
 // Vincula esta PC a la licencia (o reutiliza el vínculo si ya estaba) y devuelve un token firmado.
 import {
   buscarLicencia, clienteServicio, configPublica, demasiadosIntentos, firmarToken, ipDe, leerCuerpo,
-  normalizarClave, normalizarEquipo, registrarEvento, responder, responderError, servir, texto,
+  normalizarClave, normalizarEquipo, registrarEvento, responder, responderError, servir, sincroniza, texto,
 } from '../_shared/licencias.ts'
 
 servir(async req => {
@@ -49,7 +52,7 @@ servir(async req => {
     if (e) throw e
   } else {
     if ((vinculados ?? []).length >= (lic.max_equipos ?? 1)) {
-      return fallo('limite_equipos', lic.id, { equipo_actual: vinculados?.[0]?.nombre_equipo || 'otra PC', multilocal: lic.tipo === 'multilocal', max_equipos: lic.max_equipos ?? 1 })
+      return fallo('limite_equipos', lic.id, { equipo_actual: vinculados?.[0]?.nombre_equipo || 'otra PC', multilocal: lic.tipo === 'multilocal' || lic.tipo === 'mensual', max_equipos: lic.max_equipos ?? 1 })
     }
     const { error: e } = await db.from('dispositivos').insert({
       licencia_id: lic.id, id_equipo: idEquipo, nombre_equipo: nombreEquipo, sistema,
@@ -61,8 +64,14 @@ servir(async req => {
   await registrarEvento(db, { licencia_id: lic.id, tipo: propio ? 'reactivacion' : 'activacion', ip,
     detalle: { id_equipo: idEquipo, nombre_equipo: nombreEquipo, sistema, version_app: versionApp } })
 
-  const multilocal = lic.tipo === 'multilocal'
-  let extra: Record<string, unknown> = { multilocal }
+  const multilocal = sincroniza(lic)
+  const plan = {
+    plan: multilocal ? 'multilocal' : 'una_pc', plan_pago: lic.tipo === 'mensual' ? 'mensual' : 'unico',
+    vence: lic.tipo === 'mensual' ? lic.vence : null,
+  }
+  // 47: mensual sin sincronizar: cuántos dispositivos más hay (sin contar esta PC).
+  const otros = (vinculados ?? []).filter(d => d.id_equipo !== idEquipo).length
+  let extra: Record<string, unknown> = { multilocal, ...plan, ...(lic.tipo === 'mensual' && !multilocal ? { mensual_sin_sync: true, otros } : {}) }
   if (multilocal) {
     const [{ data: locales, error: e1 }, { data: propia, error: e2 }] = await Promise.all([
       db.from('locales').select('id, nombre, direccion').eq('licencia_id', lic.id).is('archivado_en', null).order('creado_en'),
@@ -70,7 +79,7 @@ servir(async req => {
     ])
     if (e1) throw e1
     if (e2) throw e2
-    extra = { multilocal, locales: locales ?? [], local_id: propia?.local_id ?? null, alias: propia?.alias ?? null }
+    extra = { multilocal, ...plan, locales: locales ?? [], local_id: propia?.local_id ?? null, alias: propia?.alias ?? null }
   }
 
   return responder({ ok: true, token: await firmarToken(lic, idEquipo), config: await configPublica(db), ...extra })

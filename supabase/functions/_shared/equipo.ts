@@ -3,7 +3,7 @@
 // todavía vinculada. No pide el soporte al día (la presencia y los dispositivos son de la licencia).
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import bcrypt from 'npm:bcryptjs@2.4.3'
-import { normalizarEquipo, responder } from './licencias.ts'
+import { normalizarEquipo, responder, sincroniza } from './licencias.ts'
 
 // La misma clave pública que la app usa para verificar los tokens.
 const CLAVE_PUBLICA_HEX = '20a90e4fd87dc10dbc80283a7c75ef54f7b9dd48bc896423aa08252f6fb993f4'
@@ -86,7 +86,7 @@ export async function verificarEquipo(db: SupabaseClient, cuerpo: Record<string,
   // `tipo` lo llevan los tokens de desbloqueo: no sirven acá.
   if (contenido.v !== 1 || contenido.tipo || contenido.id_equipo !== idEquipo || typeof contenido.licencia_id !== 'number') return errorEquipo('licencia_invalida')
 
-  const { data: lic, error } = await db.from('licencias').select('id, clave, estado, tipo, max_equipos').eq('id', contenido.licencia_id).maybeSingle()
+  const { data: lic, error } = await db.from('licencias').select('id, clave, estado, tipo, max_equipos, sync_aceptado_en').eq('id', contenido.licencia_id).maybeSingle()
   if (error) throw error
   if (!lic || lic.estado !== 'activa') return errorEquipo('licencia_invalida')
   const { data: disp, error: e2 } = await db.from('dispositivos').select('id').eq('licencia_id', lic.id).eq('id_equipo', idEquipo)
@@ -94,7 +94,7 @@ export async function verificarEquipo(db: SupabaseClient, cuerpo: Record<string,
   if (e2) throw e2
   if (!disp) return errorEquipo('desvinculado')
   return {
-    licenciaId: lic.id, idEquipo, dispositivoId: disp.id, multilocal: lic.tipo === 'multilocal',
+    licenciaId: lic.id, idEquipo, dispositivoId: disp.id, multilocal: sincroniza(lic),
     maxEquipos: lic.max_equipos ?? 1, claveFinal: String(lic.clave).slice(-4),
   }
 }

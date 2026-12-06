@@ -5,7 +5,7 @@
 //    renuevan antes de vencer.
 //  - mpFetch: llamadas a la API con reintentos ante 429.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { normalizarEquipo, responder } from './licencias.ts'
+import { normalizarEquipo, responder, sincroniza } from './licencias.ts'
 
 export const MP_API = 'https://api.mercadopago.com'
 export const URL_FUNCIONES = `${Deno.env.get('SUPABASE_URL')}/functions/v1`
@@ -54,11 +54,11 @@ export interface PcMP { dispositivoId: number; localId: string | null; nroCaja: 
 export async function pcDelComercio(db: SupabaseClient, c: Comercio): Promise<PcMP> {
   const [{ data: d, error: e1 }, { data: l, error: e2 }] = await Promise.all([
     db.from('dispositivos').select('*').eq('licencia_id', c.licenciaId).eq('id_equipo', c.idEquipo).is('desvinculado_en', null).limit(1).maybeSingle(),
-    db.from('licencias').select('tipo').eq('id', c.licenciaId).maybeSingle(),
+    db.from('licencias').select('tipo, sync_aceptado_en').eq('id', c.licenciaId).maybeSingle(),
   ])
   if (e1) throw e1
   if (e2) throw e2
-  return { dispositivoId: d?.id ?? 0, localId: d?.local_id ?? null, nroCaja: d?.nro_caja ?? null, multilocal: l?.tipo === 'multilocal' && !!d?.local_id }
+  return { dispositivoId: d?.id ?? 0, localId: d?.local_id ?? null, nroCaja: d?.nro_caja ?? null, multilocal: !!l && sincroniza(l) && !!d?.local_id }
 }
 
 /** Verifica token de licencia + id_equipo + PC vinculada + licencia activa + soporte al día. */
