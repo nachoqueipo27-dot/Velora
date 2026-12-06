@@ -749,6 +749,21 @@ export const preciosLista = sqliteTable('precios_lista', {
   actualizadoEn: text('actualizado_en').notNull(),
 })
 
+// Tareas de hoy del Inicio (45). Viajan a todas las PCs; local_origen = el local (NULL con 1 PC).
+export const tareas = sqliteTable('tareas', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  texto:         text('texto').notNull(),
+  empleadoId:    integer('empleado_id'), // responsable; NULL = sin responsable (todos)
+  fecha:         text('fecha').notNull(), // 'YYYY-MM-DD'
+  hecha:         integer('hecha').notNull().default(0),
+  hechaPor:      text('hecha_por'),
+  hechaEn:       text('hecha_en'),
+  localOrigen:   text('local_origen'),
+  creadoPor:     text('creado_por'),
+  creadoEn:      text('creado_en').notNull(),
+  actualizadoEn: text('actualizado_en').notNull(),
+})
+
 // "¿Te sirvió esta guía?" de Ayuda (42b). Solo en esta PC.
 export const ayudaVotos = sqliteTable('ayuda_votos', {
   id:       integer('id').primaryKey({ autoIncrement: true }),

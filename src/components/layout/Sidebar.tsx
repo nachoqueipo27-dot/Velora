@@ -6,6 +6,7 @@ import {
 import { useNavigationStore, MODULES, MENU_SIMPLE, gruposMenu, type ItemMenu } from '../../store/navigationStore'
 import { useMenuSimple } from '../../lib/permisos'
 import { useAvisosMenu, useCargarAvisosMenu } from '../../lib/avisosMenu'
+import { hayNovedadSinVer, useActualizacion } from '../../lib/actualizador'
 import { useNegocioStore } from '../../store/negocioStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
@@ -106,6 +107,8 @@ export const Sidebar = () => {
   const simple = useMenuSimple()
   useCargarAvisosMenu(!simple)
   const avisos = useAvisosMenu()
+  // 45: punto terracota en Inicio con una versión nueva o novedades sin ver (se apaga al abrir el Inicio).
+  const novedad = useActualizacion(hayNovedadSinVer)
 
   // Contraído, la lista es más corta y el scroll vuelve a 0: se guarda dónde estaba el menú completo
   // al contraerlo y se vuelve ahí al desplegarlo (en vez de arrancar desde arriba).
@@ -148,10 +151,11 @@ export const Sidebar = () => {
     const activo = id === 'recepcion' ? enRecepcion : activeModule === id && !(id === 'proveedores' && enRecepcion)
     const Icono = ICONOS[id]
     const n = badge(id)
-    const texto = n ? `${etiqueta(id)} (${n} ${id === 'recepcion' ? 'por controlar' : 'para entregar'})` : etiqueta(id)
+    const punto = id === 'dashboard' && novedad && activeModule !== 'dashboard'
+    const texto = n ? `${etiqueta(id)} (${n} ${id === 'recepcion' ? 'por controlar' : 'para entregar'})` : punto ? `${etiqueta(id)} (novedades de Velora)` : etiqueta(id)
     return (
       <button key={id} type="button" onClick={() => ir(id)} aria-current={activo ? 'page' : undefined}
-        title={contraido ? `${texto} · tocá para desplegar el menú` : undefined} aria-label={n ? texto : undefined}
+        title={contraido ? `${texto} · tocá para desplegar el menú` : undefined} aria-label={n || punto ? texto : undefined}
         className={cn(
           'relative flex w-full items-center gap-2.5 rounded-control border text-left transition-colors duration-150',
           grande ? 'py-3 text-[15.5px]' : 'py-[7px] text-seccion',
@@ -163,6 +167,9 @@ export const Sidebar = () => {
         {n > 0 && (contraido
           ? <span aria-hidden="true" className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-acento" />
           : <span aria-hidden="true" className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-[9px] bg-acento px-[5px] text-[11px] font-semibold text-white">{n}</span>)}
+        {punto && (contraido
+          ? <span aria-hidden="true" className="absolute right-1.5 top-1 h-2 w-2 rounded-full bg-acento" />
+          : <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-acento" />)}
         {!contraido && activo && !n && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-acento" />}
       </button>
     )

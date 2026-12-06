@@ -172,6 +172,10 @@ export const ESQUEMA: Record<string, DefTabla> = {
     },
   },
 
+  // Tareas de hoy (45): viajan a todas las PCs; el Inicio filtra por local_origen en la consulta.
+  // (No usan local_id: esa columna es de la sincronización y no viaja.)
+  tareas: { alcance: 'licencia', fks: { empleado_id: EMPLEADO } },
+
   // Fidelidad (42c): los premios, el historial importado y cada importación viajan a todas las PCs.
   fidelidad_programas: { alcance: 'licencia', fks: { servicio_id: 'productos', premio_producto_id: 'productos' } },
   // 42e: listas de precios y el precio fijo de un producto en una lista.

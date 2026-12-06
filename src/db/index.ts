@@ -1615,6 +1615,26 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_precios_lista_lista ON precios_lista(lista_id, producto_id)`)
 
+  // Tareas de hoy (45). Tabla nueva (no toca datos): lo que hay que hacer en el día, con responsable
+  // opcional. Viaja a todas las PCs (alcance 'licencia'); local_origen dice de qué local es (NULL con
+  // 1 PC: se ve en todos) y cada Inicio filtra por local en la consulta, como los turnos.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS tareas (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      texto          TEXT NOT NULL,
+      empleado_id    INTEGER,
+      fecha          TEXT NOT NULL,
+      hecha          INTEGER NOT NULL DEFAULT 0,
+      hecha_por      TEXT,
+      hecha_en       TEXT,
+      local_origen   TEXT,
+      creado_por     TEXT,
+      creado_en      TEXT NOT NULL,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_tareas_fecha ON tareas(fecha, hecha)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)

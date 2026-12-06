@@ -7,7 +7,7 @@ import { toast } from '../../store/toastStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { datosLicencia, fechaCorta, linkWhatsAppSoporte, soporteVigente, useLicenciaStore } from '../../lib/licencia'
 import {
-  MODOS, buscarActualizacion, cambiarModo, estadoServidor, historialLocal, intentarInstalar, puedeActualizar, useActualizacion,
+  MODOS, buscarActualizacion, cambiarModo, estadoServidor, historialLocal, instalarAhora as instalarAhoraLib, puedeActualizar, useActualizacion,
   type EstadoServidor, type ModoInstalacion, type Novedad, type VersionInfo,
 } from '../../lib/actualizador'
 import { Boton, campo, etiqueta, panel } from '../../components/ui/kit'
@@ -53,7 +53,8 @@ export const ActualizarSistema = () => {
   const instalarAhora = async () => {
     setInstalando(true)
     try {
-      if (!(await intentarInstalar('manual'))) toast.error(useActualizacion.getState().espera ?? useActualizacion.getState().error ?? 'Ahora no se puede instalar.')
+      const motivo = await instalarAhoraLib()
+      if (motivo) toast.error(motivo)
     } finally { setInstalando(false) }
   }
   const renovar = () => { if (whatsapp) openUrl(whatsapp).catch(() => toast.error('No se pudo abrir WhatsApp')); else toast.info('Escribinos por WhatsApp para renovar el soporte.') }

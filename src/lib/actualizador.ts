@@ -53,6 +53,10 @@ interface Guardado {
   historial?: VersionInfo[]
   ultimaBusqueda?: string | null
   ultimoBackup?: string | null
+  /** 45: desde cuándo está instalada esta versión ("Instalada el …" del Inicio). */
+  instaladaDesde?: { version: string; desde: string } | null
+  /** 45: la versión cuyas novedades ya se vieron en el Inicio (apaga el punto del menú). */
+  notasVistas?: string | null
 }
 
 export type Momento = 'manual' | 'cierre_app' | 'apertura' | 'cierre_caja' | 'noche'
@@ -110,11 +114,14 @@ interface EstadoActualizacion {
   bloqueando: boolean
   /** El modal de novedades después de actualizar. */
   novedades: VersionInfo | null
+  /** 45: desde cuándo está instalada la versión (ISO) y qué novedades ya se vieron en el Inicio. */
+  instaladaEn: string | null
+  notasVistas: string | null
 }
 
 export const useActualizacion = create<EstadoActualizacion>(() => ({
   fase: 'inicio', instalada: '', proxima: null, progreso: null, modo: MODO_FABRICA, ultimaBusqueda: null, ultimoBackup: null,
-  espera: null, error: null, bloqueando: false, novedades: null,
+  espera: null, error: null, bloqueando: false, novedades: null, instaladaEn: null, notasVistas: null,
 }))
 const set = (p: Partial<EstadoActualizacion>) => useActualizacion.setState(p)
 
@@ -184,7 +191,14 @@ async function ultimoBackupAntes(): Promise<string | null> {
 /** Al abrir Velora: la versión instalada, la preferencia y, si se acaba de actualizar, las novedades. */
 export async function iniciarActualizaciones(): Promise<void> {
   const [instalada, modo, g] = [await getVersion().catch(() => ''), await leerModo(), await leerGuardado()]
-  set({ instalada, modo, ultimaBusqueda: g.ultimaBusqueda ?? null, ultimoBackup: g.ultimoBackup ?? await ultimoBackupAntes() })
+  set({ instalada, modo, ultimaBusqueda: g.ultimaBusqueda ?? null, ultimoBackup: g.ultimoBackup ?? await ultimoBackupAntes(), notasVistas: g.notasVistas ?? null })
+  // 45: desde cuándo está esta versión (la primera vez que abre con ella; si se instaló con Velora,
+  // el backup de antes de instalar es el momento más exacto).
+  if (instalada && g.instaladaDesde?.version !== instalada) {
+    const desde = g.instalada?.version === instalada && g.ultimoBackup ? g.ultimoBackup : new Date().toISOString()
+    await guardar({ instaladaDesde: { version: instalada, desde } })
+    set({ instaladaEn: desde })
+  } else set({ instaladaEn: g.instaladaDesde?.desde ?? null })
   if (g.instalada && !g.instalada.mostrada && g.instalada.version === instalada) {
     set({ novedades: g.instalada })
     await guardar({ instalada: { ...g.instalada, mostrada: true }, pendiente: null })
@@ -307,10 +321,74 @@ export async function historialLocal(): Promise<VersionInfo[]> {
 
 export const cerrarNovedades = () => set({ novedades: null })
 
+// ── Inicio → Actualizaciones (45) ───────────────────────────────────────────
+
+type ParaTarjeta = Pick<EstadoActualizacion, 'fase' | 'instalada' | 'proxima' | 'instaladaEn'>
+const hayVersionNueva = (s: Pick<EstadoActualizacion, 'fase' | 'proxima'>) =>
+  !!s.proxima && ['descargando', 'lista', 'instalando', 'vencido'].includes(s.fase)
+
+/** De qué versión son las novedades que muestra el Inicio: la nueva, o la instalada si está al día. */
+export const versionDeLasNotas = (s: Pick<EstadoActualizacion, 'fase' | 'proxima' | 'instalada'>) =>
+  (hayVersionNueva(s) ? s.proxima!.version : s.instalada) || null
+
+/** El punto terracota de "Inicio" en el menú: hay una versión nueva o novedades sin ver. */
+export const hayNovedadSinVer = (s: Pick<EstadoActualizacion, 'fase' | 'proxima' | 'instalada' | 'notasVistas'>) => {
+  const v = versionDeLasNotas(s)
+  return !!v && v !== s.notasVistas
+}
+
+/** Al abrir el Inicio: las novedades quedan vistas (se apaga el punto del menú). */
+export async function marcarNotasVistas(): Promise<void> {
+  const v = versionDeLasNotas(useActualizacion.getState())
+  if (!v || v === useActualizacion.getState().notasVistas) return
+  set({ notasVistas: v })
+  await guardar({ notasVistas: v }).catch(e => console.error('actualizaciones: notas vistas', e))
+}
+
+const fechaLarga = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long' })
+
+export interface TarjetaActualizacion {
+  hayNueva: boolean
+  chip: string
+  titulo: string
+  sub: string
+  cambiosTitulo: string
+  /** Se puede instalar ya (descargada); el botón además pide puedeActualizar(). */
+  lista: boolean
+}
+
+/** Los dos estados del diseño (Inicio.dc.html, prop `actualizacion`): "hay nueva" y "al día". */
+export function tarjetaActualizacion(s: ParaTarjeta): TarjetaActualizacion {
+  if (hayVersionNueva(s)) {
+    const v = s.proxima!.version
+    const sub = s.fase === 'vencido' ? `Tenés la ${s.instalada || '—'} · renová el soporte para instalarla`
+      : s.fase === 'descargando' ? `Tenés la ${s.instalada || '—'} · se está descargando`
+      : `Tenés la ${s.instalada || '—'} · se instala en 1 minuto, sin perder datos`
+    return { hayNueva: true, chip: 'Nueva versión', titulo: s.fase === 'descargando' ? `Velora ${v} se está bajando` : `Velora ${v} está lista`, sub, cambiosTitulo: `QUÉ TRAE LA ${v}`, lista: s.fase === 'lista' }
+  }
+  return {
+    hayNueva: false, chip: 'Estás al día', titulo: `Velora ${s.instalada || '—'}`,
+    sub: s.instaladaEn ? `Instalada el ${fechaLarga(s.instaladaEn)}` : 'La versión instalada',
+    cambiosTitulo: 'LO NUEVO DE ESTA VERSIÓN', lista: false,
+  }
+}
+
+/** "Actualizar ahora" (el mismo flujo que Configuración → Actualizar sistema): null si arrancó, o el motivo. */
+export async function instalarAhora(): Promise<string | null> {
+  if (await intentarInstalar('manual')) return null
+  const s = useActualizacion.getState()
+  return s.espera ?? s.error ?? 'Ahora no se puede instalar.'
+}
+
 /** Solo para las pruebas (scripts/sync/probar-actualizaciones.ts): una versión "ya descargada". */
 export const _paraPruebas = {
   ponerDescargada(u: Pick<Update, 'version' | 'body' | 'date' | 'install'>, info: VersionInfo) {
     update = u as Update
     set({ fase: 'lista', proxima: info, error: null, espera: null })
+  },
+  /** Al día (sin versión nueva). */
+  ponerAlDia(instalada: string, instaladaEn: string | null) {
+    update = null
+    set({ fase: 'al_dia', proxima: null, instalada, instaladaEn, error: null, espera: null })
   },
 }
