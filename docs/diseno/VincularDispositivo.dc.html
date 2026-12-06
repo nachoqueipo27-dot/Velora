@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Vincular un dispositivo nuevo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+a{color:#1A1915}
+</style>
+</helmet>
+<div style="min-height: 1100px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915; display: flex; align-items: flex-start; justify-content: center; padding: 48px 20px; box-sizing: border-box">
+  <section style="width: 640px; max-width: 100%; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+      <div style="display: flex; align-items: center; gap: 10px">
+        <svg width="26" height="26" viewBox="0 0 100 100" aria-hidden="true"><defs><mask id="vd-m"><rect width="100" height="100" fill="#fff"></rect><rect x="24.3" width="4.1" height="100" fill="#000"></rect><rect x="37.65" width="2" height="100" fill="#000"></rect><rect x="47.95" width="4.1" height="100" fill="#000"></rect><rect x="60.35" width="2" height="100" fill="#000"></rect><rect x="72.6" width="4.1" height="100" fill="#000"></rect></mask></defs><rect width="100" height="100" rx="12" fill="#D9572B"></rect><path d="M15.5 16H33l17 51.4L67 16h17.5L60.35 84h-20.7z" fill="#FBF6F1" mask="url(#vd-m)"></path></svg>
+        <span style="font-size: 18px; font-weight: 600">Velora</span>
+      </div>
+      <ol style="display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12.5px">
+        <sc-for list="{{pasos}}" as="p" hint-placeholder-count="3">
+          <li style="{{p.style}}">{{p.t}}</li>
+        </sc-for>
+      </ol>
+    </div>
+
+    <sc-if value="{{en1}}" hint-placeholder-val="{{true}}">
+      <div style="display: flex; flex-direction: column; gap: 20px">
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">¿Qué va a ser esta computadora?</h1>
+          <p style="margin: 6px 0 0; font-size: 14px; color: #55524B; line-height: 1.5">Tu licencia ya tiene 3 dispositivos. Te queda 1 lugar de 4.</p>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{tipos}}" as="t" hint-placeholder-count="2">
+            <button type="button" onClick="{{t.pick}}" aria-pressed="{{t.sel}}" style="{{t.style}}">
+              <span style="width: 20px; height: 20px; border-radius: 50%; border: {{t.radio}}; box-sizing: border-box; flex-shrink: 0; margin-top: 2px"></span>
+              <span style="display: flex; flex-direction: column; gap: 4px; text-align: left"><span style="font-size: 16px; font-weight: 600">{{t.t}}</span><span style="font-size: 13.5px; color: #55524B; line-height: 1.45">{{t.d}}</span></span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #55524B">{{campoNombre}}
+            <input type="text" value="{{nombre}}" style="height: 46px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 15px; color: #1A1915">
+          </label>
+          <sc-if value="{{esCaja}}" hint-placeholder-val="{{true}}">
+            <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #55524B">¿De qué local?
+              <select style="height: 46px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; color: #1A1915; background: #FFFFFF"><option>Local Centro</option><option>Local Norte</option></select>
+            </label>
+          </sc-if>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #55524B">PIN del dueño para autorizar
+          <input type="password" value="1234" style="height: 46px; width: 180px; border: 1px solid #D8D4CC; border-radius: 12px; padding: 0 14px; font: inherit; font-size: 18px; letter-spacing: 0.3em; color: #1A1915">
+        </label>
+        <button type="button" onClick="{{ir2}}" style="height: 50px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Continuar</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{en2}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 16px">
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">{{titulo2}}</h1>
+          <p style="margin: 6px 0 0; font-size: 14px; color: #55524B; line-height: 1.5">{{sub2}}</p>
+        </div>
+        <sc-if value="{{esLocal}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <sc-for list="{{presets}}" as="p" hint-placeholder-count="3"><button type="button" onClick="{{p.pick}}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">{{p.t}}</button></sc-for>
+          </div>
+        </sc-if>
+        <div style="border: 1px solid #E3E0D9; border-radius: 14px">
+          <sc-for list="{{mods}}" as="m" hint-placeholder-count="9">
+            <div style="display: flex; align-items: center; gap: 14px; padding: 11px 16px; border-top: {{m.borde}}">
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14.5px; font-weight: 500">{{m.t}}</span><span style="display: block; font-size: 12.5px; color: #6B6860; margin-top: 2px">{{m.d}}</span></span>
+              <span style="font-size: 12.5px; color: {{m.ec}}; width: 70px; text-align: right">{{m.estado}}</span>
+              <button type="button" role="switch" aria-checked="{{m.on}}" aria-label="Compartir {{m.t}}" onClick="{{m.pick}}" style="width: 46px; height: 28px; border-radius: 999px; border: 0; background: {{m.track}}; padding: 3px; cursor: pointer; display: flex; justify-content: {{m.lado}}; flex-shrink: 0"><span style="width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF"></span></button>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 10px; align-items: flex-start; background: #F7F5F1; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.5; color: #4A4740">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B6860" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 2px"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          <span><b style="font-weight: 600">Siempre de cada dispositivo:</b> su caja, su cierre y sus ventas del día. Lo que no se comparte, cada uno lo lleva por separado. Podés cambiarlo después en Configuración › Dispositivos.</span>
+        </div>
+        <div style="display: flex; gap: 10px">
+          <button type="button" onClick="{{ir1}}" style="height: 50px; padding: 0 22px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 15px; color: #1A1915; cursor: pointer">Atrás</button>
+          <button type="button" onClick="{{ir3}}" style="flex: 1; height: 50px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Vincular {{nombre}}</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{en3}}" hint-placeholder-val="{{false}}">
+      <div style="display: flex; flex-direction: column; gap: 18px; align-items: flex-start">
+        <span style="width: 56px; height: 56px; border-radius: 50%; background: #E3F0E8; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#2F7D4F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"></path></svg></span>
+        <div>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">{{nombre}} quedó vinculado</h1>
+          <p style="margin: 6px 0 0; font-size: 14px; color: #55524B; line-height: 1.5">El dueño ya lo ve en Inicio y en Dispositivos. Ahora son 4 de 4.</p>
+        </div>
+        <div style="width: 100%; background: #F7F5F1; border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; justify-content: space-between; font-size: 13.5px"><span>Bajando lo compartido</span><span style="font-family: 'Geist Mono', monospace">1.240 de 1.580</span></div>
+          <div style="height: 8px; border-radius: 4px; background: #E3E0D9"><div style="width: 78%; height: 8px; border-radius: 4px; background: #D9572B"></div></div>
+          <div style="font-size: 12.5px; color: #6B6860">Comparte: {{resumen}}</div>
+        </div>
+        <button type="button" onClick="{{ir1}}" style="width: 100%; height: 50px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 500; cursor: pointer">Empezar a usar Velora</button>
+      </div>
+    </sc-if>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { paso: 1, tipo: 'local', comp: { prod: true, stock: false, cli: true, turnos: false, pres: true, ot: true, tareas: true, prov: true, emp: false } };
+  }
+  renderVals() {
+    const s = this.state, caja = s.tipo === 'caja';
+    const M = [
+      ['prod', 'Productos y precios', 'El mismo catálogo, códigos y precios.'],
+      ['stock', 'Inventario y stock', 'Un solo stock para todos. Apagado, cada uno cuenta el suyo.'],
+      ['cli', 'Clientes y fidelidad', 'Las mismas fichas, visitas y premios.'],
+      ['turnos', 'Turnos y agenda', 'Una agenda con los mismos profesionales.'],
+      ['pres', 'Presupuestos', 'Ver y seguir presupuestos de cualquier local.'],
+      ['ot', 'Órdenes de trabajo', 'Las OTs se pueden abrir y cerrar desde cualquiera.'],
+      ['tareas', 'Tareas', 'Una sola lista de tareas del equipo.'],
+      ['prov', 'Proveedores y recepción', 'Los mismos proveedores, pedidos y recepciones.'],
+      ['emp', 'Empleados y usuarios', 'El mismo equipo puede entrar con su PIN.']
+    ];
+    const setAll = (fn) => () => this.setState({ comp: Object.fromEntries(M.map(([k]) => [k, fn(k)])) });
+    const on = (k) => caja || s.comp[k];
+    const nombre = caja ? 'Caja 3' : 'Local Palermo';
+    const tipoBtn = (id, t, d) => {
+      const sel = s.tipo === id;
+      return { t, d, sel, pick: () => this.setState({ tipo: id }),
+        radio: sel ? '6px solid #D9572B' : '2px solid #B8B3A9',
+        style: 'display: flex; gap: 14px; align-items: flex-start; width: 100%; padding: 16px 18px; border-radius: 14px; font: inherit; color: #1A1915; cursor: pointer; min-height: 44px; ' + (sel ? 'border: 2px solid #D9572B; background: #FDF5F1' : 'border: 1px solid #E3E0D9; background: #FFFFFF') };
+    };
+    return {
+      en1: s.paso === 1, en2: s.paso === 2, en3: s.paso === 3, esCaja: caja, esLocal: !caja, nombre,
+      campoNombre: caja ? 'Nombre de esta caja' : 'Nombre del local',
+      pasos: ['1 · Qué es', '2 · Qué comparte', '3 · Listo'].map((t, i) => ({ t, style: 'padding: 6px 10px; border-radius: 999px; ' + (s.paso === i + 1 ? 'background: #1A1915; color: #FFFFFF' : s.paso > i + 1 ? 'background: #E3F0E8; color: #2F7D4F' : 'background: #F2EFEA; color: #6B6860') })),
+      tipos: [
+        tipoBtn('caja', 'Otra caja de un local que ya tengo', 'Vende con el mismo inventario, clientes y precios. Tiene su propia caja y su propio cierre.'),
+        tipoBtn('local', 'Un local nuevo', 'Otro punto de venta. Elegís qué comparte con los demás y qué lleva por separado.')
+      ],
+      titulo2: caja ? 'Las cajas de un local comparten todo' : '¿Qué comparte con los demás locales?',
+      sub2: caja ? 'Caja 3 va a trabajar con lo mismo que las otras cajas de Local Centro.' : 'Prendé lo que Local Palermo usa en común con tus otros locales.',
+      presets: [
+        { t: 'Compartir todo', pick: setAll(() => true) },
+        { t: 'Solo productos y precios', pick: setAll((k) => k === 'prod') },
+        { t: 'Local independiente', pick: setAll(() => false) }
+      ],
+      mods: M.map(([k, t, d], i) => ({ t, d, on: on(k), borde: i ? '1px solid #F1EEE9' : '0',
+        estado: on(k) ? 'Compartido' : 'Separado', ec: on(k) ? '#2F7D4F' : '#6B6860',
+        track: on(k) ? (caja ? '#8DBB9F' : '#2F7D4F') : '#D8D4CC', lado: on(k) ? 'flex-end' : 'flex-start',
+        pick: () => { if (!caja) this.setState({ comp: { ...s.comp, [k]: !s.comp[k] } }); } })),
+      resumen: M.filter(([k]) => on(k)).map(([, t]) => t.toLowerCase()).join(', ') || 'nada, es independiente',
+      ir1: () => this.setState({ paso: 1 }), ir2: () => this.setState({ paso: 2 }), ir3: () => this.setState({ paso: 3 })
+    };
+  }
+}
+</script>
+</body>
+</html>

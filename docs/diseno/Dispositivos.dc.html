@@ -23,7 +23,7 @@ body{margin:0;background:#EFEDE8}
       <div>
         <div style="font-size: 13px; color: #6B6860">← Configuración</div>
         <h1 style="margin: 6px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Dispositivos</h1>
-        <p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Las computadoras que usan tu licencia multi-local. Solo lo ve el dueño.</p>
+        <p style="margin: 6px 0 0; font-size: 14px; color: #55524B">Tu plan de $ 50.000 por mes incluye hasta 4 dispositivos a la vez. Solo lo ve el dueño.</p>
       </div>
       <div style="display: flex; align-items: center; gap: 14px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 12px 16px">
         <div style="display: flex; gap: 5px" aria-hidden="true">
@@ -32,7 +32,7 @@ body{margin:0;background:#EFEDE8}
           <span style="width: 22px; height: 8px; border-radius: 4px; background: #D9572B"></span>
           <span style="width: 22px; height: 8px; border-radius: 4px; background: #E3E0D9"></span>
         </div>
-        <div><div style="font-size: 15px; font-weight: 600">3 de 4 computadoras</div><div style="font-size: 12px; color: #6B6860">Licencia VLRA-····-55HG · Plan multi-local</div></div>
+        <div><div style="font-size: 15px; font-weight: 600">3 de 4 dispositivos</div><div style="font-size: 12px; color: #6B6860">Licencia VLRA-····-55HG · 4 incluidos</div></div>
       </div>
     </header>
 
@@ -70,9 +70,14 @@ body{margin:0;background:#EFEDE8}
             <dt style="color: #6B6860">Versión</dt><dd style="margin: 0; text-align: right; font-family: 'Geist Mono', monospace">{{d.version}}</dd>
           </dl>
 
+          <div style="display: flex; gap: 10px; align-items: flex-start; border-top: 1px solid #F1EEE9; padding-top: 12px">
+            <span style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62; padding-top: 2px">COMPARTE</span>
+            <span style="flex: 1; font-size: 13px; line-height: 1.45">{{d.comp}}</span>
+          </div>
+
           <div style="display: flex; gap: 8px; flex-wrap: wrap">
             <button type="button" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Renombrar</button>
-            <button type="button" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Cambiar de local</button>
+            <button type="button" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #1A1915; cursor: pointer">Qué comparte</button>
             <button type="button" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #EBC3CC; background: #FFFFFF; font: inherit; font-size: 13px; color: #9E1F3C; cursor: pointer; margin-left: auto">Desvincular</button>
           </div>
         </article>
@@ -81,7 +86,8 @@ body{margin:0;background:#EFEDE8}
       <article style="border: 1.5px dashed #D8D4CC; border-radius: 16px; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; min-height: 300px">
         <span style="width: 44px; height: 44px; border-radius: 50%; background: #FBEAE3; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C24A22" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
         <div style="font-size: 15px; font-weight: 600">Te queda 1 lugar</div>
-        <div style="font-size: 13px; color: #55524B; max-width: 300px; line-height: 1.5">Instalá Velora en otra computadora y activala con la misma clave. Aparece acá sola.</div>
+        <div style="font-size: 13px; color: #55524B; max-width: 320px; line-height: 1.5">Instalá Velora en otra computadora y activala con la misma clave. Ahí elegís si es otra caja o un local nuevo, y qué comparte.</div>
+        <a href="VincularDispositivo.dc.html" style="display: inline-flex; align-items: center; height: 40px; padding: 0 16px; border-radius: 999px; background: #1A1915; color: #FFFFFF; font-size: 13.5px; font-weight: 500; text-decoration: none">Ver cómo se vincula</a>
       </article>
     </div>
 
@@ -95,7 +101,7 @@ body{margin:0;background:#EFEDE8}
         <div style="background: #F7F5F1; border-radius: 12px; padding: 12px 14px"><div style="font-size: 14px; font-weight: 600">Local Norte</div><div style="font-size: 12.5px; color: #6B6860; margin-top: 2px">1 caja</div></div>
         <div style="background: #F7F5F1; border-radius: 12px; padding: 12px 14px"><div style="font-size: 14px; font-weight: 600">Sin local</div><div style="font-size: 12.5px; color: #6B6860; margin-top: 2px">0 equipos</div></div>
       </div>
-      <p style="margin: 0; font-size: 12.5px; color: #6B6860; line-height: 1.5">Las computadoras de un mismo local comparten productos, precios y stock. Cada una tiene su propia caja y su propio cierre. Los datos viajan cifrados y cada local sigue funcionando sin internet: lo que se hace sin conexión se sincroniza al volver.</p>
+      <p style="margin: 0; font-size: 12.5px; color: #6B6860; line-height: 1.5">Las cajas de un mismo local comparten todo. Entre locales, cada uno comparte solo lo que elegiste (inventario, clientes, presupuestos, OTs, tareas y demás). Cada dispositivo tiene su propia caja y su propio cierre. Los datos viajan cifrados y cada local sigue funcionando sin internet: lo que se hace sin conexión se sincroniza al volver.</p>
     </section>
   </main>
 </div>
@@ -106,9 +112,9 @@ class Component extends DCLogic {
   renderVals() {
     const ON = (name, local, user, since, id) => ({ name, local, badge: 'ESTA PC', on: true, status: 'En uso · ' + user, sub: since, id, sync: 'hace unos segundos', version: '3.5.0' });
     const all = [
-      { name: 'Caja 1', local: 'Local Centro', badge: 'ESTA PC', on: true, status: 'En uso · Lucía Fernández (Cajera)', sub: 'Entró a las 9:02 · 37 ventas hoy', id: '8F2A·C41D', sync: 'hace unos segundos', version: '3.5.0' },
-      { name: 'Caja 2', local: 'Local Centro', badge: 'CAJA', on: true, status: 'En uso · Martín Ruiz (Cajero)', sub: 'Entró a las 13:30 · 12 ventas hoy', id: '3B9E·07AF', sync: 'hace 4 s', version: '3.5.0' },
-      { name: 'PC Norte', local: 'Local Norte', badge: 'CAJA', on: false, status: 'Última vez: Carla Gómez (Encargada)', sub: 'Hace 2 h · Velora abierta, sin sesión', id: 'D17C·9E02', sync: 'hace 2 h', version: '3.5.0' }
+      { name: 'Caja 1', local: 'Local Centro', badge: 'ESTA PC', on: true, status: 'En uso · Lucía Fernández (Cajera)', sub: 'Entró a las 9:02 · 37 ventas hoy', comp: 'Todo, con las otras cajas de Local Centro', id: '8F2A·C41D', sync: 'hace unos segundos', version: '3.5.0' },
+      { name: 'Caja 2', local: 'Local Centro', badge: 'CAJA', on: true, status: 'En uso · Martín Ruiz (Cajero)', sub: 'Entró a las 13:30 · 12 ventas hoy', comp: 'Todo, con las otras cajas de Local Centro', id: '3B9E·07AF', sync: 'hace 4 s', version: '3.5.0' },
+      { name: 'PC Norte', local: 'Local Norte', badge: 'CAJA', on: false, status: 'Última vez: Carla Gómez (Encargada)', sub: 'Hace 2 h · Velora abierta, sin sesión', comp: 'Productos y precios, clientes, presupuestos, OTs y tareas. Stock y turnos separados.', id: 'D17C·9E02', sync: 'hace 2 h', version: '3.5.0' }
     ];
     const list = this.state.f === 'uso' ? all.filter(d => d.on) : this.state.f === 'sin' ? all.filter(d => !d.on) : all;
     const seg = (on) => 'height: 34px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; ' + (on ? 'border: 1px solid #1A1915; background: #1A1915; color: #FFFFFF' : 'border: 1px solid #D8D4CC; background: #FFFFFF; color: #1A1915');
