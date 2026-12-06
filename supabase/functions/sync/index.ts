@@ -1,5 +1,5 @@
 // POST { token, id_equipo, subir: [{ tabla, uid, datos, borrado, con_local }], cursor, incluir_propios?, solo_estado? }
-//   → { ok, filas, cursor_nuevo, hay_mas, plan, max_equipos, desvinculado, locales, local_id, hay_datos, yo, cajas }
+//   → { ok, filas, cursor_nuevo, hay_mas, plan, max_equipos, desvinculado, locales, local_id, hay_datos, total_filas, yo, cajas }
 // Desde 3.8.0 también: yo { equipo, nro_caja } (esta PC) y cajas [{ equipo, nro_caja, local_id, nombre }]
 // (las PCs vinculadas, para que cada caja sepa de cuál es cada fila y muestre "Caja 2 · Local Norte").
 // Motor de sincronización multi-local (desde 3.7.0). Primero guarda lo que sube la PC (upsert por
@@ -101,5 +101,6 @@ const [{ data: equiposLic, error: e1 }, { data: locales, error: e2 }] = await Pr
       equipo: f.dispositivo_id ? equipos.get(f.dispositivo_id) ?? null : null, propio: f.dispositivo_id === e.dispositivoId,
     }))
 
-  return responder({ ok: true, ...estado, hay_datos: (total ?? 0) > 0, filas: salida, cursor_nuevo: cursorNuevo, hay_mas: hayMas })
+  // 46: total_filas, para que la PC que se suma muestre el avance real ("1.240 de 1.580").
+  return responder({ ok: true, ...estado, hay_datos: (total ?? 0) > 0, total_filas: total ?? 0, filas: salida, cursor_nuevo: cursorNuevo, hay_mas: hayMas })
 })

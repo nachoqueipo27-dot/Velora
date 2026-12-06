@@ -31,9 +31,12 @@ export interface EstadoSyncUI {
   progreso: number | null
   /** Sin local: los locales de la licencia, para elegir uno. */
   locales: { id: string; nombre: string; direccion: string | null }[]
+  /** 46 · Bajando lo compartido (PC que se suma): filas bajadas y cuántas hay en el servidor (si lo dice). */
+  bajadas: number
+  totalBajar: number | null
 }
 
-export const useSyncStore = create<EstadoSyncUI>(() => ({ fase: 'apagado', ultimaSync: null, pendientes: 0, error: null, progreso: null, locales: [] }))
+export const useSyncStore = create<EstadoSyncUI>(() => ({ fase: 'apagado', ultimaSync: null, pendientes: 0, error: null, progreso: null, locales: [], bajadas: 0, totalBajar: null }))
 const set = (p: Partial<EstadoSyncUI>) => useSyncStore.setState(p)
 
 type Respuesta = Record<string, unknown> & { ok?: boolean; error?: string }
@@ -243,7 +246,7 @@ async function inicializar(db: BaseSync, estado: Estado): Promise<boolean> {
   }
   await quitarDisparadores(db)
   await vaciarTablasSync(db)
-  set({ fase: 'bajando_inicial', progreso: 0 })
+  set({ fase: 'bajando_inicial', progreso: 0, bajadas: 0, totalBajar: null })
   return true
 }
 
@@ -316,7 +319,13 @@ async function unCiclo(): Promise<void> {
     estado = await leerEstado(db)
     const pend = await contarPendientes(db)
     if (useSyncStore.getState().fase === 'subiendo_inicial') set({ progreso: Math.round(100 * (1 - pend / totalInicial)), pendientes: pend })
-    else if (bajandoTodo) set({ progreso: r.hay_mas ? Math.min(95, (useSyncStore.getState().progreso ?? 0) + 5) : 100 })
+    else if (bajandoTodo) {
+      // 46: el avance real ("1.240 de 1.580") si el servidor dice cuántas filas tiene la licencia.
+      const total = typeof r.total_filas === 'number' && r.total_filas > 0 ? r.total_filas : null
+      const bajadas = useSyncStore.getState().bajadas + filas.length
+      const pct = total ? Math.min(99, Math.round(100 * bajadas / total)) : Math.min(95, (useSyncStore.getState().progreso ?? 0) + 5)
+      set({ bajadas, totalBajar: total, progreso: r.hay_mas ? pct : 100 })
+    }
     else set({ pendientes: pend })
     if (!lote.quedan && !r.hay_mas) break
   }

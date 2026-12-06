@@ -4,6 +4,8 @@ import {
   type LocalLicencia, type MotivoActivar,
 } from '../../lib/licencia'
 import { ElegirLocal } from './ElegirLocal'
+import { VincularDispositivo } from './VincularDispositivo'
+import { listarDispositivos, type ListaDispositivos } from '../../lib/dispositivos'
 import { BackupDelDueno } from './BackupDelDueno'
 import { LinkWhatsApp, NotaLicencia, PantallaLicencia } from './PantallaLicencia'
 
@@ -32,6 +34,8 @@ export const Activacion = ({ motivo, hayDatos, onVolver }: Props) => {
   const [error, setError] = useState<string | null>(null)
   // Multi-local: después de activar se elige el local de esta PC.
   const [elegirLocal, setElegirLocal] = useState<{ locales: LocalLicencia[]; localId: string | null; alias: string | null } | null>(null)
+  // 46: si la licencia ya tiene otros dispositivos (y esta PC está vacía), se vincula en vez del onboarding.
+  const [vincular, setVincular] = useState<ListaDispositivos | null>(null)
 
   useEffect(() => {
     obtenerIdEquipo().then(id => setCodigoPC(codigoVisible(id))).catch(() => setCodigoPC(null))
@@ -57,10 +61,20 @@ export const Activacion = ({ motivo, hayDatos, onVolver }: Props) => {
     setError(null)
     const r = await activarLicencia(clave)
     // Si salió bien, App pasa sola a la pantalla siguiente (multi-local: antes, el local).
-    if (!r.ok) { setError(r.mensaje); setActivando(false) }
-    else if (r.multilocal) setElegirLocal({ locales: r.locales, localId: r.localId, alias: r.alias })
+    if (!r.ok) { setError(r.mensaje); setActivando(false); return }
+    if (!r.multilocal) return
+    // 46: PC nueva (sin datos) y la licencia ya tiene otros dispositivos → Vincular (3 pasos). Si ya
+    // tenía local (reinstalación) o sin internet para leer la lista, el paso de siempre.
+    if (!hayDatos && !r.localId) {
+      const lista = await listarDispositivos().catch(() => null)
+      if (lista && lista.dispositivos.some(d => !d.es_esta)) { setVincular(lista); return }
+    }
+    setElegirLocal({ locales: r.locales, localId: r.localId, alias: r.alias })
   }
 
+  if (vincular && elegirLocal === null) {
+    return <VincularDispositivo lista={vincular} onSinOtros={() => setElegirLocal({ locales: vincular.locales, localId: null, alias: null })} />
+  }
   if (elegirLocal) return <ElegirLocal {...elegirLocal} />
 
   return (

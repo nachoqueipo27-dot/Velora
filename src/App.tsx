@@ -19,6 +19,8 @@ import { usePresencia } from './lib/dispositivos'
 import { useSincronizacion } from './sync/app'
 import { enviar as enviarAportesPendientes } from './lib/codigosCompartidos'
 import { Activacion } from './modules/licencia/Activacion'
+import { VinculoListo } from './modules/licencia/VincularDispositivo'
+import { leerVinculando, useVinculandoStore } from './lib/vinculando'
 import { LicenciaBloqueada } from './modules/licencia/LicenciaBloqueada'
 import { usePantallaCompletaF12 } from './lib/pantallaCompleta'
 import { AvisoPantallaCompleta } from './components/layout/AvisoPantallaCompleta'
@@ -61,14 +63,19 @@ function App() {
     document.documentElement.classList.toggle('light', theme === 'light')
   }, [theme])
 
+  // 46: la PC que se vinculó a una licencia con dispositivos espera a bajar lo compartido.
+  const vinculando = useVinculandoStore(s => s.datos)
+  const vinculandoLeido = useVinculandoStore(s => s.leido)
+  useEffect(() => { void leerVinculando() }, [])
+
   // Se vuelve a chequear cuando el onboarding se completa: recién ahí nace el
-  // primer usuario (Admin General) en master.db.
+  // primer usuario (Admin General) en master.db. (46: y al terminar de vincular esta PC.)
   useEffect(() => {
     determinarInicio().then(setInicio).catch(e => {
       console.error('determinarInicio', e)
       setErrorInicio(describirError(e))
     })
-  }, [completado, usuarioGlobal?.dni])
+  }, [completado, usuarioGlobal?.dni, vinculando])
 
   // Licencia: se evalúa una vez al abrir, antes del login. Necesita saber si la instalación
   // es nueva (sin usuarios ni datos) o de un comercio que ya usaba Velora.
@@ -128,7 +135,7 @@ function App() {
   if (errorInicio) return <PantallaErrorBase error={errorInicio} />
   if (errorLicencia) return <PantallaErrorBase error={errorLicencia} />
 
-  if (inicio === null || !sesionVerificada || licencia === null) {
+  if (inicio === null || !sesionVerificada || licencia === null || !vinculandoLeido) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-6 bg-fondo">
         <div className="animate-pulse">
@@ -154,6 +161,9 @@ function App() {
       ? <Activacion motivo={licencia.motivo} hayDatos={hayDatos} />
     : licencia.tipo === 'gracia' && mostrarActivacion
       ? <Activacion motivo="nueva" hayDatos={hayDatos} onVolver={() => setMostrarActivacion(false)} />
+    // 46: vinculada a una licencia con dispositivos: "Listo" mientras baja lo compartido.
+    : vinculando && licencia.tipo === 'activa'
+      ? <VinculoListo />
     : inicio === 'limpia'
     ? <Onboarding />
     : pendienteClave
