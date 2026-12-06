@@ -3,6 +3,7 @@ import { getDb } from '../db'
 import { registrarActividad } from '../lib/registrarActividad'
 import type { Cliente, LogComunicacion, ClienteIndicadores } from '../types/clientes'
 import { exigirEditar } from '../lib/permisos'
+import { filtroModulo } from '../lib/compartir'
 
 interface ClientesStore {
   clientes: Cliente[]
@@ -32,7 +33,8 @@ export const useClientesStore = create<ClientesStore>((set) => ({
     set({ loading: true, error: null })
     try {
       const db = await getDb()
-      const rows = await db.select<any[]>('SELECT * FROM clientes ORDER BY nombre ASC')
+      // 46: los clientes que ve el local (los de los locales que los comparten, o los suyos si están separados).
+      const rows = await db.select<any[]>(`SELECT * FROM clientes WHERE ${await filtroModulo('clientes', 'clientes', 'clientes')} ORDER BY nombre ASC`)
       const clientes: Cliente[] = rows.map(r => ({
         id: r.id,
         nombre: r.nombre,

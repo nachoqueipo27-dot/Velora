@@ -38,6 +38,7 @@ const GRUPOS: { tipo: Tipo; label: string; icono: typeof Package }[] = [
 ]
 
 import { numeroVenta } from '../../lib/ticket/contenido' // "Caja 2 · N.º 000142" con multi-local
+import { filtroModulo } from '../../lib/compartir'
 const FORMA: Record<string, string> = { efectivo: 'Efectivo', transferencia: 'Transferencia', tarjeta: 'Tarjeta', saldo_favor: 'Saldo a favor', cambio: 'Cambio' }
 
 async function buscar(q: string): Promise<Resultado[]> {
@@ -63,8 +64,9 @@ async function buscar(q: string): Promise<Resultado[]> {
     const filas = await db.select<any[]>(
       // DNI/CUIT: se compara sin puntos, guiones ni espacios.
       `SELECT id, nombre, telefono, email, documento FROM clientes
-       WHERE nombre LIKE ? OR telefono LIKE ? OR email LIKE ?
-          OR (? <> '' AND REPLACE(REPLACE(REPLACE(COALESCE(documento, ''), '.', ''), '-', ''), ' ', '') LIKE ?)
+       WHERE (nombre LIKE ? OR telefono LIKE ? OR email LIKE ?
+          OR (? <> '' AND REPLACE(REPLACE(REPLACE(COALESCE(documento, ''), '.', ''), '-', ''), ' ', '') LIKE ?))
+         AND ${await filtroModulo('clientes', 'clientes', 'clientes')}
        ORDER BY nombre LIMIT 5`,
       [texto, texto, texto, digitosDoc, `%${digitosDoc}%`])
     for (const c of filas) res.push({ tipo: 'cliente', id: c.id, titulo: c.nombre, detalle: [c.telefono, c.documento, c.email].filter(Boolean).join(' · ') })

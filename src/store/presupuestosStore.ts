@@ -7,6 +7,7 @@ import { registrarActividad } from '../lib/registrarActividad'
 import { ESTADOS_TERMINALES, type Presupuesto, type ItemPresupuesto, type EstadoPresupuesto } from '../types/presupuestos'
 import { exigirEditar } from '../lib/permisos'
 import { proximoNumero } from '../lib/numeracion'
+import { filtroModulo } from '../lib/compartir'
 
 export interface ItemPresupuestoInput {
   productoId: number
@@ -114,6 +115,7 @@ export const usePresupuestosStore = create<PresupuestosStore>((set, get) => ({
       const rows = await db.select<any[]>(
         `SELECT pr.*, c.nombre as cliente_nombre FROM presupuestos pr
          JOIN clientes c ON pr.cliente_id = c.id
+         WHERE ${await filtroModulo('presupuestos', 'pr')}
          ORDER BY pr.numero DESC`
       )
       set({ presupuestos: rows.map(mapPresupuesto), loading: false })

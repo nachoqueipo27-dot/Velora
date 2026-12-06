@@ -4,7 +4,8 @@ import { getMasterDb } from '../db/master'
 import { llamarConLicencia, marcarDesvinculada, validarLicencia } from '../lib/licencia'
 import { realizarBackup } from '../lib/backup'
 import { hayDisparadores, quitarDisparadores } from './disparadores'
-import { configurarSync, despuesDeCadaCiclo, detener, iniciarSync } from './motor'
+import { alCambiarLoQueSeComparte, configurarSync, despuesDeCadaCiclo, detener, iniciarSync, sincronizarPronto } from './motor'
+import { alCambiarCompartir, aplicarPendiente } from '../lib/compartir'
 import { publicarConfig } from '../lib/configuracion/app'
 
 // La sincronización dentro de la app (desde 3.7.0): solo con licencia multi-local. Con 1 PC no se
@@ -22,8 +23,13 @@ function configurar() {
     alDesvincular: marcarDesvinculada,
     alCambiarPlan: async () => { await validarLicencia(true).catch(() => 'error') },
   })
-  // 38b: la foto de la configuración de esta PC (si cambió, o una vez por día).
-  despuesDeCadaCiclo(() => publicarConfig())
+  // 38b: la foto de la configuración de esta PC (si cambió, o una vez por día). 46: lo que se eligió
+  // compartir al vincular esta PC se guarda cuando terminó de bajar lo compartido.
+  despuesDeCadaCiclo(async () => {
+    if (await aplicarPendiente().catch(e => { console.error('compartir pendiente', e); return false })) sincronizarPronto()
+    await publicarConfig()
+  })
+  alCambiarLoQueSeComparte(alCambiarCompartir)
 }
 
 /** Montado una vez en App, con la licencia activa. */

@@ -13,6 +13,7 @@ import { listarServicios } from '../agenda/servicios'
 import { planDe, entraEnFranja, local } from '../agenda/turnos'
 import { primerosHuecos, puedenHacer } from '../agenda/huecos'
 import { avisosFidelidad } from '../fidelidad/avisos'
+import { filtroModulo } from '../compartir'
 
 // Bandeja "Para avisar hoy" (39): lo que conviene avisar hoy, calculado de los datos (no se guarda
 // como pendiente). Un aviso sale de la lista cuando queda en avisos_whatsapp (enviado, "Ya lo
@@ -138,7 +139,7 @@ export async function calcularPendientes(ahora = new Date()): Promise<Mensaje[]>
   if (activo('cumpleanos')) {
     const md = ahoraLocal.slice(5, 10)
     const f = await db.select<{ id: number; nombre: string; telefono: string | null }[]>(
-      `SELECT c.id, c.nombre, c.telefono FROM clientes c WHERE substr(c.fecha_nacimiento, 6, 5) = ? AND ${ACEPTA}`, [md])
+      `SELECT c.id, c.nombre, c.telefono FROM clientes c WHERE substr(c.fecha_nacimiento, 6, 5) = ? AND ${ACEPTA} AND ${await filtroModulo('clientes', 'c')}`, [md])
     res.push(...f.map(x => filasTurnos.cumple(x, negocio, ahora, cfg.cuponCumplePct > 0)).filter(libre))
   }
   if (activo('te_extranamos')) {

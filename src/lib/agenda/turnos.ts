@@ -3,7 +3,8 @@ import { exigirEditar } from '../permisos'
 import { registrarActividad } from '../registrarActividad'
 import { nivelActual } from '../autorizacion'
 import { ejecutarScript, entero, enteroONull, textoSql } from '../finanzas/sql'
-import { exigirLocalDelTurno, localParaTurnoNuevo, localVisto, sqlTurnosDelLocal } from './localTurnos'
+import { exigirLocalDelTurno, localParaTurnoNuevo, localVisto } from './localTurnos'
+import { sqlDelLocal } from '../compartir'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { sincronizarPronto } from '../../sync/motor'
@@ -109,7 +110,7 @@ export async function cargarTurnos(desdeFecha: string, hastaFecha: string, delLo
     `SELECT c.*, cl.nombre AS cliente_nombre, cl.telefono AS cliente_telefono, e.nombre AS empleado_nombre, r.nombre AS recurso_nombre
        FROM citas c LEFT JOIN clientes cl ON cl.id = c.cliente_id LEFT JOIN empleados e ON e.id = c.empleado_id
        LEFT JOIN recursos_agenda r ON r.id = c.recurso_id
-      WHERE substr(c.fecha_inicio, 1, 10) BETWEEN ? AND ? AND ${sqlTurnosDelLocal(delLocal, 'c')} ORDER BY c.fecha_inicio`, [desdeFecha, hastaFecha])
+      WHERE substr(c.fecha_inicio, 1, 10) BETWEEN ? AND ? AND ${await sqlDelLocal('turnos', delLocal, 'c')} ORDER BY c.fecha_inicio`, [desdeFecha, hastaFecha])
   if (!filas.length) return []
   const ids = filas.map(f => entero(f.id, 'cita')).join(', ')
   const servicios = await db.select<any[]>(`SELECT * FROM cita_servicios WHERE cita_id IN (${ids}) ORDER BY orden, id`)
@@ -434,7 +435,7 @@ export async function listaDeEspera(delLocal: string | null = null): Promise<EnE
   const f = await db.select<any[]>(
     `SELECT l.*, p.nombre AS servicio_nombre, e.nombre AS empleado_nombre FROM lista_espera l
        LEFT JOIN productos p ON p.id = l.servicio_id LEFT JOIN empleados e ON e.id = l.empleado_id
-      WHERE l.estado = 'esperando' AND (l.hasta_fecha IS NULL OR l.hasta_fecha >= ?) AND ${sqlTurnosDelLocal(delLocal, 'l')} ORDER BY l.creado_en`, [local(new Date()).slice(0, 10)])
+      WHERE l.estado = 'esperando' AND (l.hasta_fecha IS NULL OR l.hasta_fecha >= ?) AND ${await sqlDelLocal('turnos', delLocal, 'l')} ORDER BY l.creado_en`, [local(new Date()).slice(0, 10)])
   return f.map(x => ({
     id: x.id, clienteId: x.cliente_id ?? null, nombre: x.nombre, telefono: x.telefono ?? null, servicioId: x.servicio_id ?? null, servicioNombre: x.servicio_nombre ?? null,
     empleadoId: x.empleado_id ?? null, empleadoNombre: x.empleado_nombre ?? null, preferencia: x.preferencia ?? null,

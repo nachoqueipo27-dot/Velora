@@ -12,6 +12,7 @@ import type { FormaPago } from '../types/pos'
 import { sqlInsertarMovimiento, sqlMovimientoStock } from '../sync/stock'
 import { ejecutarScript, entero, textoSql } from '../lib/finanzas/sql'
 import { proximoNumero } from '../lib/numeracion'
+import { filtroModulo } from '../lib/compartir'
 
 /** 'YYYY-MM-DD' o null (lo que no sea una fecha no se guarda). */
 const fechaValida = (f: string | null | undefined) => (f && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : null)
@@ -171,6 +172,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
       const params: any[] = []
       if (filtros?.estado) { where.push('o.estado = ?'); params.push(filtros.estado) }
       if (filtros?.empleadoId) { where.push('o.empleado_id = ?'); params.push(filtros.empleadoId) }
+      // 46: las OT que ve el local (las de los locales que las comparten, o las suyas si están separadas).
+      where.push(await filtroModulo('ot', 'o'))
       const clause = where.length ? `WHERE ${where.join(' AND ')}` : ''
       const rows = await db.select<any[]>(
         `SELECT o.*, c.nombre as cliente_nombre, e.nombre as empleado_nombre
@@ -439,7 +442,8 @@ export const useOTStore = create<OTStore>((set, get) => ({
        FROM garantias g
        JOIN clientes c ON g.cliente_id = c.id
        JOIN productos p ON g.producto_id = p.id
-       WHERE g.activa = 1 ORDER BY g.fecha_vence ASC`
+       LEFT JOIN ordenes_trabajo o ON o.id = g.ot_id
+       WHERE g.activa = 1 AND ${await filtroModulo('ot', 'o')} ORDER BY g.fecha_vence ASC`
     )
     set({
       garantias: rows.map(r => ({

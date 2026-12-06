@@ -100,6 +100,10 @@ async function actualizarIdentidad(db: BaseSync, r: Respuesta): Promise<{ cambio
 let despues: (() => Promise<void>) | null = null
 export function despuesDeCadaCiclo(f: () => Promise<void>) { despues = f }
 
+/** Lo que se hace cuando llega un cambio de lo que comparten los locales (46, lib/compartir). */
+let alCambiarCompartir: (() => Promise<void>) | null = null
+export function alCambiarLoQueSeComparte(f: () => Promise<void>) { alCambiarCompartir = f }
+
 /** Lo que hay que rehacer cuando esta PC cambia de local (el stock de su local, desde 3.8.0). */
 let alCambiarLocal: (() => void) | null = null
 export function alCambiarElLocal(f: () => void) { alCambiarLocal = f }
@@ -302,6 +306,8 @@ async function unCiclo(): Promise<void> {
     // Stock por local (3.8.0): lo que vendió o recibió otra caja de este local cambia el stock de acá.
     const tocados = productosTocados(filas)
     if (tocados.length && await stockPorMovimientos(db)) await rehacerStock(db, { uids: tocados })
+    // 46: cambió lo que comparte algún local (desde otra PC): se recarga y se rehace el stock de acá.
+    if (filas.some(f => f.tabla === 'locales_compartir') && alCambiarCompartir) await alCambiarCompartir().catch(e => console.error('sync: compartir', e))
     if (filas.some(f => f.tabla === USUARIOS_MASTER.tabla)) {
       // Lo que llegó a la base maestra no tiene que volver a subir.
       const ahora = await usuariosCambiados(db, await leerEstado(db))

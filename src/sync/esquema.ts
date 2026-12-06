@@ -175,6 +175,9 @@ export const ESQUEMA: Record<string, DefTabla> = {
   // Tareas de hoy (45): viajan a todas las PCs; el Inicio filtra por local_origen en la consulta.
   // (No usan local_id: esa columna es de la sincronización y no viaja.)
   tareas: { alcance: 'licencia', fks: { empleado_id: EMPLEADO } },
+  // Qué comparte cada local (46): lo cambia el dueño en una PC y vale en todas. Si dos PCs guardan el
+  // mismo local y módulo, queda una fila (gana la última).
+  locales_compartir: { alcance: 'licencia', natural: ['local_ref', 'modulo'] },
 
   // Fidelidad (42c): los premios, el historial importado y cada importación viajan a todas las PCs.
   fidelidad_programas: { alcance: 'licencia', fks: { servicio_id: 'productos', premio_producto_id: 'productos' } },

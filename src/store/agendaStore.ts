@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { getDb } from '../db'
-import { localParaTurnoNuevo, localVisto, sqlTurnosDelLocal } from '../lib/agenda/localTurnos'
+import { localParaTurnoNuevo, localVisto } from '../lib/agenda/localTurnos'
+import { sqlDelLocal } from '../lib/compartir'
 import { textoSql } from '../lib/finanzas/sql'
 import { useSessionStore } from './sessionStore'
 import { inicioDia, finDia, inicioSemana, finSemana, inicioMes, finMes } from '../lib/fecha'
@@ -76,8 +77,9 @@ export const useAgendaStore = create<AgendaStore>((set, get) => ({
     set({ loading: true })
     try {
       const db = await getDb()
-      // 39d: las citas de todos los locales están en cada PC; se ven las del local de la Agenda.
-      const delLocal = sqlTurnosDelLocal(await localVisto('agenda'), 'c')
+      // 39d: las citas de todos los locales están en cada PC; se ven las del local de la Agenda
+      // (46: y las de los locales que comparten la agenda con él).
+      const delLocal = await sqlDelLocal('turnos', await localVisto('agenda'), 'c')
       const rows = await db.select<any[]>(
         `SELECT c.*, cl.nombre as cliente_nombre, e.nombre as empleado_nombre
          FROM citas c

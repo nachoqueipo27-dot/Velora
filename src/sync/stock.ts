@@ -4,6 +4,7 @@ import { ejecutar, type BaseSync } from './disparadores'
 //  - El stock de un producto en un local es la suma de `delta` de sus movimientos con ese local_id.
 //  - productos.stock queda como caché del local de esta PC: con multi-local se rehace desde los
 //    movimientos (los propios y los que bajan de otra caja del mismo local), nunca se pisa a mano.
+//    Desde la 46, si el local comparte el stock con otros, la caché es la suma de todos ellos.
 //  - stock_locales (solo en esta PC) guarda el stock de cada producto en cada local, para la vista
 //    «Todos los locales» sin sumar los movimientos cada vez.
 //  - Antes de eso, una vez: el "Stock inicial" respalda con un movimiento lo que ya había
@@ -25,8 +26,19 @@ const num = (n: number) => { if (typeof n !== 'number' || !Number.isFinite(n)) t
 const pidSql = (p: number | string) => (typeof p === 'number' ? (Number.isInteger(p) ? String(p) : (() => { throw new Error('Producto inválido.') })()) : p)
 const actual = (pid: string) => `COALESCE((SELECT stock FROM productos WHERE id = ${pid}), 0)`
 
-/** Suma de los movimientos de un producto en el local de esta PC. */
-export const sumaDelLocal = (pid: string) => `COALESCE((SELECT SUM(m.delta) FROM movimientos_stock m WHERE m.producto_id = ${pid} AND m.local_id = ${MI_LOCAL}), 0)`
+/**
+ * 46: los locales cuyo stock es el de esta PC (condición sobre m.local_id): el suyo y, si comparte
+ * el stock (locales_compartir, módulo 'stock'), los de todos los locales que también lo comparten
+ * (un solo stock). Sin filas, cada local cuenta el suyo (como desde 3.8.0).
+ */
+const STOCK_COMUN = `SELECT lc.local_ref FROM locales_compartir lc WHERE lc.modulo = 'stock' AND lc.compartido = 1`
+export const sqlLocalesDelStock = (col = 'm.local_id') =>
+  `(${col} = ${MI_LOCAL} OR (${MI_LOCAL} IN (${STOCK_COMUN}) AND ${col} IN (${STOCK_COMUN})))`
+
+/** Suma de los movimientos de un producto en el local de esta PC (y los que comparten stock con él). */
+export const sumaDelLocal = (pid: string) => `COALESCE((SELECT SUM(m.delta) FROM movimientos_stock m WHERE m.producto_id = ${pid} AND ${sqlLocalesDelStock()}), 0)`
+/** Solo los movimientos de este local (stock_locales guarda lo de cada local, aunque compartan stock). */
+const sumaSoloDelLocal = (pid: string) => `COALESCE((SELECT SUM(m.delta) FROM movimientos_stock m WHERE m.producto_id = ${pid} AND m.local_id = ${MI_LOCAL}), 0)`
 
 /** El stock que queda como siempre (1 PC): restar no baja de 0. */
 function comoAntes(c: CambioStock, base: string): string {
@@ -53,7 +65,7 @@ export function sqlActualizarStock(producto: number | string, c: CambioStock, ah
   return [
     `UPDATE productos SET stock = CASE WHEN ${STOCK_POR_MOVIMIENTOS} THEN ${sumaDelLocal('productos.id')} ELSE ${comoAntes(c, 'COALESCE(stock, 0)')} END,
        actualizado_en = '${ahora}' WHERE id = ${pid};`,
-    `INSERT INTO stock_locales (producto_id, local_id, cantidad) SELECT ${pid}, ${MI_LOCAL}, ${sumaDelLocal(pid)} WHERE ${STOCK_POR_MOVIMIENTOS}
+    `INSERT INTO stock_locales (producto_id, local_id, cantidad) SELECT ${pid}, ${MI_LOCAL}, ${sumaSoloDelLocal(pid)} WHERE ${STOCK_POR_MOVIMIENTOS}
        ON CONFLICT(producto_id, local_id) DO UPDATE SET cantidad = excluded.cantidad;`,
   ]
 }
@@ -135,7 +147,8 @@ export async function rehacerStock(db: BaseSync, p: Productos): Promise<void> {
 
 /**
  * Stock inicial (una vez, al pasar a multi-local): por cada producto cuyo stock no coincide con la
- * suma de sus movimientos de este local, un movimiento "Stock inicial" por la diferencia. Así lo
+ * suma de sus movimientos de este local (solo de este, aunque comparta stock: cada local suma lo
+ * que tenía), un movimiento "Stock inicial" por la diferencia. Así lo
  * que ya había queda respaldado y desde ahí el stock sale de los movimientos. Devuelve cuántos creó.
  */
 export async function asegurarStockInicial(db: BaseSync, ahora = new Date().toISOString()): Promise<number> {
@@ -152,8 +165,8 @@ export async function asegurarStockInicial(db: BaseSync, ahora = new Date().toIS
   await ejecutar(db, [
     'BEGIN;',
     `INSERT INTO movimientos_stock (producto_id, tipo, cantidad, motivo, fecha, creado_en, delta)
-       SELECT p.id, 'ajuste', COALESCE(p.stock, 0), 'Stock inicial', '${ahora}', '${ahora}', COALESCE(p.stock, 0) - ${sumaDelLocal('p.id')}
-         FROM productos p WHERE p.tipo <> 'libre' AND abs(COALESCE(p.stock, 0) - ${sumaDelLocal('p.id')}) > 0.0000001;`,
+       SELECT p.id, 'ajuste', COALESCE(p.stock, 0), 'Stock inicial', '${ahora}', '${ahora}', COALESCE(p.stock, 0) - ${sumaSoloDelLocal('p.id')}
+         FROM productos p WHERE p.tipo <> 'libre' AND abs(COALESCE(p.stock, 0) - ${sumaSoloDelLocal('p.id')}) > 0.0000001;`,
     'UPDATE _sync_estado SET stock_inicial = 1 WHERE id = 1;',
     ...sqlRehacerStock({ todos: true }),
     'COMMIT;',

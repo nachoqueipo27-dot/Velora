@@ -50,11 +50,19 @@ async function sqlDisparadores(db: BaseSync, t: string): Promise<string[]> {
     ? `UPDATE ${t} SET dispositivo_uid = (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1), local_id = (SELECT local_id FROM _sync_estado WHERE id = 1)
          WHERE rowid = NEW.rowid AND (NEW.dispositivo_uid IS NULL OR NEW.dispositivo_uid = '${ESTA_PC}');`
     : ''
+  // 46: un cliente nuevo de un local con los clientes separados queda de ese local (NULL = del grupo
+  // que comparte). Lo que llega de otra PC no pasa por acá (aplicando = 1).
+  const delLocal = t === 'clientes'
+    ? `UPDATE clientes SET local_origen = (SELECT local_id FROM _sync_estado WHERE id = 1)
+         WHERE rowid = NEW.rowid AND NEW.local_origen IS NULL AND EXISTS (SELECT 1 FROM locales_compartir lc
+           WHERE lc.local_ref = (SELECT local_id FROM _sync_estado WHERE id = 1) AND lc.modulo = 'clientes' AND lc.compartido = 0);`
+    : ''
   return [
     `DROP TRIGGER IF EXISTS ${n.ins};`, `DROP TRIGGER IF EXISTS ${n.upd};`, `DROP TRIGGER IF EXISTS ${n.del};`,
     `CREATE TRIGGER ${n.ins} AFTER INSERT ON ${t} WHEN ${cuando('NEW.')} BEGIN
        UPDATE ${t} SET uid = ${UUID_SQL} WHERE rowid = NEW.rowid AND uid IS NULL;
        ${sellar}
+       ${delLocal}
        INSERT INTO _sync_salida (tabla, id_local, op) VALUES ('${t}', NEW.rowid, 'guardar');
      END;`,
     `CREATE TRIGGER ${n.upd} AFTER UPDATE ON ${t} WHEN ${cuando('NEW.')} AND (${algunCambio}) BEGIN

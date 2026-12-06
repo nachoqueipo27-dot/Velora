@@ -6,6 +6,7 @@ import { diasEntreAvisos, leerConfigFidelidad } from './config'
 import { calcularMetricas, diasEntre, fechaLocal } from './metricas'
 import { listarProgramas, textoPremio, type Programa } from './programas'
 import { enPeriodoCumple } from './cobro'
+import { filtroModulo } from '../compartir'
 
 // Avisos de fidelidad por WhatsApp (42c): "Volvé cuando te toca", "Te falta 1", "Ganaste un
 // premio", "Te extrañamos", "Feliz cumpleaños" (con el regalo) y "Subiste de nivel". Aparecen en
@@ -54,7 +55,7 @@ export async function avisosFidelidad(o: { ahora?: Date; cfg: ConfigAvisos; nego
   if (!activos.length) return { mensajes: [], sinPermiso: 0, recientes: 0 }
   const filtro = o.soloClientas ? `AND c.id IN (${o.soloClientas.map(i => entero(i, 'clienta')).join(',') || '0'})` : ''
   const clientas = new Map((await db.select<(Clienta & { fecha_nacimiento: string | null })[]>(
-    `SELECT c.id, c.nombre, c.telefono, c.fecha_nacimiento FROM clientes c WHERE ${ACEPTA} ${filtro}`)).map(c => [c.id, { ...c, nacimiento: c.fecha_nacimiento }]))
+    `SELECT c.id, c.nombre, c.telefono, c.fecha_nacimiento FROM clientes c WHERE ${ACEPTA} ${filtro} AND ${await filtroModulo('clientes', 'c')}`)).map(c => [c.id, { ...c, nacimiento: c.fecha_nacimiento }]))
   let sinPermiso = 0
   if (o.soloClientas) sinPermiso = o.soloClientas.filter(id => !clientas.has(id)).length
   // El máximo por clienta: cualquier aviso de fidelidad (enviado o "ya lo avisé") en los últimos N días.

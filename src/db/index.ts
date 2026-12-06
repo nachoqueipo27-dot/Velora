@@ -1635,6 +1635,24 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_tareas_fecha ON tareas(fecha, hecha)`)
 
+  // Qué comparte cada local (46, docs/MAPA-COMPARTIR.md). Tabla nueva (no toca datos): sin filas,
+  // cada módulo vale lo de siempre. Viaja a todas las PCs (alcance 'licencia').
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS locales_compartir (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      local_ref      TEXT NOT NULL,
+      modulo         TEXT NOT NULL,
+      compartido     INTEGER NOT NULL,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE UNIQUE INDEX IF NOT EXISTS ux_locales_compartir ON locales_compartir(local_ref, modulo)`)
+  // Para ver qué clientes ya atendió un local (cuando tiene los clientes separados).
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_ventas_pos_cliente ON ventas_pos(cliente_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_citas_cliente ON citas(cliente_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_ordenes_trabajo_cliente ON ordenes_trabajo(cliente_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_presupuestos_cliente ON presupuestos(cliente_id)`)
+
   // Migración: columna dni en empleados (DBs creadas antes de este cambio).
   try {
     await database.execute(`ALTER TABLE empleados ADD COLUMN dni TEXT`)
@@ -1796,6 +1814,8 @@ async function initSchema(database: Db) {
     `ALTER TABLE ordenes_trabajo ADD COLUMN local_origen TEXT`,
     `ALTER TABLE presupuestos ADD COLUMN local_origen TEXT`,
     `ALTER TABLE citas ADD COLUMN local_origen TEXT`,
+    // 46: de qué local es el cliente (NULL = del grupo que comparte clientes: todos los de antes).
+    `ALTER TABLE clientes ADD COLUMN local_origen TEXT`,
     // 39b (servicios): duración, limpieza después, color, recurso (desde qué minuto y cuántos lo usa;
     // NULL = el turno entero) y seña ('no' | 'pct' | 'fijo' | 'total'; valor: % o centavos).
     `ALTER TABLE productos ADD COLUMN duracion_min INTEGER`,

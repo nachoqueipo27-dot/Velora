@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useAuthGlobalStore } from '../store/authGlobalStore'
 import { getDb } from '../db'
 import { leerInfoCajas, type InfoCajas } from './miCaja'
+import { localesDelStock, useCompartirStore } from './compartir'
 
 // El alcance de Finanzas, Reportes, Caja (cierre del mes) e Inicio (multi-local, desde 3.9.0): de
 // qué se ven los números. Una sola fuente de verdad:
@@ -18,7 +19,8 @@ import { leerInfoCajas, type InfoCajas } from './miCaja'
 //  - Con licencia de 1 PC el alcance es siempre "todos" y el filtro es "1": nada cambia.
 
 export type Alcance = { tipo: 'todos' } | { tipo: 'local'; localId: string } | { tipo: 'caja'; dispositivoUid: string; localId: string }
-export type Pantalla = 'finanzas' | 'reportes' | 'caja' | 'inicio' | 'agenda'
+// 46: Inventario y Clientes, cuando el stock o los clientes están separados entre locales.
+export type Pantalla = 'finanzas' | 'reportes' | 'caja' | 'inicio' | 'agenda' | 'inventario' | 'clientes'
 
 const TODOS: Alcance = { tipo: 'todos' }
 const ID = /^[0-9a-z-]{4,80}$/i
@@ -54,7 +56,7 @@ export const useAlcanceStore = create<EstadoAlcance>((set, get) => ({
       if (mio && !/\bcasa\b/i.test(mio.nombre) && ventas > 0) porDefecto = { tipo: 'local', localId: mio.id }
     }
     const elegido: Partial<Record<Pantalla, Alcance>> = {}
-    for (const p of ['finanzas', 'reportes', 'caja', 'inicio', 'agenda'] as Pantalla[]) {
+    for (const p of ['finanzas', 'reportes', 'caja', 'inicio', 'agenda', 'inventario', 'clientes'] as Pantalla[]) {
       try { const v = JSON.parse(localStorage.getItem(clave(p)) ?? 'null'); if (v && valido(v, info)) elegido[p] = v } catch { /* nada guardado */ }
     }
     set({ info, porDefecto, elegido })
@@ -150,12 +152,16 @@ export async function filtroGastos(p: Pantalla, alias = ''): Promise<string> {
 
 /**
  * Stock de un producto en el alcance (alias de productos): con 1 PC (o sin stock por local) la
- * columna stock de siempre; con multi-local, la suma de stock_locales de los locales del alcance.
+ * columna stock de siempre; con multi-local, la suma de stock_locales de los locales del alcance
+ * (46: con los que comparten stock con ese local).
  */
 export async function stockEnAlcance(p: Pantalla, alias = 'productos'): Promise<string> {
   const s = useAlcanceStore.getState().info ? useAlcanceStore.getState() : (await useAlcanceStore.getState().cargar(), useAlcanceStore.getState())
   if (!esMultilocal(s.info) || !s.info!.stockPorLocal) return `${alias}.stock`
   const a = alcanceEfectivo(p, s)
   if (a.tipo === 'todos') return `COALESCE((SELECT SUM(sl.cantidad) FROM stock_locales sl WHERE sl.producto_id = ${alias}.id), 0)`
-  return `COALESCE((SELECT sl.cantidad FROM stock_locales sl WHERE sl.producto_id = ${alias}.id AND sl.local_id = ${lit(a.localId)}), 0)`
+  // 46: si el local comparte el stock con otros, es la suma de todos ellos (un solo stock).
+  if (!useCompartirStore.getState().cargado) await useCompartirStore.getState().cargar()
+  const grupo = localesDelStock(a.localId, s.info!.locales.map(l => l.id))
+  return `COALESCE((SELECT SUM(sl.cantidad) FROM stock_locales sl WHERE sl.producto_id = ${alias}.id AND sl.local_id IN (${grupo.map(lit).join(', ')})), 0)`
 }

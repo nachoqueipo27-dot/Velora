@@ -14,6 +14,7 @@ import { getDb } from '../../db'
 import { BotonPrincipal, BotonSecundario, CampoMonto, Dialogo, campo, etiqueta } from '../../components/finanzas/Dialogos'
 import { DetalleRecepcion } from '../proveedores/recepcion/HistorialRecepciones'
 import type { ItemVentaCaja } from '../../types/caja'
+import { filtroModulo } from '../../lib/compartir'
 
 const error = (e: unknown, def: string) => toast.error(e instanceof Error ? e.message : def)
 
@@ -146,8 +147,8 @@ export const DialogoNuevaDeuda = ({ tipo, onCerrar, onListo }: { tipo: 'cobrar' 
   const [vencimiento, setVencimiento] = useState(hoyMasDias(15))
   const [guardando, setGuardando] = useState(false)
   useEffect(() => {
-    getDb().then(db => db.select<{ id: number; nombre: string }[]>(
-      tipo === 'cobrar' ? 'SELECT id, nombre FROM clientes ORDER BY nombre' : 'SELECT id, nombre FROM proveedores WHERE activo = 1 ORDER BY nombre'))
+    getDb().then(async db => db.select<{ id: number; nombre: string }[]>(
+      tipo === 'cobrar' ? `SELECT id, nombre FROM clientes WHERE ${await filtroModulo('clientes', 'clientes', 'finanzas')} ORDER BY nombre` : 'SELECT id, nombre FROM proveedores WHERE activo = 1 ORDER BY nombre'))
       .then(setPersonas).catch(e => console.error('personas', e))
   }, [tipo])
   const ok = async () => {

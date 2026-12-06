@@ -1,5 +1,6 @@
 import { getDb } from '../db'
-import { localVisto, sqlTurnosDelLocal } from './agenda/localTurnos'
+import { localVisto } from './agenda/localTurnos'
+import { sqlDelLocal } from './compartir'
 import { local } from './agenda/turnos'
 
 // Tareas de hoy (45, Inicio.dc.html): lo que hay que hacer en el día, con responsable opcional.
@@ -41,7 +42,8 @@ export function cuandoAtrasada(fecha: string, hoy = hoyTareas()): string {
 /** Las tareas de hoy y las atrasadas sin hacer, del alcance de Inicio y de quien mira. */
 export async function listarTareas(u: QuienMira | null, hoy = hoyTareas()): Promise<Tarea[]> {
   const db = await getDb()
-  const delLocal = sqlTurnosDelLocal(await localVisto('inicio'), 't')
+  // 46: las del local que se mira y, si comparte las tareas, las de los locales que también las comparten.
+  const delLocal = await sqlDelLocal('tareas', await localVisto('inicio'), 't')
   const todas = veTodasLasTareas(u)
   const quien = todas ? '1' : '(t.empleado_id IS NULL OR t.empleado_id = ?)'
   // Una atrasada que se tildó hoy sigue a la vista (tachada) hasta que termina el día.

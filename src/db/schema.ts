@@ -33,6 +33,9 @@ export const clientes = sqliteTable('clientes', {
   // 40 (ARCA): tipo de documento (80 CUIT, 86 CUIL, 96 DNI) y condición frente al IVA (códigos de ARCA).
   tipoDoc:       integer('tipo_doc'),
   condicionIva:  integer('condicion_iva'),
+  // 46 (multi-local): de qué local es el cliente. NULL = del grupo de locales que comparten clientes
+  // (todos los de antes); un local con los clientes separados sella los que crea con su local.
+  localOrigen:   text('local_origen'),
 })
 
 // Ficha técnica del cliente (39c): una fila por cambio (la vigente es la última).
@@ -763,6 +766,17 @@ export const tareas = sqliteTable('tareas', {
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
 })
+
+// Qué comparte cada local con los demás (46, docs/MAPA-COMPARTIR.md). Viaja a todas las PCs
+// (alcance 'licencia', clave natural local_ref + modulo). Sin fila: el valor por defecto del módulo
+// (lib/compartir). local_ref y no local_id: local_id es de la sincronización y no viaja.
+export const localesCompartir = sqliteTable('locales_compartir', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  localRef:      text('local_ref').notNull(),
+  modulo:        text('modulo').notNull(),
+  compartido:    integer('compartido').notNull(),
+  actualizadoEn: text('actualizado_en').notNull(),
+}, t => [uniqueIndex('ux_locales_compartir').on(t.localRef, t.modulo)])
 
 // "¿Te sirvió esta guía?" de Ayuda (42b). Solo en esta PC.
 export const ayudaVotos = sqliteTable('ayuda_votos', {

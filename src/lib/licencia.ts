@@ -8,6 +8,7 @@ import { getDb } from '../db'
 import { URL_FUNCIONES } from './funcionesNube'
 import { carpetaDatosPrueba } from '../db/carpetaPrueba'
 import { linkWhatsApp } from './whatsapp'
+import { MAX_DISPOSITIVOS, mensajeLimite } from './vincular'
 
 // Licencia de Velora: una licencia = una PC.
 // - Se activa una sola vez con internet (Edge Function `activar` en Supabase) y se recibe un
@@ -368,7 +369,8 @@ export function traducirError(codigo: string | undefined, extra: Respuesta = {})
     case 'licencia_suspendida':
       return 'Esta licencia está suspendida. Escribinos por WhatsApp para reactivarla.'
     case 'limite_equipos':
-      if (extra.multilocal) return `Esta licencia ya está en ${Number(extra.max_equipos) || 4} computadoras. Desvinculá una desde Configuración → Locales y computadoras en otra PC.`
+      // 46: toda licencia incluye hasta 4 dispositivos.
+      if (extra.multilocal || Number(extra.max_equipos) > 1) return mensajeLimite(Number(extra.max_equipos) || MAX_DISPOSITIVOS)
       return `Esta clave ya está activada en otra PC (${String(extra.equipo_actual || 'otra PC')}). Para usarla acá, primero pasala desde esa PC en Configuración → Licencia, o escribinos.`
     case 'demasiados_intentos':
       return 'Hubo demasiados intentos con errores. Esperá una hora y probá de nuevo.'
