@@ -12,21 +12,20 @@ const fecha = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') 
 const textoDias = (d: number) =>
   d < 0 ? `Venció hace ${-d} día${d === -1 ? '' : 's'}` : d === 0 ? 'Vence hoy' : `Faltan ${d} día${d === 1 ? '' : 's'}`
 
-type Lista = 'porVencer' | 'vencidos'
+export type Lista = 'porVencer' | 'vencidos'
 
-/** Inicio: tarjeta "Por vencer (N) · Vencidos (N)" de los lotes con stock; abre la lista. */
-export const Vencimientos = () => {
+/** Inicio → "Para atender" (45): la lista de lotes por vencer o vencidos, con "Dar de baja". */
+export const Vencimientos = ({ abierta, onCerrar, onCambio }: { abierta: Lista | null; onCerrar: () => void; onCambio?: () => void }) => {
   const [datos, setDatos] = useState<{ porVencer: LoteConProducto[]; vencidos: LoteConProducto[]; dias: number } | null>(null)
-  const [abierta, setAbierta] = useState<Lista | null>(null)
   const [bajando, setBajando] = useState<number | null>(null)
   const puedeBaja = usePermiso('inventario') === 'editar'
 
   const cargar = useCallback(() => {
     lotesPorVencer().then(setDatos).catch(e => console.error('lotes por vencer', e))
   }, [])
-  useEffect(cargar, [cargar])
+  useEffect(() => { if (abierta) cargar() }, [abierta, cargar])
 
-  if (!datos || (datos.porVencer.length === 0 && datos.vencidos.length === 0)) return null
+  if (!abierta || !datos) return null
 
   const darDeBaja = async (l: LoteConProducto) => {
     setBajando(l.id)
@@ -35,6 +34,7 @@ export const Vencimientos = () => {
       void useInventarioStore.getState().cargarProductos()
       toast.success(`Lote ${l.codigo || `#${l.id}`} de ${l.productoNombre} dado de baja`)
       cargar()
+      onCambio?.()
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo dar de baja')
     } finally {
@@ -46,20 +46,8 @@ export const Vencimientos = () => {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3 rounded-tarjeta border border-borde bg-superficie px-4 py-3 text-cuerpo text-texto">
-        <span className="flex-[1_1_220px] text-seccion font-semibold">Vencimientos</span>
-        <button type="button" onClick={() => setAbierta('porVencer')} disabled={datos.porVencer.length === 0}
-          className="h-9 rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 font-medium text-alerta hover:bg-alerta-suave disabled:text-texto-3 disabled:hover:bg-superficie">
-          Por vencer ({datos.porVencer.length})
-        </button>
-        <button type="button" onClick={() => setAbierta('vencidos')} disabled={datos.vencidos.length === 0}
-          className="h-9 rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 font-medium text-error hover:bg-acento-suave disabled:text-texto-3 disabled:hover:bg-superficie">
-          Vencidos ({datos.vencidos.length})
-        </button>
-      </div>
-
       {abierta && (
-        <div className="fixed inset-0 z-[950] flex items-center justify-center bg-texto/30 p-6" onMouseDown={e => { if (e.target === e.currentTarget) setAbierta(null) }}>
+        <div className="fixed inset-0 z-[950] flex items-center justify-center bg-texto/30 p-6" onMouseDown={e => { if (e.target === e.currentTarget) onCerrar() }}>
           <div role="dialog" aria-modal="true" className="flex max-h-[80vh] w-[760px] max-w-full flex-col gap-4 overflow-hidden rounded-panel border border-borde bg-superficie p-6 text-cuerpo text-texto">
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -70,7 +58,7 @@ export const Vencimientos = () => {
                     : 'Al vender, Velora descuenta primero del lote que vence antes.'}
                 </p>
               </div>
-              <button type="button" onClick={() => setAbierta(null)} aria-label="Cerrar"
+              <button type="button" onClick={() => onCerrar()} aria-label="Cerrar"
                 className="h-9 w-9 shrink-0 rounded-pastilla border border-borde-fuerte text-[16px] text-texto-2 hover:text-texto">×</button>
             </div>
             <div className="min-h-0 flex-1 overflow-auto rounded-tarjeta border border-borde">

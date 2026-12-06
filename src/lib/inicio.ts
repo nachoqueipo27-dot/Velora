@@ -1,4 +1,4 @@
-import { filtroAlcance, filtroGastos } from './alcance'
+import { filtroAlcance, filtroGastos, type Pantalla } from './alcance'
 import { getDb } from '../db'
 
 // Números de Inicio y Caja que salen de lo que ya hay (cobros y gastos de la caja).
@@ -25,13 +25,13 @@ export interface VentasPorHora {
 }
 
 /** Cobros de hoy por hora y el promedio del mismo día de la semana (4 semanas atrás). */
-export async function ventasPorHora(): Promise<VentasPorHora> {
+export async function ventasPorHora(p: Pantalla = 'inicio'): Promise<VentasPorHora> {
   const db = await getDb()
   const ahora = new Date()
   const hoy0 = inicioDelDia(ahora)
   const dias = [0, 7, 14, 21, 28].map(n => new Date(hoy0.getTime() - n * DIA_MS))
   const filas = await db.select<{ fecha: string; monto: number }[]>(
-    `SELECT fecha, monto FROM cobros_caja WHERE fecha >= ? AND fecha < ? AND ${await filtroAlcance('inicio')}`,
+    `SELECT fecha, monto FROM cobros_caja WHERE fecha >= ? AND fecha < ? AND ${await filtroAlcance(p)}`,
     [dias[4].toISOString(), new Date(hoy0.getTime() + DIA_MS).toISOString()])
 
   const porDia = dias.map(() => Array(24).fill(0) as number[])
@@ -75,9 +75,9 @@ const variacion = (hoy: number, antes: number): number | null => (antes > 0 ? Ma
  * mismo que usa la Caja (la fecha guardada); los gastos se comparan por día entero.
  */
 /** `filtro`: de qué cajas (SQL sobre cobros y gastos). Por defecto el alcance de Inicio; la Caja del día pasa la suya. */
-export async function comparacionesDelDia(filtro?: { cobros: string; gastos: string }): Promise<ComparacionesDelDia> {
+export async function comparacionesDelDia(filtro?: { cobros: string; gastos: string }, p: Pantalla = 'inicio'): Promise<ComparacionesDelDia> {
   const db = await getDb()
-  const f = filtro ?? { cobros: await filtroAlcance('inicio'), gastos: await filtroGastos('inicio') }
+  const f = filtro ?? { cobros: await filtroAlcance(p), gastos: await filtroGastos(p) }
   const ahora = new Date()
   const rango = async (momento: Date) => {
     const dia = momento.toISOString().slice(0, 10)
@@ -98,24 +98,11 @@ export async function comparacionesDelDia(filtro?: { cobros: string; gastos: str
   }
 }
 
-export interface PendientesDelDia {
-  borradores: number
-  ordenesParciales: number
-  /** OT con la entrega comprometida ya pasada y sin entregar. */
-  otsEntregaVencida: number
-  /** Productos con stock negativo (multi-local: dos cajas vendieron la última unidad). */
-  stockNegativo: number
-}
-
-/** Productos por completar y órdenes de compra con lo pendiente sin recibir. */
-export async function pendientesDelDia(): Promise<PendientesDelDia> {
+/** Ventas de hoy (cobros de la caja, día de la caja) en el alcance de la pantalla (45: en Reportes). */
+export async function ventasDeHoy(p: Pantalla = 'reportes'): Promise<{ total: number; cobros: number }> {
   const db = await getDb()
-  const [b] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM productos WHERE COALESCE(borrador, 0) = 1 AND COALESCE(activo, 1) = 1`)
-  const [o] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM ordenes_compra WHERE estado = 'parcial'`)
-  const h = new Date()
-  const hoy = `${h.getFullYear()}-${String(h.getMonth() + 1).padStart(2, '0')}-${String(h.getDate()).padStart(2, '0')}`
-  const [e] = await db.select<{ n: number }[]>(
-    `SELECT COUNT(*) AS n FROM ordenes_trabajo WHERE fecha_entrega IS NOT NULL AND fecha_entrega < ? AND estado NOT IN ('entregado', 'cancelado')`, [hoy])
-  const [n] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM productos WHERE tipo = 'simple' AND COALESCE(activo, 1) = 1 AND stock < 0`)
-  return { borradores: b?.n ?? 0, ordenesParciales: o?.n ?? 0, otsEntregaVencida: e?.n ?? 0, stockNegativo: n?.n ?? 0 }
+  const [c] = await db.select<{ total: number | null; n: number | null }[]>(
+    `SELECT SUM(monto) AS total, SUM(CASE WHEN monto > 0 THEN 1 ELSE 0 END) AS n FROM cobros_caja WHERE substr(fecha, 1, 10) = ? AND ${await filtroAlcance(p)}`,
+    [new Date().toISOString().slice(0, 10)])
+  return { total: c?.total ?? 0, cobros: c?.n ?? 0 }
 }

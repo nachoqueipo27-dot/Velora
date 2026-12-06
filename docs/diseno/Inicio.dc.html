@@ -16,69 +16,133 @@ a{color:#1A1915}a:hover{color:#55524B}
 </helmet>
 <div style="display: flex; flex-wrap: wrap; min-height: 900px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
   <dc-import name="Sidebar" active="Inicio" hint-size="240px,900px"></dc-import>
-  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 20px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
-    <header style="padding: 8px 4px 0">
-      <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">MIÉRCOLES 25 DE NOVIEMBRE</div>
-      <h1 style="margin: 4px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Buen día, Lucía</h1>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 20px 20px 20px 4px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+    <header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 8px 4px 0">
+      <div>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">SÁBADO 6 DE DICIEMBRE · 11:42</div>
+        <h1 style="margin: 4px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Buen día, Ignacio</h1>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #55524B">Ver
+        <select style="font: inherit; font-size: 13.5px; color: #1A1915; background: #FFFFFF; border: 1px solid #DDD9D1; border-radius: 10px; padding: 8px 12px; min-height: 40px">
+          <option>Todas las cajas y locales</option><option>Local Centro</option><option>Local Palermo</option>
+        </select>
+      </label>
     </header>
 
-    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
-      <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
-        <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 16px">
-          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">{{k.l}}</div>
-          <div style="font-size: 26px; font-weight: 600; letter-spacing: -0.02em; margin-top: 8px; font-variant-numeric: tabular-nums">{{k.v}}</div>
-          <div style="font-size: 12px; color: #6B6860; margin-top: 4px">{{k.n}}</div>
-        </div>
-      </sc-for>
-    </div>
-
-    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
-      <section style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px">
-        <h2 style="margin: 0 0 8px; font-size: 15px; font-weight: 600">Para hacer hoy</h2>
-        <sc-for list="{{todo}}" as="t" hint-placeholder-count="5">
-          <a href="{{t.href}}" style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #F1EEE9; text-decoration: none">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: {{t.dot}}; flex-shrink: 0"></span>
-            <span style="flex: 1; font-size: 14px">{{t.t}}</span>
-            <span style="color: #6E6A62">→</span>
+    <section aria-labelledby="atender" style="display: flex; flex-direction: column; gap: 8px">
+      <h2 id="atender" style="margin: 0 4px; font-size: 13px; font-weight: 600; color: #55524B">Para atender <span style="font-family: 'Geist Mono', monospace; font-weight: 500; color: #C24A22">· 4</span></h2>
+      <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+        <sc-for list="{{avisos}}" as="a" hint-placeholder-count="4">
+          <a href="{{a.href}}" style="display: flex; flex-direction: column; gap: 6px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 14px; padding: 14px 16px; text-decoration: none; min-height: 44px">
+            <span style="display: flex; align-items: center; gap: 8px; font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: {{a.c}}"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{a.c}}"></span>{{a.tag}}</span>
+            <span style="font-size: 14.5px; font-weight: 500; line-height: 1.3">{{a.t}}</span>
+            <span style="font-size: 12.5px; color: #6B6860">{{a.n}} →</span>
           </a>
         </sc-for>
+      </div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 20px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Mis cajas y locales</h2><a href="Dispositivos.dc.html" style="font-size: 12.5px">Ver todos</a></div>
+        <sc-for list="{{cajas}}" as="c" hint-placeholder-count="4">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid #F1EEE9; margin-top: 8px">
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: {{c.dot}}; flex-shrink: 0"></span>
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 500">{{c.n}}</span><span style="display: block; font-size: 12.5px; color: #6B6860">{{c.e}}</span></span>
+            <span style="font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: {{c.vc}}">{{c.v}}</span>
+          </div>
+        </sc-for>
       </section>
-      <section style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px">
-        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Ventas por hora</h2><span style="font-size: 12px; color: #6B6860">Hoy contra el promedio de los miércoles</span></div>
-        <div style="display: flex; align-items: flex-end; gap: 8px; height: 180px; margin-top: 18px" role="img" aria-label="Ventas por hora de 9 a 20; el pico es a las 12">
-          <sc-for list="{{hours}}" as="h" hint-placeholder-count="12">
-            <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end">
-              <div style="width: 100%; max-width: 28px; height: {{h.h}}; background: {{h.c}}; border-radius: 6px 6px 2px 2px"></div>
-              <span style="font-family: 'Geist Mono', monospace; font-size: 11px; color: #6E6A62">{{h.l}}</span>
-            </div>
-          </sc-for>
+
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 20px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Próximos turnos</h2><a href="Agenda.dc.html" style="font-size: 12.5px">Abrir agenda</a></div>
+        <sc-for list="{{turnos}}" as="t" hint-placeholder-count="4">
+          <div style="display: flex; align-items: center; gap: 14px; padding: 11px 0; border-top: 1px solid #F1EEE9; margin-top: 8px">
+            <span style="font-family: 'Geist Mono', monospace; font-size: 13px; width: 44px">{{t.h}}</span>
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 500">{{t.s}}</span><span style="display: block; font-size: 12.5px; color: #6B6860">{{t.p}}</span></span>
+            <span style="font-size: 12px; padding: 4px 10px; border-radius: 999px; background: {{t.bg}}; color: {{t.fc}}">{{t.e}}</span>
+          </div>
+        </sc-for>
+      </section>
+
+      <section style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 16px; padding: 16px 20px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Tareas de hoy</h2><span style="font-size: 12.5px; color: #6B6860">2 de 5 hechas</span></div>
+        <sc-for list="{{tareas}}" as="t" hint-placeholder-count="5">
+          <label style="display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid #F1EEE9; margin-top: 6px; font-size: 14px; color: {{t.c}}">
+            <input type="checkbox" checked="{{t.ok}}" style="width: 18px; height: 18px; accent-color: #2F7D4F"><span style="flex: 1; text-decoration: {{t.td}}">{{t.t}}</span><span style="font-size: 12.5px; color: #6B6860">{{t.q}}</span>
+          </label>
+        </sc-for>
+      </section>
+
+      <section aria-labelledby="act" style="background: #FFFFFF; border: 1px solid {{act.borde}}; border-radius: 16px; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+          <h2 id="act" style="margin: 0; font-size: 15px; font-weight: 600">Actualizaciones</h2>
+          <span style="font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: {{act.chipBg}}; color: {{act.chipC}}">{{act.chip}}</span>
         </div>
-        <div style="display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: #55524B"><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #1A1915; margin-right: 6px"></span>Hoy</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: #DDD9D1; margin-right: 6px"></span>Horas que faltan</span></div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #F7F5F1; border-radius: 12px; padding: 12px 14px">
+          <span><span style="display: block; font-size: 16px; font-weight: 600">{{act.titulo}}</span><span style="display: block; font-size: 12.5px; color: #6B6860">{{act.sub}}</span></span>
+          <sc-if value="{{act.hayNueva}}" hint-placeholder-val="{{true}}"><button type="button" style="font: inherit; font-size: 13.5px; font-weight: 600; color: #FFFFFF; background: #D9572B; border: 0; border-radius: 10px; padding: 0 16px; min-height: 40px; cursor: pointer">Actualizar ahora</button></sc-if>
+        </div>
+        <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">{{act.cambiosTit}}</div>
+        <sc-for list="{{act.cambios}}" as="c" hint-placeholder-count="3">
+          <div style="display: flex; gap: 10px; font-size: 13.5px; line-height: 1.4"><span style="color: #C24A22; font-weight: 600">{{c.tipo}}</span><span>{{c.t}}</span></div>
+        </sc-for>
+        <a href="ActualizarSistema.dc.html" style="font-size: 12.5px; margin-top: 2px">Ver todas las versiones</a>
       </section>
     </div>
   </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"actualizacion":{"editor":"enum","options":["hay nueva","al día"],"default":"hay nueva"},"$preview":{"width":1440,"height":900}}'>
 class Component extends DCLogic {
   renderVals() {
-    const vals = [18, 34, 52, 88, 61, 40, 0, 0, 0, 0, 0, 0];
-    const est = [20, 30, 50, 80, 60, 45, 38, 42, 55, 70, 64, 30];
+    const nueva = (this.props.actualizacion ?? 'hay nueva') === 'hay nueva';
+    const ok = (o) => o ? { bg: '#E3F0E8', fc: '#2F7D4F', e: 'Confirmado' } : { bg: '#FBEBDD', fc: '#9A5B0B', e: 'Sin confirmar' };
     return {
-      kpis: [
-        { l: 'VENTAS DE HOY', v: '$ 212.450', n: '38 ventas · +6% vs. miércoles' },
-        { l: 'EN CAJA', v: '$ 184.300', n: 'Efectivo $ 96.200' },
-        { l: 'ÓRDENES ABIERTAS', v: '6', n: '1 para entregar hoy' },
-        { l: 'CITAS HOY', v: '4', n: 'Próxima a las 15:30' }
+      avisos: [
+        { tag: 'CAJA', c: '#9E1F3C', t: 'Caja 2 cerró con diferencia de −$ 2.300', n: 'Ver el cierre', href: 'Caja.dc.html' },
+        { tag: 'STOCK', c: '#9A5B0B', t: '9 productos con stock bajo', n: 'Armar pedido', href: 'Inventario.dc.html' },
+        { tag: 'TURNOS', c: '#9A5B0B', t: '2 turnos de esta tarde sin confirmar', n: 'Avisar por WhatsApp', href: 'Agenda.dc.html' },
+        { tag: 'OT', c: '#C24A22', t: 'OT #118 se entrega hoy y sigue en curso', n: 'Abrir la orden', href: 'OT.dc.html' }
       ],
-      todo: [
-        { t: 'Completar 3 productos cargados como borrador', href: 'Inventario.dc.html', dot: '#D9572B' },
-        { t: 'Reponer 9 productos con stock bajo', href: 'Inventario.dc.html', dot: '#9A5B0B' },
-        { t: 'Recepción parcial de Distribuidora Norte: faltan 6', href: 'Recepcion.dc.html', dot: '#9A5B0B' },
-        { t: 'El arroz largo fino perdió margen: revisar precio', href: 'Finanzas.dc.html', dot: '#9E1F3C' },
-        { t: '2 presupuestos vencen esta semana', href: '#', dot: '#6E6A62' }
+      cajas: [
+        { n: 'Caja 1 · Local Centro', e: 'Abierta · Lucía · desde las 9:02', v: '$ 212.450', dot: '#2F7D4F', vc: '#1A1915' },
+        { n: 'Caja 2 · Local Centro', e: 'Cerrada a las 14:10 · Diferencia −$ 2.300', v: '$ 86.900', dot: '#9E1F3C', vc: '#1A1915' },
+        { n: 'Local Palermo', e: 'Abierta · Tomás · desde las 10:00', v: '$ 98.700', dot: '#2F7D4F', vc: '#1A1915' },
+        { n: 'Total de hoy', e: '3 dispositivos · 71 ventas', v: '$ 398.050', dot: '#1A1915', vc: '#1A1915' }
       ],
-      hours: vals.map((v, i) => ({ l: String(9 + i), h: Math.round((v || est[i]) * 1.9) + 'px', c: v ? '#1A1915' : '#DDD9D1' }))
+      turnos: [
+        { h: '12:30', s: 'Corte y barba', p: 'Juan Pérez · con Mati', ...ok(true) },
+        { h: '13:15', s: 'Color', p: 'Sofía R. · con Caro', ...ok(true) },
+        { h: '15:00', s: 'Corte', p: 'Martín G. · con Mati', ...ok(false) },
+        { h: '16:30', s: 'Uñas esculpidas', p: 'Lara M. · con Caro', ...ok(false) }
+      ],
+      tareas: [
+        { t: 'Contar el fondo de la Caja 1', q: 'Lucía', ok: true, c: '#6B6860', td: 'line-through' },
+        { t: 'Recibir pedido de Distribuidora Norte', q: 'Tomás', ok: true, c: '#6B6860', td: 'line-through' },
+        { t: 'Etiquetar la mercadería nueva', q: 'Tomás', ok: false, c: '#1A1915', td: 'none' },
+        { t: 'Llamar a los clientes del presupuesto #54', q: 'Ignacio', ok: false, c: '#1A1915', td: 'none' },
+        { t: 'Revisar precios de almacén', q: 'Ignacio', ok: false, c: '#1A1915', td: 'none' }
+      ],
+      act: nueva ? {
+        hayNueva: true, borde: '#F0C2AE', chip: 'Nueva versión', chipBg: '#FBE7DE', chipC: '#B0441C',
+        titulo: 'Velora 4.1 está lista', sub: 'Tenés la 4.0.3 · se instala en 1 minuto, sin perder datos',
+        cambiosTit: 'QUÉ TRAE LA 4.1',
+        cambios: [
+          { tipo: 'Nuevo', t: 'Vinculá varias cajas o locales y elegí qué comparten.' },
+          { tipo: 'Nuevo', t: 'Inicio con avisos de lo que hay que atender.' },
+          { tipo: 'Mejora', t: 'El cierre de caja muestra la diferencia de cada caja.' }
+        ]
+      } : {
+        hayNueva: false, borde: '#E3E0D9', chip: 'Estás al día', chipBg: '#E3F0E8', chipC: '#2F7D4F',
+        titulo: 'Velora 4.1', sub: 'Instalada el 6 de diciembre',
+        cambiosTit: 'LO NUEVO DE ESTA VERSIÓN',
+        cambios: [
+          { tipo: 'Nuevo', t: 'Vinculá varias cajas o locales y elegí qué comparten.' },
+          { tipo: 'Nuevo', t: 'Inicio con avisos de lo que hay que atender.' },
+          { tipo: 'Mejora', t: 'El cierre de caja muestra la diferencia de cada caja.' }
+        ]
+      }
     };
   }
 }

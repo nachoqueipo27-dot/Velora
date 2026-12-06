@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { cn } from '../../lib/utils'
-import { useDashboardStore, type PeriodoSalud } from '../../store/dashboardStore'
-import { CardMetrica } from './components/CardMetrica'
-import { BarraProgreso } from './components/BarraProgreso'
-import { ComparativoTabla } from './components/ComparativoTabla'
+import { cn } from '../../../lib/utils'
+import { useDashboardStore, type PeriodoSalud } from '../../../store/dashboardStore'
+import { CardMetrica } from '../../dashboard/components/CardMetrica'
+import { BarraProgreso } from '../../dashboard/components/BarraProgreso'
+import { ComparativoTabla } from '../../dashboard/components/ComparativoTabla'
 import { TrendingUp, TrendingDown, Wallet, CheckCircle2, XCircle, Receipt, Package, UserCheck, Star } from 'lucide-react'
-import { formatearPesos } from '../../lib/dinero'
+import { formatearPesos } from '../../../lib/dinero'
 
 // Montos en centavos → "$ 1.234,56"
 const money = formatearPesos
@@ -18,7 +18,9 @@ const TABS: { id: PeriodoSalud; label: string }[] = [
   { id: 'personalizado', label: 'Personalizado' },
 ]
 
-export const EstadoSalud = () => {
+// Reportes → Estado de salud (45: antes era la segunda vista del Inicio). Ingresos, egresos y margen,
+// las OT del período, los mejores y el comparativo con el período anterior. Solo con Finanzas.
+const EstadoSalud = () => {
   const { salud, comparativo, loadingSalud, cargarEstadoSalud } = useDashboardStore()
   const [periodo, setPeriodo] = useState<PeriodoSalud>('mes_actual')
   const [desde, setDesde] = useState('')
@@ -33,7 +35,11 @@ export const EstadoSalud = () => {
   }
 
   return (
-    <div className="flex flex-col gap-6 h-full overflow-y-auto pr-1 pb-4">
+    <div className="flex flex-col gap-6">
+      <header className="px-1">
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Estado de salud</h1>
+        <p className="mt-1 text-[13px] text-texto-2">Ingresos, egresos y margen del período, las órdenes de trabajo y lo mejor del mes, comparado con el período anterior.</p>
+      </header>
       {/* Selector de período */}
       <div className="flex flex-wrap items-end gap-3">
         <div role="tablist" aria-label="Período" className="flex gap-1 rounded-tarjeta bg-superficie-suave p-1">
@@ -128,3 +134,5 @@ const TopCard = ({ icono, titulo, nombre, detalle }: { icono: React.ReactNode; t
     <span className="text-[12px] text-texto-2">{detalle}</span>
   </div>
 )
+
+export default EstadoSalud

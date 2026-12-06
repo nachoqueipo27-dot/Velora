@@ -13,13 +13,15 @@ import RecursosHumanos from './recursos-humanos'
 import TurnosReporte from './turnos'
 import ReporteArca from './facturacion-arca'
 import ReporteFidelidad from './fidelidad'
+import EstadoSalud from './salud'
+import { HoyEnReportes } from './Hoy'
 import { getDb } from '../../db'
 import { factura, useArca } from '../../lib/arca/config'
 import { GraficoBarras, RANGOS, usePeriodo, type RangoId } from './comun'
 import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
 import { DobleLlave } from '../../components/autorizacion/DobleLlave'
 
-type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'turnos' | 'recursos-humanos' | 'facturacion-arca' | 'fidelidad'
+type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'turnos' | 'recursos-humanos' | 'facturacion-arca' | 'fidelidad' | 'salud'
 
 const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; descripcion: string }[] = [
   { id: 'ventas', titulo: 'Ventas', numero: 'ventas', descripcion: 'Total facturado, ticket promedio, los más vendidos y cada venta con su detalle.' },
@@ -34,11 +36,12 @@ const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; desc
 const COMPONENTE: Record<Reporte, () => React.ReactElement> = {
   'ventas': Ventas, 'caja-finanzas': CajaFinanzas, 'inventario-stock': InventarioStock,
   'ot-presupuestos': OTPresupuestos, 'clientes': ClientesReporte, 'turnos': TurnosReporte, 'recursos-humanos': RecursosHumanos,
-  'facturacion-arca': ReporteArca, 'fidelidad': ReporteFidelidad,
+  'facturacion-arca': ReporteArca, 'fidelidad': ReporteFidelidad, 'salud': EstadoSalud,
 }
 
 // Reportes (Reportes.dc.html): índice con el número principal de cada reporte en el período y
-// las ventas de los últimos 12 meses; cada reporte se abre con "Ver".
+// las ventas de los últimos 12 meses; cada reporte se abre con "Ver". 45: arriba, "Hoy" (los números
+// del día que salieron del Inicio) y la tarjeta "Estado de salud" (la otra vista del Inicio de antes).
 const Reportes = () => {
   const periodo = usePeriodo()
   // Caja y finanzas muestra la ganancia: solo con Finanzas (el Encargado no lo ve).
@@ -95,6 +98,8 @@ const Reportes = () => {
       </header>
 
       {conLlave(<>
+      <HoyEnReportes key={`hoy-${clave}`} />
+
       <section className={cn(panel, 'px-5 py-[18px]')}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="text-[15px] font-semibold">Ventas por mes{doce?.leyenda.startsWith('En pesos de cada') ? '' : ', en pesos de hoy'}</h2>
@@ -124,6 +129,14 @@ const Reportes = () => {
             <Boton className="h-[34px] px-3.5" onClick={() => setAbierto('fidelidad')} title="Se abre el reporte con su botón Exportar PDF">Exportar PDF</Boton>
           </div>
         </article>
+        {verFinanzas && (
+          <article className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
+            <div className="font-mono text-etiqueta uppercase text-texto-3">Estado de salud</div>
+            <div className="text-[20px] font-semibold tracking-[-0.01em]">Margen del mes</div>
+            <div className="flex-grow text-[13px] leading-snug text-texto-2">Ingresos, egresos y margen, las órdenes completadas y canceladas, lo más vendido y la comparación con el período anterior.</div>
+            <div className="mt-1.5 flex gap-2"><Boton className="h-[34px] px-3.5" onClick={() => setAbierto('salud')}>Ver</Boton></div>
+          </article>
+        )}
         {TARJETAS.filter(t => verFinanzas || t.id !== 'caja-finanzas').map(t => (
           <article key={t.id} className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
             <div className="font-mono text-etiqueta uppercase text-texto-3">{t.titulo}</div>
