@@ -92,8 +92,33 @@ const PlanUnaPC = () => {
   )
 }
 
+/** 47: plan mensual con 1 PC: incluye 4, y todo queda en esta PC hasta sumar otro dispositivo. */
+const MensualUnaPC = ({ max }: { max: number }) => (
+  <div className="flex flex-col gap-4 text-cuerpo text-texto">
+    <header>
+      <h2 className="text-[22px] font-semibold tracking-[-0.02em]">Dispositivos</h2>
+      <p className="mt-1 text-[14px] text-texto-2">Tu plan de $ 50.000 por mes incluye hasta {max} dispositivos a la vez. Solo lo ve el dueño.</p>
+    </header>
+    <section className={cn(panel, 'flex flex-col gap-3 p-5')}>
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-superficie-suave"><Monitor size={22} className="text-texto-2" aria-hidden="true" /></span>
+        <div>
+          <div className="text-[15px] font-semibold">1 de {max} dispositivos</div>
+          <p className="text-[13px] text-texto-2">Con una sola computadora, tus datos quedan solo en esta PC: nada sube a la nube.</p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Boton principal className="self-start" onClick={() => abrirAyuda('guia', 'sumar-pc')}>Ver cómo se vincula</Boton>
+        <p className="text-[12px] text-texto-3">Instalá Velora en otra computadora y activala con la misma clave. Ahí elegís si es otra caja o un local nuevo y aceptás que los datos se compartan: para eso Velora los sincroniza por internet, cifrados.</p>
+      </div>
+    </section>
+  </div>
+)
+
 export const Dispositivos = () => {
   const multilocal = useLicenciaStore(s => s.estado?.tipo === 'activa' && s.estado.datos.plan === 'multilocal')
+  const mensual = useLicenciaStore(s => (s.estado?.tipo === 'activa' && s.estado.datos.plan_pago === 'mensual' ? s.estado.datos.max_equipos ?? 4 : null))
+  if (!multilocal && mensual) return <MensualUnaPC max={mensual} />
   if (!multilocal) return <PlanUnaPC />
   return <PanelDispositivos />
 }

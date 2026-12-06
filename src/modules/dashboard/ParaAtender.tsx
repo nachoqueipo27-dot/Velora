@@ -10,6 +10,11 @@ import { useBandejaStore } from '../../lib/whatsapp/bandeja'
 import { procesarVencimientos } from '../../lib/agenda/paquetes'
 import { armarAvisos, recolectar, tarjetasVisibles, type AvisoInicio, type TonoAviso, type VeModulos } from '../../lib/paraAtender'
 import { BandejaAvisos } from './BandejaAvisos'
+import { useAuthGlobalStore } from '../../store/authGlobalStore'
+import { rolDeFabrica } from '../../lib/roles'
+import { vencimientoActual } from '../../lib/licencia'
+import { DIAS_AVISO, PRECIO_MENSUAL, textoAviso } from '../../lib/vencimiento'
+import { formatearPesos } from '../../lib/dinero'
 import { Vencimientos, type Lista } from './Vencimientos'
 
 // Inicio → "Para atender" (Inicio.dc.html): hasta 4 tarjetas ordenadas por urgencia (si hay más, la
@@ -27,7 +32,11 @@ const tarjeta = 'flex min-h-[44px] flex-col gap-1.5 rounded-tarjeta border borde
 export function useVeModulos(): VeModulos {
   const vis = useNavigationStore(s => s.modulosVisibles)
   const finanzas = usePermiso('finanzas') !== 'sin_acceso'
+  const usuario = useAuthGlobalStore(s => s.usuario)
+  // 47: el aviso de la licencia mensual, al dueño y al encargado.
+  const licencia = !usuario ? null : usuario.esAdminGeneral ? 'dueno' as const : rolDeFabrica(usuario.rol ?? '') === 'encargado' ? 'encargado' as const : null
   return {
+    licencia,
     caja: vis.includes('caja-diaria'), agenda: vis.includes('agenda'), inventario: vis.includes('inventario'),
     proveedores: vis.includes('proveedores'), ot: vis.includes('ordenes-trabajo'), presupuestos: vis.includes('presupuestos'),
     finanzas, configuracion: vis.includes('configuracion'),
@@ -48,6 +57,11 @@ export const ParaAtender = ({ clave }: { clave: string }) => {
   const cargar = useCallback(async () => {
     const d = await recolectar(ve, {
       avisosWhatsapp: async () => { await useBandejaStore.getState().calcular(); return useBandejaStore.getState().pendientes.length },
+      licencia: () => {
+        const v = vencimientoActual()
+        const texto = v ? textoAviso(v, formatearPesos(PRECIO_MENSUAL, { sinCentavosSiCero: true }), ve.licencia === 'dueno') : null
+        return texto && v?.dias !== null && v!.dias! <= DIAS_AVISO ? { texto, dias: v!.dias! } : null
+      },
     })
     setAvisos(armarAvisos(d, ve))
   }, [llave]) // eslint-disable-line react-hooks/exhaustive-deps

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Check } from 'lucide-react'
 import { cn } from '../../lib/utils'
-import { terminarActivacion } from '../../lib/licencia'
+import { aceptarSincronizacion, desvincularEstaPC, terminarActivacion } from '../../lib/licencia'
 import { ErrorDispositivos, cambiarLocal, crearLocal, elegirLocalDeEstaPC, listarDispositivos, type ListaDispositivos } from '../../lib/dispositivos'
 import { aplicarPreset, guardarPendiente, resumenCorto, type Valores } from '../../lib/compartir'
 import { cupo, motivoParaNoVincular, textoCupoAlVincular } from '../../lib/vincular'
@@ -84,6 +84,13 @@ export const VincularDispositivo = ({ lista: inicial, onSinOtros }: Props) => {
   const nombre = (esCaja ? nombreCaja : nombreLocal).trim()
   const nombreDelLocal = esCaja ? locales.find(l => l.id === localId)?.nombre ?? 'su local' : nombre
   const bloqueo = motivoParaNoVincular(otros)
+  // 47: mientras la otra PC sube sus datos (plan mensual recién pasado a sincronizar, o una PC que
+  // todavía no abrió Velora), se revisa sola cada 15 segundos.
+  useEffect(() => {
+    if (!bloqueo) return
+    const t = setInterval(() => { listarDispositivos().then(setLista).catch(() => {}) }, 15_000)
+    return () => clearInterval(t)
+  }, [bloqueo])
 
   const refrescar = async () => {
     setOcupado(true); setError(null)
@@ -137,6 +144,7 @@ export const VincularDispositivo = ({ lista: inicial, onSinOtros }: Props) => {
         <div>
           <h1 className="m-0 text-[26px] font-semibold tracking-[-0.02em]">Falta un paso en la otra computadora</h1>
           <p className="mt-1.5 text-[14px] leading-normal text-texto-2">{bloqueo}</p>
+          <p className="mt-1.5 text-[13px] leading-normal text-texto-3">Si esa computadora está abierta con internet, empieza sola en unos minutos (o tocá ahí Configuración › Licencia › Verificar ahora). Esta pantalla se revisa sola.</p>
         </div>
         {Error_}
         <button type="button" onClick={() => void refrescar()} disabled={ocupado} className={botonOscuro}>{ocupado ? 'Revisando…' : 'Ya lo hice: revisar'}</button>
@@ -243,6 +251,57 @@ export const VinculoListo = () => {
         <button type="button" disabled={!listo} onClick={() => void terminarVinculando()} className={cn(botonOscuro, 'w-full')}>
           {listo ? 'Empezar a usar Velora' : 'Bajando…'}
         </button>
+      </div>
+    </MarcoVincular>
+  )
+}
+
+/**
+ * 47 · Plan mensual que hasta ahora tenía 1 PC (todo local): antes de vincular la segunda, el dueño
+ * acepta que los datos se sincronicen por internet. Va dentro del paso 1 del vinculador. "No" libera
+ * esta PC (no queda ocupando un lugar de la licencia).
+ */
+export const AvisoSincronizar = ({ otros, onAceptado, onCancelado }: { otros: number; onAceptado: () => void; onCancelado: () => void }) => {
+  const [acepto, setAcepto] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const aceptar = async () => {
+    setOcupado(true); setError(null)
+    const r = await aceptarSincronizacion()
+    setOcupado(false)
+    if (r.ok) onAceptado()
+    else setError(r.mensaje)
+  }
+  const cancelar = async () => {
+    setOcupado(true); setError(null)
+    const r = await desvincularEstaPC()
+    setOcupado(false)
+    if (r.ok) onCancelado()
+    else setError(r.mensaje)
+  }
+  return (
+    <MarcoVincular paso={1}>
+      <div className="flex flex-col gap-5">
+        <div>
+          <h1 className="m-0 text-[26px] font-semibold tracking-[-0.02em]">Sumar esta computadora</h1>
+          <p className="mt-1.5 text-[14px] leading-normal text-texto-2">
+            Tu licencia ya tiene {otros} dispositivo{otros === 1 ? '' : 's'}. Hasta ahora tus datos quedaban solo en {otros === 1 ? 'esa computadora' : 'esas computadoras'}.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 rounded-[14px] border-2 border-acento bg-acento-suave px-[18px] py-4">
+          <span className="text-[16px] font-semibold">Para compartir datos entre tus cajas o locales, Velora los sincroniza por internet, cifrados.</span>
+          <span className="text-[13.5px] leading-[1.45] text-texto-2">
+            Lo que compartan tus dispositivos se guarda cifrado en la nube de Velora, sin acceso público, para que cada uno tenga lo mismo.
+            Cada computadora sigue funcionando sin internet: lo que se hace sin conexión se sincroniza al volver.
+          </span>
+        </div>
+        <label className="flex items-start gap-3 text-[14px]">
+          <input type="checkbox" checked={acepto} onChange={e => setAcepto(e.target.checked)} className="mt-1 h-4 w-4 accent-acento" />
+          <span>Entiendo y acepto que mis datos se sincronicen entre mis dispositivos.</span>
+        </label>
+        {error && <p role="alert" className="m-0 rounded-control bg-acento-suave px-3 py-2.5 text-[13px] text-error">{error}</p>}
+        <button type="button" onClick={() => void aceptar()} disabled={!acepto || ocupado} className={botonOscuro}>{ocupado ? 'Un momento…' : 'Aceptar y seguir'}</button>
+        <button type="button" onClick={() => void cancelar()} disabled={ocupado} className="self-center text-[13px] text-texto-2 hover:text-texto">No, no sumar esta computadora</button>
       </div>
     </MarcoVincular>
   )

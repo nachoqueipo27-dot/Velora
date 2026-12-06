@@ -4,7 +4,7 @@ import {
   type LocalLicencia, type MotivoActivar,
 } from '../../lib/licencia'
 import { ElegirLocal } from './ElegirLocal'
-import { VincularDispositivo } from './VincularDispositivo'
+import { AvisoSincronizar, VincularDispositivo } from './VincularDispositivo'
 import { listarDispositivos, type ListaDispositivos } from '../../lib/dispositivos'
 import { BackupDelDueno } from './BackupDelDueno'
 import { LinkWhatsApp, NotaLicencia, PantallaLicencia } from './PantallaLicencia'
@@ -36,6 +36,8 @@ export const Activacion = ({ motivo, hayDatos, onVolver }: Props) => {
   const [elegirLocal, setElegirLocal] = useState<{ locales: LocalLicencia[]; localId: string | null; alias: string | null } | null>(null)
   // 46: si la licencia ya tiene otros dispositivos (y esta PC está vacía), se vincula en vez del onboarding.
   const [vincular, setVincular] = useState<ListaDispositivos | null>(null)
+  // 47: plan mensual con 1 PC que suma otra: primero se acepta sincronizar.
+  const [aceptarSync, setAceptarSync] = useState<{ otros: number } | null>(null)
 
   useEffect(() => {
     obtenerIdEquipo().then(id => setCodigoPC(codigoVisible(id))).catch(() => setCodigoPC(null))
@@ -62,7 +64,7 @@ export const Activacion = ({ motivo, hayDatos, onVolver }: Props) => {
     const r = await activarLicencia(clave)
     // Si salió bien, App pasa sola a la pantalla siguiente (multi-local: antes, el local).
     if (!r.ok) { setError(r.mensaje); setActivando(false); return }
-    if (!r.multilocal) return
+    if (!r.multilocal) { if (r.aceptarSync) setAceptarSync(r.aceptarSync); return }
     // 46: PC nueva (sin datos) y la licencia ya tiene otros dispositivos → Vincular (3 pasos). Si ya
     // tenía local (reinstalación) o sin internet para leer la lista, el paso de siempre.
     if (!hayDatos && !r.localId) {
@@ -72,6 +74,16 @@ export const Activacion = ({ motivo, hayDatos, onVolver }: Props) => {
     setElegirLocal({ locales: r.locales, localId: r.localId, alias: r.alias })
   }
 
+  if (aceptarSync) {
+    return <AvisoSincronizar otros={aceptarSync.otros}
+      onCancelado={() => { setAceptarSync(null); setActivando(false) }}
+      onAceptado={() => void (async () => {
+        const lista = await listarDispositivos().catch(() => null)
+        setAceptarSync(null)
+        if (!hayDatos && lista && lista.dispositivos.some(d => !d.es_esta)) setVincular(lista)
+        else setElegirLocal({ locales: lista?.locales ?? [], localId: null, alias: null })
+      })()} />
+  }
   if (vincular && elegirLocal === null) {
     return <VincularDispositivo lista={vincular} onSinOtros={() => setElegirLocal({ locales: vincular.locales, localId: null, alias: null })} />
   }

@@ -446,6 +446,7 @@ export const CATALOGO: EntradaCatalogo[] = [
   NUNCA('configuracion', 'licencia_config_publica', 'Caché de la configuración pública de la licencia.'),
   NUNCA('configuracion', 'licencia_gracia_desde', 'Estado de la licencia.'),
   NUNCA('configuracion', 'licencia_bloqueo', 'Estado de la licencia.'),
+  NUNCA('configuracion', 'licencia_ultima_vista', 'Última vez que se usó Velora en esta PC (vencimiento de la licencia mensual, 47).'),
   NUNCA('configuracion', 'dispositivos_cache', 'Caché de la lista de Dispositivos.'),
   NUNCA('configuracion', 'fichaje_activo', 'Fichaje en curso en esta PC.'),
   NUNCA('configuracion', 'ultimo_codigo_interno', 'Contador de códigos internos de esta PC.'),

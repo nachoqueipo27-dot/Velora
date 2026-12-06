@@ -4,13 +4,16 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { Info } from 'lucide-react'
 import {
   codigoVisible, datosLicencia, desvincularEstaPC, fechaCorta, linkWhatsAppSoporte, obtenerIdEquipo,
-  obtenerNombreEquipo, soporteVigente, useLicenciaStore, validarLicencia,
+  obtenerNombreEquipo, soporteVigente, useLicenciaStore, validarLicencia, vencimientoActual,
 } from '../../lib/licencia'
+import { PRECIO_MENSUAL, fechaLarga } from '../../lib/vencimiento'
+import { listarDispositivos, ultimaListaVista } from '../../lib/dispositivos'
 import { formatearPesos } from '../../lib/dinero'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { toast } from '../../store/toastStore'
 
 // Configuración → Licencia y soporte (docs/diseno/Licencia.dc.html). Solo el dueño.
+// 47: con el plan mensual, "Vence el …" (o "Vencida"), cuántos dispositivos usa y cómo pagar.
 
 /** Precio del soporte mensual, en centavos. */
 const SOPORTE_MENSUAL = 1000000
@@ -42,6 +45,14 @@ export const Licencia = () => {
   const [verificando, setVerificando] = useState(false)
   const [confirmarPase, setConfirmarPase] = useState(false)
   const [pasando, setPasando] = useState(false)
+  // 47: cuántos dispositivos usa la licencia (con 1 PC que no sincroniza, esta sola).
+  const [usados, setUsados] = useState<number | null>(null)
+  const sincroniza = estado?.tipo === 'activa' && estado.datos.plan === 'multilocal'
+  useEffect(() => {
+    if (!sincroniza) { setUsados(1); return }
+    listarDispositivos().then(l => setUsados(l.dispositivos.length))
+      .catch(() => ultimaListaVista().then(l => setUsados(l?.dispositivos.length ?? null)).catch(() => setUsados(null)))
+  }, [sincroniza])
 
   useEffect(() => {
     obtenerIdEquipo().then(id => setEquipo(e => ({ ...e, codigo: codigoVisible(id) }))).catch(() => {})
@@ -59,7 +70,7 @@ export const Licencia = () => {
     setVerificando(true)
     const r = await validarLicencia(true)
     setVerificando(false)
-    if (r === 'activa') toast.success('Licencia verificada: está todo al día')
+    if (r === 'activa') toast.success(vencimientoActual()?.mensual ? `Licencia verificada: al día hasta el ${fechaLarga(vencimientoActual()!.vence!)}` : 'Licencia verificada: está todo al día')
     else if (r === 'sin_conexion') toast.error('No hay conexión a internet. Probá de nuevo cuando tengas.')
     else if (r === 'error' || r === 'omitida') toast.error('No se pudo verificar. Probá de nuevo en un rato.')
     // 'bloqueada' o 'desvinculada': la app cambia de pantalla sola.
@@ -77,10 +88,14 @@ export const Licencia = () => {
     try { await navigator.clipboard.writeText(texto); toast.success('Copiado') } catch { toast.error('No se pudo copiar') }
   }
 
-  const whatsapp = linkWhatsAppSoporte(config.whatsapp_soporte,
-    datos ? `Hola, soy de ${datos.comercio} (licencia …${datos.clave_final}).` : undefined)
   const numeroCliente = datos ? String(datos.licencia_id).padStart(4, '0') : null
   const alDia = soporteVigente()
+  const venc = vencimientoActual()
+  const mensual = !!venc?.mensual
+  const precioMensual = formatearPesos(PRECIO_MENSUAL, { sinCentavosSiCero: true })
+  const whatsapp = linkWhatsAppSoporte(config.whatsapp_soporte, !datos ? undefined : mensual
+    ? `Hola, soy de ${datos.comercio} (cliente VELORA ${numeroCliente}). Te mando el comprobante del pago de la licencia.`
+    : `Hola, soy de ${datos.comercio} (licencia …${datos.clave_final}).`)
 
   return (
     <div className="max-w-5xl flex flex-col gap-4 text-texto">
@@ -95,14 +110,18 @@ export const Licencia = () => {
           {datos ? (
             <>
               <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-ok" aria-hidden="true" />
-                <h3 className="m-0 text-[17px] font-semibold">Licencia activa</h3>
+                <span className={`w-2.5 h-2.5 rounded-full ${mensual && venc!.dias !== null && venc!.dias <= 5 ? 'bg-alerta' : 'bg-ok'}`} aria-hidden="true" />
+                <h3 className="m-0 text-[17px] font-semibold">{mensual ? 'Plan mensual' : 'Licencia activa'}</h3>
               </div>
               <p className="m-0 text-[14px] text-texto-2 leading-normal">
-                Velora es tuyo para siempre en esta PC. Funciona sin internet y no depende del soporte.
+                {mensual
+                  ? `${precioMensual} por mes, con hasta ${datos.max_equipos ?? 4} dispositivos. Cada pago la renueva por 30 días. Funciona sin internet hasta la fecha de vencimiento.`
+                  : 'Velora es tuyo para siempre en esta PC. Funciona sin internet y no depende del soporte.'}
               </p>
               <div className="flex flex-col text-[14px]">
                 <Fila etiqueta="Comercio">#{numeroCliente} · {datos.comercio}</Fila>
+                {mensual && <Fila etiqueta="Vence">{venc!.vencida ? 'Vencida' : venc!.dias === 0 ? 'Hoy' : venc!.vence ? `El ${fechaLarga(venc!.vence)}` : '—'}</Fila>}
+                {mensual && <Fila etiqueta="Dispositivos">{usados ?? '—'} de {datos.max_equipos ?? 4}</Fila>}
                 <Fila etiqueta="Clave" mono>VLRA-••••-••••-{datos.clave_final}</Fila>
                 <Fila etiqueta="PC vinculada" mono>{[equipo.nombre, equipo.codigo].filter(Boolean).join(' · ') || '—'}</Fila>
                 <Fila etiqueta="Versión">Velora {version || '—'}</Fila>
@@ -112,7 +131,9 @@ export const Licencia = () => {
                 <button type="button" onClick={verificar} disabled={verificando} className={`${botonSecundario} self-start`}>
                   {verificando ? 'Verificando…' : 'Verificar ahora'}
                 </button>
-                <p className={ayuda}>Consulta el estado de la licencia y del soporte (necesita internet). Velora ya lo hace sola una vez por semana.</p>
+                <p className={ayuda}>{mensual
+                  ? 'Consulta si ya se registró tu pago y trae la fecha nueva (necesita internet). Velora también lo hace sola: todos los días cuando faltan 5 días o menos.'
+                  : 'Consulta el estado de la licencia y del soporte (necesita internet). Velora ya lo hace sola una vez por semana.'}</p>
               </div>
 
               <div className="flex flex-col gap-1">
@@ -169,19 +190,26 @@ export const Licencia = () => {
         {/* Soporte */}
         <section className="flex-[1_1_420px] min-w-0 bg-superficie border border-borde rounded-panel p-5 flex flex-col gap-3.5">
           <div className="flex justify-between items-baseline gap-3 flex-wrap">
-            <h3 className="m-0 text-[17px] font-semibold">Soporte</h3>
-            {datos && (
+            <h3 className="m-0 text-[17px] font-semibold">{mensual ? 'Pago mensual' : 'Soporte'}</h3>
+            {datos && mensual && venc!.vence && (
+              <span className={`text-[13px] font-medium rounded-pastilla px-2.5 py-1 ${venc!.dias !== null && venc!.dias > 5 ? 'text-ok bg-ok-suave' : 'text-alerta bg-alerta-suave'}`}>
+                Al día hasta el {fechaCorta(venc!.vence)}
+              </span>
+            )}
+            {datos && !mensual && (
               <span className={`text-[13px] font-medium rounded-pastilla px-2.5 py-1 ${alDia ? 'text-ok bg-ok-suave' : 'text-alerta bg-alerta-suave'}`}>
                 {alDia ? `Al día hasta el ${fechaCorta(datos.soporte_hasta)}` : `Vencido desde el ${fechaCorta(datos.soporte_hasta)}`}
               </span>
             )}
           </div>
           <p className="m-0 text-[14px] text-texto-2 leading-normal">
-            Incluye atención por WhatsApp y las actualizaciones con funciones nuevas. Sin soporte, Velora sigue funcionando igual: solo no se instalan las versiones nuevas.
+            {mensual
+              ? 'Incluye la atención por WhatsApp y las actualizaciones. Cada pago suma 30 días desde el vencimiento (o desde hoy, si ya venció). Sin pago, desde el día siguiente al vencimiento Velora se bloquea en todas tus computadoras hasta que se registre; tus datos no se tocan.'
+              : 'Incluye atención por WhatsApp y las actualizaciones con funciones nuevas. Sin soporte, Velora sigue funcionando igual: solo no se instalan las versiones nuevas.'}
           </p>
 
           <div className="bg-fondo rounded-tarjeta p-3.5 flex flex-col gap-2 text-[14px]">
-            <div className="font-mono text-etiqueta text-texto-3">CÓMO PAGAR · {formatearPesos(SOPORTE_MENSUAL)} POR MES</div>
+            <div className="font-mono text-etiqueta text-texto-3">CÓMO PAGAR · {mensual ? precioMensual : formatearPesos(SOPORTE_MENSUAL)} POR MES</div>
             {config.alias_pago ? (
               <div className="flex justify-between items-center gap-3">
                 <span className="text-texto-2">Transferí al alias</span>
@@ -212,13 +240,13 @@ export const Licencia = () => {
 
           <Nota>
             Poné siempre tu número de cliente en el concepto: así el pago se acredita a tu nombre y la fecha de “al día” se
-            actualiza en Velora la próxima vez que haya internet.
+            actualiza en Velora la próxima vez que haya internet.{mensual ? ' Mandá el comprobante por WhatsApp para que lo registremos más rápido.' : ''}
           </Nota>
 
           {whatsapp && (
             <button type="button" onClick={() => openUrl(whatsapp).catch(() => toast.error('No se pudo abrir WhatsApp'))}
               className="self-start h-10 px-4 rounded-pastilla bg-texto text-superficie text-[13px] font-medium hover:opacity-90">
-              Escribir a soporte por WhatsApp
+              {mensual ? 'Mandar el comprobante por WhatsApp' : 'Escribir a soporte por WhatsApp'}
             </button>
           )}
         </section>

@@ -9,6 +9,7 @@ import { URL_FUNCIONES } from './funcionesNube'
 import { carpetaDatosPrueba } from '../db/carpetaPrueba'
 import { linkWhatsApp } from './whatsapp'
 import { MAX_DISPOSITIVOS, mensajeLimite } from './vincular'
+import { REVISAR_CADA_MS, ahoraConfiable, tocaValidar, vencimiento, type Vencimiento } from './vencimiento'
 
 // Licencia de Velora: una licencia = una PC.
 // - Se activa una sola vez con internet (Edge Function `activar` en Supabase) y se recibe un
@@ -19,14 +20,16 @@ import { MAX_DISPOSITIVOS, mensajeLimite } from './vincular'
 // - Con internet, como mucho una vez cada 7 días, se valida en segundo plano (`validar`): trae
 //   el soporte al día y avisa si la licencia se revocó, se suspendió o se desvinculó.
 // - Soporte vencido: la app sigue funcionando, solo no instala actualizaciones.
+// - 47, plan mensual: el token trae `vence` firmado. El día siguiente la licencia queda vencida
+//   (bloqueo) aunque no haya internet; si el reloj vuelve atrás, vale la fecha más nueva conocida.
+//   Valida más seguido (ver vencimiento.ts) y se desbloquea sola apenas se registra el pago.
 // Nada de esto va a localStorage.
 
 /** Clave pública Ed25519 (la privada vive fuera del repo y en los secretos de Supabase). */
 const CLAVE_PUBLICA_HEX = '20a90e4fd87dc10dbc80283a7c75ef54f7b9dd48bc896423aa08252f6fb993f4'
 
 export const DIAS_GRACIA = 30
-const VALIDAR_CADA_MS = 7 * 24 * 60 * 60 * 1000
-const REVISAR_CADA_MS = 6 * 60 * 60 * 1000
+const DIA_MS = 24 * 60 * 60 * 1000
 const ESPERA_RED_MS = 15000
 
 const ARCHIVO = 'licencia.dat'
@@ -39,6 +42,8 @@ const K = {
   // ya se activó alguna vez: desde ahí, sin token se pide activar directamente.
   gracia: 'licencia_gracia_desde',
   bloqueo: 'licencia_bloqueo',
+  // 47: la última vez que se usó Velora (contra el reloj atrasado).
+  vista: 'licencia_ultima_vista',
 } as const
 
 // ── Tipos ────────────────────────────────────────────────────────────────────
@@ -55,6 +60,10 @@ export interface ContenidoToken {
   /** Plan (desde 3.6.0). Los tokens anteriores no lo traen: una PC. */
   plan?: 'multilocal' | 'una_pc'
   max_equipos?: number
+  /** 47: 'mensual' vence (ver `vence`); los tokens de antes no lo traen: pago único. */
+  plan_pago?: 'mensual' | 'unico'
+  /** 47: último día de uso de la licencia mensual, 'YYYY-MM-DD'. */
+  vence?: string | null
   emitido: string
 }
 
@@ -63,7 +72,7 @@ export interface LocalLicencia { id: string; nombre: string; direccion: string |
 
 /** Resultado de activar: con multi-local, falta elegir el local antes de entrar. */
 export type ResultadoActivar =
-  | { ok: true; multilocal: false }
+  | { ok: true; multilocal: false; /** 47: mensual que todavía no sincroniza y ya tiene otros dispositivos. */ aceptarSync?: { otros: number } }
   | { ok: true; multilocal: true; locales: LocalLicencia[]; localId: string | null; alias: string | null }
   | { ok: false; mensaje: string }
 
@@ -81,6 +90,8 @@ export type EstadoLicencia =
   | { tipo: 'gracia'; diasRestantes: number }
   | { tipo: 'activar'; motivo: MotivoActivar }
   | { tipo: 'bloqueada'; motivo: MotivoBloqueo }
+  /** 47: licencia mensual vencida (solo la pantalla de bloqueo). */
+  | { tipo: 'vencida'; datos: ContenidoToken }
 
 interface LicenciaStore {
   estado: EstadoLicencia | null
@@ -297,9 +308,11 @@ export async function evaluarLicencia(hayDatos: boolean): Promise<EstadoLicencia
     // Revocada o suspendida en la última validación: sigue bloqueada (aunque esté sin internet)
     // hasta que una validación nueva diga que está activa.
     const bloqueo = await leerConfig(K.bloqueo).catch(() => null)
+    await cargarVista()
     const estado: EstadoLicencia = bloqueo === 'revocada' || bloqueo === 'suspendida'
       ? { tipo: 'bloqueada', motivo: bloqueo }
-      : { tipo: 'activa', datos: valido.datos }
+      : estadoPara(valido.datos)
+    await registrarVista()
     setEstado(estado)
     return estado
   }
@@ -410,6 +423,12 @@ export async function activarLicencia(claveEscrita: string): Promise<ResultadoAc
   if (!datos) return { ok: false, mensaje: traducirError('error_interno') }
   await guardarLicencia({ clave, token: r.token })
   await escribirConfig({ [K.ultimaValidacion]: new Date().toISOString(), [K.bloqueo]: '' })
+  await vistaDesdeServidor(datos)
+  // 47: mensual con 1 PC que suma otra: antes de seguir, el dueño acepta que los datos se sincronicen.
+  if (r.mensual_sin_sync === true && Number(r.otros) > 0) {
+    activacionPendiente = datos
+    return { ok: true, multilocal: false, aceptarSync: { otros: Number(r.otros) } }
+  }
   // Multi-local: la pantalla pregunta en qué local está esta PC y después llama a terminarActivacion.
   if (datos.plan === 'multilocal' || r.multilocal === true) {
     activacionPendiente = datos
@@ -418,7 +437,7 @@ export async function activarLicencia(claveEscrita: string): Promise<ResultadoAc
       localId: typeof r.local_id === 'string' ? r.local_id : null, alias: typeof r.alias === 'string' ? r.alias : null,
     }
   }
-  setEstado({ tipo: 'activa', datos })
+  setEstado(estadoPara(datos))
   return { ok: true, multilocal: false }
 }
 
@@ -426,8 +445,79 @@ let activacionPendiente: ContenidoToken | null = null
 
 /** Después del paso "¿En qué local está esta computadora?" (o si se saltea): entra a Velora. */
 export function terminarActivacion(): void {
-  if (activacionPendiente) setEstado({ tipo: 'activa', datos: activacionPendiente })
+  if (activacionPendiente) setEstado(estadoPara(activacionPendiente))
   activacionPendiente = null
+}
+
+/**
+ * 47: el dueño aceptó, en la PC nueva, que los datos se sincronicen por internet (plan mensual). La
+ * licencia pasa a sincronizar: esta PC sigue como multi-local (elegir el local) y la que ya tenía los
+ * datos los sube sola en su próxima validación.
+ */
+export async function aceptarSincronizacion(): Promise<{ ok: true } | { ok: false; mensaje: string }> {
+  let idEquipo: string
+  try { idEquipo = await obtenerIdEquipo() } catch { return { ok: false, mensaje: traducirError('error_interno') } }
+  const valido = await guardadoValido(idEquipo)
+  if (!valido) return { ok: false, mensaje: traducirError('error_interno') }
+  const r = await llamar('validar', { clave: valido.g.clave, id_equipo: idEquipo, aceptar_sync: true })
+  if (r.error === 'sin_conexion') return { ok: false, mensaje: traducirError('sin_conexion') }
+  if (!r.ok || r.estado !== 'activa' || typeof r.token !== 'string') return { ok: false, mensaje: traducirError(r.error, r) }
+  const datos = await verificarToken(r.token, idEquipo)
+  if (!datos || datos.plan !== 'multilocal') return { ok: false, mensaje: traducirError('error_interno') }
+  await guardarLicencia({ clave: valido.g.clave, token: r.token })
+  await escribirConfig({ [K.ultimaValidacion]: new Date().toISOString() })
+  activacionPendiente = datos
+  return { ok: true }
+}
+
+// ── Vencimiento (47) ─────────────────────────────────────────────────────────
+
+let vistaIso: string | null = null
+
+async function cargarVista(): Promise<void> {
+  vistaIso = await leerConfig(K.vista).catch(() => null)
+}
+
+/** Anota "se usó Velora hasta ahora" (solo hacia adelante). */
+async function registrarVista(): Promise<void> {
+  const ahora = Date.now()
+  if (vistaIso && Date.parse(vistaIso) >= ahora - 60_000) return
+  vistaIso = new Date(ahora).toISOString()
+  await escribirConfig({ [K.vista]: vistaIso }).catch(e => console.error('licencia: vista', e))
+}
+
+/**
+ * Con un token recién firmado se conoce la hora del servidor: si el reloj de la PC estaba
+ * adelantado (y dejó la "última vez" en el futuro), se corrige.
+ */
+async function vistaDesdeServidor(datos: ContenidoToken): Promise<void> {
+  const emitido = Date.parse(datos.emitido)
+  if (!Number.isFinite(emitido)) return
+  const ahora = Date.now()
+  vistaIso = new Date(Math.abs(ahora - emitido) < DIA_MS ? Math.max(ahora, emitido) : emitido).toISOString()
+  await escribirConfig({ [K.vista]: vistaIso }).catch(e => console.error('licencia: vista', e))
+}
+
+const ahoraDeLicencia = (datos: ContenidoToken) => ahoraConfiable(Date.now(), vistaIso, datos.emitido)
+
+/** Activa o vencida, según la fecha firmada (los planes de pago único nunca vencen). */
+function estadoPara(datos: ContenidoToken): EstadoLicencia {
+  return vencimiento(datos, ahoraDeLicencia(datos)).vencida ? { tipo: 'vencida', datos } : { tipo: 'activa', datos }
+}
+
+/** El vencimiento de la licencia de esta PC (activa o vencida), o null. */
+export function vencimientoActual(): Vencimiento | null {
+  const e = useLicenciaStore.getState().estado
+  if (e?.tipo !== 'activa' && e?.tipo !== 'vencida') return null
+  return vencimiento(e.datos, ahoraDeLicencia(e.datos))
+}
+
+/** Si pasó la medianoche del vencimiento con Velora abierta, la bloquea. */
+function revisarVencimiento(): void {
+  const e = useLicenciaStore.getState().estado
+  if (e?.tipo !== 'activa') return
+  const nuevo = estadoPara(e.datos)
+  if (nuevo.tipo === 'vencida') setEstado(nuevo)
 }
 
 /** Supabase dice que esta PC ya no está vinculada (la desvincularon desde otra PC): vuelve a Activación. Los datos no se tocan. */
@@ -436,11 +526,11 @@ export async function marcarDesvinculada(): Promise<void> {
   setEstado({ tipo: 'activar', motivo: 'desvinculada' })
 }
 
-export type ResultadoValidacion = 'activa' | 'bloqueada' | 'desvinculada' | 'sin_conexion' | 'omitida' | 'error'
+export type ResultadoValidacion = 'activa' | 'vencida' | 'bloqueada' | 'desvinculada' | 'sin_conexion' | 'omitida' | 'error'
 
 /**
- * Valida contra Supabase. Sin `forzar`, solo si pasaron 7 días desde la última.
- * Sin internet no cambia nada.
+ * Valida contra Supabase. Sin `forzar`, solo cuando toca (7 días; el plan mensual, más seguido: ver
+ * vencimiento.ts). Sin internet no cambia nada (la mensual vence igual en su fecha).
  */
 export async function validarLicencia(forzar = false): Promise<ResultadoValidacion> {
   let idEquipo: string
@@ -450,7 +540,9 @@ export async function validarLicencia(forzar = false): Promise<ResultadoValidaci
 
   if (!forzar) {
     const ultima = await leerConfig(K.ultimaValidacion).catch(() => null)
-    if (ultima && Date.now() - new Date(ultima).getTime() < VALIDAR_CADA_MS) return 'omitida'
+    const ultimaMs = ultima ? Date.parse(ultima) : NaN
+    const ahora = ahoraDeLicencia(valido.datos)
+    if (!tocaValidar(valido.datos, vencimiento(valido.datos, ahora), Number.isFinite(ultimaMs) ? ultimaMs : null, Date.now())) return 'omitida'
   }
 
   let version = ''
@@ -464,8 +556,10 @@ export async function validarLicencia(forzar = false): Promise<ResultadoValidaci
     if (!datos) return 'error'
     await guardarLicencia({ clave: valido.g.clave, token: r.token })
     await escribirConfig({ [K.ultimaValidacion]: new Date().toISOString(), [K.bloqueo]: '' })
-    setEstado({ tipo: 'activa', datos })
-    return 'activa'
+    await vistaDesdeServidor(datos)
+    const estado = estadoPara(datos)
+    setEstado(estado)
+    return estado.tipo === 'vencida' ? 'vencida' : 'activa'
   }
   if (r.ok && (r.estado === 'revocada' || r.estado === 'suspendida')) {
     await escribirConfig({ [K.bloqueo]: r.estado, [K.ultimaValidacion]: new Date().toISOString() })
@@ -480,10 +574,17 @@ export async function validarLicencia(forzar = false): Promise<ResultadoValidaci
   return 'error'
 }
 
-/** Valida al abrir y cada 6 horas (cada validación real, como mucho una vez cada 7 días). */
+/**
+ * Al abrir y cada 10 minutos: anota que se usó Velora, bloquea si pasó la fecha de la mensual y
+ * valida si toca (7 días; la mensual más seguido, y bloqueada cada 10 minutos).
+ */
 export function iniciarValidacionPeriodica(): () => void {
   if (import.meta.env.DEV) return () => {}
-  const revisar = () => { validarLicencia().catch(e => console.error('validarLicencia', e)) }
+  const revisar = () => {
+    void registrarVista()
+    revisarVencimiento()
+    validarLicencia().catch(e => console.error('validarLicencia', e))
+  }
   revisar()
   const id = setInterval(revisar, REVISAR_CADA_MS)
   return () => clearInterval(id)

@@ -15,7 +15,7 @@ import type { ModuleId } from '../store/navigationStore'
 // Los de un local (turnos, OT, presupuestos, recepciones, cierres) respetan el alcance de Inicio.
 
 export type TonoAviso = 'error' | 'alerta' | 'acento' | 'neutro'
-export type Etiqueta = 'CAJA' | 'STOCK' | 'TURNOS' | 'OT' | 'RECEPCIÓN' | 'PRESUPUESTOS' | 'ARCA' | 'FINANZAS' | 'AVISOS' | 'COMPRAS' | 'GARANTÍAS' | 'VENCIMIENTOS'
+export type Etiqueta = 'CAJA' | 'STOCK' | 'TURNOS' | 'OT' | 'RECEPCIÓN' | 'PRESUPUESTOS' | 'ARCA' | 'FINANZAS' | 'AVISOS' | 'COMPRAS' | 'GARANTÍAS' | 'VENCIMIENTOS' | 'LICENCIA'
 
 /** Lo que hace la acción: ir a una pantalla o abrir algo del Inicio. */
 export type DestinoAviso = { ir: ModuleId; seccion?: string; id?: number } | { abrir: 'whatsapp' | 'vencidos' | 'porVencer' }
@@ -35,6 +35,8 @@ export interface AvisoInicio {
 export interface VeModulos {
   caja: boolean; agenda: boolean; inventario: boolean; proveedores: boolean; ot: boolean
   presupuestos: boolean; finanzas: boolean; configuracion: boolean
+  /** 47: el aviso de la licencia mensual (solo el dueño y el encargado). */
+  licencia?: 'dueno' | 'encargado' | null
 }
 
 export interface DatosAtender {
@@ -64,6 +66,8 @@ export interface DatosAtender {
   perdieronMargen: number
   lotes: { porVencer: number; vencidos: number }
   enCamino: number
+  /** 47: la licencia mensual por vencer (el texto ya armado y los días que faltan). */
+  licencia: { texto: string; dias: number } | null
 }
 
 export const SIN_DATOS: DatosAtender = {
@@ -71,7 +75,7 @@ export const SIN_DATOS: DatosAtender = {
   turnosSinConfirmar: 0, avisosWhatsapp: 0, senas: null, otsEntreganHoy: { cantidad: 0, primera: null }, otsListas: 0,
   otsEntregaVencida: 0, otsSinMovimiento: 0, recepcionesAbiertas: 0, ordenesParciales: 0, presupuestosVencenSemana: 0,
   presupuestosVencidos: 0, garantiasPorVencer: 0, arca: null, cobrarVencidas: 0, pagarVencidas: 0, perdieronMargen: 0,
-  lotes: { porVencer: 0, vencidos: 0 }, enCamino: 0,
+  lotes: { porVencer: 0, vencidos: 0 }, enCamino: 0, licencia: null,
 }
 
 const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n === 1 ? s : p}`
@@ -85,6 +89,15 @@ const diaCaja = () => new Date().toISOString().slice(0, 10)
 export function armarAvisos(d: DatosAtender, ve: VeModulos): AvisoInicio[] {
   const l: AvisoInicio[] = []
   const add = (a: AvisoInicio) => l.push(a)
+
+  // 47: la licencia mensual vence en 5 días o menos (arriba de todo el último día).
+  if (ve.licencia && d.licencia) {
+    add({
+      clave: 'licencia', etiqueta: 'LICENCIA', tono: d.licencia.dias <= 1 ? 'error' : 'alerta', urgencia: d.licencia.dias <= 1 ? 5 : 25,
+      accion: ve.licencia === 'dueno' ? 'Ver cómo pagar' : 'Entendido', destino: ve.licencia === 'dueno' ? { ir: 'configuracion', seccion: 'licencia' } : { ir: 'dashboard' },
+      texto: d.licencia.texto,
+    })
+  }
 
   if (ve.caja && d.cierresConDiferencia.length) {
     const c = d.cierresConDiferencia
@@ -147,13 +160,14 @@ async function parte<T>(nombre: string, f: () => Promise<T>, def: T): Promise<T>
 }
 
 /** Lee de la base lo que hace falta para los avisos (solo lo de los módulos que se ven). */
-export async function recolectar(ve: VeModulos, extra: { avisosWhatsapp?: () => Promise<number> } = {}): Promise<DatosAtender> {
+export async function recolectar(ve: VeModulos, extra: { avisosWhatsapp?: () => Promise<number>; licencia?: () => DatosAtender['licencia'] } = {}): Promise<DatosAtender> {
   const db = await getDb()
   const n = async (sql: string, p: unknown[] = []) => Number((await db.select<{ n: number | null }[]>(sql, p))[0]?.n ?? 0)
   const hoy = fechaLocal()
   const semana = fechaLocal(new Date(Date.now() + 7 * DIA_MS))
   const delLocal = await parte('local', () => localVisto('inicio'), null)
   const d: DatosAtender = { ...SIN_DATOS }
+  if (ve.licencia && extra.licencia) d.licencia = extra.licencia()
 
   if (ve.caja) {
     d.cierresConDiferencia = await parte('cierres', async () => {
