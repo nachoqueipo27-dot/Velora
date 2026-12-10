@@ -116,6 +116,15 @@ function App() {
       if (r.rechazados.length) toast.error(`ARCA rechazó ${r.rechazados.length === 1 ? 'una factura' : `${r.rechazados.length} facturas`}: corregilas en Configuración → Facturación.`)
     }))
   }, [licenciaActiva, sesionVerificada])
+  // Reservas online (48): publica lo que necesita la página de reservas y trae las reservas a la
+  // Agenda (solo si están activadas). No en el modo capturas (licencia de demostración).
+  useEffect(() => {
+    if (!licenciaActiva || !sesionVerificada || capturas) return
+    let parar: (() => void) | null = null
+    let vivo = true
+    void import('./lib/agenda/reservasOnline').then(m => { if (vivo) parar = m.iniciarReservasOnline() })
+    return () => { vivo = false; parar?.() }
+  }, [licenciaActiva, sesionVerificada, capturas])
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return

@@ -190,6 +190,10 @@ export const empleados = sqliteTable('empleados', {
   ordenAgenda:   integer('orden_agenda'),
   comisionPct:   real('comision_pct'),
   localesAgenda: text('locales_agenda'),
+  // 48: reservas online (la foto y el rol que se ven en la página, y si se muestra).
+  fotoUrl:       text('foto_url'),
+  rolPublico:    text('rol_publico'),
+  mostrarOnline: integer('mostrar_online').default(1),
 }, t => [
   // Solo existe si no había DNI repetidos (ver asegurarDniUnico en index.ts).
   uniqueIndex('ux_empleados_dni').on(t.dni).where(sql`dni IS NOT NULL AND dni <> ''`),
@@ -302,6 +306,10 @@ export const productos = sqliteTable('productos', {
   requiereConsentimiento: integer('requiere_consentimiento').default(0), // 39c
   // 42: stock de seguridad online propio (NULL = el del conector).
   stockSeguridadOnline: real('stock_seguridad_online'),
+  // 48: reservas online (servicios): descripción para la web, si se reserva online y "Lo más pedido".
+  descripcionOnline: text('descripcion_online'),
+  reservaOnline:     integer('reserva_online').default(1),
+  popularOnline:     integer('popular_online').default(0),
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -645,6 +653,7 @@ export const citas = sqliteTable('citas', {
   notaTecnica:       text('nota_tecnica'), // 39c
   atencionEn:        text('atencion_en'),  // 39c: cuándo pasó a En atención
   premioProgramaId:  integer('premio_programa_id'), // 42c: el turno es "el gratis" de esa tarjeta
+  reservaOnlineId:   text('reserva_online_id'), // 48: el id (Supabase) de la reserva online que lo creó
 })
 
 // ─── Facturación electrónica de ARCA (40) ──────────────────────

@@ -17,7 +17,7 @@ import { leerEstadoInicio } from '../../src/modules/configuracion/estadoInicio'
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 
 // ── Estructura ──────────────────────────────────────────────────────────────
-ok(AJUSTES.length === 24 && GRUPOS.length === 8, '24 ajustes en 7 grupos y la franja Sistema')
+ok(AJUSTES.length === 25 && GRUPOS.length === 8, '25 ajustes en 7 grupos y la franja Sistema')
 ok(GRUPOS.every(g => AJUSTES.some(a => a.grupo === g.id)), 'ningún grupo vacío')
 
 // ── Nada se pierde: cada sección de antes → su lugar nuevo, con la misma pantalla ──

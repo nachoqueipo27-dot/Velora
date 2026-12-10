@@ -55,7 +55,34 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_cajas', sql: sqlCajas },
   { id: '2026_12_turnos_locales', sql: sqlTurnosLocales },
   { id: '2026_12_paquetes_precio', sql: sqlPaquetesPrecio },
+  { id: '2026_12_reservas_online', sql: sqlReservasOnline },
 ]
+
+// ─── 2026_12_reservas_online ─────────────────────────────────────────────────
+// 48: reservas online. Columnas nuevas (no cambia ningún dato):
+//  - empleados: la foto y el rol que se ven en la página, y si se muestra (de fábrica, sí);
+//  - productos (servicios): descripción para la web, si se reserva online (de fábrica, sí) y
+//    "Lo más pedido";
+//  - citas: el id de la reserva online que creó el turno.
+// Solo agrega las que faltan (una base nueva ya nace con ellas).
+const COLUMNAS_RESERVAS: [tabla: string, columna: string, tipo: string][] = [
+  ['empleados', 'foto_url', 'TEXT'],
+  ['empleados', 'rol_publico', 'TEXT'],
+  ['empleados', 'mostrar_online', 'INTEGER DEFAULT 1'],
+  ['productos', 'descripcion_online', 'TEXT'],
+  ['productos', 'reserva_online', 'INTEGER DEFAULT 1'],
+  ['productos', 'popular_online', 'INTEGER DEFAULT 0'],
+  ['citas', 'reserva_online_id', 'TEXT'],
+]
+async function sqlReservasOnline(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  for (const [tabla, columna, tipo] of COLUMNAS_RESERVAS) {
+    const cols = await db.select<{ name: string }[]>(`PRAGMA table_info(${tabla})`)
+    if (!cols.some(c => c.name === columna)) s.push(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo};`)
+  }
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_reservas_online', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_paquetes_precio ─────────────────────────────────────────────────
 // 39d: el paquete vendido guarda el precio cobrado de verdad. Hasta acá quedaba el subtotal del

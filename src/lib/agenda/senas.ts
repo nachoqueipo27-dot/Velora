@@ -61,8 +61,9 @@ export interface PagoSena {
  * La seña entra a la caja: un cobro con su movimiento en Finanzas ("Señas"), y queda pagada.
  * El efectivo necesita la caja abierta (lo pide la pantalla antes, con asegurarCajaAbierta).
  */
-export async function pagarSena(senaId: number, t: Pick<Turno, 'id' | 'clienteNombre' | 'titulo' | 'inicio'>, pago: PagoSena): Promise<void> {
-  exigirEditar('agenda')
+export async function pagarSena(senaId: number, t: Pick<Turno, 'id' | 'clienteNombre' | 'titulo' | 'inicio'>, pago: PagoSena, o: { automatico?: boolean } = {}): Promise<void> {
+  // 48: la seña de una reserva online la registra Velora sola, sin que nadie esté usando la PC.
+  if (!o.automatico) exigirEditar('agenda')
   const db = await getDb()
   const [s] = await db.select<{ monto: number; estado: string }[]>('SELECT monto, estado FROM senas_turno WHERE id = ?', [senaId])
   if (!s) throw new Error('No se encontró la seña.')
@@ -142,8 +143,11 @@ export type DestinoSena = 'devolver' | 'saldo' | 'retener'
  * Qué pasa con la seña pagada. Devolver: en efectivo (sale de la caja) o, si se pagó por Mercado
  * Pago, con el reintegro de siempre. Saldo: queda a favor del cliente. Retener: queda cobrada.
  */
-export async function resolverSena(t: Turno, destino: DestinoSena, devolverEn: 'efectivo' | 'mp' = 'efectivo'): Promise<void> {
-  exigirEditar('agenda')
+export async function resolverSena(t: Turno, destino: DestinoSena, devolverEn: 'efectivo' | 'mp' = 'efectivo',
+  o: { automatico?: boolean; yaDevuelta?: boolean } = {}): Promise<void> {
+  // 48: con una reserva online que cancela el cliente, la página de reservas ya devolvió (o retuvo) la
+  // seña por Mercado Pago: acá solo se registra (yaDevuelta: sin pedir el reintegro otra vez).
+  if (!o.automatico) exigirEditar('agenda')
   const s = t.sena
   if (!s || s.estado !== 'pagada') return
   const db = await getDb()
@@ -161,8 +165,8 @@ export async function resolverSena(t: Turno, destino: DestinoSena, devolverEn: '
   } else {
     const [c] = await db.select<{ forma_pago: string; mp_payment_id: string | null; mp_order_id: string | null }[]>(
       'SELECT c.forma_pago, c.mp_payment_id, c.mp_order_id FROM senas_turno s JOIN cobros_caja c ON c.id = s.cobro_caja_id WHERE s.id = ?', [s.id])
-    const porMP = devolverEn === 'mp' && !!c && (c.mp_payment_id || c.mp_order_id)
-    if (porMP) await reintegrarMP({ paymentId: c!.mp_order_id ? null : c!.mp_payment_id, orderId: c!.mp_order_id, monto: s.monto })
+    const porMP = (devolverEn === 'mp' || o.yaDevuelta) && !!c && (c.mp_payment_id || c.mp_order_id)
+    if (porMP && !o.yaDevuelta) await reintegrarMP({ paymentId: c!.mp_order_id ? null : c!.mp_payment_id, orderId: c!.mp_order_id, monto: s.monto })
     const forma = porMP ? c!.forma_pago : 'efectivo'
     await ejecutarScript(db, [
       `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, empleado_id, creado_en, cita_id)

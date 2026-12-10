@@ -5,6 +5,7 @@ import { listarServicios, type Servicio } from '../lib/agenda/servicios'
 import { cargarTurnos, gestionaAgenda, listaDeEspera, local, ocupa, type EnEspera, type Turno } from '../lib/agenda/turnos'
 import { revisarLinkSena } from '../lib/agenda/senas'
 import { localVisto } from '../lib/agenda/localTurnos'
+import { verReservaNueva } from '../lib/agenda/reservasOnline'
 
 // Agenda de turnos (39b): lo que se ve en las 5 vistas (Día por profesional, Semana, Línea de
 // tiempo, Mes y Lista). La vista elegida se recuerda por PC (Configuración → Agenda).
@@ -118,7 +119,7 @@ export const useAgendaTurnos = create<Estado>((set, get) => ({
     else f.setDate(f.getDate() + delta * (vista === 'semana' ? 7 : vista === 'lista' ? 14 : 1))
     set({ fecha: f }); void get().recargar()
   },
-  seleccionar: (id) => set({ seleccionado: id }),
+  seleccionar: (id) => { set({ seleccionado: id }); if (id) verReservaNueva(id) },
   setFiltroPro: (p) => set({ filtroPro: p }),
 }))
 

@@ -1,6 +1,6 @@
 import { puntaje, tokens } from '../ayuda/buscar'
 
-// Configuración ordenada (42d, ConfigNueva.dc.html): 24 ajustes en 7 grupos y la franja Sistema.
+// Configuración ordenada (42d, ConfigNueva.dc.html): 25 ajustes (Reservas online, 48) en 7 grupos y la franja Sistema.
 // Este archivo es PURO (lo usan las pruebas): qué ajustes hay, en qué grupo, quién los ve por
 // defecto, las palabras para el buscador y cómo se traducen los ids de sección de antes.
 // Las pantallas de cada ajuste están en modules/configuracion/index.tsx.
@@ -8,7 +8,7 @@ import { puntaje, tokens } from '../ayuda/buscar'
 export type AjusteId =
   | 'negocio' | 'funciones' | 'locales' | 'pantalla-sonido'
   | 'punto-venta' | 'cobro' | 'facturacion' | 'ticket' | 'pantalla-cliente'
-  | 'agenda' | 'fidelidad' | 'avisos'
+  | 'agenda' | 'reservas' | 'fidelidad' | 'avisos'
   | 'categorias' | 'stock' | 'online'
   | 'dolar' | 'cat-gastos'
   | 'usuarios' | 'fichaje' | 'historial'
@@ -67,6 +67,8 @@ export const AJUSTES: Ajuste[] = [
 
   { id: 'agenda', grupo: 'clientes', titulo: 'Agenda', descripcion: 'Horarios, sobreturnos, señas y recursos', soloDueno: false,
     ayuda: 'La vista y la franja de la agenda de turnos, los sobreturnos, las señas y los recursos (camilla, sillón de lavado).', palabras: 'turnos seña senia sobreturno franja recursos camilla profesionales' },
+  { id: 'reservas', grupo: 'clientes', titulo: 'Reservas online', descripcion: 'Tu página para que los clientes reserven solos', soloDueno: true,
+    ayuda: 'Tu página de reservas en internet: la dirección, el logo y el color, quién aparece, qué se puede reservar y las reglas de seña y cancelación.', palabras: 'reservas online internet pagina web link qr turnos reservar solos slug portada logo color seña cancelacion' },
   { id: 'fidelidad', grupo: 'clientes', titulo: 'Fidelidad', descripcion: 'Sellos, niveles y premios', soloDueno: false,
     ayuda: 'Premios para las clientas que vuelven (sellos, puntos, niveles, cumpleaños), cómo se calcula su estado e importar el historial desde Excel.', palabras: 'premios sellos puntos niveles cumpleaños clientas vuelven importar historial' },
   { id: 'avisos', grupo: 'clientes', titulo: 'Avisos por WhatsApp', descripcion: 'Qué se avisa y con qué texto', soloDueno: false,

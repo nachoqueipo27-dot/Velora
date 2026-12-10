@@ -6,7 +6,7 @@ import { huecosDelDia } from '../../../lib/agenda/huecos'
 import { aHora, type Rango } from '../../../lib/agenda/profesionales'
 import { conflictosDe, enFecha, local, minutosDe, sumarMin, duracion, type Turno } from '../../../lib/agenda/turnos'
 import { textoDuracion } from '../../../lib/agenda/servicios'
-import { AvatarPro, EstadoChip, estiloTurno, hora, rayado, serviciosDe, useArrastre, type Arrastre } from './comun'
+import { AvatarPro, EstadoChip, MarcaNueva, estiloTurno, hora, rayado, serviciosDe, useArrastre, type Arrastre } from './comun'
 
 // Agenda → Día por profesional (AgendaDia.dc.html): una columna por profesional, franjas de 15 min
 // (configurables), lo que no se puede reservar rayado, los huecos libres punteados (se tocan para
@@ -131,7 +131,7 @@ export const VistaDia = ({ onElegir, onNuevoEn, onMover }: {
                       <>
                         <span className="flex items-center justify-between gap-1.5">
                           <span className="font-mono text-[11px]">{hora(t.inicio)} – {hora(t.fin)}</span>
-                          {!t.esCita && <EstadoChip estado={t.estado} />}
+                          <span className="flex items-center gap-1"><MarcaNueva id={t.id} />{!t.esCita && <EstadoChip estado={t.estado} />}</span>
                         </span>
                         <span className={cn('mt-1 truncate text-[13px] font-semibold', t.estado === 'no_vino' && 'line-through')}>{t.clienteNombre ?? t.titulo}</span>
                         <span className="flex items-center gap-1.5 truncate text-[12px]" style={{ color: tokens.colores.texto2 }}>
@@ -139,7 +139,7 @@ export const VistaDia = ({ onElegir, onNuevoEn, onMover }: {
                         </span>
                       </>
                     ) : (
-                      <span className="truncate text-[12px]"><span className="font-mono">{hora(t.inicio)}</span> <strong className="font-semibold">{t.clienteNombre ?? t.titulo}</strong> · {serviciosDe(t)}</span>
+                      <span className="flex items-center gap-1 truncate text-[12px]"><MarcaNueva id={t.id} /><span className="truncate"><span className="font-mono">{hora(t.inicio)}</span> <strong className="font-semibold">{t.clienteNombre ?? t.titulo}</strong> · {serviciosDe(t)}</span></span>
                     )}
                     {gestiona && <span aria-hidden onPointerDown={e => arrastre.empezar(e, t, 'estirar')} className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize" />}
                   </button>

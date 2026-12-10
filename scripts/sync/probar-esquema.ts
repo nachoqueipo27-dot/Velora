@@ -22,8 +22,8 @@ const db = abrirBase(':memory:')
 await prepararBase(db as any)
 // Columnas *_id que no son referencias a otra fila que viaje.
 // (ids de Mercado Pago: son de Mercado Pago, no de otra fila de Velora; la serie de turnos repetidos
-// es un texto propio de la serie, 39b)
-const NO_SON_FK = new Set(['cobros_caja.mp_payment_id', 'cobros_caja.mp_order_id', 'senas_turno.mp_preferencia_id', 'citas.serie_id'])
+// es un texto propio de la serie, 39b; la reserva online es el id de Supabase, 48)
+const NO_SON_FK = new Set(['cobros_caja.mp_payment_id', 'cobros_caja.mp_order_id', 'senas_turno.mp_preferencia_id', 'citas.serie_id', 'citas.reserva_online_id'])
 for (const t of TABLAS_SYNC) {
   const def = ESQUEMA[t]
   const cols = (await db.select<{ name: string; type: string; pk: number }[]>(`PRAGMA table_info(${t})`))

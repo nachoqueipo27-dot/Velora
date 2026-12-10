@@ -11,6 +11,7 @@ import { registrarActividad } from '../lib/registrarActividad'
 import { exigirEditar } from '../lib/permisos'
 import { horasEntre } from '../lib/empleados/fichaje'
 import { useSessionStore } from './sessionStore'
+import { avisarCambioAgenda } from '../lib/agenda/cambiosAgenda'
 import type {
   Empleado, Rol, Turno, Fichaje, HoraExtra, Ausencia, HorarioFijo, NivelPermiso,
 } from '../types/empleados'
@@ -336,6 +337,8 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
     await syncUsuarioMaster(data, get().roles)
     await registrarActividad({ modulo: 'Empleados', accion: 'Editó un empleado', detalle: data.nombre, entidadTipo: 'empleado', entidadId: id })
     await get().cargarEmpleados()
+    // 48: el nombre, el horario o si está activo cambian lo que se ve en las reservas online.
+    avisarCambioAgenda('profesionales', 'jornadas')
     const sel = get().empleadoSeleccionado
     if (sel && sel.id === id) {
       const actualizado = get().empleados.find(e => e.id === id) ?? null
@@ -357,6 +360,7 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
     await db.execute('DELETE FROM empleados WHERE id = ?', [id])
     await registrarActividad({ modulo: 'Empleados', accion: 'Eliminó un empleado', detalle: emp?.nombre ?? String(id), entidadTipo: 'empleado', entidadId: id })
     await get().cargarEmpleados()
+    avisarCambioAgenda('profesionales', 'jornadas')
     await refrescarSesionPropia(id)
   },
 
@@ -382,6 +386,7 @@ export const useEmpleadosStore = create<EmpleadosStore>((set, get) => ({
       if (emp.dni) await guardarUsuarioLocal({ nombre: emp.nombre, dni: emp.dni, rol: emp.rolNombre.toLowerCase() }, claveNueva)
     }
     await get().cargarEmpleados()
+    avisarCambioAgenda('profesionales', 'jornadas')
     await refrescarSesionPropia(id)
   },
 

@@ -10,6 +10,7 @@ import { useSessionStore } from '../../store/sessionStore'
 import { sincronizarPronto } from '../../sync/motor'
 import { listarServicios, type Servicio } from './servicios'
 import { aHora, aMinutos, jornadas, listarBloqueos, listarProfesionales, type Bloqueo, type Rango } from './profesionales'
+import { cambioDeHorarios } from './cambiosAgenda'
 
 // Turnos de la agenda (39b). Un turno es una cita (tabla `citas`) con estado, servicios, quién
 // atiende, recurso y seña. Las citas de antes son turnos sin servicio y siguen igual (con su OT).
@@ -80,6 +81,8 @@ export interface Turno {
   premioProgramaId: number | null
   /** 39d: el local del turno (null: cargado con 1 PC, se ve en todos). */
   localOrigen: string | null
+  /** 48: el id de la reserva online que lo creó (null: cargado en el local). */
+  reservaOnlineId: string | null
   /** Sin servicios: una cita de las de antes (o una cita suelta, como la de una OT). */
   esCita: boolean
 }
@@ -146,6 +149,7 @@ function mapTurno(f: any, servicios: any[], s: any | null): Turno {
     notaTecnica: f.nota_tecnica ?? null,
     premioProgramaId: f.premio_programa_id ?? null,
     localOrigen: f.local_origen ?? null,
+    reservaOnlineId: f.reserva_online_id ?? null,
   }
 }
 
@@ -325,6 +329,7 @@ export async function crearTurno(d: DatosTurno): Promise<number> {
   }
   await registrarActividad({ modulo: 'Agenda', accion: 'Cargó un turno', detalle: `${plan.titulo} · ${d.inicio.slice(0, 16).replace('T', ' ')}${fechas.length > 1 ? ` (se repite ${fechas.length} veces)` : ''}`, entidadTipo: 'cita', entidadId: primero })
   sincronizarPronto()
+  cambioDeHorarios()
   return primero
 }
 
@@ -352,6 +357,7 @@ export async function moverTurno(t: Turno, cambio: { inicio: string; empleadoId:
   await ejecutarScript(db, s)
   await registrarActividad({ modulo: 'Agenda', accion: 'Movió un turno', detalle: `${t.clienteNombre ?? t.titulo} · ${cambio.inicio.slice(0, 16).replace('T', ' ')}${cambio.sobreturno ? ' (sobreturno)' : ''}`, entidadTipo: 'cita', entidadId: t.id })
   sincronizarPronto()
+  cambioDeHorarios()
 }
 
 /** Avanza o cambia el estado. Sin "Gestionar la agenda", solo en los turnos propios. */
@@ -367,6 +373,7 @@ export async function cambiarEstado(t: Turno, estado: EstadoTurno, motivo?: stri
     [estado, estado, local(new Date()), estado, local(new Date()), estado, motivo ?? null, estado, ahora, ahora, t.id])
   await registrarActividad({ modulo: 'Agenda', accion: `Turno: ${ETIQUETA_ESTADO[estado]}`, detalle: `${t.clienteNombre ?? t.titulo}${motivo ? ` · ${motivo}` : ''}`, entidadTipo: 'cita', entidadId: t.id })
   sincronizarPronto()
+  cambioDeHorarios()
 }
 
 /** El paso siguiente del avance (null en Cobrado, No vino y Cancelado). */
@@ -390,6 +397,7 @@ export async function borrarTurno(t: Turno): Promise<void> {
   ])
   await registrarActividad({ modulo: 'Agenda', accion: 'Borró un turno', detalle: t.clienteNombre ?? t.titulo, entidadTipo: 'cita', entidadId: t.id })
   sincronizarPronto()
+  cambioDeHorarios()
 }
 
 /** Última visita del cliente (el último turno cobrado o pasado, antes de `antesDe`). */

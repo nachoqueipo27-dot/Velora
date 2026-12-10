@@ -7,7 +7,7 @@ import { local, ocupa, type Turno } from '../../../lib/agenda/turnos'
 import { linkVencido } from '../../../lib/agenda/senas'
 import { mostrarTelefono } from '../../../lib/whatsapp'
 import { Boton, campo, etiqueta, panel } from '../../../components/ui/kit'
-import { EstadoChip, hora, nombreCorto, serviciosDe } from './comun'
+import { EstadoChip, MarcaNueva, hora, nombreCorto, serviciosDe } from './comun'
 
 // Agenda → Lista (AgendaLista.dc.html): los próximos turnos agrupados por día, para la recepción.
 // Filtros "Sin confirmar", "Con seña pendiente" y "Solo hoy"; en cada fila la acción que toca y
@@ -84,6 +84,7 @@ export const VistaLista = ({ onElegir, onAccion, onWhatsApp, onConfirmarManana }
                   <span className="font-mono font-medium">{hora(t.inicio)}</span>
                   <button type="button" onClick={() => onElegir(t)} className="min-w-0 text-left">
                     <strong className="font-semibold">{t.clienteNombre ?? t.titulo}</strong>
+                    <span className="ml-2 inline-block align-middle"><MarcaNueva id={t.id} /></span>
                     {t.clienteTelefono && <span className="ml-2 font-mono text-[11.5px] text-texto-3">{mostrarTelefono(t.clienteTelefono)}</span>}
                   </button>
                   <span className="flex min-w-0 items-center gap-1.5 truncate text-texto-2"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colorAgenda(t.color).punto }} />{serviciosDe(t)}</span>

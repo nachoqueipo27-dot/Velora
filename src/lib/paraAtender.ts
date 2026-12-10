@@ -50,6 +50,8 @@ export interface DatosAtender {
   turnosSinConfirmar: number
   avisosWhatsapp: number
   senas: { pendientes: number; vencidas: number } | null
+  /** 48: turnos cancelados (por internet) con la seña todavía cobrada: hay que devolverla. */
+  senasADevolver: number
   /** OT que se entregan hoy y siguen en recepción o en proceso (la primera, para "OT #118"). */
   otsEntreganHoy: { cantidad: number; primera: { id: number; numero: number } | null }
   otsListas: number
@@ -72,7 +74,7 @@ export interface DatosAtender {
 
 export const SIN_DATOS: DatosAtender = {
   cierresConDiferencia: [], stockBajo: 0, stockNegativo: 0, quePedir: 0, borradores: 0, ingresoAbierto: false,
-  turnosSinConfirmar: 0, avisosWhatsapp: 0, senas: null, otsEntreganHoy: { cantidad: 0, primera: null }, otsListas: 0,
+  turnosSinConfirmar: 0, avisosWhatsapp: 0, senas: null, senasADevolver: 0, otsEntreganHoy: { cantidad: 0, primera: null }, otsListas: 0,
   otsEntregaVencida: 0, otsSinMovimiento: 0, recepcionesAbiertas: 0, ordenesParciales: 0, presupuestosVencenSemana: 0,
   presupuestosVencidos: 0, garantiasPorVencer: 0, arca: null, cobrarVencidas: 0, pagarVencidas: 0, perdieronMargen: 0,
   lotes: { porVencer: 0, vencidos: 0 }, enCamino: 0, licencia: null,
@@ -118,6 +120,7 @@ export function armarAvisos(d: DatosAtender, ve: VeModulos): AvisoInicio[] {
   if (ve.inventario && d.lotes.vencidos) add({ clave: 'lotes-vencidos', etiqueta: 'VENCIMIENTOS', tono: 'error', urgencia: 23, accion: 'Ver los lotes', destino: { abrir: 'vencidos' }, texto: `${plural(d.lotes.vencidos, 'lote vencido', 'lotes vencidos')} con stock` })
 
   if (ve.agenda && d.turnosSinConfirmar) add({ clave: 'turnos', etiqueta: 'TURNOS', tono: 'alerta', urgencia: 30, accion: 'Avisar por WhatsApp', destino: { abrir: 'whatsapp' }, texto: `${plural(d.turnosSinConfirmar, 'turno')} de hoy sin confirmar` })
+  if (ve.agenda && d.senasADevolver) add({ clave: 'senas-devolver', etiqueta: 'TURNOS', tono: 'error', urgencia: 30, accion: 'Abrir la agenda', destino: { ir: 'agenda' }, texto: `Devolver seña: ${plural(d.senasADevolver, 'turno cancelado', 'turnos cancelados')} con la seña cobrada` })
   if (ve.agenda && d.senas?.pendientes) add({ clave: 'senas', etiqueta: 'TURNOS', tono: d.senas.vencidas ? 'error' : 'alerta', urgencia: 31, accion: 'Abrir la agenda', destino: { ir: 'agenda' }, texto: `${plural(d.senas.pendientes, 'seña pendiente', 'señas pendientes')}${d.senas.vencidas ? ` (${d.senas.vencidas} con el link vencido)` : ''}` })
   if (ve.ot && d.otsEntreganHoy.cantidad) {
     const p = d.otsEntreganHoy.primera
@@ -198,6 +201,8 @@ export async function recolectar(ve: VeModulos, extra: { avisosWhatsapp?: () => 
       const ahora = local(new Date())
       return (await cargarTurnos(hoy, hoy, delLocal)).filter(t => ocupa(t) && t.estado === 'reservado' && t.inicio >= ahora).length
     }, 0)
+    d.senasADevolver = await parte('señas a devolver', () => n(
+      `SELECT COUNT(*) AS n FROM senas_turno s JOIN citas c ON c.id = s.cita_id WHERE s.estado = 'pagada' AND c.estado = 'cancelado' AND ${sqlTurnosDelLocal(delLocal, 'c')}`), 0)
     d.senas = await parte('señas', async () => {
       const { hayProfesionales } = await import('./agenda/profesionales')
       if (!(await hayProfesionales())) return null

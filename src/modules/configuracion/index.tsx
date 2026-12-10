@@ -40,6 +40,7 @@ import { ConfigPantallaExterna } from './ConfigPantallaExterna'
 import { Dispositivos } from './Dispositivos'
 import { ConfigAvisos } from './ConfigAvisos'
 import { ConfigAgenda } from './ConfigAgenda'
+import { ReservasOnline } from './ReservasOnline'
 import { ConfigFidelidad } from './fidelidad/ConfigFidelidad'
 import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
 import { ActualizarSistema } from './ActualizarSistema'
@@ -93,6 +94,7 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   ticket: () => [<><LinkDiseno /><div className="mt-5"><ConfigTicket /></div></>],
   'pantalla-cliente': () => [<ConfigPantallaExterna />],
   agenda: () => [<ConfigAgenda />],
+  reservas: () => [<ReservasOnline />],
   fidelidad: () => [<ConfigFidelidad />],
   avisos: () => [<ConfigAvisos />],
   categorias: () => [<Categorias />],

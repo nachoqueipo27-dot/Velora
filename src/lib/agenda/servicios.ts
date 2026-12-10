@@ -4,6 +4,7 @@ import { registrarActividad } from '../registrarActividad'
 import { tokens } from '../tokens'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { UNIDAD_ABREVIADA, type UnidadMedida } from '../../types/inventario'
+import { avisarCambioAgenda } from './cambiosAgenda'
 
 // Servicios de la agenda (39b, Servicios.dc.html). Un servicio es un producto de tipo 'servicio':
 // no lleva stock ni alertas, se vende en el punto de venta como cualquier producto y se agenda.
@@ -42,6 +43,10 @@ export interface Servicio {
   senaValor: number
   /** 39c: pide consentimiento firmado (el turno avisa si el cliente no lo tiene). */
   requiereConsentimiento: boolean
+  /** 48: reservas online: descripción para la web, si se reserva online y "Lo más pedido". */
+  descripcionOnline: string
+  reservaOnline: boolean
+  popularOnline: boolean
   /** Partes de un combinado (otros servicios). */
   partes: { id: number; nombre: string; duracion: number }[]
   insumos: InsumoServicio[]
@@ -83,6 +88,7 @@ interface FilaServicio {
   id: number; nombre: string; categoria_id: number | null; categoria_nombre: string | null; precio: number; activo: number | null
   duracion_min: number | null; preparacion_min: number | null; color: string | null; recurso_id: number | null; recurso_nombre: string | null
   recurso_desde_min: number | null; recurso_min: number | null; sena_tipo: string | null; sena_valor: number | null; requiere_consentimiento: number | null
+  descripcion_online: string | null; reserva_online: number | null; popular_online: number | null
 }
 
 /** Todos los servicios (activos e inactivos), con partes, insumos y profesionales. */
@@ -90,7 +96,8 @@ export async function listarServicios(): Promise<Servicio[]> {
   const db = await getDb()
   const filas = await db.select<FilaServicio[]>(
     `SELECT p.id, p.nombre, p.categoria_id, c.nombre AS categoria_nombre, p.precio, p.activo, p.duracion_min, p.preparacion_min, p.color,
-            p.recurso_id, r.nombre AS recurso_nombre, p.recurso_desde_min, p.recurso_min, p.sena_tipo, p.sena_valor, p.requiere_consentimiento
+            p.recurso_id, r.nombre AS recurso_nombre, p.recurso_desde_min, p.recurso_min, p.sena_tipo, p.sena_valor, p.requiere_consentimiento,
+            p.descripcion_online, p.reserva_online, p.popular_online
        FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id LEFT JOIN recursos_agenda r ON r.id = p.recurso_id
       WHERE p.tipo = 'servicio' ORDER BY p.nombre`)
   if (!filas.length) return []
@@ -117,6 +124,7 @@ export async function listarServicios(): Promise<Servicio[]> {
     color: colorAgenda(f.color).id, recursoId: f.recurso_id, recursoNombre: f.recurso_nombre,
     recursoDesdeMin: f.recurso_desde_min, recursoMin: f.recurso_min,
     senaTipo: (['no', 'pct', 'fijo', 'total'].includes(f.sena_tipo ?? '') ? f.sena_tipo : 'no') as TipoSena, senaValor: f.sena_valor ?? 0, requiereConsentimiento: f.requiere_consentimiento === 1,
+    descripcionOnline: f.descripcion_online ?? '', reservaOnline: f.reserva_online !== 0, popularOnline: f.popular_online === 1,
     partes: partes.filter(p => p.conjunto_id === f.id).map(p => ({ id: p.componente_id, nombre: nombre.get(p.componente_id) ?? '', duracion: duracionDe(p.componente_id) })),
     insumos: insumos.filter(i => i.servicio_id === f.id).map(i => ({ productoId: i.producto_id, nombre: i.nombre, cantidad: i.cantidad, unidad: (i.unidad_medida ?? 'unidad') as UnidadMedida, stock: i.stock ?? 0 })),
     profesionales: pros.filter(p => p.servicio_id === f.id).map(p => ({ empleadoId: p.empleado_id, nombre: p.nombre, comisionTipo: (['general', 'pct', 'fijo'].includes(p.comision_tipo) ? p.comision_tipo : 'general') as TipoComision, comisionValor: p.comision_valor })),
@@ -140,6 +148,10 @@ export interface DatosServicio {
   senaTipo: TipoSena
   senaValor: number
   requiereConsentimiento?: boolean
+  /** 48: reservas online (sin pasar, quedan como estaban). */
+  descripcionOnline?: string
+  reservaOnline?: boolean
+  popularOnline?: boolean
   partes: number[]
   insumos: { productoId: number; cantidad: number }[]
   profesionales: { empleadoId: number; comisionTipo: TipoComision; comisionValor: number }[]
@@ -180,6 +192,12 @@ export async function guardarServicio(d: DatosServicio, id: number | null = null
       [...v, ahora, id])
   }
   await db.execute('UPDATE productos SET requiere_consentimiento = ? WHERE id = ?', [d.requiereConsentimiento ? 1 : 0, id])
+  if (d.descripcionOnline !== undefined || d.reservaOnline !== undefined || d.popularOnline !== undefined) {
+    await db.execute(`UPDATE productos SET descripcion_online = COALESCE(?, descripcion_online), reserva_online = COALESCE(?, reserva_online),
+                        popular_online = COALESCE(?, popular_online) WHERE id = ?`,
+      [d.descripcionOnline === undefined ? null : d.descripcionOnline.trim().slice(0, 200), d.reservaOnline === undefined ? null : d.reservaOnline ? 1 : 0,
+       d.popularOnline === undefined ? null : d.popularOnline ? 1 : 0, id])
+  }
   // Partes, insumos y profesionales: se reescriben (son pocos).
   await db.execute('DELETE FROM conjunto_componentes WHERE conjunto_id = ?', [id])
   for (const p of [...new Set(d.partes)]) await db.execute('INSERT INTO conjunto_componentes (conjunto_id, componente_id, cantidad) VALUES (?, ?, 1)', [id, p])
@@ -195,6 +213,7 @@ export async function guardarServicio(d: DatosServicio, id: number | null = null
   }
   await registrarActividad({ modulo: 'Inventario', accion: nuevo ? 'Creó un servicio' : 'Editó un servicio', detalle: d.nombre.trim(), entidadTipo: 'producto', entidadId: id })
   void useInventarioStore.getState().cargarProductos()
+  avisarCambioAgenda('servicios', 'profesionales')
   return id
 }
 
@@ -203,6 +222,7 @@ export async function duplicarServicio(s: Servicio): Promise<number> {
     nombre: `${s.nombre} (copia)`, categoriaId: s.categoriaId, precio: s.precio, activo: s.activo, duracionMin: s.duracionMin,
     preparacionMin: s.preparacionMin, color: s.color, recursoId: s.recursoId, recursoDesdeMin: s.recursoDesdeMin, recursoMin: s.recursoMin,
     senaTipo: s.senaTipo, senaValor: s.senaValor, requiereConsentimiento: s.requiereConsentimiento, partes: s.partes.map(p => p.id),
+    descripcionOnline: s.descripcionOnline, reservaOnline: s.reservaOnline, popularOnline: s.popularOnline,
     insumos: s.insumos.map(i => ({ productoId: i.productoId, cantidad: i.cantidad })),
     profesionales: s.profesionales.map(p => ({ empleadoId: p.empleadoId, comisionTipo: p.comisionTipo, comisionValor: p.comisionValor })),
   })

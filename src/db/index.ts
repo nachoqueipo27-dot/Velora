@@ -114,7 +114,10 @@ async function initSchema(database: Db) {
       activo         INTEGER DEFAULT 1,
       tipo_horario   TEXT DEFAULT 'fijo',
       creado_en      TEXT NOT NULL,
-      actualizado_en TEXT NOT NULL
+      actualizado_en TEXT NOT NULL,
+      foto_url       TEXT,
+      rol_publico    TEXT,
+      mostrar_online INTEGER DEFAULT 1
     )
   `)
 
@@ -219,7 +222,10 @@ async function initSchema(database: Db) {
       borrador        INTEGER DEFAULT 0,
       activo          INTEGER DEFAULT 1,
       creado_en       TEXT NOT NULL,
-      actualizado_en  TEXT NOT NULL
+      actualizado_en  TEXT NOT NULL,
+      descripcion_online TEXT,
+      reserva_online  INTEGER DEFAULT 1,
+      popular_online  INTEGER DEFAULT 0
     )
   `)
 
@@ -605,6 +611,7 @@ async function initSchema(database: Db) {
       creado_por     TEXT NOT NULL,
       creado_en      TEXT NOT NULL,
       actualizado_en TEXT NOT NULL,
+      reserva_online_id TEXT,
       FOREIGN KEY (cliente_id)  REFERENCES clientes(id),
       FOREIGN KEY (empleado_id) REFERENCES empleados(id),
       FOREIGN KEY (ot_id)       REFERENCES ordenes_trabajo(id)

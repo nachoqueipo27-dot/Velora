@@ -10,10 +10,11 @@ import { useNavigationStore } from '../../../store/navigationStore'
 import { colorAgenda, cantidadInsumo, textoDuracion } from '../../../lib/agenda/servicios'
 import { aHoraInput, aMinutos } from '../../../lib/agenda/profesionales'
 import { PASOS, cambiarEstado, duracion, haceCuanto, miEmpleadoId, pasoTolerancia, siguientePaso, ultimaVisita, type Turno } from '../../../lib/agenda/turnos'
-import { avisoTarde, cancelarTurno, crearSena, linkVencido, marcarNoVino, senaACuenta, ETIQUETA_FORMA_SENA, type DestinoSena, type FormaSena } from '../../../lib/agenda/senas'
+import { avisoTarde, cancelarTurno, crearSena, linkVencido, marcarNoVino, resolverSena, senaACuenta, ETIQUETA_FORMA_SENA, type DestinoSena, type FormaSena } from '../../../lib/agenda/senas'
 import { getDb } from '../../../db'
 import { mensajeDeCita } from '../../../lib/whatsapp/mensajes'
-import { mostrarTelefono } from '../../../lib/whatsapp'
+import { abrirWhatsApp, mostrarTelefono } from '../../../lib/whatsapp'
+import { whatsappLinkTurno } from '../../../lib/agenda/reservasOnline'
 import { Boton, Dialogo, campo, etiqueta, panel } from '../../../components/ui/kit'
 import { DialogoAviso } from '../../../components/whatsapp/DialogoAviso'
 import { CobroSena, type PedidoSena } from './CobroSena'
@@ -151,6 +152,32 @@ export const PanelTurno = ({ turno, onCerrar, onMover, onReprogramar, onEditarCi
         </div>
       )}
       {t.sobreturno && <span className="w-fit rounded-pastilla bg-acento-suave px-2 py-0.5 text-[11px] font-medium text-acento-texto">Sobreturno</span>}
+      {t.reservaOnlineId && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="w-fit rounded-pastilla bg-acento-suave px-2 py-0.5 text-[11px] font-medium text-acento-texto">Reserva online</span>
+          {t.clienteTelefono && !['cobrado', 'cancelado', 'no_vino'].includes(t.estado) && (
+            <button type="button" disabled={ocupado} className="text-[12px] font-medium text-texto underline underline-offset-2 disabled:opacity-50"
+              onClick={() => void (async () => {
+                setOcupado(true)
+                try { await abrirWhatsApp(await whatsappLinkTurno(t.reservaOnlineId!, t.clienteNombre, t.clienteTelefono)) }
+                catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo armar el link') }
+                finally { setOcupado(false) }
+              })()}>Enviar link por WhatsApp</button>
+          )}
+        </div>
+      )}
+      {t.estado === 'cancelado' && t.sena?.estado === 'pagada' && (
+        <div className="flex flex-col gap-2 rounded-control bg-alerta-suave px-3 py-2 text-[12.5px] text-alerta">
+          <span>Devolver seña: el turno está cancelado y la seña de {formatearPesos(t.sena.monto)} sigue cobrada.</span>
+          {gestiona && (
+            <span className="flex flex-wrap gap-2">
+              <Boton className="h-8 px-3" disabled={ocupado} onClick={() => void hacer(() => resolverSena(t, 'devolver', 'mp'), 'Seña devuelta')}>Devolverla</Boton>
+              {t.clienteId && <Boton className="h-8 px-3" disabled={ocupado} onClick={() => void hacer(() => resolverSena(t, 'saldo'), 'Quedó como saldo a favor')}>Dejarla a favor</Boton>}
+              <Boton className="h-8 px-3" disabled={ocupado} onClick={() => void hacer(() => resolverSena(t, 'retener'), 'Seña retenida')}>Retenerla</Boton>
+            </span>
+          )}
+        </div>
+      )}
 
       <ol aria-label="Estado del turno" className="grid grid-cols-5 gap-1.5">
         {PASOS.map((p, i) => (

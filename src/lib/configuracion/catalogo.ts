@@ -12,6 +12,7 @@ import type { ConfigBalanza } from '../balanza'
 import type { OpcionesMonitor } from '../pantalla/tipos'
 import { AVISOS, AVISOS_POR_DEFECTO, CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 import { CLAVE_AGENDA, CONFIG_AGENDA_FABRICA } from '../agenda/config'
+import { CLAVE_RESERVAS } from '../agenda/reservasOnline'
 import { CLAVE_TRANSFERENCIA_BANCO, CUENTA_BANCO_VACIA } from '../transferenciaBanco'
 import { CLAVE_FIDELIDAD, CONFIG_FIDELIDAD_FABRICA } from '../fidelidad/config'
 import { CLAVE_ESTADO_ACTUALIZACION, CLAVE_MODO_ACTUALIZACION, MODOS as MODOS_ACTUALIZACION, MODO_FABRICA } from '../actualizadorConfig'
@@ -455,6 +456,7 @@ export const CATALOGO: EntradaCatalogo[] = [
   NUNCA('configuracion', 'etiquetas_reimprimir', 'Productos de esta PC con etiquetas para reimprimir.'),
   NUNCA('configuracion', 'finanzas_asistente', 'Si ya se vio el asistente de Finanzas en esta PC.'),
   NUNCA('configuracion', 'mp_direccion', 'Dirección que aceptó Mercado Pago para la sucursal (la del local).'),
+  NUNCA('configuracion', CLAVE_RESERVAS, 'Reservas online de esta PC (48): copia de la ficha del local en internet, por dónde va la descarga de reservas y cuáles son nuevas. Lo que vale está en Supabase.'),
   NUNCA('configuracion', 'config_publicada', 'Cuándo y qué foto de la configuración subió esta PC (38b).'),
   NUNCA('configuracion', 'config_copia_previa', 'Copia para «Deshacer» la última configuración copiada (38b).'),
   NUNCA('configuracion', 'vinculando', 'Esta PC se está vinculando: muestra «Listo» mientras baja lo compartido (46).'),

@@ -5,10 +5,17 @@ import { colorAgenda, iniciales } from '../../../lib/agenda/servicios'
 import { aHora } from '../../../lib/agenda/profesionales'
 import { ETIQUETA_ESTADO, minutosDe, type EstadoTurno, type Turno } from '../../../lib/agenda/turnos'
 import type { Profesional } from '../../../lib/agenda/profesionales'
+import { useReservasOnline } from '../../../lib/agenda/reservasOnline'
 
 // Piezas comunes de las vistas de turnos (39b): estado, avatar, colores y arrastrar.
 
 export const hora = (iso: string) => aHora(minutosDe(iso))
+
+/** 48: el turno llegó por las reservas online y nadie lo abrió todavía. */
+export const MarcaNueva = ({ id }: { id: number }) => {
+  const nueva = useReservasOnline(s => s.nuevas.includes(id))
+  return nueva ? <span className="shrink-0 rounded-pastilla bg-acento px-1.5 py-px text-[10px] font-semibold uppercase tracking-[0.04em] text-superficie">Nueva</span> : null
+}
 
 export const EstadoChip = ({ estado, grande, texto }: { estado: EstadoTurno; grande?: boolean; texto?: string }) => {
   const c = tokens.agenda.estados[estado]

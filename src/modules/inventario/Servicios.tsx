@@ -25,12 +25,14 @@ type Recurso = Awaited<ReturnType<typeof listarRecursos>>[number]
 const VACIO: DatosServicio = {
   nombre: '', categoriaId: null, precio: 0, activo: true, duracionMin: 30, preparacionMin: 0, color: 'azul',
   recursoId: null, recursoDesdeMin: null, recursoMin: null, senaTipo: 'no', senaValor: 30, partes: [], insumos: [], profesionales: [],
+  descripcionOnline: '', reservaOnline: true, popularOnline: false,
 }
 
 const deServicio = (s: Servicio): DatosServicio => ({
   nombre: s.nombre, categoriaId: s.categoriaId, precio: s.precio, activo: s.activo, duracionMin: s.duracionMin, preparacionMin: s.preparacionMin,
   color: s.color, recursoId: s.recursoId, recursoDesdeMin: s.recursoDesdeMin, recursoMin: s.recursoMin, senaTipo: s.senaTipo,
   senaValor: s.senaTipo === 'no' || s.senaTipo === 'total' ? 30 : s.senaValor, requiereConsentimiento: s.requiereConsentimiento, partes: s.partes.map(p => p.id),
+  descripcionOnline: s.descripcionOnline, reservaOnline: s.reservaOnline, popularOnline: s.popularOnline,
   insumos: s.insumos.map(i => ({ productoId: i.productoId, cantidad: i.cantidad })),
   profesionales: s.profesionales.map(p => ({ empleadoId: p.empleadoId, comisionTipo: p.comisionTipo, comisionValor: p.comisionValor })),
 })
@@ -314,6 +316,23 @@ export const Servicios = ({ nuevo, onNuevoAbierto }: { nuevo: boolean; onNuevoAb
             )}
             <span className="text-[12px] text-texto-2">{textoSena({ ...d, precio: aCentavos(Number(precio.replace(',', '.')) || 0) }, $)}</span>
             <span className="text-[12px] text-texto-3">Es lo que se propone al dar el turno; se puede cambiar en cada turno.</span>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-tarjeta bg-superficie-suave/60 p-3">
+            <span className="text-[12px] font-medium text-texto-2">Reservas online</span>
+            <label className={etiqueta}>Descripción para la web
+              <textarea rows={2} maxLength={200} value={d.descripcionOnline ?? ''} onChange={e => setD({ ...d, descripcionOnline: e.target.value })}
+                placeholder="Ej.: Corte a tijera o máquina, con lavado." className={cn(campo, 'h-auto py-2')} />
+              <span className="text-[12px] text-texto-3">La línea que ve el cliente debajo del nombre en tu página de reservas.</span>
+            </label>
+            <label className="flex items-start gap-2 text-[13px]">
+              <input type="checkbox" className="mt-0.5 accent-acento" checked={d.reservaOnline !== false} onChange={e => setD({ ...d, reservaOnline: e.target.checked })} />
+              <span>Reservable online<span className="block text-[12px] text-texto-3">Si lo desmarcás, se sigue dando en el local pero no aparece en tu página.</span></span>
+            </label>
+            <label className="flex items-start gap-2 text-[13px]">
+              <input type="checkbox" className="mt-0.5 accent-acento" checked={!!d.popularOnline} onChange={e => setD({ ...d, popularOnline: e.target.checked })} />
+              <span>Lo más pedido<span className="block text-[12px] text-texto-3">Aparece primero en tu página, con la marca «Lo más pedido».</span></span>
+            </label>
           </div>
 
           <label className="flex items-start gap-2 text-[13px]">

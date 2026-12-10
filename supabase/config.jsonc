@@ -469,6 +469,8 @@
   // ellas mismas (clave de licencia + id del equipo) en lugar del JWT.
   "functions": {
     "activar": { "verify_jwt": false },
+    "reservas-pc": { "verify_jwt": false },
+    "reservas-publico": { "verify_jwt": false },
     "validar": { "verify_jwt": false },
     "desvincular": { "verify_jwt": false },
     // Cotizaciones del dólar e IPC: datos públicos, sin licencia (desde 1.9.0).

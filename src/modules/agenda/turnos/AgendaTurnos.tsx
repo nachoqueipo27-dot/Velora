@@ -10,6 +10,7 @@ import { usePosStore } from '../../../store/posStore'
 import { useNavigationStore } from '../../../store/navigationStore'
 import { SelectorAlcance, useAlcance } from '../../../components/ui/SelectorAlcance'
 import { localVisto } from '../../../lib/agenda/localTurnos'
+import { traerAlAbrirAgenda } from '../../../lib/agenda/reservasOnline'
 import { autorizar } from '../../../lib/autorizacion'
 import { useEdicion } from '../../../lib/permisos'
 import { cargarTurno as cargarTurnoPorId, cambiarEstado, cargarTurnos, conflictosDe, contextoDelDia, duracion, local, moverTurno, ocupa, type EstadoTurno, type Turno } from '../../../lib/agenda/turnos'
@@ -58,6 +59,8 @@ export const AgendaTurnos = () => {
   const [pedido, setPedido] = useState<PedidoSena | null>(null)
   const [editarCita, setEditarCita] = useState<Cita | null>(null)
 
+  // 48: al abrir la Agenda se traen las reservas online (si están activadas).
+  useEffect(() => { traerAlAbrirAgenda() }, [])
   useEffect(() => {
     const t = setInterval(() => void useAgendaTurnos.getState().recargar(), 60000)
     return () => clearInterval(t)

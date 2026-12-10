@@ -5,6 +5,7 @@ import { ejecutarScript, entero, enteroONull, textoSql } from '../finanzas/sql'
 import { LOCAL_ORIGEN, leerInfoCajas } from '../miCaja'
 import { colorAgenda, type TipoComision } from './servicios'
 import { localVisto } from './localTurnos'
+import { avisarCambioAgenda, cambioDeHorarios } from './cambiosAgenda'
 
 // Profesionales y recursos de la agenda (39b). Un profesional es un empleado con la marca
 // "Atiende turnos": su horario y sus ausencias salen de Empleados (horarios fijos, turnos y
@@ -127,6 +128,7 @@ export async function guardarProfesional(empleadoId: number, nombre: string, d: 
   ]
   await ejecutarScript(db, s)
   await registrarActividad({ modulo: 'Empleados', accion: 'Editó la agenda de un profesional', detalle: nombre, entidadTipo: 'empleado', entidadId: empleadoId })
+  avisarCambioAgenda('servicios', 'profesionales', 'jornadas', 'ocupado')
 }
 
 // ── Bloqueos puntuales ────────────────────────────────────────────────────────
@@ -148,12 +150,14 @@ export async function crearBloqueo(b: Omit<Bloqueo, 'id'>): Promise<void> {
   const db = await getDb()
   await db.execute(`INSERT INTO agenda_bloqueos (empleado_id, recurso_id, inicio, fin, motivo, creado_en, local_origen) VALUES (?, ?, ?, ?, ?, ?, ${LOCAL_ORIGEN})`,
     [b.empleadoId, b.recursoId, b.inicio, b.fin, b.motivo.trim() || 'Bloqueado', new Date().toISOString()])
+  cambioDeHorarios()
 }
 
 export async function borrarBloqueo(id: number): Promise<void> {
   exigirEditar('agenda')
   const db = await getDb()
   await db.execute('DELETE FROM agenda_bloqueos WHERE id = ?', [id])
+  cambioDeHorarios()
 }
 
 // ── Recursos ──────────────────────────────────────────────────────────────────
