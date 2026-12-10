@@ -2,6 +2,12 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.2.0
+- Reservas online: tus clientes sacan turno desde tu página (con seña por Mercado Pago si querés) y el turno aparece solo en la Agenda. Se activa en Configuración → Reservas online (guia: reservas-online)
+- Agenda: las reservas nuevas llevan la marca «Nueva», y desde el turno podés mandarle al cliente el link por WhatsApp (guia: reservas-online)
+- Si un turno se cancela con la seña cobrada, elegí devolverla, dejarla a favor o retenerla; Inicio te avisa en «Devolver seña» (guia: turno-con-sena)
+- Servicios: descripción para la web, si se puede reservar online y «Lo más pedido» (guia: reservas-online)
+
 ## 4.1.0
 - Inicio nuevo: arriba, «Para atender» junta lo que necesita tu atención hoy; abajo, tus cajas y locales, los próximos turnos y las tareas del día (guia: usar-inicio)
 - Los números del día ahora están en Reportes (guia: ver-reportes)
