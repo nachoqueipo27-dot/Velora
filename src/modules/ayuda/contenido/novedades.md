@@ -2,6 +2,9 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.2.1
+- Arreglo: el lector de códigos de barras se reconoce también en PCs lentas; el código ya no queda escrito en el buscador del Punto de venta (guia: hacer-venta)
+
 ## 4.2.0
 - Reservas online: tus clientes sacan turno desde tu página (con seña por Mercado Pago si querés) y el turno aparece solo en la Agenda. Se activa en Configuración → Reservas online (guia: reservas-online)
 - Agenda: las reservas nuevas llevan la marca «Nueva», y desde el turno podés mandarle al cliente el link por WhatsApp (guia: reservas-online)
