@@ -85,74 +85,100 @@ export async function procesarEscaneo(codigoCrudo: string) {
   emitirEscaneo({ codigo, modulo, resultado, etiqueta })
 }
 
+/** ¿Hay teclas esperando a que el programa las atienda? (WebView2/Chromium; en otro navegador, no se sabe). */
+function hayTeclasEsperando(): boolean {
+  try {
+    return (navigator as Navigator & { scheduling?: { isInputPending?: (o?: object) => boolean } })
+      .scheduling?.isInputPending?.({ includeContinuous: false }) ?? false
+  } catch { return false }
+}
+
+/**
+ * El detector de escaneos del teclado. Los tiempos entre teclas salen de `e.timeStamp` (cuándo
+ * llegó la tecla a la PC) y no de cuándo el programa la atiende: en una PC lenta, el 1º carácter
+ * escrito en el buscador del Punto de venta filtra la grilla y las teclas siguientes esperan, pero
+ * llegaron igual de rápido y se siguen reconociendo como escaneo.
+ */
+export function crearLectorTeclado(alEscanear: (codigo: string) => void) {
+  let rafaga = ''
+  let ultimo = 0
+  let campo: Editable | null = null
+  let valorAntes: string | null = null
+  let interceptado = ''
+  let temporizador: ReturnType<typeof setTimeout> | undefined
+
+  const limpiar = () => {
+    rafaga = ''; campo = null; valorAntes = null; interceptado = ''
+    clearTimeout(temporizador)
+  }
+  // No era un escaneo: lo interceptado vuelve al input donde iba.
+  const descartar = () => {
+    if (campo && interceptado) insertarTexto(campo, interceptado)
+    limpiar()
+  }
+  // Si la PC estuvo ocupada, el temporizador puede vencer con las teclas del lector todavía en
+  // espera: primero se atienden ellas, y recién después se decide que no era un escaneo.
+  const alVencer = () => {
+    if (hayTeclasEsperando()) { temporizador = setTimeout(alVencer, 10); return }
+    descartar()
+  }
+  const programarFin = () => {
+    clearTimeout(temporizador)
+    temporizador = setTimeout(alVencer, FIN_RAFAGA_MS)
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    // Bloqueada: el lector no suma nada a la venta de abajo.
+    if (useAuthGlobalStore.getState().bloqueado) { limpiar(); return }
+    // Los lectores mandan Shift para las mayúsculas: las teclas modificadoras solas no cortan la ráfaga.
+    if (e.key === 'Shift' || e.key === 'CapsLock') return
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) { descartar(); return }
+    // Cuándo llegó la tecla (no cuándo se atiende); misma escala que performance.now().
+    const ahora = e.timeStamp || performance.now()
+    const pausa = ahora - ultimo
+
+    if (e.key === 'Enter') {
+      if (rafaga.length >= MIN_CARACTERES && pausa <= ENTER_MS) {
+        // Es un escaneo: que el Enter no llegue a la pantalla y el input quede como estaba.
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (campo && valorAntes !== null) fijarValor(campo, valorAntes)
+        const codigo = rafaga
+        limpiar()
+        alEscanear(codigo)
+      } else {
+        descartar()
+      }
+      return
+    }
+
+    if (e.key.length !== 1) { descartar(); return }
+
+    if (rafaga.length > 0 && pausa < ENTRE_TECLAS_MS) {
+      // Sigue la ráfaga: desde el 2º carácter rápido no se escribe en el input.
+      rafaga += e.key
+      if (campo) { e.preventDefault(); interceptado += e.key }
+    } else {
+      // Empieza una ráfaga nueva (el 1º carácter sí se escribe: todavía no sabemos si es escaneo).
+      descartar()
+      rafaga = e.key
+      campo = campoEditable(document.activeElement)
+      valorAntes = campo ? campo.value : null
+    }
+    ultimo = ahora
+    programarFin()
+  }
+
+  return { onKeyDown, cerrar: () => clearTimeout(temporizador) }
+}
+
 export function useLectorCodigos(): void {
   useEffect(() => {
-    let rafaga = ''
-    let ultimo = 0
-    let campo: Editable | null = null
-    let valorAntes: string | null = null
-    let interceptado = ''
-    let temporizador: ReturnType<typeof setTimeout> | undefined
-
-    const limpiar = () => {
-      rafaga = ''; campo = null; valorAntes = null; interceptado = ''
-      clearTimeout(temporizador)
-    }
-    // No era un escaneo: lo interceptado vuelve al input donde iba.
-    const descartar = () => {
-      if (campo && interceptado) insertarTexto(campo, interceptado)
-      limpiar()
-    }
-    const programarFin = () => {
-      clearTimeout(temporizador)
-      temporizador = setTimeout(descartar, FIN_RAFAGA_MS)
-    }
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      // Bloqueada: el lector no suma nada a la venta de abajo.
-      if (useAuthGlobalStore.getState().bloqueado) { limpiar(); return }
-      // Los lectores mandan Shift para las mayúsculas: las teclas modificadoras solas no cortan la ráfaga.
-      if (e.key === 'Shift' || e.key === 'CapsLock') return
-      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) { descartar(); return }
-      const ahora = performance.now()
-      const pausa = ahora - ultimo
-
-      if (e.key === 'Enter') {
-        if (rafaga.length >= MIN_CARACTERES && pausa <= ENTER_MS) {
-          // Es un escaneo: que el Enter no llegue a la pantalla y el input quede como estaba.
-          e.preventDefault()
-          e.stopImmediatePropagation()
-          if (campo && valorAntes !== null) fijarValor(campo, valorAntes)
-          const codigo = rafaga
-          limpiar()
-          void procesarEscaneo(codigo)
-        } else {
-          descartar()
-        }
-        return
-      }
-
-      if (e.key.length !== 1) { descartar(); return }
-
-      if (rafaga.length > 0 && pausa < ENTRE_TECLAS_MS) {
-        // Sigue la ráfaga: desde el 2º carácter rápido no se escribe en el input.
-        rafaga += e.key
-        if (campo) { e.preventDefault(); interceptado += e.key }
-      } else {
-        // Empieza una ráfaga nueva (el 1º carácter sí se escribe: todavía no sabemos si es escaneo).
-        descartar()
-        rafaga = e.key
-        campo = campoEditable(document.activeElement)
-        valorAntes = campo ? campo.value : null
-      }
-      ultimo = ahora
-      programarFin()
-    }
-
-    window.addEventListener('keydown', onKeyDown, true)
+    const lector = crearLectorTeclado(codigo => { void procesarEscaneo(codigo) })
+    window.addEventListener('keydown', lector.onKeyDown, true)
     return () => {
-      window.removeEventListener('keydown', onKeyDown, true)
-      clearTimeout(temporizador)
+      window.removeEventListener('keydown', lector.onKeyDown, true)
+      lector.cerrar()
     }
   }, [])
 }
