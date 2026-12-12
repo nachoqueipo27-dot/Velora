@@ -16,9 +16,11 @@ export interface EscaneoConfig {
   accionDesconocido: AccionDesconocido
   /** Códigos de balanza (3.5.0), apagados por defecto. */
   balanza: ConfigBalanza
+  /** «Lector o PC lenta» (4.2.2): acepta pausas más largas entre los caracteres de un escaneo. */
+  lectorLento: boolean
 }
 
-export const ESCANEO_DEFAULT: EscaneoConfig = { sonido: true, accionDesconocido: 'opciones', balanza: BALANZA_POR_DEFECTO }
+export const ESCANEO_DEFAULT: EscaneoConfig = { sonido: true, accionDesconocido: 'opciones', balanza: BALANZA_POR_DEFECTO, lectorLento: false }
 
 const CLAVE = 'escaneo'
 

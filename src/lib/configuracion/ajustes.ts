@@ -52,7 +52,7 @@ export const AJUSTES: Ajuste[] = [
   { id: 'locales', grupo: 'negocio', titulo: 'Locales y computadoras', descripcion: 'Los locales y las PC de la licencia', soloDueno: true,
     ayuda: 'Las computadoras de tu licencia multi-local: quién usa cada una, en qué local está y desvincular las que ya no uses.', palabras: 'dispositivos pc computadora caja local sucursal desvincular multi sincronizar' },
   { id: 'pantalla-sonido', grupo: 'negocio', titulo: 'Pantalla y sonido', descripcion: 'Animaciones, sonido del lector y pantalla completa', soloDueno: false,
-    ayuda: 'Lo que antes estaba en General y Apariencia: el sonido del lector, las animaciones de esta computadora y la pantalla completa (F12).', palabras: 'general apariencia animaciones sonido lector pitido f12 pantalla completa bloqueo inactividad doble llave' },
+    ayuda: 'Lo que antes estaba en General y Apariencia: el sonido del lector, las animaciones de esta computadora y la pantalla completa (F12).', palabras: 'general apariencia animaciones sonido lector pitido lento lenta pc vieja escaner f12 pantalla completa bloqueo inactividad doble llave' },
 
   { id: 'punto-venta', grupo: 'vender', titulo: 'Punto de venta', descripcion: 'Códigos desconocidos, cambios y motivos de cancelación', soloDueno: false,
     ayuda: 'Cómo se comporta la pantalla de venta. Incluye los motivos de cancelación, que antes estaban aparte.', palabras: 'pos venta codigo desconocido alta rapida plazo cambios devoluciones motivos cancelacion cancelar anular' },

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { useNavigationStore } from '../store/navigationStore'
 import { useEscaneoStore } from '../store/escaneoStore'
 import { buscarPorCodigo, normalizarCodigo } from '../lib/codigos'
@@ -16,11 +16,61 @@ import { revisarEtiqueta, type EtiquetaPendiente } from '../lib/balanza'
 // escaneo NO queda escrito ahí: desde el 2º carácter rápido se intercepta, y al confirmar
 // el escaneo el input vuelve al valor que tenía antes del 1º. Si no era un escaneo (alguien
 // tecleó dos letras muy rápido), lo interceptado se vuelve a escribir.
+// Con «Lector o PC lenta» (Configuración → Pantalla y sonido) se aceptan pausas más largas.
 
-const ENTRE_TECLAS_MS = 30
-const ENTER_MS = 50       // margen para el Enter final (algunos lectores tardan un poco más)
-const FIN_RAFAGA_MS = 100 // sin teclas por este tiempo y sin Enter: no era un escaneo
+export interface TiemposLector {
+  /** Pausa máxima entre dos caracteres del mismo escaneo. */
+  entreTeclas: number
+  /** Margen para el Enter final (algunos lectores tardan un poco más). */
+  enter: number
+  /** Sin teclas por este tiempo y sin Enter: no era un escaneo. */
+  finRafaga: number
+}
+export const TIEMPOS_NORMAL: TiemposLector = { entreTeclas: 30, enter: 50, finRafaga: 100 }
+export const TIEMPOS_LENTO: TiemposLector = { entreTeclas: 80, enter: 150, finRafaga: 250 }
 const MIN_CARACTERES = 4
+
+const tiemposActuales = (): TiemposLector =>
+  useEscaneoStore.getState().config.lectorLento ? TIEMPOS_LENTO : TIEMPOS_NORMAL
+
+// ─── Registro para «Probar el lector» (Ayuda → Problemas) ────────────────────
+// Solo anota mientras el cuadro de prueba está abierto (nunca guarda lo que se tipea en otro lado):
+// cada tecla con la pausa desde la anterior (según cuándo llegó) y la demora del programa en
+// atenderla, y si terminó en escaneo o no.
+
+export type LineaRegistro =
+  | { tipo: 'tecla'; tecla: string; codigoTecla: string; pausa: number | null; demora: number }
+  | { tipo: 'escaneo'; codigo: string }
+  | { tipo: 'no-escaneo'; motivo: string }
+
+const MAX_REGISTRO = 200
+let registrando = false
+let registro: LineaRegistro[] = []
+let ultimaRegistrada = 0
+const oyentesRegistro = new Set<() => void>()
+
+function anotar(linea: LineaRegistro) {
+  if (!registrando) return
+  registro = [...registro, linea].slice(-MAX_REGISTRO)
+  oyentesRegistro.forEach(f => f())
+}
+
+/** Prende (y vacía) o apaga el registro del lector. */
+export function registrarLector(activo: boolean) {
+  registrando = activo
+  registro = []
+  ultimaRegistrada = 0
+  oyentesRegistro.forEach(f => f())
+}
+
+export const leerRegistroLector = (): LineaRegistro[] => registro
+
+export function useRegistroLector(): LineaRegistro[] {
+  return useSyncExternalStore(
+    f => { oyentesRegistro.add(f); return () => { oyentesRegistro.delete(f) } },
+    leerRegistroLector,
+  )
+}
 
 type Editable = HTMLInputElement | HTMLTextAreaElement
 
@@ -99,7 +149,7 @@ function hayTeclasEsperando(): boolean {
  * escrito en el buscador del Punto de venta filtra la grilla y las teclas siguientes esperan, pero
  * llegaron igual de rápido y se siguen reconociendo como escaneo.
  */
-export function crearLectorTeclado(alEscanear: (codigo: string) => void) {
+export function crearLectorTeclado(alEscanear: (codigo: string) => void, tiempos: () => TiemposLector = tiemposActuales) {
   let rafaga = ''
   let ultimo = 0
   let campo: Editable | null = null
@@ -124,29 +174,39 @@ export function crearLectorTeclado(alEscanear: (codigo: string) => void) {
   }
   const programarFin = () => {
     clearTimeout(temporizador)
-    temporizador = setTimeout(alVencer, FIN_RAFAGA_MS)
+    temporizador = setTimeout(alVencer, tiempos().finRafaga)
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
     // Bloqueada: el lector no suma nada a la venta de abajo.
     if (useAuthGlobalStore.getState().bloqueado) { limpiar(); return }
+    if (registrando) {
+      const llego = e.timeStamp || performance.now()
+      anotar({ tipo: 'tecla', tecla: e.key, codigoTecla: e.code, pausa: ultimaRegistrada ? Math.round(llego - ultimaRegistrada) : null, demora: Math.max(0, Math.round(performance.now() - llego)) })
+      ultimaRegistrada = llego
+    }
     // Los lectores mandan Shift para las mayúsculas: las teclas modificadoras solas no cortan la ráfaga.
     if (e.key === 'Shift' || e.key === 'CapsLock') return
     if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) { descartar(); return }
     // Cuándo llegó la tecla (no cuándo se atiende); misma escala que performance.now().
     const ahora = e.timeStamp || performance.now()
     const pausa = ahora - ultimo
+    const t = tiempos()
 
     if (e.key === 'Enter') {
-      if (rafaga.length >= MIN_CARACTERES && pausa <= ENTER_MS) {
+      if (rafaga.length >= MIN_CARACTERES && pausa <= t.enter) {
         // Es un escaneo: que el Enter no llegue a la pantalla y el input quede como estaba.
         e.preventDefault()
         e.stopImmediatePropagation()
         if (campo && valorAntes !== null) fijarValor(campo, valorAntes)
         const codigo = rafaga
         limpiar()
+        anotar({ tipo: 'escaneo', codigo })
         alEscanear(codigo)
       } else {
+        anotar({ tipo: 'no-escaneo', motivo: rafaga.length < MIN_CARACTERES
+          ? `Antes del Enter llegaron ${rafaga.length} caracteres seguidos rápidos (hacen falta ${MIN_CARACTERES}, con menos de ${t.entreTeclas} ms entre uno y otro).`
+          : `El Enter llegó ${Math.round(pausa)} ms después del último carácter (el máximo es ${t.enter} ms).` })
         descartar()
       }
       return
@@ -154,7 +214,7 @@ export function crearLectorTeclado(alEscanear: (codigo: string) => void) {
 
     if (e.key.length !== 1) { descartar(); return }
 
-    if (rafaga.length > 0 && pausa < ENTRE_TECLAS_MS) {
+    if (rafaga.length > 0 && pausa < t.entreTeclas) {
       // Sigue la ráfaga: desde el 2º carácter rápido no se escribe en el input.
       rafaga += e.key
       if (campo) { e.preventDefault(); interceptado += e.key }

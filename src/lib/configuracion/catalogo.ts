@@ -236,6 +236,7 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['sonido', 'Sonido al escanear', siNo],
       ['accionDesconocido', 'Enter sobre un código desconocido', de({ opciones: 'Mostrar las opciones', alta: 'Darlo de alta', borrador: 'Guardarlo como borrador', producto_x: 'Venderlo como Producto X' })],
       ['balanza', 'Códigos de balanza', balanza],
+      ['lectorLento', 'Lector o PC lenta', siNo],
     ]),
   },
   // Adaptar sin copiar nada: el id de la cámara es de cada PC, se deja la de esta.

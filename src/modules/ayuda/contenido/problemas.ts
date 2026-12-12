@@ -51,8 +51,8 @@ export const PROBLEMAS: ProblemaAyuda[] = [
     resumen: 'Escaneás y no pasa nada, o aparece otro producto.', palabras: 'escaner escáner lector código barras pistola',
     chequeos: [
       { titulo: '¿Está conectado?', texto: 'Al enchufarlo hace un pitido.' },
-      { titulo: 'Probar el lector', texto: 'Escaneá cualquier código en el cuadro de prueba.', prueba: 'lector', boton: 'Abrir prueba' },
-      { titulo: 'Revisar las opciones del lector', texto: 'Están en Configuración → Mi negocio → Pantalla y sonido.' },
+      { titulo: 'Probar el lector', texto: 'Escaneá cualquier código en el cuadro de prueba. Si no lo toma, abrí «Registro del lector» y copialo para mandarlo a soporte.', prueba: 'lector', boton: 'Abrir prueba' },
+      { titulo: 'Revisar las opciones del lector', texto: 'Están en Configuración → Mi negocio → Pantalla y sonido. Si el código queda escrito en el buscador en vez de sumarse (lector lento o PC vieja), prendé «Lector o PC lenta».' },
     ],
   },
 ]

@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PackageX } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { usePosStore } from '../../store/posStore'
 import { useEscaneoStore } from '../../store/escaneoStore'
 import { atenderCodigoDeTicket } from '../../lib/ticket/escaneo'
+import { buscarPorCodigo } from '../../lib/codigos'
+import { procesarEscaneo } from '../../hooks/useLectorCodigos'
 import { normalizar } from '../../lib/ayuda/buscar'
 import { BotonCamara } from '../../components/escaneo/BotonCamara'
 import { ProductoCard } from './components/ProductoCard'
@@ -38,12 +40,30 @@ export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
   const vendibles = useMemo(() => productos.filter(p => p.activo && !p.borrador), [productos])
   const indice = useMemo(() => vendibles.map(p => ({ p, t: normalizar(`${p.nombre} ${p.codigoSku}`) })), [vendibles])
 
-  const q = normalizar(busqueda).trim()
-  const lista = useMemo(() => {
-    if (!q) return vendibles
-    const ps = q.split(/\s+/)
+  // La grilla se filtra con el texto "diferido": escribir (o un escaneo que el lector no tomó) no espera
+  // a que se dibujen las tarjetas, que en una PC lenta tarda. El buscador responde siempre al instante.
+  const filtrar = useCallback((texto: string) => {
+    const t = normalizar(texto).trim()
+    if (!t) return vendibles
+    const ps = t.split(/\s+/)
     return indice.filter(x => ps.every(w => x.t.includes(w))).map(x => x.p)
-  }, [q, indice, vendibles])
+  }, [indice, vendibles])
+  const busquedaDiferida = useDeferredValue(busqueda)
+  const q = normalizar(busquedaDiferida).trim()
+  const lista = useMemo(() => filtrar(busquedaDiferida), [filtrar, busquedaDiferida])
+
+  /** Enter en el buscador. */
+  const confirmarBusqueda = async (texto: string) => {
+    // El código de barras exacto (el lector no lo tomó como escaneo, o se tipeó): igual que un escaneo.
+    let porCodigo = null
+    try { porCodigo = await buscarPorCodigo(texto) } catch (e) { console.error('buscarPorCodigo', e) }
+    if (porCodigo) { setBusqueda(''); void procesarEscaneo(texto); return }
+    // Con un solo resultado, se agrega.
+    const ahora = filtrar(texto)
+    if (ahora.length === 1) { onAgregar(ahora[0]); setBusqueda(''); return }
+    // Un número largo que no es de ningún producto: la barra de código desconocido, como al escanearlo.
+    if (ahora.length === 0 && /^\d{6,}$/.test(texto)) { setBusqueda(''); void procesarEscaneo(texto) }
+  }
 
   // Lo que ya está en la venta: la cantidad sobre la foto.
   const enVenta = useMemo(() => {
@@ -112,12 +132,12 @@ export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
         <input aria-label="Buscar o escanear" data-buscador-pos className="min-w-0 flex-1 bg-transparent text-[15.5px] text-texto outline-none placeholder:text-texto-3"
           placeholder="Escaneá, o escribí el nombre o el código" value={busqueda} onChange={e => setBusqueda(e.target.value)} autoFocus
           // Un cupón o el código de un ticket tipeado a mano (si el lector no lo toma): Enter lo aplica.
-          // Con un solo resultado, Enter lo agrega.
+          // Un código de barras: lo suma como un escaneo. Con un solo resultado, Enter lo agrega.
           onKeyDown={e => {
             if (e.key === 'Escape' && busqueda) { e.stopPropagation(); setBusqueda(''); return }
             if (e.key !== 'Enter' || !busqueda.trim()) return
             if (/^(VLR|VTA|OTR)[A-Z0-9]+$/i.test(busqueda.trim()) && atenderCodigoDeTicket(busqueda)) { setBusqueda(''); return }
-            if (lista.length === 1) { onAgregar(lista[0]); setBusqueda('') }
+            void confirmarBusqueda(busqueda.trim())
           }} />
         <span className={cn('flex shrink-0 items-center gap-1.5 text-[12px]', lectorVisto ? 'text-ok' : 'text-texto-3')}>
           <span className={cn('h-[7px] w-[7px] rounded-full', lectorVisto ? 'bg-ok' : 'bg-texto-3')} aria-hidden="true" />{lectorVisto ? 'Lector listo' : 'Esperando lector'}

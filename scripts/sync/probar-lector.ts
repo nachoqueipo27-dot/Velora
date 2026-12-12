@@ -2,7 +2,8 @@
 // la grilla (acá, una espera de 80 ms por cada letra escrita) y las teclas siguientes se atienden
 // tarde, pero llegaron rápido (e.timeStamp). Tiene que reconocerse igual como escaneo; lo tecleado a
 // mano tiene que seguir escribiéndose normal.
-import { crearLectorTeclado } from '../../src/hooks/useLectorCodigos'
+import { crearLectorTeclado, leerRegistroLector as leerRegistro, registrarLector } from '../../src/hooks/useLectorCodigos'
+import { useEscaneoStore } from '../../src/store/escaneoStore'
 import { useAuthGlobalStore } from '../../src/store/authGlobalStore'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
@@ -106,6 +107,27 @@ await esperar(140) // vence el temporizador de 100 ms, pero hay teclas esperando
 teclasEsperando = false
 ;[...CODIGO.slice(1), 'Enter'].forEach((k, i) => tecla(k, i + 1))
 ok(leidos[0] === CODIGO && buscador.value === '', 'el temporizador espera a las teclas pendientes: el código llega completo')
+
+// 8. Un lector que manda cada número cada 50 ms: normal no lo toma; con «Lector o PC lenta», sí
+reiniciar(); costoRender = 0
+registrarLector(true)
+r = teclear(lector, CODIGO, 50)
+await esperar(150)
+const lineas = leerRegistro()
+ok(leidos.length === 0 && r.enterLlego, 'lector de 50 ms entre teclas, modo normal: no se toma como escaneo')
+ok(lineas.filter(l => l.tipo === 'tecla').length === CODIGO.length + 1 && lineas.some(l => l.tipo === 'no-escaneo'),
+  'el registro anota cada tecla y por qué no se tomó como escaneo')
+reiniciar()
+useEscaneoStore.setState(s => ({ config: { ...s.config, lectorLento: true } }))
+r = teclear(lector, CODIGO, 50)
+ok(leidos[0] === CODIGO && buscador.value === '' && !r.enterLlego, 'con «Lector o PC lenta»: lo toma completo')
+ok(leerRegistro().some(l => l.tipo === 'escaneo'), 'el registro anota el escaneo reconocido')
+reiniciar(); costoRender = 0
+r = teclear(lector, 'hola', 150)
+await esperar(300)
+ok(leidos.length === 0 && buscador.value === 'hola' && r.enterLlego, 'con «Lector o PC lenta», lo tecleado a mano sigue escribiéndose normal')
+registrarLector(false)
+ok(leerRegistro().length === 0, 'al cerrar la prueba, el registro se borra')
 
 lector.cerrar()
 console.log('\nLector: todo OK')

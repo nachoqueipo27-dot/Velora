@@ -69,6 +69,8 @@ export const ConfigGeneral = () => {
 
   const cambiarSonido = (sonido: boolean) =>
     guardar({ sonido }).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'))
+  const cambiarLento = (lectorLento: boolean) =>
+    guardar({ lectorLento }).catch(e => toast.error(e instanceof Error ? e.message : 'No se pudo guardar'))
 
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
@@ -77,12 +79,19 @@ export const ConfigGeneral = () => {
         <p className="text-[12px] text-texto-3">Opciones que valen para todas las pantallas.</p>
       </header>
 
-      <section className="rounded-panel border border-borde bg-superficie px-5 py-1.5">
+      <section className="divide-y divide-borde rounded-panel border border-borde bg-superficie px-5 py-1.5">
         <Interruptor
           titulo="Sonido al escanear"
           ayuda="Un pitido corto cuando el código está en el inventario y uno doble y grave cuando no está."
           activo={config.sonido}
           onChange={cambiarSonido}
+          {...ed}
+        />
+        <Interruptor
+          titulo="Lector o PC lenta"
+          ayuda="Prendelo si al escanear el código queda escrito en el buscador en vez de sumarse a la venta (pasa con lectores lentos o computadoras viejas). Acepta pausas más largas entre los números del código."
+          activo={config.lectorLento}
+          onChange={cambiarLento}
           {...ed}
         />
       </section>

@@ -8,6 +8,9 @@ import { imprimirPrueba } from '../../lib/ticket/imprimir'
 import { listarImpresoras } from '../../lib/ticket/impresora'
 import { mpDisponible, transferenciasDesde } from '../../lib/mercadopago'
 import { useCapturaEscaneo } from '../../lib/escaneo'
+import { registrarLector, useRegistroLector, TIEMPOS_LENTO, TIEMPOS_NORMAL, type LineaRegistro } from '../../hooks/useLectorCodigos'
+import { useEscaneoStore } from '../../store/escaneoStore'
+import { toast } from '../../store/toastStore'
 import { sincronizarPronto, useSyncStore } from '../../sync/motor'
 import { useNavigationStore } from '../../store/navigationStore'
 import { PROBLEMAS } from './contenido'
@@ -60,13 +63,52 @@ async function probar(id: IdPrueba): Promise<Resultado | null> {
   return null
 }
 
-/** Cuadro de prueba del lector: escucha el lector de toda la app. */
+/** El registro como texto, para mandarlo a soporte. */
+function textoRegistro(lineas: LineaRegistro[], lento: boolean): string {
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  const t = lento ? TIEMPOS_LENTO : TIEMPOS_NORMAL
+  const filas = lineas.map(l =>
+    l.tipo === 'tecla' ? `${l.tecla.padEnd(10)} ${l.codigoTecla.padEnd(12)} ${String(l.pausa ?? '-').padStart(6)} ms ${String(l.demora).padStart(6)} ms`
+      : l.tipo === 'escaneo' ? `→ Escaneo reconocido: ${l.codigo}` : `→ No se tomó como escaneo: ${l.motivo}`)
+  return [
+    `Prueba del lector · ${new Date().toLocaleString('es-AR')}`,
+    `PC: ${navigator.hardwareConcurrency ?? '?'} núcleos${nav.deviceMemory ? `, ${nav.deviceMemory} GB` : ''} · Lector o PC lenta: ${lento ? 'sí' : 'no'} (hasta ${t.entreTeclas} ms entre teclas)`,
+    'tecla      código        pausa    demora',
+    ...filas,
+  ].join('\n')
+}
+
+/** Cuadro de prueba del lector: escucha el lector de toda la app y anota cada tecla (solo mientras está abierto). */
 const PruebaLector = ({ onLeido }: { onLeido: (codigo: string) => void }) => {
   const [leido, setLeido] = useState<string | null>(null)
   useCapturaEscaneo(true, c => { setLeido(c); onLeido(c) })
+  useEffect(() => { registrarLector(true); return () => registrarLector(false) }, [])
+  const lineas = useRegistroLector()
+  const lento = useEscaneoStore(s => s.config.lectorLento)
+  const teclas = lineas.filter(l => l.tipo === 'tecla')
+  const ultimoNo = [...lineas].reverse().find(l => l.tipo !== 'tecla')
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(textoRegistro(lineas, lento)); toast.success('Registro copiado: pegalo en el mensaje a soporte.') }
+    catch { toast.error('No se pudo copiar el registro') }
+  }
   return (
-    <div className={cn('mt-1 flex h-[84px] items-center justify-center rounded-control border-2 border-dashed text-[14px]', leido ? 'border-ok bg-ok-suave text-ok' : 'border-borde-fuerte bg-fondo text-texto-2')}>
-      {leido ? <span>Leyó: <span className="font-mono">{leido}</span>. El lector anda.</span> : 'Escaneá cualquier código ahora…'}
+    <div className="mt-1 flex flex-col gap-2">
+      <div className={cn('flex h-[84px] items-center justify-center rounded-control border-2 border-dashed text-[14px]', leido ? 'border-ok bg-ok-suave text-ok' : 'border-borde-fuerte bg-fondo text-texto-2')}>
+        {leido ? <span>Leyó: <span className="font-mono">{leido}</span>. El lector anda.</span> : 'Escaneá cualquier código ahora…'}
+      </div>
+      {ultimoNo?.tipo === 'no-escaneo' && (
+        <div className="rounded-control bg-alerta-suave px-3 py-2 text-[13px] text-alerta">
+          Llegaron teclas pero no se tomaron como un escaneo. {ultimoNo.motivo} Probá prender «Lector o PC lenta» en Configuración → Pantalla y sonido.
+        </div>
+      )}
+      {teclas.length > 0 && (
+        <details className="rounded-control border border-borde bg-superficie px-3 py-2 text-[13px]">
+          <summary className="cursor-pointer text-texto-2">Registro del lector ({teclas.length} teclas)</summary>
+          <pre className="mt-2 max-h-48 overflow-auto font-mono text-[12px] leading-snug text-texto-2">{textoRegistro(lineas, lento)}</pre>
+          <button type="button" onClick={() => void copiar()}
+            className="mt-2 h-[34px] rounded-pastilla border border-borde-fuerte bg-superficie px-3.5 text-[13px]">Copiar el registro</button>
+        </details>
+      )}
     </div>
   )
 }
