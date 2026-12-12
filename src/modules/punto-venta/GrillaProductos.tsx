@@ -7,6 +7,7 @@ import { useEscaneoStore } from '../../store/escaneoStore'
 import { atenderCodigoDeTicket } from '../../lib/ticket/escaneo'
 import { buscarPorCodigo } from '../../lib/codigos'
 import { procesarEscaneo } from '../../hooks/useLectorCodigos'
+import { ES_CODIGO_DE_BARRAS } from '../../lib/escaneo'
 import { normalizar } from '../../lib/ayuda/buscar'
 import { BotonCamara } from '../../components/escaneo/BotonCamara'
 import { ProductoCard } from './components/ProductoCard'
@@ -62,7 +63,7 @@ export const GrillaProductos = ({ aviso, onAgregar, precioDe }: {
     const ahora = filtrar(texto)
     if (ahora.length === 1) { onAgregar(ahora[0]); setBusqueda(''); return }
     // Un número largo que no es de ningún producto: la barra de código desconocido, como al escanearlo.
-    if (ahora.length === 0 && /^\d{6,}$/.test(texto)) { setBusqueda(''); void procesarEscaneo(texto) }
+    if (ahora.length === 0 && ES_CODIGO_DE_BARRAS.test(texto)) { setBusqueda(''); void procesarEscaneo(texto) }
   }
 
   // Lo que ya está en la venta: la cantidad sobre la foto.

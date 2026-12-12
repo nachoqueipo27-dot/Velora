@@ -12,7 +12,7 @@ import { adjuntarARecepcion, elegirArchivos, esAdjuntable, listarAdjuntos, quita
 import { Miniaturas } from '../../../components/adjuntos/Miniaturas'
 import { useInventarioStore } from '../../../store/inventarioStore'
 import { useEscaneoStore } from '../../../store/escaneoStore'
-import { useEscaneoEnModulo } from '../../../lib/escaneo'
+import { ES_CODIGO_DE_BARRAS, useEscaneoEnModulo } from '../../../lib/escaneo'
 import { buscarPorCodigo, type ResultadoCodigo } from '../../../lib/codigos'
 import { BarraEtiquetaBalanza } from '../../../components/escaneo/EtiquetaBalanza'
 import { BotonCamara } from '../../../components/escaneo/BotonCamara'
@@ -168,6 +168,12 @@ export const SesionRecepcion = ({ onSalir, onConfirmada }: { onSalir: () => void
     if (porCodigo?.balanza) { setBusqueda(''); void sumarDeBalanza(porCodigo); return }
     if (porCodigo) { setBusqueda(''); pedirCantidad(porCodigo.producto, texto, porCodigo.codigo.tipo === 'pack' ? porCodigo.unidades : null) }
     else if (coincidencias.length === 1) { setBusqueda(''); pedirCantidad(coincidencias[0], null, null) }
+    else if (coincidencias.length === 0 && ES_CODIGO_DE_BARRAS.test(texto)) {
+      // Un código nuevo (el lector no lo tomó como escaneo, o se tipeó): como al escanearlo.
+      setBusqueda('')
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      setDesconocido(texto)
+    }
   }
 
   // ─── Resumen ──────────────────────────────────────────────────────────

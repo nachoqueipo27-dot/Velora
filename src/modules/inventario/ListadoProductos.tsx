@@ -13,6 +13,9 @@ import { useEdicion } from '../../lib/permisos'
 import { asignarCodigosEnLote, codigosPrincipales } from '../../lib/codigosInternos'
 import { lotesPorVencer } from '../../lib/lotes'
 import { toast } from '../../store/toastStore'
+import { buscarPorCodigo } from '../../lib/codigos'
+import { ES_CODIGO_DE_BARRAS } from '../../lib/escaneo'
+import { procesarEscaneo } from '../../hooks/useLectorCodigos'
 import { Boton, BotonIcono, Segmentado, cabeceraTabla, campo } from '../../components/ui/kit'
 import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
 import { stockEnAlcance, useAlcanceStore } from '../../lib/alcance'
@@ -130,6 +133,14 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
     )
   }, [delTipo, busqueda, filtroCat, estado, filtro, codigos, porVencer, vista]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Enter en el buscador con un código de barras: igual que escanearlo (la pantalla abre la ficha o el alta). */
+  const confirmarCodigo = async (texto: string) => {
+    if (!texto) return
+    let porCodigo = null
+    try { porCodigo = await buscarPorCodigo(texto) } catch (e) { console.error('buscarPorCodigo', e) }
+    if (porCodigo || (ES_CODIGO_DE_BARRAS.test(texto) && filtrados.length === 0)) { setBusqueda(''); void procesarEscaneo(texto) }
+  }
+
   // Advertencia de componentes bajo mínimo para conjuntos
   useEffect(() => {
     if (tipo !== 'conjunto') return
@@ -228,6 +239,9 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
               <Search size={14} className="text-texto-3" aria-hidden="true" />
               <span className="sr-only">Buscar</span>
               <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar o escanear"
+                // Enter con un código de barras (el lector no lo tomó, o se tipeó): como al escanearlo,
+                // abre la ficha del producto o el alta con el código puesto.
+                onKeyDown={e => { if (e.key === 'Enter') void confirmarCodigo(busqueda.trim()) }}
                 className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-texto-3" />
             </label>
           </div>

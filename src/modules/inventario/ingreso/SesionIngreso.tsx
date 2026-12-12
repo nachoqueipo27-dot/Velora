@@ -4,7 +4,7 @@ import { cn } from '../../../lib/utils'
 import { useIngresoStore, numeroIngreso, resumenCantidades, type ItemIngreso } from '../../../store/ingresoStore'
 import { useInventarioStore } from '../../../store/inventarioStore'
 import { useEscaneoStore } from '../../../store/escaneoStore'
-import { useEscaneoEnModulo } from '../../../lib/escaneo'
+import { ES_CODIGO_DE_BARRAS, useEscaneoEnModulo } from '../../../lib/escaneo'
 import { buscarPorCodigo, type ResultadoCodigo } from '../../../lib/codigos'
 import { BarraEtiquetaBalanza } from '../../../components/escaneo/EtiquetaBalanza'
 import { BotonCamara } from '../../../components/escaneo/BotonCamara'
@@ -125,6 +125,11 @@ export const SesionIngreso = ({ onSalir }: { onSalir: () => void }) => {
     } else if (coincidencias.length === 1) {
       setBusqueda('')
       pedirCantidad(coincidencias[0], null, null)
+    } else if (coincidencias.length === 0 && ES_CODIGO_DE_BARRAS.test(texto)) {
+      // Un código nuevo (el lector no lo tomó como escaneo, o se tipeó): como al escanearlo.
+      setBusqueda('')
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      setDesconocido(texto)
     } else if (coincidencias.length === 0) {
       toast.info('No encontré ningún producto con ese nombre o código')
     }

@@ -15,6 +15,10 @@ import type { EtiquetaPendiente } from './balanza'
 
 export const EVENTO_ESCANEO = 'codigo-escaneado'
 
+/** Lo escrito en un buscador que se toma como un código de barras sin cargar (6 o más números):
+ *  Enter lo trata como un escaneo (si el lector no lo tomó, o se tipeó a mano). */
+export const ES_CODIGO_DE_BARRAS = /^\d{6,}$/
+
 export interface EventoEscaneo {
   codigo: string
   /** Pantalla activa al escanear (navigationStore). */
