@@ -2,6 +2,12 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.2.2
+- Si el lector no toma un código y queda escrito en el buscador, Enter lo suma igual: en el Punto de venta, Productos, Agregar stock y Recepción; si es nuevo, te ofrece darlo de alta (guia: hacer-venta)
+- Nueva opción «Lector o PC lenta» en Configuración → Pantalla y sonido, para lectores lentos o computadoras viejas
+- Ayuda → Problemas → «Probar el lector» muestra por qué no se tomó un escaneo y permite copiar el registro para soporte
+- El buscador del Punto de venta ya no traba el teclado en computadoras lentas (guia: hacer-venta)
+
 ## 4.2.1
 - Arreglo: el lector de códigos de barras se reconoce también en PCs lentas; el código ya no queda escrito en el buscador del Punto de venta (guia: hacer-venta)
 
