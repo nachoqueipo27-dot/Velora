@@ -26,7 +26,7 @@ const Tarjeta = ({ etiqueta, valor, nota }: { etiqueta: string; valor: string; n
 )
 
 /** Ficha del empleado: datos, horario, y lo que hizo en el mes (ventas, órdenes, horas extra). */
-export const FichaEmpleado = ({ onVolver, resumen }: { onVolver: () => void; resumen: ResumenEmpleado | undefined }) => {
+export const FichaEmpleado = ({ onVolver, resumen, enfocarServicios }: { onVolver: () => void; resumen: ResumenEmpleado | undefined; enfocarServicios?: boolean }) => {
   const { empleadoSeleccionado, roles, cargarHorarioFijo, obtenerHorarioVigente, restablecerPin } = useEmpleadosStore()
   const puedeEditar = usePermiso('empleados') === 'editar'
   const ed = useEdicion('empleados')
@@ -96,7 +96,7 @@ export const FichaEmpleado = ({ onVolver, resumen }: { onVolver: () => void; res
       </section>
 
       {/* 39b: profesional de la agenda de turnos. */}
-      <AgendaProfesional empleadoId={e.id} nombre={e.nombre} />
+      <AgendaProfesional empleadoId={e.id} nombre={e.nombre} enfocarServicios={enfocarServicios} />
 
       <ModalEmpleado open={editar} empleado={e} onClose={() => setEditar(false)} />
     </div>

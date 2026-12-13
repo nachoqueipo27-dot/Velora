@@ -27,7 +27,7 @@ import { alCambiarAgenda, type ParteReservas } from './cambiosAgenda'
 //     jornadas por día (ya sin descansos, ausencias, bloqueos ni feriados) y los horarios ocupados por
 //     los turnos de la PC. NUNCA datos de clientes.
 //  3. Traer las reservas que llegan por internet a la Agenda (origen 'online') y avisar a Supabase lo
-//     que hizo el local con ellas (atendida, no vino, cancelada).
+//     que hizo el local con ellas (atendida, no vino, cancelada, o si la movió: acción `mover`, 49).
 // Sin internet o sin respuesta de la licencia, todo sigue andando en la PC: se reintenta después, sin
 // molestar. Los errores se ven solo en la pantalla de Reservas online.
 // Multi-local: publica y trae cada local con su PC (la función resuelve el local por la PC); si hay
@@ -78,6 +78,10 @@ interface Seguimiento {
   i?: string
   /** 'YYYY-MM-DD' del turno (se olvida a los 90 días). */
   f: string
+  /** inicio|fin|profesional como lo tiene Supabase (49): si el turno ya no coincide, el local lo movió. */
+  m?: string
+  /** Horario que Supabase rechazó por ocupado (49): no se reintenta ni se vuelve a avisar. */
+  r?: string
 }
 
 export interface ConfigReservas {
@@ -343,6 +347,9 @@ export async function armarPublicacion(partes: ParteReservas[], reglas: Reglas, 
 
 const firmaLocal = (inicioLocal: string, profesionalUid: string) => `${inicioLocal.slice(0, 16)}|${profesionalUid}`
 const firmaReserva = (r: Reserva) => firmaLocal(local(new Date(r.inicio)), r.profesional_uid)
+/** inicio|fin|profesional (49): lo que hace falta para saber si el local movió el turno o le cambió la duración. */
+const firmaMover = (inicioLocal: string, finLocal: string, profesionalUid: string) => `${inicioLocal.slice(0, 16)}|${finLocal.slice(0, 16)}|${profesionalUid}`
+const firmaMoverReserva = (r: Reserva) => firmaMover(local(new Date(r.inicio)), local(new Date(r.fin)), r.profesional_uid)
 
 let pendientes = new Set<ParteReservas>()
 let reloj: ReturnType<typeof setTimeout> | null = null
@@ -571,7 +578,10 @@ async function aplicarReserva(r: Reserva, c: ConfigReservas): Promise<boolean> {
   const fecha = local(new Date(r.inicio)).slice(0, 10)
   const previo = c.seguimiento[r.id]
   const seguir = (i?: string, nuevaCita?: number) => cambiarConfigReservas(k => ({
-    ...k, seguimiento: { ...k.seguimiento, [r.id]: { s: firma, f: fecha, ...(i ?? k.seguimiento[r.id]?.i ? { i: i ?? k.seguimiento[r.id]?.i } : {}) } },
+    ...k, seguimiento: { ...k.seguimiento, [r.id]: {
+      s: firma, f: fecha, m: firmaMoverReserva(r), ...(i ?? k.seguimiento[r.id]?.i ? { i: i ?? k.seguimiento[r.id]?.i } : {}),
+      ...(k.seguimiento[r.id]?.r ? { r: k.seguimiento[r.id]!.r } : {}),
+    } },
     nuevas: nuevaCita ? [...k.nuevas.filter(x => x !== nuevaCita), nuevaCita] : k.nuevas,
   }))
 
@@ -655,13 +665,69 @@ export async function informarAhora(): Promise<void> {
         if (!(e instanceof ErrorReservas) || e.codigo !== 'no_encontrado') throw e
       }
       await cambiarConfigReservas(k => ({
-        ...k, seguimiento: { ...k.seguimiento, [f.reserva_online_id]: { s: k.seguimiento[f.reserva_online_id]?.s ?? '', f: f.fecha_inicio.slice(0, 10), i: objetivo } },
+        ...k, seguimiento: { ...k.seguimiento, [f.reserva_online_id]: { ...k.seguimiento[f.reserva_online_id], s: k.seguimiento[f.reserva_online_id]?.s ?? '', f: f.fecha_inicio.slice(0, 10), i: objetivo } },
       }))
     }
   }
+  await moverAhora(filas)
   // Se olvidan las de hace más de 90 días.
   if (Object.values(c.seguimiento).some(s => s.f < desde)) {
     await cambiarConfigReservas(k => ({ ...k, seguimiento: Object.fromEntries(Object.entries(k.seguimiento).filter(([, s]) => s.f >= desde)) }))
+  }
+}
+
+/** Mueve en Supabase una reserva que el local cambió de horario, de duración o de profesional (49). */
+export async function mover(id: string, inicioLocal: string, finLocal: string, profesionalUid?: string): Promise<void> {
+  await pedir('mover', { id, inicio: conZona(inicioLocal), fin: conZona(finLocal), ...(profesionalUid ? { profesional_uid: profesionalUid } : {}) })
+}
+
+/**
+ * Los turnos online que el local movió (otro horario, otra duración u otro profesional), para que el
+ * link "Mi turno" del cliente muestre lo nuevo. Como informar: se fija en los turnos, no en lo que se
+ * tocó, así también cubre lo hecho en otra caja o sin internet.
+ */
+async function moverAhora(filas: { id: number; estado: string | null; reserva_online_id: string }[]): Promise<void> {
+  const abiertas = filas.filter(f => !OBJETIVO[f.estado ?? ''])
+  if (!abiertas.length) return
+  const db = await getDb()
+  const citas = await db.select<{ id: number; fecha_inicio: string; fecha_fin: string | null; empleado_id: number | null }[]>(
+    `SELECT id, fecha_inicio, fecha_fin, empleado_id FROM citas WHERE id IN (${abiertas.map(f => entero(f.id, 'turno')).join(', ')})`)
+  const uidEmp = await mapaUids('empleados', citas.flatMap(x => (x.empleado_id ? [x.empleado_id] : [])))
+  let c = await leerConfigReservas()
+  for (const f of abiertas) {
+    const seg = c.seguimiento[f.reserva_online_id]
+    const cita = citas.find(x => x.id === f.id)
+    // Sin seguimiento no se sabe cómo la tiene Supabase; cancelada por el cliente: ya no se mueve.
+    if (!seg?.s || !cita?.fecha_fin || !cita.empleado_id || seg.i === 'cancelada') continue
+    const pro = uidEmp.get(cita.empleado_id)
+    if (!pro) continue
+    const ahora = firmaMover(cita.fecha_inicio, cita.fecha_fin, pro)
+    const previa = seg.m
+    // Antes del 49 no se guardaba la duración: si el horario y el profesional coinciden, se toma como base.
+    if (!previa && seg.s === firmaLocal(cita.fecha_inicio, pro)) {
+      c = await cambiarConfigReservas(k => ({ ...k, seguimiento: { ...k.seguimiento, [f.reserva_online_id]: { ...k.seguimiento[f.reserva_online_id]!, m: ahora } } }))
+      continue
+    }
+    if (previa === ahora || seg.r === ahora) continue
+    const proAntes = (previa ?? seg.s).split('|').pop()
+    let rechazo = false
+    try {
+      await mover(f.reserva_online_id, cita.fecha_inicio, cita.fecha_fin, proAntes !== pro ? pro : undefined)
+    } catch (e) {
+      if (!(e instanceof ErrorReservas)) throw e
+      if (e.codigo === 'ocupado') {
+        rechazo = true
+        const [t] = await db.select<{ titulo: string | null; nombre: string | null }[]>(
+          'SELECT c.titulo, cl.nombre FROM citas c LEFT JOIN clientes cl ON cl.id = c.cliente_id WHERE c.id = ?', [f.id])
+        toast.warning(`Ese horario ya lo tomó otra reserva online: ${t?.nombre ?? t?.titulo ?? 'el turno'} (${cuandoCorto(cita.fecha_inicio)}) sigue con el horario anterior en su link.`)
+      } else if (e.codigo !== 'no_encontrado') throw e
+    }
+    c = await cambiarConfigReservas(k => {
+      const s = k.seguimiento[f.reserva_online_id]
+      if (!s) return k
+      const nuevo = rechazo ? { ...s, r: ahora } : { ...s, s: firmaLocal(cita.fecha_inicio, pro), m: ahora, f: cita.fecha_inicio.slice(0, 10), r: undefined }
+      return { ...k, seguimiento: { ...k.seguimiento, [f.reserva_online_id]: nuevo } }
+    })
   }
 }
 
@@ -746,7 +812,7 @@ export async function guardarServiciosOnline(reservables: number[]): Promise<voi
   publicarPronto(['servicios', 'profesionales'], 2_000)
 }
 
-export interface MiembroOnline { id: number; nombre: string; rolPublico: string; fotoUrl: string | null; mostrar: boolean }
+export interface MiembroOnline { id: number; nombre: string; rolPublico: string; fotoUrl: string | null; mostrar: boolean; /** Ids de los servicios que hace (servicio_profesionales). */ servicios: number[] }
 
 /** Los que atienden turnos en este local, con su foto, su rol público y si se muestran. */
 export async function listarEquipoOnline(): Promise<MiembroOnline[]> {
@@ -757,7 +823,7 @@ export async function listarEquipoOnline(): Promise<MiembroOnline[]> {
     `SELECT id, rol_publico, foto_url, mostrar_online FROM empleados WHERE id IN (${pros.map(p => entero(p.id, 'empleado')).join(', ')})`)
   return pros.map(p => {
     const e = extra.find(x => x.id === p.id)
-    return { id: p.id, nombre: p.nombre, rolPublico: e?.rol_publico ?? '', fotoUrl: e?.foto_url ?? null, mostrar: (e?.mostrar_online ?? 1) !== 0 }
+    return { id: p.id, nombre: p.nombre, rolPublico: e?.rol_publico ?? '', fotoUrl: e?.foto_url ?? null, mostrar: (e?.mostrar_online ?? 1) !== 0, servicios: p.servicios }
   })
 }
 

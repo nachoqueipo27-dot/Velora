@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Plus, X } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
@@ -23,7 +23,8 @@ const NOMBRE_COLOR: Record<string, string> = { azul: 'Azul', terracota: 'Terraco
 
 const Ayuda = ({ children }: { children: React.ReactNode }) => <span className="text-[12px] text-texto-3">{children}</span>
 
-export const AgendaProfesional = ({ empleadoId, nombre }: { empleadoId: number; nombre: string }) => {
+/** `enfocarServicios` (49): llega desde Configuración → Reservas online y baja hasta "Servicios que hace". */
+export const AgendaProfesional = ({ empleadoId, nombre, enfocarServicios }: { empleadoId: number; nombre: string; enfocarServicios?: boolean }) => {
   const ed = useEdicion('empleados')
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
   const [d, setD] = useState<DatosProfesional | null>(null)
@@ -34,6 +35,7 @@ export const AgendaProfesional = ({ empleadoId, nombre }: { empleadoId: number; 
   const [periodo, setPeriodo] = useState<'este' | 'pasado'>('este')
   const [comisiones, setComisiones] = useState<FilaComision[]>([])
   const [guardando, setGuardando] = useState(false)
+  const refServicios = useRef<HTMLDivElement>(null)
 
   const cargarBloqueos = async () => {
     const hoy = local(new Date()).slice(0, 10)
@@ -45,6 +47,10 @@ export const AgendaProfesional = ({ empleadoId, nombre }: { empleadoId: number; 
     void leerInfoCajas().then(i => { if (i.yo !== 'local') setLocales(i.locales.map(l => ({ id: l.id, nombre: l.nombre }))) }).catch(() => {})
     void cargarBloqueos()
   }, [empleadoId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (enfocarServicios && d) refServicios.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [enfocarServicios, d === null]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const rango = useMemo(() => {
     const h = new Date()
@@ -129,7 +135,7 @@ export const AgendaProfesional = ({ empleadoId, nombre }: { empleadoId: number; 
           </div>
         )}
 
-        <div className="flex flex-col gap-1.5">
+        <div ref={refServicios} className="flex scroll-mt-4 flex-col gap-1.5">
           <div className="text-[13px] font-medium">Servicios que hace</div>
           {servicios.length === 0 && <Ayuda>Todavía no hay servicios. Se cargan en Inventario → Servicios.</Ayuda>}
           {servicios.map(s => {

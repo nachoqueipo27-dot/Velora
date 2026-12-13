@@ -2,7 +2,8 @@
 // POST { accion, ... } →
 //   local       { slug }                                        → ficha, servicios, profesionales, reglas
 //   dias        { slug, servicio, profesional?, desde, hasta }  → días con horarios libres
-//   horarios    { slug, servicio, profesional?, fecha }         → horas libres del día
+//   horarios    { slug, servicio, profesional?, fecha }         → horas libres del día + apertura y cierre
+//   proximos    { slug, servicio? }                             → primer horario libre de cada profesional
 //   reservar    { slug, servicio, profesional?, inicio, nombre, whatsapp, nota? } → { token, estado, pago_url? }
 //   turno       { token }                                       → el turno (para "Mi turno")
 //   cancelar    { token }
@@ -11,7 +12,7 @@
 import { clienteServicio, ipDe, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
 import {
   type Config, FECHA, type Local, type Profesional, type Servicio, SITIO_RESERVAS, cargarDatos, config, crearLinkSena,
-  devolverSena, fechaAR, hashToken, huecosDelDia, linkPendiente, localPorId, localPorSlug, nuevoToken, resolverPago,
+  devolverSena, fechaAR, hashToken, horaTexto, huecosDelDia, linkPendiente, localPorId, localPorSlug, nuevoToken, resolverPago,
   senaDe, sumarDias, vencerPendientes,
 } from '../_shared/reservas.ts'
 
@@ -79,7 +80,7 @@ servir(async req => {
   const accion = texto(cuerpo.accion, 20)
 
   // ── Con la dirección del local ──
-  if (accion === 'local' || accion === 'dias' || accion === 'horarios' || accion === 'reservar') {
+  if (accion === 'local' || accion === 'dias' || accion === 'horarios' || accion === 'reservar' || accion === 'proximos') {
     const slug = texto(cuerpo.slug, 40)?.toLowerCase()
     if (!slug || !SLUG.test(slug)) return fallo('no_encontrado')
     const local = await localPorSlug(db, slug)
@@ -95,6 +96,25 @@ servir(async req => {
         })),
         profesionales: profesionales.map(p => ({ uid: p.uid, nombre: p.nombre, rol: p.rol, foto_url: p.foto_url, servicios: p.servicios })),
       })
+    }
+
+    if (accion === 'proximos') {
+      const { servicios, profesionales } = await catalogo(db, local.id)
+      const c = config(local.reservas_config)
+      const sv = texto(cuerpo.servicio, 64)
+      const hoy = fechaAR(new Date()), hasta = sumarDias(hoy, Math.min(14, c.anticipacion_dias))
+      const datos = await cargarDatos(db, local.id, profesionales.map(p => p.uid), hoy, hasta)
+      const proximos: { profesional: string; inicio: string | null }[] = []
+      for (const p of profesionales) {
+        const opciones = servicios.filter(s => p.servicios.includes(s.uid) && (!sv || s.uid === sv))
+        if (!opciones.length) continue
+        // El más corto que hace: el primer hueco donde entra algo.
+        const s = opciones.reduce((a, b) => (a.duracion_min + a.preparacion_min) <= (b.duracion_min + b.preparacion_min) ? a : b)
+        let h: string | null = null
+        for (let f = hoy; f <= hasta && !h; f = sumarDias(f, 1)) h = huecosDelDia(datos, [p], s, f, c)[0]?.inicio ?? null
+        proximos.push({ profesional: p.uid, inicio: h })
+      }
+      return responder({ ok: true, proximos })
     }
 
     const pl = await plan(db, local, cuerpo)
@@ -121,7 +141,12 @@ servir(async req => {
       if (!fecha || !FECHA.test(fecha)) return fallo('datos_invalidos')
       const datos = await cargarDatos(db, local.id, pl.pros.map(p => p.uid), fecha, fecha)
       const horas = huecosDelDia(datos, pl.pros, pl.s, fecha, pl.c)
-      return responder({ ok: true, horarios: horas.map(h => ({ hora: h.hora, inicio: h.inicio, profesional: h.profesional_uid })) })
+      const js = datos.jornadas.filter(j => j.fecha === fecha)
+      return responder({
+        ok: true, horarios: horas.map(h => ({ hora: h.hora, inicio: h.inicio, profesional: h.profesional_uid })),
+        apertura: js.length ? horaTexto(Math.min(...js.map(j => j.desde_min))) : null,
+        cierre: js.length ? horaTexto(Math.max(...js.map(j => j.hasta_min))) : null,
+      })
     }
 
     // reservar

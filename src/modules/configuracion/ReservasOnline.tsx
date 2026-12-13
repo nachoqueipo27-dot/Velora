@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { cn } from '../../lib/utils'
+import { useNavigationStore } from '../../store/navigationStore'
 import { toast } from '../../store/toastStore'
 import { useEdicion } from '../../lib/permisos'
 import { useMPStore } from '../../lib/mercadopago'
@@ -122,6 +123,7 @@ export const ReservasOnline = () => {
   const reservables = servicios.filter(s => s.reservaOnline)
   const soloLocal = servicios.filter(s => !s.reservaOnline)
   const visibles = equipo.filter(m => m.mostrar)
+  const idsReservables = new Set(reservables.map(s => s.id))
   const conSena = reservables.filter(s => s.senaTipo !== 'no')
 
   const guardar = async (cambio: Partial<LocalReservas> = {}) => {
@@ -268,7 +270,7 @@ export const ReservasOnline = () => {
 
           <div data-ayuda="reservas-equipo">
             <Tarjeta titulo="El equipo en tu página" extra={<span className="text-[12.5px] text-texto-2">Foto · mostrar</span>}
-              ayuda="Foto cuadrada, de frente. Sin foto se muestra la inicial.">
+              ayuda="Foto cuadrada, de frente. Sin foto se muestra la inicial. Qué servicios hace cada uno se elige en Empleados → Agenda del profesional, o en cada servicio, en «Quién lo hace».">
               {!equipo.length && <p className="border-t border-borde py-3 text-[13px] text-texto-2">Nadie atiende turnos todavía. Se marca en la ficha de cada empleado (Atiende turnos).</p>}
               {equipo.map(m => (
                 <div key={m.id} className="flex items-center gap-3 border-t border-borde py-3">
@@ -277,9 +279,21 @@ export const ReservasOnline = () => {
                     : <div className="flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-pastilla border-[1.5px] border-dashed border-borde-fuerte bg-superficie-suave text-[18px] font-semibold text-texto-2">{m.nombre.trim().charAt(0).toUpperCase()}</div>}
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <b className="truncate text-[14px]">{m.nombre}</b>
-                    <input defaultValue={m.rolPublico} placeholder="Rol en la página (ej.: Barbero)" maxLength={60} aria-label={`Rol público de ${m.nombre}`}
-                      onBlur={e => { if (e.target.value.trim() !== m.rolPublico) void cambiarMiembro(m, { rolPublico: e.target.value }) }}
-                      className="w-full bg-transparent text-[12.5px] text-texto-2 outline-none placeholder:text-texto-3 focus:text-texto" />
+                    <span className="flex min-w-0 items-baseline gap-1 text-[12.5px]">
+                      <input defaultValue={m.rolPublico} placeholder="Rol en la página (ej.: Barbero)" maxLength={60} aria-label={`Rol público de ${m.nombre}`}
+                        onBlur={e => { if (e.target.value.trim() !== m.rolPublico) void cambiarMiembro(m, { rolPublico: e.target.value }) }}
+                        className="min-w-[3ch] max-w-full shrink bg-transparent text-texto-2 outline-none [field-sizing:content] placeholder:text-texto-3 focus:text-texto" />
+                      {(() => {
+                        // Los servicios reservables online que hace (sin ninguno, no aparece en la web).
+                        const n = m.servicios.filter(id => idsReservables.has(id)).length
+                        return (
+                          <button type="button" onClick={() => useNavigationStore.getState().pedir({ modulo: 'empleados', seccion: 'servicios', id: m.id })}
+                            title="Ver los servicios que hace" className={cn('shrink-0 whitespace-nowrap hover:underline', n ? 'text-texto-2' : 'text-alerta')}>
+                            · {n ? `hace ${n} servicio${n === 1 ? '' : 's'}` : 'no hace ningún servicio online'}
+                          </button>
+                        )
+                      })()}
+                    </span>
                   </span>
                   <Boton className="h-9 px-3" disabled={!!subiendo || !!sinConexion} onClick={() => void subirFoto(m)}>
                     {subiendo === `equipo-${m.id}` ? 'Subiendo…' : m.fotoUrl ? 'Cambiar' : 'Subir foto'}

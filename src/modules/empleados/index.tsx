@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarOff, Plus } from 'lucide-react'
 import { useEmpleadosStore } from '../../store/empleadosStore'
+import { useNavigationStore } from '../../store/navigationStore'
 import type { Empleado } from '../../types/empleados'
 import { useEdicion } from '../../lib/permisos'
 import { resumenEmpleados, type ResumenEmpleado } from '../../lib/empleados/resumen'
@@ -39,6 +40,20 @@ const Empleados = () => {
   }, [empleados, recargar])
   useEffect(() => () => seleccionarEmpleado(null), [seleccionarEmpleado])
 
+  // Configuración → Reservas online pide abrir la ficha de alguien en "Servicios que hace" (49).
+  const [enfocarServicios, setEnfocarServicios] = useState(false)
+  const pedido = useNavigationStore(s => s.pedido)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('empleados')
+    if (p?.seccion !== 'servicios' || !p.id) return
+    const abrir = () => {
+      const e = useEmpleadosStore.getState().empleados.find(x => x.id === p.id)
+      if (e) { setSeccion('equipo'); setEnfocarServicios(true); seleccionarEmpleado(e) }
+    }
+    if (useEmpleadosStore.getState().empleados.length) abrir()
+    else void useEmpleadosStore.getState().cargarEmpleados().then(abrir)
+  }, [pedido]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const activos = empleados.filter(e => e.activo)
   const ausentes = activos.filter(e => resumen.get(e.id)?.ausenteHoy).length
   const ver = (e: Empleado) => seleccionarEmpleado(e)
@@ -46,7 +61,7 @@ const Empleados = () => {
   return (
     <div className="flex h-full flex-col gap-4 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
       {empleadoSeleccionado ? (
-        <FichaEmpleado onVolver={() => seleccionarEmpleado(null)} resumen={resumen.get(empleadoSeleccionado.id)} />
+        <FichaEmpleado onVolver={() => { setEnfocarServicios(false); seleccionarEmpleado(null) }} resumen={resumen.get(empleadoSeleccionado.id)} enfocarServicios={enfocarServicios} />
       ) : (
         <>
           <header className="flex flex-wrap items-end justify-between gap-4 px-1">

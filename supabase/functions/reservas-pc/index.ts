@@ -8,14 +8,15 @@
 //   subir_imagen  { tipo: logo|portada|equipo, ext } → { subida_url, url } (PUT de la imagen a subida_url)
 //   traer         { cursor }                        → { reservas, cursor_nuevo, hay_mas } (con datos del cliente)
 //   marcar        { id, cita_uid?, estado? }        → atendida | no_vino | cancelada (por el local)
+//   mover         { id, inicio, fin, profesional_uid? } → el local cambió el horario (el cliente lo ve en su link)
 //   nuevo_link    { id }                            → { url } link "Mi turno" nuevo (el anterior deja de andar)
 import { clienteServicio, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
 import { verificarEquipo } from '../_shared/equipo.ts'
 import { SITIO_RESERVAS, hashToken, nuevoToken, vencerPendientes } from '../_shared/reservas.ts'
 
 type DB = ReturnType<typeof clienteServicio>
-type Error = 'datos_invalidos' | 'slug_ocupado' | 'no_encontrado' | 'demasiado'
-const ESTADO: Record<Error, number> = { datos_invalidos: 400, slug_ocupado: 409, no_encontrado: 404, demasiado: 413 }
+type Error = 'datos_invalidos' | 'slug_ocupado' | 'no_encontrado' | 'demasiado' | 'ocupado'
+const ESTADO: Record<Error, number> = { datos_invalidos: 400, slug_ocupado: 409, no_encontrado: 404, demasiado: 413, ocupado: 409 }
 const fallo = (e: Error, extra: Record<string, unknown> = {}) => responder({ ok: false, error: e, ...extra }, ESTADO[e])
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
@@ -204,6 +205,27 @@ servir(async req => {
     if (!Object.keys(cambio).length) return fallo('datos_invalidos')
     const { data, error } = await db.from('reservas').update(cambio).eq('id', id).eq('local_id', local.id).select('id')
     if (error) throw error
+    if (!data?.length) return fallo('no_encontrado')
+    return responder({ ok: true })
+  }
+
+  if (accion === 'mover') {
+    const id = texto(cuerpo?.id, 40)
+    const ini = Date.parse(String(cuerpo?.inicio)), fin = Date.parse(String(cuerpo?.fin))
+    const pro = texto(cuerpo?.profesional_uid, 64)
+    if (!id || Number.isNaN(ini) || Number.isNaN(fin) || fin <= ini || (pro && !UID.test(pro))) return fallo('datos_invalidos')
+    const cambio: Record<string, unknown> = { inicio: new Date(ini).toISOString(), fin: new Date(fin).toISOString() }
+    if (pro) {
+      const { data: p } = await db.from('reservas_profesionales').select('nombre').eq('local_id', local.id).eq('uid', pro).maybeSingle()
+      cambio.profesional_uid = pro
+      const nombre = p?.nombre ?? texto(cuerpo?.profesional_nombre, 60)
+      if (nombre) cambio.profesional_nombre = nombre
+    }
+    const { data, error } = await db.from('reservas').update(cambio).eq('id', id).eq('local_id', local.id).eq('estado', 'confirmada').select('id')
+    if (error) {
+      if (error.code === '23P01') return fallo('ocupado')
+      throw error
+    }
     if (!data?.length) return fallo('no_encontrado')
     return responder({ ok: true })
   }
