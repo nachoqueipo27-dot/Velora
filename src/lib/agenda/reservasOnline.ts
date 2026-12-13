@@ -173,7 +173,7 @@ async function pedir<T = Record<string, unknown>>(accion: string, datos: Record<
 export const estadoLocal = async (nombre?: string) => (await pedir<{ local: LocalReservas }>('estado', nombre ? { nombre } : {})).local
 export const guardarLocal = async (local: Partial<Omit<LocalReservas, 'url'>>) => (await pedir<{ local: LocalReservas }>('guardar_local', { local })).local
 
-/** Sube una imagen (ya achicada, WebP) y devuelve su dirección pública. */
+/** Sube una imagen (ya recortada y en WebP, con Ajustar imagen) y devuelve su dirección pública. */
 export async function subirImagen(tipo: 'logo' | 'portada' | 'equipo', imagen: Blob): Promise<string> {
   const r = await pedir<{ subida_url: string; url: string }>('subir_imagen', { tipo, ext: 'webp' })
   let resp: Response
@@ -216,22 +216,6 @@ export function tintaSobre(color: string): 'negro' | 'blanco' {
   const lin = (c: number) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4) }
   const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
   return L > 0.18 ? 'negro' : 'blanco'
-}
-
-/** Achica una imagen en el navegador (ancho máximo) y la pasa a WebP calidad 0.85. */
-export async function achicarImagen(archivo: Blob, anchoMax: number): Promise<Blob> {
-  const img = await createImageBitmap(archivo)
-  const escala = Math.min(1, anchoMax / img.width)
-  const lienzo = document.createElement('canvas')
-  lienzo.width = Math.max(1, Math.round(img.width * escala))
-  lienzo.height = Math.max(1, Math.round(img.height * escala))
-  const ctx = lienzo.getContext('2d')
-  if (!ctx) throw new Error('No se pudo procesar la imagen.')
-  ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height)
-  img.close()
-  const blob = await new Promise<Blob | null>(res => lienzo.toBlob(res, 'image/webp', 0.85))
-  if (!blob) throw new Error('No se pudo procesar la imagen.')
-  return blob
 }
 
 const DIA_MS = 86_400_000

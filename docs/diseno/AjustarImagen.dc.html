@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · Ajustar imagen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input[type=range]{accent-color:#D9572B}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; position: relative; background: rgba(26,25,21,.45); font-family: 'Geist', sans-serif; color: #1A1915; display: flex; align-items: center; justify-content: center">
+<div role="dialog" aria-label="Ajustar imagen" style="width: 880px; box-sizing: border-box; border-radius: 22px; background: #FBF6F1; box-shadow: 0 24px 60px rgba(26,25,21,.25); padding: 28px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px"><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 34px; line-height: 1">Ajustar {{ titulo }}</h1>
+<span style="font-size: 13.5px; color: #6E6A62">Arrastrá la imagen para elegir qué parte se ve. Con la barra la acercás o la alejás.</span></div>
+<div role="tablist" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #EDE6DC">
+<sc-for list="{{ tipos }}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{ t.on }}" onClick="{{ t.pick }}" style="{{ t.estilo }}">{{ t.nombre }}</button></sc-for>
+</div>
+</div>
+<div style="display: flex; gap: 24px; align-items: stretch">
+<div style="flex: 1; height: 380px; border-radius: 16px; background: #1F1E1B; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; cursor: grab">
+<div data-picture-slot style="position: absolute; left: -60px; top: -40px; width: 720px; height: 470px; background: #6B655C; color: #D8D2C7; font-size: 13px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 12px; box-sizing: border-box">La foto que subió</div>
+<div style="{{ marco }}"></div>
+<span style="position: absolute; left: 14px; bottom: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgba(26,25,21,.7); color: #FBF6F1; font-size: 12.5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"></path></svg>Arrastrá para mover</span>
+</div>
+<div style="width: 220px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6E6A62">Así se ve en el celular</span>
+<div style="border-radius: 18px; border: 1px solid #E5DED3; background: #FFFFFF; overflow: hidden">
+<div style="{{ vistaPortada }}"></div>
+<div style="padding: 0 12px 14px; display: flex; flex-direction: column; gap: 6px; margin-top: -18px">
+<div style="{{ vistaLogo }}"></div>
+<b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 20px">Barbería Don Lucho</b>
+<div style="display: flex; gap: 6px"><span style="{{ vistaEquipo }}"></span><span style="width: 34px; height: 34px; border-radius: 999px; background: #EDE6DC"></span><span style="width: 34px; height: 34px; border-radius: 999px; background: #EDE6DC"></span></div>
+</div>
+</div>
+<span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">{{ ayuda }}</span>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 14px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6A62" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M8 11h6M20 20l-4-4"></path></svg>
+<label style="flex: 1; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Acercar</span><input type="range" min="100" max="300" value="160" style="width: 100%"></label>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E6A62" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M8 11h6M11 8v6M20 20l-4-4"></path></svg>
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer">Centrar</button>
+<button type="button" aria-label="Girar 90°" style="width: 40px; height: 40px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1A1915" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"></path></svg></button>
+</div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 1px solid #E5DED3">
+<span style="font-size: 12.5px; color: #6E6A62">Se guarda en WebP, achicada para que cargue rápido. La original no se modifica.</span>
+<div style="display: flex; gap: 10px"><button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer">Elegir otra foto</button><button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 12px; border: 0; background: transparent; font: 600 14px Geist, sans-serif; color: #3A3832; cursor: pointer">Cancelar</button><button type="button" style="min-height: 44px; padding: 0 22px; border-radius: 12px; border: 0; background: #D9572B; color: #1A1915; font: 700 14px Geist, sans-serif; cursor: pointer">Guardar</button></div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tipo = (this.state && this.state.tipo) || 'portada';
+    const info = {
+      portada: { nombre: 'Portada', titulo: 'la portada', w: 520, h: 280, r: '0', ayuda: 'Formato apaisado, como se ve arriba de tu página. Lo que queda fuera del marco no se muestra.' },
+      logo: { nombre: 'Logo', titulo: 'el logo', w: 260, h: 260, r: '22%', ayuda: 'Cuadrado con esquinas redondeadas. Dejá un poco de aire alrededor del logo.' },
+      equipo: { nombre: 'Foto del equipo', titulo: 'la foto de Lucho', w: 260, h: 260, r: '999px', ayuda: 'Se muestra en un círculo. Centrá la cara.' }
+    };
+    const i = info[tipo];
+    const sel = '#FBF6F1', base = 'min-height: 36px; padding: 0 12px; border-radius: 9px; border: 0; font: 600 13px Geist, sans-serif; cursor: pointer; ';
+    const tipos = Object.keys(info).map((k) => ({ nombre: info[k].nombre, on: k === tipo, pick: () => this.setState({ tipo: k }),
+      estilo: base + (k === tipo ? 'background: #FFFFFF; color: #1A1915; box-shadow: 0 1px 2px rgba(26,25,21,.12)' : 'background: transparent; color: #6E6A62') }));
+    const marco = 'position: absolute; width: ' + i.w + 'px; height: ' + i.h + 'px; border-radius: ' + i.r + '; box-shadow: 0 0 0 999px rgba(20,19,17,.62); outline: 2px solid ' + sel + '; pointer-events: none';
+    const hl = 'outline: 2px solid #D9572B; outline-offset: 2px; ';
+    return {
+      tipos, titulo: i.titulo, ayuda: i.ayuda, marco,
+      vistaPortada: 'height: 104px; background: #8E877C; ' + (tipo === 'portada' ? 'box-shadow: inset 0 0 0 3px #D9572B' : ''),
+      vistaLogo: 'width: 44px; height: 44px; border-radius: 11px; background: #2F5D50; border: 3px solid #FFFFFF; ' + (tipo === 'logo' ? hl : ''),
+      vistaEquipo: 'width: 34px; height: 34px; border-radius: 999px; background: #8E877C; ' + (tipo === 'equipo' ? hl : '')
+    };
+  }
+}
+</script>
+</body>
+</html>

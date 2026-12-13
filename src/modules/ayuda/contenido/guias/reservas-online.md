@@ -17,7 +17,7 @@ tour: configuracion/reservas | reservas-activadas | Activalas | Con las reservas
 
 1. **Abrí las reservas.** En Configuración → Clientes y turnos → Reservas online.
 2. **Elegí la dirección de tu página.** Velora te propone una con el nombre del negocio (por ejemplo reservas.velorasistema.com.ar/don-lucho). Si ya la usa otro comercio, te avisa.
-3. **Armá tu página.** Subí el logo y una foto de portada y elegí el color del local. En «El equipo en tu página» subí la foto de cada profesional y elegí quién aparece. Al lado de cada uno ves cuántos servicios hace; si dice «no hace ningún servicio online», no aparece en la web: tocalo para elegir sus servicios en su ficha.
+3. **Armá tu página.** Subí el logo y una foto de portada y elegí el color del local. En «El equipo en tu página» subí la foto de cada profesional y elegí quién aparece. Al elegir cada imagen se abre «Ajustar»: arrastrala para elegir qué parte se ve, acercala con la barra y, a la derecha, mirá cómo queda en el celular. Al lado de cada uno ves cuántos servicios hace; si dice «no hace ningún servicio online», no aparece en la web: tocalo para elegir sus servicios en su ficha.
 4. **Elegí qué se puede reservar.** Los servicios (los que no marques se siguen dando en el local), con cuánta anticipación y hasta qué momento. En la ficha de cada servicio podés poner una descripción para la web y marcarlo como «Lo más pedido».
 5. **Revisá la seña y la cancelación.** La seña es la de cada servicio y se paga con Mercado Pago; si no lo tenés conectado, las reservas entran sin seña. Elegí hasta cuándo se puede cancelar sin costo.
 6. **Activalas y compartí el link.** Prendé «Activadas» y tocá «Copiar link» o «Descargar QR» para ponerlo en tu Instagram, tu WhatsApp o el mostrador.

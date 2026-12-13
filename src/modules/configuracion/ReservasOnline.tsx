@@ -9,11 +9,12 @@ import { formatearPesos } from '../../lib/dinero'
 import { valoresDelNegocio } from '../../lib/whatsapp/plantillas'
 import { listarServicios, textoSena, type Servicio } from '../../lib/agenda/servicios'
 import {
-  REGLAS_FABRICA, SITIO_RESERVAS, achicarImagen, cargarLocal, descargarQr, guardarImagenLocal, guardarProfesionalOnline, guardarReservas,
+  REGLAS_FABRICA, SITIO_RESERVAS, cargarLocal, descargarQr, guardarImagenLocal, guardarProfesionalOnline, guardarReservas,
   guardarServiciosOnline, leerConfigReservas, listarEquipoOnline, slugValido, subirImagen, sugerirSlug, tintaSobre, useReservasOnline,
   type LocalReservas, type MiembroOnline, type Reglas,
 } from '../../lib/agenda/reservasOnline'
 import { Boton, Dialogo, campo } from '../../components/ui/kit'
+import { AjustarImagen, pedirImagen, type TipoImagen } from './AjustarImagen'
 
 // Configuración → Reservas online (48, ReservasOnline.dc.html): activarlas, la página del local
 // (dirección, logo, portada, color), el equipo que se muestra, qué se puede reservar y las reglas
@@ -61,16 +62,6 @@ const elegir = (valor: number, onCambiar: (v: number) => void, opciones: [number
 const juntarNombres = (n: string[]) => n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}`
 
 /** Elegir una imagen de la PC. */
-function pedirImagen(): Promise<File | null> {
-  return new Promise(res => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'image/png,image/jpeg,image/webp'
-    input.onchange = () => res(input.files?.[0] ?? null)
-    input.click()
-  })
-}
-
 export const ReservasOnline = () => {
   const ed = useEdicion('configuracion')
   const bloqueado = 'disabled' in ed
@@ -88,6 +79,8 @@ export const ReservasOnline = () => {
   const [guardando, setGuardando] = useState(false)
   const [subiendo, setSubiendo] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  /** Imagen elegida, esperando el encuadre (50). */
+  const [ajuste, setAjuste] = useState<{ tipo: TipoImagen; archivo: File; miembro?: MiembroOnline } | null>(null)
 
   const cargarEquipo = () => listarEquipoOnline().then(setEquipo).catch(() => {})
   const cargarServicios = () => listarServicios().then(s => setServicios(s.filter(x => x.activo))).catch(() => {})
@@ -144,33 +137,34 @@ export const ReservasOnline = () => {
     } finally { setGuardando(false) }
   }
 
+  // Elegir el archivo abre el modal de encuadre; Guardar ahí recorta y sube (50).
   const subirLocal = async (campoImg: 'logo_url' | 'portada_url') => {
     const archivo = await pedirImagen()
-    if (!archivo) return
-    setSubiendo(campoImg)
-    setAviso(null)
-    try {
-      const img = await achicarImagen(archivo, campoImg === 'portada_url' ? 1600 : 600)
-      const urlImg = await subirImagen(campoImg === 'portada_url' ? 'portada' : 'logo', img)
-      ponerLocal(await guardarImagenLocal(campoImg, urlImg))
-      toast.success(campoImg === 'portada_url' ? 'Foto de portada guardada' : 'Logo guardado')
-    } catch (e) { setAviso(e instanceof Error ? e.message : 'No se pudo subir la imagen.') }
-    finally { setSubiendo(null) }
+    if (archivo) { setAviso(null); setAjuste({ tipo: campoImg === 'portada_url' ? 'portada' : 'logo', archivo }) }
   }
 
   const subirFoto = async (m: MiembroOnline) => {
     const archivo = await pedirImagen()
-    if (!archivo) return
-    setSubiendo(`equipo-${m.id}`)
-    setAviso(null)
+    if (archivo) { setAviso(null); setAjuste({ tipo: 'equipo', archivo, miembro: m }) }
+  }
+
+  /** La imagen ya recortada (WebP): se sube y se guarda. Si falla, el error queda en el modal. */
+  const guardarAjuste = async (img: Blob) => {
+    if (!ajuste) return
+    const { tipo, miembro } = ajuste
+    setSubiendo(tipo === 'equipo' && miembro ? `equipo-${miembro.id}` : tipo === 'portada' ? 'portada_url' : 'logo_url')
     try {
-      const img = await achicarImagen(archivo, 600)
-      const urlImg = await subirImagen('equipo', img)
-      await guardarProfesionalOnline(m.id, { fotoUrl: urlImg })
-      await cargarEquipo()
-      toast.success(`Foto de ${m.nombre} guardada`)
-    } catch (e) { setAviso(e instanceof Error ? e.message : 'No se pudo subir la foto.') }
-    finally { setSubiendo(null) }
+      const urlImg = await subirImagen(tipo, img)
+      if (tipo === 'equipo' && miembro) {
+        await guardarProfesionalOnline(miembro.id, { fotoUrl: urlImg })
+        await cargarEquipo()
+        toast.success(`Foto de ${miembro.nombre} guardada`)
+      } else {
+        ponerLocal(await guardarImagenLocal(tipo === 'portada' ? 'portada_url' : 'logo_url', urlImg))
+        toast.success(tipo === 'portada' ? 'Foto de portada guardada' : 'Logo guardado')
+      }
+      setAjuste(null)
+    } finally { setSubiendo(null) }
   }
 
   const cambiarMiembro = async (m: MiembroOnline, cambio: { rolPublico?: string; mostrar?: boolean }) => {
@@ -369,6 +363,15 @@ export const ReservasOnline = () => {
           ))}
         </div>
       </Dialogo>
+
+      {ajuste && (
+        <AjustarImagen tipo={ajuste.tipo} archivo={ajuste.archivo} quien={ajuste.miembro?.nombre}
+          actuales={{
+            portada: local?.portada_url ?? null, logo: local?.logo_url ?? null, equipo: ajuste.miembro?.fotoUrl ?? visibles[0]?.fotoUrl ?? null,
+            nombre: local?.nombre_publico || 'Tu local', color: color || COLOR_FABRICA,
+          }}
+          onCancelar={() => setAjuste(null)} onGuardar={guardarAjuste} />
+      )}
     </div>
   )
 }
