@@ -1,6 +1,7 @@
 import { puntaje, tokens } from '../ayuda/buscar'
 
-// Configuración ordenada (42d, ConfigNueva.dc.html): 26 ajustes (Reservas online, 48; Catálogo online, 51) en 7 grupos y la franja Sistema.
+// Configuración ordenada (42d, ConfigNueva.dc.html): 29 ajustes (Reservas online, 48; Catálogo online, 51;
+// Gastronomía, 53) en 8 grupos y la franja Sistema. El grupo Gastronomía solo con esa función prendida.
 // Este archivo es PURO (lo usan las pruebas): qué ajustes hay, en qué grupo, quién los ve por
 // defecto, las palabras para el buscador y cómo se traducen los ids de sección de antes.
 // Las pantallas de cada ajuste están en modules/configuracion/index.tsx.
@@ -13,9 +14,10 @@ export type AjusteId =
   | 'dolar' | 'cat-gastos'
   | 'usuarios' | 'fichaje' | 'historial'
   | 'ot'
+  | 'gastronomia' | 'plano' | 'opciones-platos'
   | 'backup' | 'actualizar' | 'licencia'
 
-export type GrupoId = 'negocio' | 'vender' | 'clientes' | 'productos' | 'plata' | 'equipo' | 'ot' | 'sistema'
+export type GrupoId = 'negocio' | 'vender' | 'gastronomia' | 'clientes' | 'productos' | 'plata' | 'equipo' | 'ot' | 'sistema'
 
 export interface Ajuste {
   id: AjusteId
@@ -30,12 +32,13 @@ export interface Ajuste {
   /** De fábrica, solo el dueño (se puede cambiar por rol en Usuarios y permisos). */
   soloDueno: boolean
   /** Solo si la función está prendida en "Qué funciones uso". */
-  funcion?: 'ordenes-trabajo'
+  funcion?: 'ordenes-trabajo' | 'gastronomia'
 }
 
 export const GRUPOS: { id: GrupoId; titulo: string }[] = [
   { id: 'negocio', titulo: 'Mi negocio' },
   { id: 'vender', titulo: 'Vender y cobrar' },
+  { id: 'gastronomia', titulo: 'Gastronomía' },
   { id: 'clientes', titulo: 'Clientes y turnos' },
   { id: 'productos', titulo: 'Productos y stock' },
   { id: 'plata', titulo: 'Plata' },
@@ -66,6 +69,13 @@ export const AJUSTES: Ajuste[] = [
     ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.', palabras: 'pantalla externa monitor segundo cliente videos imagenes qr vuelto' },
   { id: 'catalogo', grupo: 'vender', titulo: 'Catálogo online', descripcion: 'Tu catálogo en internet y el mayorista con clave', soloDueno: false,
     ayuda: 'Tu catálogo en internet para que los clientes vean tus productos y te pidan solos, y el catálogo mayorista con CUIT y clave para los comercios que te compran por mayor.', palabras: 'catalogo online tienda web pagina pedidos carrito whatsapp mayorista mayoristas cuit clave lista precios envio zonas destacados qr pdf instagram' },
+
+  { id: 'gastronomia', grupo: 'gastronomia', titulo: 'General', descripcion: 'Cómo atendés y quiénes son los mozos', soloDueno: true, funcion: 'gastronomia',
+    ayuda: 'Cómo atendés (salón con mesas, mostrador, para llevar y delivery) y qué empleados atienden mesas.', palabras: 'gastronomia restaurante bar cafeteria resto modos salon mesas mostrador llevar delivery mozos mozo moza camarero' },
+  { id: 'plano', grupo: 'gastronomia', titulo: 'Plano del salón', descripcion: 'Los salones, las mesas y su QR', soloDueno: false, funcion: 'gastronomia',
+    ayuda: 'Dibujá tus salones con sus mesas, la barra, la cocina y la entrada. Cada mesa tiene su QR, que no cambia aunque la muevas.', palabras: 'plano salon salones mesas mesa qr patio terraza barra cocina dibujar mapa ubicar' },
+  { id: 'opciones-platos', grupo: 'gastronomia', titulo: 'Opciones de los platos', descripcion: 'Punto, guarnición, agregados y «Sacale»', soloDueno: false, funcion: 'gastronomia',
+    ayuda: 'Lo que el cliente elige de cada plato: el punto de la carne, la guarnición, los agregados con precio y lo que se le saca. Un grupo se usa en muchos platos.', palabras: 'opciones modificadores punto coccion guarnicion agregados extras sacale sin cebolla platos carta menu adicionales' },
 
   { id: 'agenda', grupo: 'clientes', titulo: 'Agenda', descripcion: 'Horarios, sobreturnos, señas y recursos', soloDueno: false,
     ayuda: 'La vista y la franja de la agenda de turnos, los sobreturnos, las señas y los recursos (camilla, sillón de lavado).', palabras: 'turnos seña senia sobreturno franja recursos camilla profesionales' },

@@ -109,10 +109,27 @@ export const FUNCIONES_DISPONIBLES: FuncionDisponible[] = [
     label: 'Códigos de Barras',
     subfunciones: [],
   },
+  // 53: restaurantes, bares y cafeterías (Configuración → Gastronomía). Viene apagada.
+  {
+    id: 'gastronomia',
+    label: 'Gastronomía',
+    subfunciones: [],
+  },
 ]
 
-// Todos los ids (módulos + subfunciones) — usado para "Activar todas" y default.
-export const TODOS_LOS_IDS: string[] = FUNCIONES_DISPONIBLES.flatMap(f => [
+/** Funciones que vienen apagadas: no entran en "todas" (ni en el valor por defecto). */
+export const APAGADAS_DE_FABRICA = new Set(['gastronomia'])
+
+/** ¿Está prendida? Las apagadas de fábrica solo si se eligieron (null = el valor por defecto). */
+export const funcionPrendida = (habilitadas: string[] | null | undefined, id: string): boolean =>
+  habilitadas ? habilitadas.includes(id) : !APAGADAS_DE_FABRICA.has(id)
+
+/** "Activar todas": las de siempre, y las apagadas de fábrica que ya estaban prendidas. */
+export const activarTodas = (actuales: string[]): string[] => [...TODOS_LOS_IDS, ...actuales.filter(id => APAGADAS_DE_FABRICA.has(id))]
+
+// Todos los ids (módulos + subfunciones) — usado para "Activar todas" y default. Sin las que vienen
+// apagadas (Gastronomía).
+export const TODOS_LOS_IDS: string[] = FUNCIONES_DISPONIBLES.filter(f => !APAGADAS_DE_FABRICA.has(f.id)).flatMap(f => [
   f.id,
   ...f.subfunciones.map(s => s.id),
 ])
@@ -138,4 +155,5 @@ export const DESCRIPCION_FUNCION: Record<string, string> = {
   'devoluciones': 'Devoluciones y cambios de productos, con su plata y su stock.',
   'documentos': 'Ver y mandar los documentos emitidos, su diseño y lo del contador.',
   'codigos-barras': 'Usar lector de códigos para vender, recibir y cargar stock.',
+  'gastronomia': 'Para restaurantes, bares y cafeterías: el plano del salón con sus mesas y su QR, los mozos y las opciones de los platos (punto, guarnición, agregados). Viene apagada.',
 }

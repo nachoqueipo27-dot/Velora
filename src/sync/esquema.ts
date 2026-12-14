@@ -189,6 +189,13 @@ export const ESQUEMA: Record<string, DefTabla> = {
   listas_precio: { alcance: 'licencia' },
   precios_lista: { alcance: 'licencia', fks: { lista_id: 'listas_precio', producto_id: 'productos' }, natural: ['lista_id', 'producto_id'] },
   fidelidad_importaciones: { alcance: 'licencia' },
+  // Gastronomía (53). Salones y mesas son del local: viajan a todas las PCs y cada una muestra las
+  // de su local (local_origen, como las tareas). Los modificadores viajan como los productos.
+  salones: { alcance: 'licencia' },
+  mesas: { alcance: 'licencia', fks: { salon_id: 'salones' } },
+  opciones_grupos: { alcance: 'licencia' },
+  opciones: { alcance: 'licencia', fks: { grupo_id: 'opciones_grupos' } },
+  producto_opciones_grupos: { alcance: 'licencia', fks: { producto_id: 'productos', grupo_id: 'opciones_grupos' }, natural: ['producto_id', 'grupo_id'] },
   visitas_importadas: { alcance: 'licencia', fks: { cliente_id: 'clientes', servicio_id: 'productos', empleado_id: EMPLEADO, importacion_id: 'fidelidad_importaciones' } },
 
   // ── Lo que genera cada caja ────────────────────────────────────────────────

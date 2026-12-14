@@ -3,7 +3,7 @@ import { cn } from '../../lib/utils'
 import { useNegocioStore } from '../../store/negocioStore'
 import { Button } from '../../components/ui/Button'
 import { Check, Minus, ChevronDown, ChevronRight } from 'lucide-react'
-import { DESCRIPCION_FUNCION, FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, type FuncionDisponible } from '../onboarding/types'
+import { DESCRIPCION_FUNCION, FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, activarTodas, type FuncionDisponible } from '../onboarding/types'
 
 const CheckBox = ({ state, onClick }: { state: 'on' | 'off' | 'partial'; onClick: () => void }) => (
   <button type="button" onClick={onClick}
@@ -47,7 +47,7 @@ export const Funciones = () => {
       </header>
 
       <div className="flex justify-end">
-        <Button size="sm" variant="secondary" onClick={() => setEnabled([...TODOS_LOS_IDS])}>Activar todas</Button>
+        <Button size="sm" variant="secondary" onClick={() => setEnabled(activarTodas(enabled))}>Activar todas</Button>
       </div>
 
       <div className="flex flex-col rounded-tarjeta border overflow-hidden border-borde">

@@ -15,6 +15,10 @@ import { Plus } from 'lucide-react'
 import { aCentavos, aPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, Segmentado, campo } from '../../components/ui/kit'
+import { useNegocioStore } from '../../store/negocioStore'
+import { funcionPrendida } from '../onboarding/types'
+import { DATOS_PLATO_VACIOS, guardarDatosPlato, leerDatosPlato, type DatosPlato } from '../../lib/gastronomia/opciones'
+import { SeccionGastronomia } from './components/SeccionGastronomia'
 
 interface ModalProductoProps {
   open: boolean
@@ -80,6 +84,9 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
   const [mostrarNuevaCat, setMostrarNuevaCat] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [touched, setTouched] = useState(false)
+  // 53: "Para gastronomía" (solo con la función prendida).
+  const gastronomia = useNegocioStore(s => funcionPrendida(s.datos.funcionesHabilitadas, 'gastronomia'))
+  const [plato, setPlato] = useState<DatosPlato>(DATOS_PLATO_VACIOS)
 
   useEffect(() => {
     if (!open) return
@@ -116,6 +123,8 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       setEnCatalogo(true); setDescripcionOnline('')
     }
     setNuevaCat(''); setMostrarNuevaCat(false); setTouched(false)
+    setPlato(DATOS_PLATO_VACIOS)
+    if (producto && gastronomia) leerDatosPlato(producto.id).then(setPlato).catch(e => console.error('datos del plato', e))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, producto])
 
@@ -172,8 +181,10 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
         activo: producto?.activo ?? true,
         codigos,
       }
+      let id: number | null = producto?.id ?? null
       if (esEdicion && producto) await actualizarProducto(producto.id, payload, componentes)
-      else await crearProducto(payload, componentes)
+      else id = await crearProducto(payload, componentes)
+      if (gastronomia && id) await guardarDatosPlato(id, plato)
       onClose()
     } catch (e) {
       // Ej.: un código que ya usa otro producto (el store dice cuál).
@@ -315,6 +326,11 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
               </select>
             </Campo>
           </Seccion>
+          {gastronomia && (
+            <Seccion titulo="Para gastronomía">
+              <SeccionGastronomia valor={plato} onCambiar={setPlato} disabled={'disabled' in ed} />
+            </Seccion>
+          )}
           <Seccion titulo="Catálogo online">
             <Campo label="Mostrar en el catálogo online" ayuda="Apagado, este producto no aparece en tu catálogo de internet aunque su categoría esté publicada.">
               <label className="flex cursor-pointer items-center gap-2 text-cuerpo text-texto">

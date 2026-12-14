@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { sqliteTable, text, integer, real, uniqueIndex, primaryKey } from 'drizzle-orm/sqlite-core'
+import { sqliteTable, text, integer, real, uniqueIndex, index, primaryKey } from 'drizzle-orm/sqlite-core'
 
 // Schema base — se expandirá en cada paso de módulo
 // Sincronización multi-local (3.7.0 / 3.8.0): las tablas que viajan (src/sync/esquema.ts) tienen
@@ -194,6 +194,8 @@ export const empleados = sqliteTable('empleados', {
   fotoUrl:       text('foto_url'),
   rolPublico:    text('rol_publico'),
   mostrarOnline: integer('mostrar_online').default(1),
+  // 53: atiende mesas (Gastronomía → General → Los mozos).
+  mozo:          integer('mozo').default(0),
 }, t => [
   // Solo existe si no había DNI repetidos (ver asegurarDniUnico en index.ts).
   uniqueIndex('ux_empleados_dni').on(t.dni).where(sql`dni IS NOT NULL AND dni <> ''`),
@@ -314,6 +316,10 @@ export const productos = sqliteTable('productos', {
   // 51: catálogo online: si se muestra (de fábrica, sí) y su lugar en el carrusel de destacados (NULL = no).
   enCatalogo:        integer('en_catalogo').default(1),
   destacadoOnline:   integer('destacado_online'),
+  // 53: gastronomía: sector ('cocina' | 'barra'; NULL = cocina) y etiquetas de dieta (JSON
+  // { sin_tacc, veggie, sin_lactosa }).
+  sector:            text('sector'),
+  etiquetasOnline:   text('etiquetas_online'),
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -791,6 +797,75 @@ export const preciosLista = sqliteTable('precios_lista', {
   precio:        integer('precio').notNull(), // centavos
   actualizadoEn: text('actualizado_en').notNull(),
 })
+
+// ─── Gastronomía (53) ───────────────────────────────────────────
+// El plano: salones y mesas del local (viajan a todas las PCs; local_origen = el local, NULL con 1
+// PC). Medidas en unidades de la cuadrícula. lugares: JSON [{ id, tipo, x, y, w, h, rot, texto }].
+export const salones = sqliteTable('salones', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  uid:           text('uid'),
+  nombre:        text('nombre').notNull(),
+  orden:         integer('orden').notNull().default(0),
+  ancho:         integer('ancho').notNull().default(82),
+  alto:          integer('alto').notNull().default(48),
+  lugares:       text('lugares').notNull().default('[]'),
+  localOrigen:   text('local_origen'),
+  creadoEn:      text('creado_en').notNull(),
+  actualizadoEn: text('actualizado_en').notNull(),
+})
+
+export const mesas = sqliteTable('mesas', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  uid:           text('uid'),
+  salonId:       integer('salon_id').notNull(),
+  numero:        text('numero').notNull(),
+  personas:      integer('personas').notNull().default(4),
+  forma:         text('forma').notNull().default('cuadrada'), // 'cuadrada' | 'redonda' | 'rectangular' | 'banqueta'
+  x:             real('x').notNull().default(0),
+  y:             real('y').notNull().default(0),
+  w:             real('w').notNull().default(8),
+  h:             real('h').notNull().default(8),
+  rot:           integer('rot').notNull().default(0), // 0 | 90 | 180 | 270 (w y h ya son los del plano)
+  nombre:        text('nombre'),
+  qr:            text('qr'),     // lo da Supabase: no cambia aunque la mesa se mueva
+  qrUrl:         text('qr_url'),
+  activa:        integer('activa').default(1),
+  localOrigen:   text('local_origen'),
+  creadoEn:      text('creado_en').notNull(),
+  actualizadoEn: text('actualizado_en').notNull(),
+}, t => [index('ix_mesas_salon').on(t.salonId)])
+
+// Modificadores de los platos: el grupo se usa en muchos platos (producto_opciones_grupos).
+export const opcionesGrupos = sqliteTable('opciones_grupos', {
+  id:            integer('id').primaryKey({ autoIncrement: true }),
+  uid:           text('uid'),
+  nombre:        text('nombre').notNull(),
+  nombreEn:      text('nombre_en'),
+  tipo:          text('tipo').notNull().default('elegir'), // 'elegir' | 'agregar' | 'sacar'
+  minimo:        integer('minimo').notNull().default(0),   // 0 = opcional
+  maximo:        integer('maximo').notNull().default(1),
+  orden:         integer('orden').notNull().default(0),
+  creadoEn:      text('creado_en').notNull(),
+  actualizadoEn: text('actualizado_en').notNull(),
+})
+
+export const opciones = sqliteTable('opciones', {
+  id:       integer('id').primaryKey({ autoIncrement: true }),
+  uid:      text('uid'),
+  grupoId:  integer('grupo_id').notNull(),
+  nombre:   text('nombre').notNull(),
+  nombreEn: text('nombre_en'),
+  precio:   integer('precio').notNull().default(0), // centavos (en 'sacar', siempre 0)
+  agotado:  integer('agotado').default(0),
+  orden:    integer('orden').notNull().default(0),
+}, t => [index('ix_opciones_grupo').on(t.grupoId)])
+
+export const productoOpcionesGrupos = sqliteTable('producto_opciones_grupos', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  productoId: integer('producto_id').notNull(),
+  grupoId:    integer('grupo_id').notNull(),
+  orden:      integer('orden').notNull().default(0),
+}, t => [index('ix_producto_opciones_producto').on(t.productoId), index('ix_producto_opciones_grupo').on(t.grupoId)])
 
 // Tareas de hoy del Inicio (45). Viajan a todas las PCs; local_origen = el local (NULL con 1 PC).
 export const tareas = sqliteTable('tareas', {

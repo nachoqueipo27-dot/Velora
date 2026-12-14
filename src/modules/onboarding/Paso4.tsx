@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/utils'
 import { Check, Minus, ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { DESCRIPCION_FUNCION, FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, type FuncionDisponible, type PasoProps } from './types'
+import { DESCRIPCION_FUNCION, FUNCIONES_DISPONIBLES, TODOS_LOS_IDS, activarTodas, type FuncionDisponible, type PasoProps } from './types'
 
 interface CheckBoxProps {
   state: 'on' | 'off' | 'partial'
@@ -85,7 +85,7 @@ export const Paso4 = ({ onNext, onBack }: PasoProps) => {
       </div>
 
       <div className="flex justify-end">
-        <Button size="sm" variant="secondary" onClick={() => setEnabled([...TODOS_LOS_IDS])}>
+        <Button size="sm" variant="secondary" onClick={() => setEnabled(activarTodas(enabled))}>
           Activar todas las funciones
         </Button>
       </div>

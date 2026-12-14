@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { puedeSalir } from '../lib/salida'
 import { puede } from '../lib/permisos'
 
 export type ModuleId =
@@ -111,6 +112,8 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
     // 42d: Lista de precios es la pestaña Precios de Productos y precios.
     const modulo = idModulo(p.modulo)
     const destino = modulo === 'lista-precios' ? { ...p, modulo: 'inventario' as ModuleId, seccion: 'precios' } : { ...p, modulo }
+    // 53: con cambios sin guardar (el plano del salón), pregunta antes de irse a otro módulo.
+    if (destino.modulo !== get().activeModule && !puedeSalir()) return
     get().setModule(destino.modulo)
     set({ pedido: destino })
   },
@@ -124,6 +127,7 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
   // Navega a un módulo apilando el actual en el historial (si cambia).
   setModule: (idPedido) => {
     if (idModulo(idPedido) === 'lista-precios') { get().pedir({ modulo: 'inventario', seccion: 'precios' }); return }
+    if (idModulo(idPedido) !== get().activeModule && !puedeSalir()) return
     set(s => {
     const id = idModulo(idPedido)
     return id === s.activeModule
@@ -136,7 +140,7 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
     const modulosVisibles = get().modulosVisibles.filter(m => m !== 'lista-precios') // 42d: es una pestaña
     const idx = modulosVisibles.findIndex(m => m === activeModule)
     const next = modulosVisibles[(idx + 1) % modulosVisibles.length]
-    if (next === activeModule) return
+    if (next === activeModule || !puedeSalir()) return
     set({ activeModule: next, history: [...history, activeModule].slice(-MAX_HISTORIAL) })
   },
   prevModule: () => {
@@ -144,13 +148,13 @@ export const useNavigationStore = create<NavigationStore>((set, get) => ({
     const modulosVisibles = get().modulosVisibles.filter(m => m !== 'lista-precios') // 42d: es una pestaña
     const idx = modulosVisibles.findIndex(m => m === activeModule)
     const prev = modulosVisibles[(idx - 1 + modulosVisibles.length) % modulosVisibles.length]
-    if (prev === activeModule) return
+    if (prev === activeModule || !puedeSalir()) return
     set({ activeModule: prev, history: [...history, activeModule].slice(-MAX_HISTORIAL) })
   },
   // Vuelve al último módulo visitado (no re-apila).
   goBack: () => {
     const { history } = get()
-    if (history.length === 0) return
+    if (history.length === 0 || !puedeSalir()) return
     const anterior = history[history.length - 1]
     set({ activeModule: anterior, history: history.slice(0, -1), isDropdownOpen: false })
   },

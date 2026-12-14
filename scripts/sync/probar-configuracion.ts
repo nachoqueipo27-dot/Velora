@@ -17,7 +17,8 @@ import { leerEstadoInicio } from '../../src/modules/configuracion/estadoInicio'
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 
 // ── Estructura ──────────────────────────────────────────────────────────────
-ok(AJUSTES.length === 26 && GRUPOS.length === 8, '26 ajustes en 7 grupos y la franja Sistema')
+ok(AJUSTES.length === 29 && GRUPOS.length === 9, '29 ajustes en 8 grupos y la franja Sistema (53: Gastronomía)')
+ok(AJUSTES.filter(a => a.grupo === 'gastronomia').every(a => a.funcion === 'gastronomia'), 'Gastronomía: sus ajustes solo con la función prendida')
 ok(GRUPOS.every(g => AJUSTES.some(a => a.grupo === g.id)), 'ningún grupo vacío')
 
 // ── Nada se pierde: cada sección de antes → su lugar nuevo, con la misma pantalla ──

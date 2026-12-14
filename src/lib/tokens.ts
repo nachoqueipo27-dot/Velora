@@ -107,6 +107,22 @@ export const tokens = {
     },
   },
 
+  // Plano del salón (53, PlanoSalon.dc.html): el color de cada lugar (barra, cocina, baños…).
+  salon: {
+    lugares: {
+      barra:   { fondo: '#E3D3BE', borde: '#C9B293', texto: '#5A4330' },
+      cocina:  { fondo: '#EDE6DC', borde: '#D2C7B8', texto: '#6E6A62' },
+      caja:    { fondo: '#F1ECE5', borde: '#D2C7B8', texto: '#6E6A62' },
+      banos:   { fondo: '#E6EEF6', borde: '#B9CCE0', texto: '#1F4E7A' },
+      entrada: { fondo: 'transparent', borde: '#B8B2A7', texto: '#6E6A62', punteado: true },
+      salida:  { fondo: '#EAF3EC', borde: '#7FB892', texto: '#1E6A3C', punteado: true },
+      planta:  { fondo: '#E6EDE2', borde: '#BCCDB3', texto: '#4E6146' },
+      pared:   { fondo: '#3A3832', borde: '#3A3832', texto: '#FBF6F1' },
+      texto:   { fondo: 'transparent', borde: 'transparent', texto: '#3A3832' },
+    } as Record<string, { fondo: string; borde: string; texto: string; punteado?: boolean }>,
+    puntos: '#D9D1C5', // la cuadrícula del lienzo
+  },
+
   // Vista previa de un mensaje de WhatsApp (42b, Ayuda → Soporte): los colores de WhatsApp, fijos.
   whatsapp: { fondo: '#ECE5DD', burbuja: '#DCF8C6', texto: '#1A1915' },
 

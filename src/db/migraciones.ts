@@ -58,7 +58,29 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_reservas_online', sql: sqlReservasOnline },
   { id: '2026_12_catalogo_online', sql: sqlCatalogoOnline },
   { id: '2026_12_pedidos_online', sql: sqlPedidosOnline },
+  { id: '2026_12_gastronomia', sql: sqlGastronomia },
 ]
+
+// ─── 2026_12_gastronomia ─────────────────────────────────────────────────────
+// 53: gastronomía, la base. Columnas nuevas (no cambia ningún dato):
+//  - empleados: si atiende mesas (de fábrica, no);
+//  - productos: el sector (cocina o barra; NULL = cocina) y las etiquetas de dieta (JSON).
+// Las tablas salones, mesas, opciones_grupos, opciones y producto_opciones_grupos las crea
+// initSchema (son nuevas, sin datos). Solo agrega las columnas que faltan.
+const COLUMNAS_GASTRONOMIA: [tabla: string, columna: string, tipo: string][] = [
+  ['empleados', 'mozo', 'INTEGER DEFAULT 0'],
+  ['productos', 'sector', 'TEXT'],
+  ['productos', 'etiquetas_online', 'TEXT'],
+]
+async function sqlGastronomia(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  for (const [tabla, columna, tipo] of COLUMNAS_GASTRONOMIA) {
+    const cols = await db.select<{ name: string }[]>(`PRAGMA table_info(${tabla})`)
+    if (!cols.some(c => c.name === columna)) s.push(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo};`)
+  }
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_gastronomia', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_pedidos_online ──────────────────────────────────────────────────
 // 52: pedidos online. Agrega ventas_pos.pedido_online_id (el pedido que se pasó a esa venta) si

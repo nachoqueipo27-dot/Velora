@@ -77,6 +77,12 @@ Las mismas clases cambian solas con el tema (clase `dark` en `<html>`):
 | seccion | 14px | `text-seccion` | títulos de sección |
 | titulo | 16px | `text-titulo` | títulos de sección destacados |
 
+## Plano del salón (53, fijos)
+
+En `tokens.salon.lugares` (src/lib/tokens.ts): el fondo, el borde y el texto de cada lugar del plano
+(barra, cocina, caja, baños, entrada, salida, plantas, pared y texto), y `tokens.salon.puntos` para la
+cuadrícula. Son los de `docs/diseno/PlanoSalon.dc.html` y no cambian con el modo oscuro.
+
 ## Alias viejos (temporales)
 
 Siguen funcionando para no tocar pantallas. Al migrar cada pantalla, reemplazalos por el token nuevo.

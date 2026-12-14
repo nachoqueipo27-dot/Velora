@@ -141,6 +141,14 @@ function App() {
     void import('./lib/catalogo/pedidos').then(m => { if (vivo) parar = m.iniciarPedidosOnline() })
     return () => { vivo = false; parar?.() }
   }, [licenciaActiva, sesionVerificada, capturas])
+  // Gastronomía (53): el plano que se guardó sin internet se publica al abrir y cada 5 minutos.
+  useEffect(() => {
+    if (!licenciaActiva || !sesionVerificada || capturas) return
+    const publicar = () => void import('./lib/gastronomia/plano').then(m => m.publicarPlanoPendiente()).catch(e => console.error('plano pendiente', e))
+    publicar()
+    const i = setInterval(publicar, 5 * 60_000)
+    return () => clearInterval(i)
+  }, [licenciaActiva, sesionVerificada, capturas])
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return

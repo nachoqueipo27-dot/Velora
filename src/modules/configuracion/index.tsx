@@ -45,9 +45,15 @@ import { CatalogoOnline } from './catalogo/CatalogoOnline'
 import { ConfigFidelidad } from './fidelidad/ConfigFidelidad'
 import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
 import { ActualizarSistema } from './ActualizarSistema'
+import { GastroGeneral } from './gastronomia/GastroGeneral'
+import { PlanoSalon } from './gastronomia/PlanoSalon'
+import { OpcionesPlatos } from './gastronomia/OpcionesPlatos'
+import { funcionPrendida } from '../onboarding/types'
+import { puedeSalir } from '../../lib/salida'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
 
-// Configuración (42d, ConfigNueva.dc.html): 24 ajustes en 7 grupos y la franja Sistema.
+// Configuración (42d, ConfigNueva.dc.html): los ajustes en grupos y la franja Sistema (53: Gastronomía,
+// solo con esa función prendida).
 //  - Inicio: los grupos en columnas, cada ajuste con su línea y su estado; "Cosas para completar"
 //    (solo el dueño, calculado) y el buscador.
 //  - Una sección: la lista de todos los ajustes a la izquierda (fija al scrollear) y sus pantallas.
@@ -97,6 +103,9 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   agenda: () => [<ConfigAgenda />],
   reservas: () => [<ReservasOnline />],
   catalogo: () => [<CatalogoOnline />],
+  gastronomia: () => [<GastroGeneral />],
+  plano: () => [<PlanoSalon />],
+  'opciones-platos': () => [<OpcionesPlatos />],
   fidelidad: () => [<ConfigFidelidad />],
   avisos: () => [<ConfigAvisos />],
   categorias: () => [<Categorias />],
@@ -119,6 +128,7 @@ const SIEMPRE_DUENO = new Set<AjusteId>(['licencia', 'locales'])
 const ICONO: Record<GrupoId, string> = {
   negocio: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
   vender: 'M3 5h18v10H3zM7 19h10M12 15v4',
+  gastronomia: 'M7 3v8a2 2 0 0 0 2 2v8M11 3v8M7 7h4M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9',
   clientes: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',
   productos: 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10',
   plata: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
@@ -130,6 +140,7 @@ const violeta = tokens.agenda.colores.find(c => c.id === 'violeta')!
 const COLOR: Record<GrupoId, { className?: string; style?: React.CSSProperties }> = {
   negocio: { className: 'bg-superficie-suave text-texto-2' },
   vender: { className: 'bg-acento-suave text-acento-texto' },
+  gastronomia: { className: 'bg-alerta-suave text-alerta' },
   clientes: { className: 'bg-info/10 text-info' },
   productos: { className: 'bg-alerta-suave text-alerta' },
   plata: { className: 'bg-ok-suave text-ok' },
@@ -156,9 +167,11 @@ const Configuracion = () => {
   const visibles = useMemo(() => AJUSTES.filter(a =>
     (soyDueno || !SIEMPRE_DUENO.has(a.id)) &&
     (permitidos === null || permitidos.includes(a.id)) &&
-    (!a.funcion || !funciones || funciones.includes(a.funcion))).map(a => a.id), [soyDueno, permitidos, funciones])
+    (!a.funcion || (a.funcion === 'gastronomia' ? funcionPrendida(funciones, a.funcion) : !funciones || funciones.includes(a.funcion)))).map(a => a.id), [soyDueno, permitidos, funciones])
 
-  const abrir = (id: AjusteId) => setVista({ v: 'seccion', id })
+  // 53: con cambios sin guardar (el plano del salón), pregunta antes de cambiar de ajuste.
+  const abrir = (id: AjusteId) => { if ((vista.v !== 'seccion' || vista.id !== id) && puedeSalir()) setVista({ v: 'seccion', id }) }
+  const alInicio = () => { if (puedeSalir()) setVista({ v: 'inicio' }) }
   useEffect(() => { caja.current?.scrollTo({ top: 0 }) }, [vista])
   // El alto visible de la pantalla: la lista de ajustes de una sección no pasa de ahí y scrollea sola,
   // así al tocar un ajuste de abajo la lista queda donde estaba (solo el contenido vuelve arriba).
@@ -185,7 +198,7 @@ const Configuracion = () => {
     <div ref={caja} className="flex h-full flex-col gap-3.5 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
       {vista.v === 'inicio' && <Inicio visibles={visibles} soyDueno={soyDueno} abrir={abrir} buscar={() => setVista({ v: 'buscar' })} />}
       {vista.v === 'buscar' && <Buscar visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} />}
-      {vista.v === 'seccion' && <Seccion id={vista.id} visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} altoLista={alto - 40} />}
+      {vista.v === 'seccion' && <Seccion id={vista.id} visibles={visibles} abrir={abrir} volver={alInicio} altoLista={alto - 40} />}
     </div>
   )
 }

@@ -117,7 +117,8 @@ async function initSchema(database: Db) {
       actualizado_en TEXT NOT NULL,
       foto_url       TEXT,
       rol_publico    TEXT,
-      mostrar_online INTEGER DEFAULT 1
+      mostrar_online INTEGER DEFAULT 1,
+      mozo           INTEGER DEFAULT 0
     )
   `)
 
@@ -228,7 +229,9 @@ async function initSchema(database: Db) {
       reserva_online  INTEGER DEFAULT 1,
       popular_online  INTEGER DEFAULT 0,
       en_catalogo     INTEGER DEFAULT 1,
-      destacado_online INTEGER
+      destacado_online INTEGER,
+      sector          TEXT,
+      etiquetas_online TEXT
     )
   `)
 
@@ -1659,6 +1662,89 @@ async function initSchema(database: Db) {
     )
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_pedidos_online_creado ON pedidos_online(creado_en)`)
+
+  // Gastronomía (53): el plano del salón y los modificadores de los platos. Tablas nuevas (no tocan
+  // datos). Salones y mesas son del local: viajan a todas las PCs (alcance 'licencia') y cada una
+  // muestra las de su local (local_origen; NULL con 1 PC), como las tareas. Medidas en unidades de
+  // la cuadrícula (lib/gastronomia/plano.ts). lugares: JSON [{ id, tipo, x, y, w, h, rot, texto }].
+  // qr y qr_url los da Supabase al publicar el plano (carta-pc plano): el QR de la mesa no cambia.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS salones (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      uid            TEXT,
+      nombre         TEXT NOT NULL,
+      orden          INTEGER NOT NULL DEFAULT 0,
+      ancho          INTEGER NOT NULL DEFAULT 82,
+      alto           INTEGER NOT NULL DEFAULT 48,
+      lugares        TEXT NOT NULL DEFAULT '[]',
+      local_origen   TEXT,
+      creado_en      TEXT NOT NULL,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS mesas (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      uid            TEXT,
+      salon_id       INTEGER NOT NULL,
+      numero         TEXT NOT NULL,
+      personas       INTEGER NOT NULL DEFAULT 4,
+      forma          TEXT NOT NULL DEFAULT 'cuadrada',
+      x              REAL NOT NULL DEFAULT 0,
+      y              REAL NOT NULL DEFAULT 0,
+      w              REAL NOT NULL DEFAULT 8,
+      h              REAL NOT NULL DEFAULT 8,
+      rot            INTEGER NOT NULL DEFAULT 0,
+      nombre         TEXT,
+      qr             TEXT,
+      qr_url         TEXT,
+      activa         INTEGER DEFAULT 1,
+      local_origen   TEXT,
+      creado_en      TEXT NOT NULL,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_mesas_salon ON mesas(salon_id)`)
+  // Modificadores: un grupo ("Punto", "Guarnición", "Agregados", "Sacale") con sus opciones, que se
+  // usa en muchos platos. tipo: 'elegir' | 'agregar' (suman precio) | 'sacar' (sin cargo). minimo 0 =
+  // opcional. precio en centavos. Viajan como los productos.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS opciones_grupos (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      uid            TEXT,
+      nombre         TEXT NOT NULL,
+      nombre_en      TEXT,
+      tipo           TEXT NOT NULL DEFAULT 'elegir',
+      minimo         INTEGER NOT NULL DEFAULT 0,
+      maximo         INTEGER NOT NULL DEFAULT 1,
+      orden          INTEGER NOT NULL DEFAULT 0,
+      creado_en      TEXT NOT NULL,
+      actualizado_en TEXT NOT NULL
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS opciones (
+      id        INTEGER PRIMARY KEY AUTOINCREMENT,
+      uid       TEXT,
+      grupo_id  INTEGER NOT NULL,
+      nombre    TEXT NOT NULL,
+      nombre_en TEXT,
+      precio    INTEGER NOT NULL DEFAULT 0,
+      agotado   INTEGER DEFAULT 0,
+      orden     INTEGER NOT NULL DEFAULT 0
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_opciones_grupo ON opciones(grupo_id)`)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS producto_opciones_grupos (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      producto_id INTEGER NOT NULL,
+      grupo_id    INTEGER NOT NULL,
+      orden       INTEGER NOT NULL DEFAULT 0
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_producto_opciones_producto ON producto_opciones_grupos(producto_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_producto_opciones_grupo ON producto_opciones_grupos(grupo_id)`)
 
   // Tareas de hoy (45). Tabla nueva (no toca datos): lo que hay que hacer en el día, con responsable
   // opcional. Viaja a todas las PCs (alcance 'licencia'); local_origen dice de qué local es (NULL con
