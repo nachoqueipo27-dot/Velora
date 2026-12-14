@@ -13,7 +13,7 @@
 import { clienteServicio, ipDe, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
 import { crearLinkPago, hashToken, linkPendiente, nuevoToken } from '../_shared/catalogo.ts'
 import {
-  type Division, type LocalCarta, type Plato, SITIO_CARTA, abiertoAhora, configCarta, cuentaMesa, fichaCarta, horarios,
+  type Division, type LocalCarta, type Plato, SITIO_CARTA, abiertoAhora, configCarta, cuentaMesa, estadoHorario, fichaCarta, horarios,
   localCartaPorId, localCartaPorSlug, modificadores, precioPlato, resolverPagosMesa,
 } from '../_shared/carta.ts'
 
@@ -321,7 +321,7 @@ servir(async req => {
   const enHorario = abiertoAhora(cfg.horarios)
 
   if (accion === 'local') {
-    if (!enHorario && !cfg.ver_fuera_horario) return responder({ ok: true, local: fichaCarta(local), cerrado: true })
+    if (!enHorario && !cfg.ver_fuera_horario) return responder({ ok: true, local: fichaCarta(local), cerrado: true, horario: estadoHorario(cfg.horarios), horarios: cfg.horarios })
     const [{ data: cats }, { data: platos }, mods, { data: mp }] = await Promise.all([
       db.from('online_categorias').select('uid, nombre, nombre_en, orden, horario').eq('local_id', local.id).eq('en_carta', true).order('orden'),
       db.from('online_productos').select('uid, nombre, nombre_en, descripcion, descripcion_en, categoria_uid, precio, precio_antes, fotos, etiquetas, destacado, grupos, agotado, orden')
@@ -330,7 +330,7 @@ servir(async req => {
       db.from('mp_cuentas').select('id').eq('licencia_id', local.licencia_id).limit(1).maybeSingle(),
     ])
     const categorias = (cats ?? []).map(c => ({ uid: c.uid, nombre: c.nombre, nombre_en: cfg.pedidos.ingles ? c.nombre_en : null, orden: c.orden,
-      ahora: abiertoAhora(horarios(c.horario)) }))
+      ahora: abiertoAhora(horarios(c.horario)), horario: estadoHorario(horarios(c.horario)) }))
     const usados = new Set<string>()
     const lista = (platos ?? []).filter(p => !(p.agotado && cfg.pedidos.agotados === 'ocultar')).map(p => {
       for (const g of p.grupos ?? []) usados.add(g)
@@ -343,7 +343,7 @@ servir(async req => {
     })
     await db.rpc('online_sumar', { p_local: local.id, p_tipo: 'visita_carta', p_ref: '' })
     return responder({
-      ok: true, local: fichaCarta(local), en_horario: enHorario, categorias, platos: lista,
+      ok: true, local: fichaCarta(local), en_horario: enHorario, horario: estadoHorario(cfg.horarios), horarios: cfg.horarios, categorias, platos: lista,
       grupos: mods.grupos.filter(g => usados.has(g.uid)).map(g => ({ uid: g.uid, nombre: g.nombre, nombre_en: cfg.pedidos.ingles ? g.nombre_en : null, tipo: g.tipo, minimo: g.minimo, maximo: g.maximo })),
       opciones: mods.opciones.filter(o => usados.has(o.grupo_uid) && !(o.agotado && cfg.pedidos.agotados === 'ocultar'))
         .map(o => ({ uid: o.uid, grupo: o.grupo_uid, nombre: o.nombre, nombre_en: cfg.pedidos.ingles ? o.nombre_en : null, precio: o.precio, agotado: o.agotado })),

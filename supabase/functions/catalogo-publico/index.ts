@@ -1,6 +1,7 @@
 // Catálogo online y mayorista: lo que usa catalogo.velorasistema.com.ar (sin login, con la clave pública).
 // POST { accion, slug, sesion?, ... }  (sesion = la del mayorista; con ella se ven sus precios)
 //   local        → ficha, configuración pública, categorías, destacados, cantidad de productos
+//                  (con mayorista: true y sin sesión → solo la ficha, para la pantalla de ingreso)
 //   productos    { q?, categoria?, con_stock?, promo?, desde?, hasta?, orden?, pagina? } → página de 24
 //   producto     { uid } → detalle con variantes y promo
 //   cotizar      { items, cupon?, entrega?, zona? } → el carrito calculado en el servidor
@@ -100,7 +101,7 @@ servir(async req => {
   // ── Con la dirección del local ──
   const slug = texto(cuerpo.slug, 40)?.toLowerCase()
   if (!slug || !SLUG.test(slug)) return fallo('no_encontrado')
-  const esMayorista = cuerpo.sesion !== undefined || accion?.startsWith('mayorista_')
+  const esMayorista = cuerpo.sesion !== undefined || accion?.startsWith('mayorista_') || cuerpo.mayorista === true
   const local: LocalCat | null = await localPorSlug(db, slug, esMayorista ? 'mayorista' : 'catalogo')
   if (!local) return fallo('no_encontrado')
   const cfg = configCatalogo(local.catalogo_config)
@@ -136,6 +137,8 @@ servir(async req => {
   }
 
   const may = esMayorista ? await mayoristaDeSesion(db, local.id, cuerpo.sesion) : null
+  // Pantalla de ingreso del mayorista: solo la ficha del local (sirve aunque el catálogo común esté apagado).
+  if (esMayorista && !may && accion === 'local' && cuerpo.sesion === undefined) return responder({ ok: true, local: fichaPublica(local), solo_ficha: true })
   if (esMayorista && !may) return fallo('sesion')
   const ctx = await contextoPrecios(db, local, may)
   const cfgM = may ? configMayorista(local.mayorista_config) : null
@@ -165,6 +168,7 @@ servir(async req => {
         mayorista: false, modo: cfg.modo, retiro: cfg.retiro, retiro_listo_min: cfg.retiro_listo_min, envio: cfg.envio, zonas: cfg.zonas,
         pagos: { ...cfg.pagos, mp: cfg.pagos.mp && !!mp }, transferencia: cfg.transferencia, stock: cfg.stock,
         avisame: cfg.avisame, cupones: cfg.cupones, puntos: cfg.puntos, mayorista_activo: local.mayorista_activo,
+        reserva_horas: cfg.reserva_horas, minutos_pago: cfg.minutos_pago,
       },
     })
   }

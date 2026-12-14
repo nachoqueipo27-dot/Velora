@@ -35,6 +35,25 @@ export function abiertoAhora(hs: Horario[], ahora = new Date()): boolean {
     : (h.dias.includes(dia) && hhmm >= h.desde) || (h.dias.includes(ayer) && hhmm < h.hasta))
 }
 
+/** Para mostrar "Cierra 23:30" o "Abrimos mañana 20 h". `abre.en_dias`: 0 hoy, 1 mañana… */
+export function estadoHorario(hs: Horario[], ahora = new Date()): { abierto: boolean; cierra: string | null; abre: { dia: number; hora: string; en_dias: number } | null } {
+  if (!hs.length) return { abierto: true, cierra: null, abre: null }
+  const ar = new Date(ahora.getTime() - 3 * 3_600_000)
+  const dia = ar.getUTCDay() || 7
+  const ayer = dia === 1 ? 7 : dia - 1
+  const hhmm = ar.toISOString().slice(11, 16)
+  const actual = hs.find(h => h.desde <= h.hasta
+    ? h.dias.includes(dia) && hhmm >= h.desde && hhmm < h.hasta
+    : (h.dias.includes(dia) && hhmm >= h.desde) || (h.dias.includes(ayer) && hhmm < h.hasta))
+  if (actual) return { abierto: true, cierra: actual.hasta, abre: null }
+  for (let n = 0; n <= 7; n++) {
+    const d = ((dia - 1 + n) % 7) + 1
+    const hoy = hs.filter(h => h.dias.includes(d) && (n > 0 || h.desde > hhmm)).map(h => h.desde).sort()
+    if (hoy.length) return { abierto: false, cierra: null, abre: { dia: d, hora: hoy[0], en_dias: n } }
+  }
+  return { abierto: false, cierra: null, abre: null }
+}
+
 export type Division = 'todo' | 'iguales' | 'lo_suyo' | 'monto'
 export interface ConfigCarta {
   mesas: { cliente_abre: boolean; pedir_nombre: boolean }

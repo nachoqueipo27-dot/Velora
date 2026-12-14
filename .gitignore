@@ -47,3 +47,7 @@ scripts/sync/.salida/
 
 # 42c: Excel reales de prueba (datos de clientes): nunca van al repo.
 pruebas/
+
+# Claves locales (Vite): nunca a git
+.env.local
+.env.*.local
