@@ -162,7 +162,7 @@ servir(async req => {
         minimo: { tipo: may.minimo_tipo ?? cfgM.minimo_tipo, valor: Number(may.minimo_valor ?? cfgM.minimo_valor) || 0 },
         retiro: cfgM.retiro, flete: cfgM.flete, pagos: cfgM.pagos, transferencia: cfg.transferencia,
       } : {
-        mayorista: false, modo: cfg.modo, retiro: cfg.retiro, envio: cfg.envio, zonas: cfg.zonas,
+        mayorista: false, modo: cfg.modo, retiro: cfg.retiro, retiro_listo_min: cfg.retiro_listo_min, envio: cfg.envio, zonas: cfg.zonas,
         pagos: { ...cfg.pagos, mp: cfg.pagos.mp && !!mp }, transferencia: cfg.transferencia, stock: cfg.stock,
         avisame: cfg.avisame, cupones: cfg.cupones, puntos: cfg.puntos, mayorista_activo: local.mayorista_activo,
       },

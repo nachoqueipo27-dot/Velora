@@ -58,7 +58,7 @@ function validarPublicar(c: Record<string, unknown>, localId: string): Record<st
         if (!Number.isInteger(x.precio) || (x.precio as number) < 0) return 'datos_invalidos'
         if (Array.isArray(x.fotos)) x.fotos = (x.fotos as unknown[]).map(f => urlPropia(f, localId)).filter(Boolean).slice(0, 10)
       }
-      if (k === 'promos' && !['nxm', 'pct', 'precio_cantidad', 'combo'].includes(String(x.tipo))) return 'datos_invalidos'
+      if (k === 'promos' && !['nxm', 'pct', 'precio_cantidad', 'combo', 'segunda'].includes(String(x.tipo))) return 'datos_invalidos'
       if (k === 'variantes' && !UID.test(String(x.producto_uid))) return 'datos_invalidos'
     }
     datos[k] = v

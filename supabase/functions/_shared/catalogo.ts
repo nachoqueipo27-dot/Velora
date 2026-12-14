@@ -23,10 +23,10 @@ const num = (v: unknown, def: number, min: number, max: number) => {
 const obj = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>
 
 // ── Configuración ───────────────────────────────────────────────────────────
-export interface Zona { uid: string; nombre: string; costo: number; gratis_desde: number | null }
+export interface Zona { uid: string; nombre: string; costo: number; demora: string | null; gratis_desde: number | null }
 export interface ConfigCatalogo {
   modo: 'mostrar' | 'whatsapp' | 'carrito'
-  retiro: boolean; envio: boolean; zonas: Zona[]
+  retiro: boolean; retiro_listo_min: number | null; envio: boolean; zonas: Zona[]
   pagos: { mp: boolean; transferencia: boolean; al_retirar: boolean }
   transferencia: { alias: string | null; cbu: string | null; titular: string | null }
   stock: 'cantidad' | 'estado' | 'ocultar'
@@ -39,11 +39,13 @@ export function configCatalogo(c: unknown): ConfigCatalogo {
   const zonas = Array.isArray(x.zonas) ? x.zonas.slice(0, 30).map((z, i) => {
     const o = obj(z)
     return { uid: String(o.uid ?? `z${i}`), nombre: String(o.nombre ?? 'Zona').slice(0, 60), costo: Math.round(num(o.costo, 0, 0, 1e10)),
+      demora: o.demora ? String(o.demora).trim().slice(0, 40) || null : null,
       gratis_desde: o.gratis_desde == null ? null : Math.round(num(o.gratis_desde, 0, 0, 1e12)) }
   }) : []
   return {
     modo: ['mostrar', 'whatsapp', 'carrito'].includes(String(x.modo)) ? x.modo as ConfigCatalogo['modo'] : 'carrito',
-    retiro: x.retiro !== false, envio: x.envio === true && zonas.length > 0, zonas,
+    retiro: x.retiro !== false, retiro_listo_min: x.retiro_listo_min == null || x.retiro_listo_min === '' ? null : Math.round(num(x.retiro_listo_min, 0, 0, 10080)),
+    envio: x.envio === true && zonas.length > 0, zonas,
     pagos: { mp: p.mp !== false, transferencia: p.transferencia === true, al_retirar: p.al_retirar !== false },
     transferencia: { alias: t.alias ? String(t.alias).slice(0, 40) : null, cbu: t.cbu ? String(t.cbu).replace(/\D/g, '').slice(0, 22) : null, titular: t.titular ? String(t.titular).slice(0, 80) : null },
     stock: ['cantidad', 'estado', 'ocultar'].includes(String(x.stock)) ? x.stock as ConfigCatalogo['stock'] : 'estado',
@@ -193,6 +195,7 @@ export function etiquetaPromo(pr: Promo[], p: Producto): string | null {
   if (x.tipo === 'nxm') return `${d.lleva}x${d.paga}`
   if (x.tipo === 'pct') return `${d.pct}% off`
   if (x.tipo === 'precio_cantidad') return `Desde ${d.desde} u.`
+  if (x.tipo === 'segunda') return `2da al ${d.pct}%`
   return x.nombre
 }
 
@@ -259,6 +262,11 @@ export async function cotizar(db: DB, local: LocalCat, c: Precios, items: ItemPe
         desc = Math.floor(l.cantidad / d.lleva) * (d.lleva - d.paga) * l.precio
         const resto = l.cantidad % d.lleva
         if (resto > 0) pistas.push(`Sumá ${d.lleva - resto} más de ${l.nombre} y llevás ${d.lleva}x${d.paga}`)
+      }
+      if (pr.tipo === 'segunda' && Number(d.pct) >= 0 && Number(d.pct) < 100) {
+        const pares = Math.floor(l.cantidad / 2)
+        desc = Math.round(pares * l.precio * (100 - Number(d.pct)) / 100)
+        if (l.cantidad % 2 === 1) pistas.push(`Sumá 1 más de ${l.nombre} y la 2da sale al ${d.pct}%`)
       }
       if (pr.tipo === 'pct') desc = Math.round(l.bruto * Math.min(90, Number(d.pct) || 0) / 100)
       if (pr.tipo === 'precio_cantidad' && l.cantidad >= Number(d.desde) && Number(d.precio) < l.precio) desc = (l.precio - Number(d.precio)) * l.cantidad
