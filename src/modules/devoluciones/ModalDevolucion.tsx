@@ -25,6 +25,8 @@ import { diasDesde, leerDiasDevolucion, DIAS_DEVOLUCION_DEFAULT } from '../../li
 import { Boton, Dialogo, Segmentado, campo, etiqueta } from '../../components/ui/kit'
 import { ElegirCliente, type ClienteElegido } from '../../components/ui/ElegirCliente'
 import { cambioDeDevolucion } from '../../lib/cambiosPendientes'
+import type { PlatoDevuelto } from '../../lib/gastronomia/partes'
+import { DialogoNotasMesa } from '../punto-venta/NotasCreditoMesa'
 
 // Nueva devolución (Devoluciones.dc.html): buscar la venta del POS o la OT, elegir qué se
 // devuelve y cuánto, si vuelve al stock, el motivo y cómo se le devuelve (dinero, cambio por
@@ -79,11 +81,13 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
 
   const [procesando, setProcesando] = useState(false)
   const [creada, setCreada] = useState<Devolucion | null>(null)
+  // 57: la mesa facturada por partes: el bloque con una nota de crédito por factura. alCerrar: sigue el cambio.
+  const [notasMesa, setNotasMesa] = useState<{ ventaId: number; devuelto: number; platos: PlatoDevuelto[]; alCerrar?: () => void } | null>(null)
 
   const reset = () => {
     setTipo('pos'); setNumeroInput(''); setOrigen(null); setBuscando(false); setErrorBusqueda('')
     setMarcas({}); setMotivo(''); setMotivoOtro(''); setObservacion(''); setResolucion(puedeCaja ? 'dinero' : 'cambio')
-    setForma('efectivo'); setCliente(null); setProcesando(false); setCreada(null)
+    setForma('efectivo'); setCliente(null); setProcesando(false); setCreada(null); setNotasMesa(null)
   }
 
   // Pre-carga desde DetalleOT (OT) o desde la ficha del cliente (venta)
@@ -216,6 +220,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
       })
       onDevolucion?.(d)
       // 40 (ARCA): si la venta estaba facturada, la nota de crédito por lo devuelto (sola o preguntando).
+      let porPartes = false
       if (origen.ventaPosId) {
         try {
           const { comprobanteDeVenta } = await import('../../lib/arca/emitir')
@@ -231,11 +236,16 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
               else if (nc) toast.error('ARCA rechazó la nota de crédito: corregila en Configuración → Facturación.')
             }
           }
-          // 56: la mesa facturada por partes tiene varias facturas: la nota de crédito de cada una se hace a mano.
+          // 57: la mesa facturada por partes tiene varias facturas: se muestra el bloque con una nota por
+          // factura y se hacen todas con un botón (nunca sin que el cajero lo apriete).
           const { facturadoPorPartes } = await import('../../lib/gastronomia/partes')
-          if ((await facturadoPorPartes(origen.ventaPosId)).cantidad) toast.info('La mesa se facturó por partes: la nota de crédito de cada factura se hace desde Comprobantes de la mesa, en el detalle de la venta.')
+          porPartes = (await facturadoPorPartes(origen.ventaPosId)).cantidad > 0
         } catch (e) { toast.error(e instanceof Error ? `Nota de crédito: ${e.message}` : 'No se pudo hacer la nota de crédito') }
       }
+      const notas = porPartes && origen.ventaPosId ? {
+        ventaId: origen.ventaPosId, devuelto: d.totalDevuelto,
+        platos: itemsADevolver.map(it => ({ productoId: it.productoId, nombre: it.nombre, cantidad: marcas[it.itemId].cantidad })),
+      } : null
       if (resolucion === 'cambio') {
         // Cambio: se abre el punto de venta con el crédito, que se descuenta del carrito.
         // El crédito ya quedó guardado (cambios_pendientes): si se cierra la app, se retoma al abrir el POS.
@@ -244,11 +254,12 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
         if (cambio) pos.setCredito({ cambioId: cambio.id, devolucionId: d.id, numero: d.numero, monto: cambio.monto })
         if (d.clienteId && d.clienteNombre) await pos.setCliente({ id: d.clienteId, nombre: d.clienteNombre })
         toast.success(`Crédito de ${money(d.totalDevuelto)} listo en el punto de venta`)
-        onClose()
-        useNavigationStore.getState().setModule('punto-venta')
+        const seguir = () => { onClose(); useNavigationStore.getState().setModule('punto-venta') }
+        if (notas) setNotasMesa({ ...notas, alCerrar: seguir }); else seguir()
         return
       }
       setCreada(d)
+      if (notas) setNotasMesa(notas)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo registrar la devolución')
     } finally {
@@ -256,12 +267,18 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
     }
   }
 
+  const dialogoNotas = open && notasMesa && (
+    <DialogoNotasMesa ventaId={notasMesa.ventaId} devuelto={notasMesa.devuelto} platos={notasMesa.platos}
+      onCerrar={() => { const sigue = notasMesa.alCerrar; setNotasMesa(null); sigue?.() }} />
+  )
+
   // ─── Devolución registrada ───────────────────────────────────
   if (creada) {
     const comoSeDevolvio = creada.resolucion === 'dinero'
       ? `Salió de la caja de hoy (${(ETIQUETA_FORMA[creada.formaDevolucion ?? 'efectivo'] ?? creada.formaDevolucion ?? '').toLowerCase()})`
       : `Quedó como saldo a favor de ${creada.clienteNombre ?? 'el cliente'}`
     return (
+      <>
       <Dialogo abierto={open} titulo="Devolución registrada" onCerrar={onClose} acciones={<Boton principal onClick={onClose}>Cerrar</Boton>}>
         <div className="flex flex-col items-center gap-3 py-4 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-ok-suave"><CheckCircle2 size={26} className="text-ok" /></div>
@@ -275,6 +292,8 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
           </Boton>
         </div>
       </Dialogo>
+      {dialogoNotas}
+      </>
     )
   }
 
@@ -283,6 +302,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
     : 'Queda en la cuenta del cliente para su próxima compra.'
 
   return (
+    <>
     <Dialogo abierto={open} titulo="Devolución o cambio" onCerrar={onClose} ancho="w-[960px]">
       <div className="flex flex-col gap-4 pb-5">
         <p className="-mt-2 text-seccion text-texto-2">Escribí el número de venta o de la orden de trabajo.</p>
@@ -467,5 +487,7 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
         )}
       </div>
     </Dialogo>
+    {dialogoNotas}
+    </>
   )
 }

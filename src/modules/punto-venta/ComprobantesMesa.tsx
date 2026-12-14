@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { FileText, Printer, Split } from 'lucide-react'
+import { FileText, Printer, ReceiptText, Split } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { toast } from '../../store/toastStore'
 import { getDb } from '../../db'
 import { aCentavos, formatearPesos } from '../../lib/dinero'
 import { factura, tipoPorDefecto, useArca } from '../../lib/arca/config'
 import { comprobanteDeVenta, leerComprobante, type Comprobante } from '../../lib/arca/emitir'
-import { imprimirComprobante } from '../../lib/arca/facturar'
+import { acreditadoDe, imprimirComprobante } from '../../lib/arca/facturar'
 import { nombreComprobante } from '../../lib/arca/ticket'
 import { pdfComprobante } from '../../lib/arca/pdf'
 import {
@@ -16,6 +16,7 @@ import {
 import { Boton, Dialogo, campo, etiqueta } from '../../components/ui/kit'
 import { ComprobanteCobro, type EleccionComprobante } from './ComprobanteCobro'
 import { BotonesNota } from './NotaManual'
+import { DialogoNotasMesa } from './NotasCreditoMesa'
 
 // Comprobantes de la mesa (56): la venta de una mesa es una sola, pero cada pago (Mercado Pago, en
 // la mesa o lo cobrado en la caja) se lleva su ticket de Velora y, si la pide, su factura de ARCA.
@@ -29,6 +30,8 @@ interface Estado {
   facturado: number
   totalVenta: number
   forma: string
+  /** 57: alguna factura autorizada de una parte tiene saldo sin acreditar. */
+  conSaldo: boolean
 }
 
 export const ListaComprobantesMesa = ({ ventaId, onCambio, titulo = true }: { ventaId: number; onCambio?: () => void; titulo?: boolean }) => {
@@ -37,6 +40,7 @@ export const ListaComprobantesMesa = ({ ventaId, onCambio, titulo = true }: { ve
   const [facturar, setFacturar] = useState<ParteVenta | null>(null)
   const [dividir, setDividir] = useState(false)
   const [imprimiendo, setImprimiendo] = useState<number | 'todos' | null>(null)
+  const [notas, setNotas] = useState(false)
 
   const leer = useCallback(async () => {
     const partes = await partesDeVenta(ventaId)
@@ -44,7 +48,9 @@ export const ListaComprobantesMesa = ({ ventaId, onCambio, titulo = true }: { ve
     for (const p of partes) if (p.comprobanteId) { const c = await leerComprobante(p.comprobanteId); if (c && c.estado !== 'descartado') facturas.set(p.id, c) }
     const [total, f, [v]] = await Promise.all([comprobanteDeVenta(ventaId), facturadoPorPartes(ventaId),
       getDb().then(db => db.select<{ forma_pago: string }[]>('SELECT forma_pago FROM ventas_pos WHERE id = ?', [ventaId]))])
-    setE({ partes, facturas, total, facturado: f.facturado, totalVenta: f.total, forma: v?.forma_pago ?? 'efectivo' })
+    let conSaldo = false
+    for (const c of facturas.values()) if (c.estado === 'autorizado' && c.impTotal - await acreditadoDe(c.id) > 0) { conSaldo = true; break }
+    setE({ partes, facturas, total, facturado: f.facturado, totalVenta: f.total, forma: v?.forma_pago ?? 'efectivo', conSaldo })
   }, [ventaId])
   useEffect(() => { if (!listo) void cargar(); void leer().catch(() => setE(null)) }, [listo, cargar, leer])
   // Mientras alguna factura está en cola, se vuelve a mirar (la cola corre sola cada minuto).
@@ -79,6 +85,11 @@ export const ListaComprobantesMesa = ({ ventaId, onCambio, titulo = true }: { ve
         {arca && e.facturas.size > 0 && <span className="text-[12px] text-texto-2">Facturado {formatearPesos(e.facturado)} de {formatearPesos(e.totalVenta)}</span>}
       </div>
       {arca && e.total && <p className="text-[12.5px] text-texto-2">La mesa ya tiene factura por el total: cada parte se lleva su ticket.</p>}
+      {arca && e.conSaldo && (
+        <div className="flex justify-start">
+          <Boton className="h-8 px-3 text-[12px]" onClick={() => setNotas(true)}><ReceiptText size={13} />Notas de crédito de toda la mesa</Boton>
+        </div>
+      )}
       <ul className="flex flex-col divide-y divide-borde rounded-tarjeta border border-borde">
         {e.partes.map(p => {
           const c = e.facturas.get(p.id) ?? null
@@ -130,6 +141,7 @@ export const ListaComprobantesMesa = ({ ventaId, onCambio, titulo = true }: { ve
         </Boton>
       </div>
       {facturar && <DialogoFacturaParte parte={facturar} estado={e} onCerrar={() => setFacturar(null)} onListo={() => { setFacturar(null); listoCambio() }} />}
+      {notas && <DialogoNotasMesa ventaId={ventaId} devuelto={e.totalVenta} todo onCerrar={() => setNotas(false)} onListo={listoCambio} />}
       {dividir && <DialogoDividir ventaId={ventaId} monto={totalCaja} onCerrar={() => setDividir(false)} onListo={() => { setDividir(false); listoCambio() }} />}
     </div>
   )

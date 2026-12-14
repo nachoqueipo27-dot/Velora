@@ -7,7 +7,10 @@
 //    "Consumo mesa 7" en el resto, con el monto prorrateado entre las alícuotas de la venta;
 //  - que no se facture más que el total y la exclusión con la factura de la venta entera;
 //  - el texto del ticket de una parte;
-//  - la condición frente al IVA del cliente mayorista (queda en el cliente local, con tipo 80).
+//  - la condición frente al IVA del cliente mayorista (queda en el cliente local, con tipo 80);
+//  - (57) las notas de crédito de una mesa facturada por partes: lo sugerido al anular, al devolver
+//    una parte (proporcional, sin perder centavos), al devolver platos de quien pagó lo suyo y con una
+//    factura ya acreditada en parte; y que repetir no duplica.
 // Nunca llega a ARCA: el ARCA simulado está "sin internet", así que las facturas quedan en cola
 // (se prueba hasta lo que se encola).
 import { control } from './arcaSimulada'
@@ -23,7 +26,8 @@ import { formatearPesos } from '../../src/lib/dinero'
 import { guardarPlanoLocal } from '../../src/lib/gastronomia/plano'
 import { aplicarTraer, type ItemRonda, type PagoCarta, type RondaCarta, type SesionCarta } from '../../src/lib/gastronomia/salon'
 import {
-  controlFacturaParte, dividirCaja, dividirIguales, facturadoPorPartes, facturarParte, itemsFiscalesDeParte, parteParaTicket, partesDeVenta, validarMontos,
+  controlFacturaParte, dividirCaja, dividirIguales, facturadoPorPartes, facturarParte, hacerNotasDeMesa, itemsFiscalesDeParte, notasParaDevolucion, parteParaTicket,
+  partesDeVenta, resumenNotas, validarMontos,
 } from '../../src/lib/gastronomia/partes'
 import { repartir } from '../../src/lib/arca/armar'
 import { guardarConexion, guardarFacturacion, guardarFiscal, CONEXION_VACIA, FACTURACION_FABRICA } from '../../src/lib/arca/config'
@@ -56,7 +60,7 @@ control.sinInternet = true
 
 // ── El plano, los productos y la mesa 7 ─────────────────────────────────────
 await guardarPlanoLocal({ salones: [{ uid: 'sal-1', nombre: 'Salón', orden: 0, ancho: 82, alto: 48, lugares: [] }],
-  mesas: [7, 8].map(n => ({ uid: `mesa-${n}`, salonUid: 'sal-1', numero: String(n), personas: 4, forma: 'cuadrada' as const, x: n * 8, y: 4, w: 6, h: 6, rot: 0, nombre: null, qr: null, qrUrl: null })) })
+  mesas: [7, 8, 9].map(n => ({ uid: `mesa-${n}`, salonUid: 'sal-1', numero: String(n), personas: 4, forma: 'cuadrada' as const, x: n * 8, y: 4, w: 6, h: 6, rot: 0, nombre: null, qr: null, qrUrl: null })) })
 const ya = new Date().toISOString()
 const prod = async (nombre: string, precio: number, uid: string, alicuota: string | null) => {
   const r = await db.execute(`INSERT INTO productos (nombre, tipo, precio, precio_costo, stock, stock_minimo, creado_en, actualizado_en, unidad_medida, alicuota_iva) VALUES (?, 'simple', ?, 0, 100, 1, ?, ?, 'unidad', ?)`, [nombre, precio, ya, ya, alicuota])
@@ -229,6 +233,77 @@ if (cli.uid) ok((await condicionesDeClientes([cli.uid])).get(cli.uid) === null, 
 await guardarClienteComercial({ ...datos, condicionIva: 6 }, 'may-1')
 const [cli2] = await db.select<{ condicion_iva: number; n: number }[]>(`SELECT condicion_iva, (SELECT COUNT(*) FROM clientes WHERE nombre = 'Corralón Sur SRL') AS n FROM clientes WHERE id = ?`, [cli.id])
 ok(cli2.condicion_iva === 6 && cli2.n === 1, 'al completarla (Editar), se guarda en el mismo cliente: Monotributo')
+
+// ── 8. Notas de crédito de la mesa (57) ─────────────────────────────────────
+// Mesa 9: Martín paga lo suyo con Mercado Pago, Laura $ 15.000 en la mesa y el resto en la caja,
+// dividido en 2. Se facturan Martín, Laura y la primera mitad de la caja; la otra mitad, solo ticket.
+await aplicarTraer({
+  cursor_nuevo: 20, hay_mas: false,
+  sesiones: [sesion('s9', 9)],
+  rondas: [ronda('r9a', 's9', [
+    plato(11, 'p-bife', 'Bife de chorizo', 1, 2420000), plato(11, 'p-ensalada', 'Ensalada mixta', 1, 1200000),
+    plato(12, 'p-cerveza', 'Cerveza tirada', 1, 550000), plato(13, 'p-bife', 'Bife de chorizo', 1, 2420000), plato(14, 'p-cerveza', 'Cerveza tirada', 2, 550000),
+  ])],
+  avisos: [],
+  pagos: [pago('p9a', 's9', 'mp', 'pagado', 'lo_suyo', 3620000, 0, 11, 'Martín', 20), pago('p9b', 's9', 'mesa', 'pendiente', 'monto', 1500000, 0, 12, 'Laura', 10)],
+})
+S().limpiarCarrito()
+await S().cargarMesaCarta('s9')
+const v9 = (await S().confirmarVenta({}))!
+await dividirCaja(v9.id, { modo: 'iguales', n: 2 })
+const [m9, l9, c9a, c9b] = await partesDeVenta(v9.id)
+ok(v9.totalFinal === TOTAL && c9a.monto === 1285000 && c9b.monto === 1285000 && m9.modo === 'lo_suyo', 'mesa 9: Martín (lo suyo), Laura y la caja en 2 mitades de $ 12.850')
+const f9 = [await facturarParte(m9.id, 6, RECEPTOR_CF), await facturarParte(l9.id, 6, RECEPTOR_CF), await facturarParte(c9a.id, 6, RECEPTOR_CF)]
+ok(f9.every(f => f.estado === 'pendiente'), '3 facturas de partes, en cola (sin internet)')
+const sinAutorizar = await notasParaDevolucion(v9.id, TOTAL)
+ok(sinAutorizar.filas.length === 0 && sinAutorizar.facturasEnCola === 3, 'mientras están en cola no hay notas para hacer (se avisa que siguen en cola)')
+// Como si ARCA las hubiera autorizado (el ARCA simulado no se toca: las notas tienen que quedar en cola).
+for (const [k, f] of f9.entries()) await db.execute(`UPDATE comprobantes_arca SET estado = 'autorizado', numero = ?, cae = ?, autorizado_en = ? WHERE id = ?`, [k + 1, `7000000000000${k}`, ya, f.id])
+
+// Anular todo: una nota por factura, por su saldo; lo de la parte solo con ticket no lleva nota.
+const anular = await notasParaDevolucion(v9.id, TOTAL)
+ok(anular.todo && anular.filas.length === 3 && anular.filas.map(f => f.sugerido).join() === '3620000,1500000,1285000',
+  `anular: una nota por factura, por lo que le queda (${anular.filas.map(f => formatearPesos(f.sugerido)).join(' · ')})`)
+ok(anular.sinFactura === 1285000 && anular.aAcreditar === TOTAL - 1285000 && anular.concepto === 'Devolución mesa 9', `"${formatearPesos(anular.sinFactura)} de la devolución no estaba facturado" y el concepto "Devolución mesa 9"`)
+const conTodo = await notasParaDevolucion(v9.id, 0, { todo: true })
+ok(conTodo.todo && conTodo.devuelto === TOTAL && conTodo.filas.map(f => f.sugerido).join() === '3620000,1500000,1285000', 'desde Comprobantes de la mesa ("se devuelve todo"): lo mismo')
+
+// Devolver la mitad: el reparto proporcional según lo que pesa cada parte, sin perder centavos.
+const mitad = TOTAL / 2
+const media = await notasParaDevolucion(v9.id, mitad)
+const esp = repartir([3620000, 1500000, 1285000, 1285000], mitad)
+ok(!media.todo && media.filas.map(f => f.sugerido).join() === esp.slice(0, 3).join() && media.sinFactura === esp[3],
+  `la mitad (${formatearPesos(mitad)}): ${media.filas.map(f => formatearPesos(f.sugerido)).join(' · ')} y ${formatearPesos(media.sinFactura)} sin factura`)
+const raro = await notasParaDevolucion(v9.id, 1234567)
+ok(raro.filas.reduce((t, f) => t + f.sugerido, 0) + raro.sinFactura === 1234567 && raro.aAcreditar === 1234567 - raro.sinFactura, 'con $ 12.345,67 no se pierde ningún centavo')
+
+// Platos de quien pagó lo suyo: todo a su factura.
+const ensalada = await notasParaDevolucion(v9.id, 1200000, { platos: [{ productoId: 2, nombre: 'Ensalada mixta', cantidad: 1 }] })
+ok(ensalada.filas.map(f => f.sugerido).join() === '1200000,0,0' && ensalada.sinFactura === 0, 'devuelven la ensalada de Martín (pagó lo suyo): los $ 12.000 van enteros a su factura')
+const cervezas = await notasParaDevolucion(v9.id, 1100000, { platos: [{ productoId: 3, nombre: 'Cerveza tirada', cantidad: 2 }] })
+ok(cervezas.filas[0].sugerido === repartir([3620000, 1500000, 1285000, 1285000], 1100000)[0], 'las cervezas no son de Martín: se reparte proporcional')
+const dosBifes = await notasParaDevolucion(v9.id, 4840000, { platos: [{ productoId: 1, nombre: 'Bife de chorizo', cantidad: 2 }] })
+ok(dosBifes.filas[1].sugerido > 0, 'dos bifes (Martín tenía uno): no son todos suyos, se reparte')
+
+// Una factura ya acreditada en parte: la sugerencia no pasa su saldo.
+const primera = await hacerNotasDeMesa([{ facturaId: f9[0].id, monto: 1000000 }], anular.concepto)
+ok(primera.enCola === 1 && primera.hechas.join() === String(f9[0].id) && resumenNotas(primera) === '1 nota de crédito en cola', `una nota de $ 10.000 a la factura de Martín: «${resumenNotas(primera)}»`)
+const [nc1] = await db.select<{ tipo_cbte: number; asociado_id: number; imp_total: number; items_json: string }[]>('SELECT tipo_cbte, asociado_id, imp_total, items_json FROM comprobantes_arca WHERE asociado_id = ?', [f9[0].id])
+ok(nc1.tipo_cbte === 8 && nc1.imp_total === 1000000 && JSON.parse(nc1.items_json)[0].nombre === 'Devolución mesa 9', 'es una Nota de crédito B asociada a su factura, "Devolución mesa 9"')
+const acreditada = await notasParaDevolucion(v9.id, TOTAL)
+ok(acreditada.filas[0].acreditado === 1000000 && acreditada.filas[0].saldo === 2620000 && acreditada.filas[0].sugerido === 2620000, 'anular después: a Martín le quedan $ 26.200 ("ya acreditado $ 10.000")')
+const suyosTodos = await notasParaDevolucion(v9.id, 3620000, { platos: [{ productoId: 1, nombre: 'Bife de chorizo', cantidad: 1 }, { productoId: 2, nombre: 'Ensalada mixta', cantidad: 1 }] })
+ok(suyosTodos.filas[0].sugerido === 2620000 && suyosTodos.aAcreditar === 3620000, 'devuelve todo lo de Martín ($ 36.200): la sugerencia no pasa su saldo ($ 26.200) y se avisa que no coincide')
+
+// Hacer todas: una detrás de otra, en cola; repetir no duplica.
+const todas = await hacerNotasDeMesa(acreditada.filas.map(f => ({ facturaId: f.factura.id, monto: f.sugerido })), acreditada.concepto)
+ok(todas.enCola === 3 && !todas.errores.length && resumenNotas(todas) === '3 notas de crédito en cola', `las 3 notas: «${resumenNotas(todas)}»`)
+const otraVez = await hacerNotasDeMesa(acreditada.filas.map(f => ({ facturaId: f.factura.id, monto: f.sugerido })), acreditada.concepto)
+ok(otraVez.hechas.length === 0 && resumenNotas(otraVez) === 'No había notas para hacer.', 'si se repite, no se hace ninguna: ya no les queda saldo')
+const [ncs] = await db.select<{ n: number; s: number }[]>(`SELECT COUNT(*) AS n, SUM(imp_total) AS s FROM comprobantes_arca WHERE asociado_id IN (${f9.map(f => f.id).join(', ')})`)
+ok(ncs.n === 4 && ncs.s === TOTAL - 1285000, `4 notas en total por ${formatearPesos(ncs.s)}: lo facturado, ni un centavo más`)
+ok((await notasParaDevolucion(v9.id, TOTAL)).filas.every(f => f.saldo === 0 && f.sugerido === 0), 'y la mesa queda sin saldo para acreditar')
+ok(resumenNotas({ autorizadas: [{}, {}, {}] as never, enCola: 1, rechazadas: 0, errores: [], hechas: [] }) === '3 notas de crédito autorizadas · 1 en cola', 'el resumen: "3 notas de crédito autorizadas · 1 en cola"')
 
 const [f0] = await db.select<{ estado: string }[]>('SELECT estado FROM comprobantes_arca ORDER BY id LIMIT 1')
 ok(f0.estado === 'pendiente' && !!(await leerComprobante(fm.id)), 'nada salió a ARCA: todas las facturas quedaron en cola')

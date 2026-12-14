@@ -158,6 +158,83 @@ export function controlFacturaParte(o: { total: number; facturado: number; monto
   return null
 }
 
+// ── Notas de crédito de la mesa (57) ───────────────────────────────────────────
+// Al devolver o anular una mesa facturada por partes, una nota de crédito por cada factura
+// autorizada. Velora sugiere el monto de cada una; el cajero lo puede cambiar y nada se emite
+// sin que apriete el botón.
+
+/** Un plato devuelto (para ver si es todo de una parte que pagó lo suyo). */
+export interface PlatoDevuelto { productoId: number; nombre: string; cantidad: number }
+
+/** Lo que necesita la sugerencia de cada parte. */
+export interface ParteParaNota {
+  monto: number
+  modo: ModoParte
+  items: PlatoParte[] | null
+  /** Su factura vigente: autorizada (lleva nota), en cola o ninguna (solo ticket). */
+  factura: 'autorizada' | 'en_cola' | null
+  /** Lo facturado (la factura autorizada) y lo que ya se acreditó con notas de crédito. */
+  facturado: number
+  acreditado: number
+}
+
+export interface SugerenciaNotas {
+  /** Una por parte, en el mismo orden: el monto sugerido (0 en las que no llevan nota). */
+  montos: number[]
+  /** Se devuelve todo (se anula la venta o lo devuelto llega al total). */
+  todo: boolean
+  /** Lo de la devolución que no estaba facturado (partes solo con ticket): no lleva nota. */
+  sinFactura: number
+  /** Lo de la devolución que corresponde a facturas todavía en cola de ARCA. */
+  enCola: number
+  /** Lo que tendrían que sumar las notas (para el aviso de "no coincide"). */
+  aAcreditar: number
+}
+
+const mismoPlato = (i: PlatoParte, d: PlatoDevuelto) => (d.productoId > 0 && i.productoId ? i.productoId === d.productoId : i.nombre === d.nombre)
+
+/** ¿Los platos devueltos son todos de esta parte (lo_suyo)? Por producto (o nombre) y sin pasar sus cantidades. */
+export function sonTodosSuyos(p: Pick<ParteParaNota, 'modo' | 'items'>, platos: PlatoDevuelto[]): boolean {
+  if (p.modo !== 'lo_suyo' || !p.items?.length || !platos.length) return false
+  return platos.every(d => d.cantidad > 0 && p.items!.filter(i => mismoPlato(i, d)).reduce((t, i) => t + i.cantidad, 0) >= d.cantidad)
+}
+
+/**
+ * El monto sugerido para la nota de crédito de cada parte:
+ *  - se devuelve todo: cada factura, por lo que le queda sin acreditar;
+ *  - devolución de platos que son todos de UNA parte que pagó lo suyo (con factura): entero a esa;
+ *  - si no, lo devuelto se reparte según lo que pesa cada parte en la venta (con el mismo repartir
+ *    de ARCA, sin perder centavos): lo de las facturas va a sus notas; lo de las partes solo con
+ *    ticket se informa aparte, sin nota.
+ * Ninguna sugerencia pasa de lo que le queda por acreditar a su factura.
+ */
+export function sugerirNotas(partes: ParteParaNota[], o: { total: number; devuelto: number; todo?: boolean; platos?: PlatoDevuelto[] }): SugerenciaNotas {
+  const saldo = (p: ParteParaNota) => (p.factura === 'autorizada' ? Math.max(0, p.facturado - p.acreditado) : 0)
+  const devuelto = Math.max(0, Math.round(o.devuelto))
+  const todo = !!o.todo || (o.total > 0 && devuelto >= o.total)
+  if (todo) {
+    const montos = partes.map(saldo)
+    const sinFactura = partes.filter(p => !p.factura).reduce((t, p) => t + p.monto, 0)
+    const enCola = partes.filter(p => p.factura === 'en_cola').reduce((t, p) => t + p.monto, 0)
+    return { montos, todo, sinFactura, enCola, aAcreditar: montos.reduce((t, m) => t + m, 0) }
+  }
+  const suyas = o.platos?.length ? partes.map((p, k) => (p.factura === 'autorizada' && sonTodosSuyos(p, o.platos!) ? k : -1)).filter(k => k >= 0) : []
+  if (suyas.length === 1) {
+    const k = suyas[0]
+    return { montos: partes.map((p, i) => (i === k ? Math.min(devuelto, saldo(p)) : 0)), todo, sinFactura: 0, enCola: 0, aAcreditar: devuelto }
+  }
+  const reparto = repartir(partes.map(p => p.monto), devuelto)
+  const sinFactura = partes.reduce((t, p, k) => t + (p.factura ? 0 : reparto[k]), 0)
+  const enCola = partes.reduce((t, p, k) => t + (p.factura === 'en_cola' ? reparto[k] : 0), 0)
+  return {
+    montos: partes.map((p, k) => (p.factura === 'autorizada' ? Math.min(reparto[k], saldo(p)) : 0)),
+    todo, sinFactura, enCola, aAcreditar: devuelto - sinFactura - enCola,
+  }
+}
+
+/** "Devolución mesa 7": el concepto de las notas (como "Consumo mesa 7" en las facturas). */
+export const conceptoDevolucion = (mesa: string | null) => conceptoConsumo(mesa).replace(/^Consumo/, 'Devolución')
+
 /** Lo que va en el ticket de una parte. */
 export const parteParaTicket = (p: ParteVenta, v: { numero: number; fecha: string; total: number }): ParteTicket => ({
   numeroVenta: v.numero, fecha: v.fecha, mesa: p.mesa, titulo: tituloParte(p), modo: p.modo, partes: p.partes,
@@ -288,4 +365,88 @@ export async function facturarParte(parteId: number, tipo: number, receptor: imp
   await db.execute('UPDATE venta_partes SET comprobante_id = ? WHERE id = ?', [id, p.id])
   await procesarCola().catch(() => null)
   return (await leerComprobante(id))!
+}
+
+/** Una fila del bloque "Notas de crédito de la mesa": una factura autorizada de una parte. */
+export interface NotaDeParte {
+  parte: ParteVenta
+  factura: import('../arca/emitir').Comprobante
+  /** Lo que todavía se puede acreditar (lo facturado menos lo ya acreditado). */
+  saldo: number
+  acreditado: number
+  sugerido: number
+}
+
+export interface NotasDeMesa extends Omit<SugerenciaNotas, 'montos'> {
+  filas: NotaDeParte[]
+  devuelto: number
+  /** Cuántas facturas de partes siguen en cola (su nota se hace cuando ARCA las autorice). */
+  facturasEnCola: number
+  concepto: string
+}
+
+/**
+ * Las notas de crédito para la devolución (o la anulación, con `todo`) de una mesa facturada por
+ * partes: una fila por cada factura autorizada de una parte, con lo que le queda y el sugerido.
+ */
+export async function notasParaDevolucion(ventaId: number, montoDevuelto: number, o: { todo?: boolean; platos?: PlatoDevuelto[] } = {}): Promise<NotasDeMesa> {
+  const [{ leerComprobante }, { acreditadoDe }] = await Promise.all([import('../arca/emitir'), import('../arca/facturar')])
+  const partes = await partesDeVenta(ventaId)
+  const { total } = await facturadoPorPartes(ventaId)
+  const datos: { parte: ParteVenta; factura: import('../arca/emitir').Comprobante | null; nota: ParteParaNota }[] = []
+  for (const p of partes) {
+    const c = p.comprobanteId ? await leerComprobante(p.comprobanteId) : null
+    const factura = c?.estado === 'autorizado' ? 'autorizada' as const : c?.estado === 'pendiente' ? 'en_cola' as const : null
+    const acreditado = factura === 'autorizada' ? await acreditadoDe(c!.id) : 0
+    datos.push({ parte: p, factura: factura ? c : null, nota: { monto: p.monto, modo: p.modo, items: p.items, factura, facturado: factura === 'autorizada' ? c!.impTotal : 0, acreditado } })
+  }
+  const s = sugerirNotas(datos.map(d => d.nota), { total, devuelto: montoDevuelto, todo: o.todo, platos: o.platos })
+  const filas = datos.flatMap((d, k) => (d.nota.factura === 'autorizada'
+    ? [{ parte: d.parte, factura: d.factura!, acreditado: d.nota.acreditado, saldo: Math.max(0, d.nota.facturado - d.nota.acreditado), sugerido: s.montos[k] }] : []))
+  return {
+    filas, todo: s.todo, sinFactura: s.sinFactura, enCola: s.enCola, aAcreditar: s.aAcreditar, devuelto: o.todo ? total : Math.max(0, Math.round(montoDevuelto)),
+    facturasEnCola: datos.filter(d => d.nota.factura === 'en_cola').length, concepto: conceptoDevolucion(partes[0]?.mesa ?? null),
+  }
+}
+
+export interface ResultadoNotas {
+  autorizadas: import('../arca/emitir').Comprobante[]
+  enCola: number
+  rechazadas: number
+  errores: string[]
+  /** Las facturas a las que se les hizo la nota (autorizada, en cola o rechazada). */
+  hechas: number[]
+}
+
+/**
+ * Hace las notas de crédito de la mesa, una detrás de otra (solo las de monto mayor a 0). Antes de
+ * cada una vuelve a mirar lo que le queda a la factura: si se repite, no se duplica (una nota ya
+ * emitida, aunque esté en cola, baja lo que le queda).
+ */
+export async function hacerNotasDeMesa(notas: { facturaId: number; monto: number }[], concepto: string): Promise<ResultadoNotas> {
+  const [{ leerComprobante }, { acreditadoDe, notaManual }] = await Promise.all([import('../arca/emitir'), import('../arca/facturar')])
+  const r: ResultadoNotas = { autorizadas: [], enCola: 0, rechazadas: 0, errores: [], hechas: [] }
+  for (const n of notas) {
+    if (!(n.monto > 0)) continue
+    try {
+      const fac = await leerComprobante(n.facturaId)
+      if (!fac || fac.estado !== 'autorizado') continue
+      const monto = Math.min(Math.round(n.monto), fac.impTotal - await acreditadoDe(fac.id))
+      if (monto <= 0) continue
+      const nc = await notaManual(fac.id, 'nc', { concepto, monto })
+      r.hechas.push(fac.id)
+      if (nc.estado === 'autorizado') r.autorizadas.push(nc)
+      else if (nc.estado === 'pendiente') r.enCola++
+      else r.rechazadas++
+    } catch (e) { r.errores.push(e instanceof Error ? e.message : String(e)) }
+  }
+  return r
+}
+
+/** "3 notas de crédito autorizadas · 1 en cola". */
+export function resumenNotas(r: ResultadoNotas): string {
+  const grupos = ([[r.autorizadas.length, 'autorizada', 'autorizadas'], [r.enCola, 'en cola', 'en cola'], [r.rechazadas, 'rechazada', 'rechazadas']] as const).filter(g => g[0] > 0)
+  const textos = grupos.map(([n, uno, varios], k) => `${n} ${k === 0 ? (n === 1 ? 'nota de crédito ' : 'notas de crédito ') : ''}${n === 1 ? uno : varios}`)
+  if (r.errores.length) textos.push(`${r.errores.length} sin hacer`)
+  return textos.length ? textos.join(' · ') : 'No había notas para hacer.'
 }
