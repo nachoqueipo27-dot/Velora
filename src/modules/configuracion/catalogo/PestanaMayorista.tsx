@@ -6,7 +6,7 @@ import { useEdicion, usePermiso } from '../../../lib/permisos'
 import { formatearPesos } from '../../../lib/dinero'
 import { linkWhatsApp } from '../../../lib/whatsapp'
 import {
-  SITIO_CATALOGO, TEXTO_ESTADO, bajaMayorista, desbloquearMayorista, listarMayoristas, mensajeClave, nuevaClaveMayorista, rubrosDeClientes,
+  SITIO_CATALOGO, TEXTO_ESTADO, bajaMayorista, condicionesDeClientes, desbloquearMayorista, listarMayoristas, mensajeClave, nuevaClaveMayorista, rubrosDeClientes,
   type ConfigMayorista, type LocalCatalogo, type Mayorista,
 } from '../../../lib/catalogo/catalogoOnline'
 import { guardarCatalogo } from '../../../lib/catalogo/publicar'
@@ -35,6 +35,8 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
   const [cfg, setCfg] = useState<ConfigMayorista | null>(local?.mayorista_config ?? null)
   const [mayoristas, setMayoristas] = useState<Mayorista[] | null>(null)
   const [rubros, setRubros] = useState<Map<string, string>>(new Map())
+  // 56: la condición frente al IVA de cada uno (del cliente local); sin ella no se sabe si va Factura A.
+  const [condiciones, setCondiciones] = useState<Map<string, number | null>>(new Map())
   const [ultimos, setUltimos] = useState<Map<string, { creadoEn: string; total: number }>>(new Map())
   const [listas, setListas] = useState<InfoLista[]>([])
   const [productos, setProductos] = useState<ProductoLista[]>([])
@@ -49,7 +51,9 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
     try {
       const ms = await listarMayoristas()
       setMayoristas(ms)
-      setRubros(await rubrosDeClientes(ms.map(m => m.cliente_uid).filter((u): u is string => !!u)))
+      const uids = ms.map(m => m.cliente_uid).filter((u): u is string => !!u)
+      setRubros(await rubrosDeClientes(uids))
+      setCondiciones(await condicionesDeClientes(uids))
       setUltimos(await ultimosPedidos().catch(() => new Map()))
     } catch (e) { setAviso(e instanceof Error ? e.message : 'No se pudieron traer los clientes comerciales.') }
   }
@@ -149,7 +153,11 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
                       <tbody>
                         {(mayoristas ?? []).map(m => (
                           <tr key={m.id} className={cn('border-b border-borde last:border-0', m.estado === 'baja' && 'text-texto-3')}>
-                            <td className="py-2.5 pr-2"><b className="font-semibold">{m.razon_social}</b><br /><span className="text-[12px] text-texto-2">{(m.cliente_uid && rubros.get(m.cliente_uid)) || '—'}</span></td>
+                            <td className="py-2.5 pr-2"><b className="font-semibold">{m.razon_social}</b><br /><span className="text-[12px] text-texto-2">{(m.cliente_uid && rubros.get(m.cliente_uid)) || '—'}</span>
+                              {m.estado !== 'baja' && (!m.cliente_uid || condiciones.get(m.cliente_uid) == null) && (
+                                <span className="block text-[12px] text-alerta">Falta la condición de IVA{editarClientes && <> · <button type="button" onClick={() => setModal({ tipo: 'cliente', m })} className="font-semibold text-acento-texto hover:underline">Completarla</button></>}</span>
+                              )}
+                            </td>
                             <td className="pr-2 font-mono text-[12.5px]">{cuitConGuiones(m.cuit)}</td>
                             <td className="pr-2">{nombreLista(m.lista_uid)}</td>
                             <td className="pr-2">
@@ -295,7 +303,8 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
       </div>
 
       {modal?.tipo === 'cliente' && (
-        <ModalClienteComercial mayorista={modal.m} rubro={(modal.m?.cliente_uid && rubros.get(modal.m.cliente_uid)) || ''} listas={listas} pctGeneral={cfg.pct}
+        <ModalClienteComercial mayorista={modal.m} rubro={(modal.m?.cliente_uid && rubros.get(modal.m.cliente_uid)) || ''}
+          condicion={modal.m?.cliente_uid ? condiciones.get(modal.m.cliente_uid) ?? null : null} listas={listas} pctGeneral={cfg.pct}
           onCerrar={() => setModal(null)}
           onGuardado={c => { setModal(null); if (c) setClave(c); toast.success('Cliente comercial guardado'); void cargarMayoristas() }} />
       )}

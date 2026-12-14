@@ -231,6 +231,9 @@ export const ModalDevolucion = ({ open, onClose, otNumeroInicial, ventaNumeroIni
               else if (nc) toast.error('ARCA rechazó la nota de crédito: corregila en Configuración → Facturación.')
             }
           }
+          // 56: la mesa facturada por partes tiene varias facturas: la nota de crédito de cada una se hace a mano.
+          const { facturadoPorPartes } = await import('../../lib/gastronomia/partes')
+          if ((await facturadoPorPartes(origen.ventaPosId)).cantidad) toast.info('La mesa se facturó por partes: la nota de crédito de cada factura se hace desde Comprobantes de la mesa, en el detalle de la venta.')
         } catch (e) { toast.error(e instanceof Error ? `Nota de crédito: ${e.message}` : 'No se pudo hacer la nota de crédito') }
       }
       if (resolucion === 'cambio') {

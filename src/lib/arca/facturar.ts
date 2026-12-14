@@ -50,6 +50,10 @@ export async function facturarVenta(ventaId: number, tipo: number, receptor: Rec
   const ya = await comprobanteDeVenta(ventaId)
   if (ya && ya.estado !== 'rechazado') throw new Error('Esa venta ya tiene su factura.')
   const db = await getDb()
+  // 56: una mesa facturada por partes no se factura entera (sería facturar dos veces lo mismo).
+  const [partes] = await db.select<{ n: number }[]>(`SELECT COUNT(*) AS n FROM venta_partes p JOIN comprobantes_arca c ON c.id = p.comprobante_id
+    WHERE p.venta_id = ? AND c.estado <> 'descartado'`, [ventaId])
+  if (partes?.n) throw new Error('Esta mesa ya se facturó por partes: las facturas se hacen en Comprobantes de la mesa.')
   const [v] = await db.select<{ total_final: number; sena_aplicada: number | null; cita_id: number | null }[]>('SELECT total_final, sena_aplicada, cita_id FROM ventas_pos WHERE id = ?', [ventaId])
   if (!v) throw new Error('No se encontró la venta.')
   // Si la seña del turno ya se facturó al cobrarla, la venta factura solo el saldo.

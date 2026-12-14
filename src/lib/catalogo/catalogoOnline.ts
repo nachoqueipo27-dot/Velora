@@ -343,11 +343,18 @@ export interface NuevoMayorista {
   listaUid: string | null
   minimoTipo: 'monto' | 'unidades' | null
   minimoValor: number | null
+  /** 56: condición frente al IVA (códigos de ARCA, como clientes.condicion_iva): va al cliente local. */
+  condicionIva: number
 }
+
+/** 56: las condiciones frente al IVA que se piden al cliente comercial (los códigos de ARCA de la ficha del cliente). */
+export const CONDICIONES_MAYORISTA = [1, 6, 4, 5]
 
 /**
  * Agrega (o edita) un cliente comercial: lo busca en Clientes por CUIT y, si no está, lo crea
  * (documento = CUIT, tipo 80, categoría Mayorista; el rubro y la localidad van a las notas).
+ * 56: la condición frente al IVA queda en el cliente local (con tipo 80 y el CUIT), así al pasar a
+ * venta un pedido mayorista el punto de venta propone la factura que le corresponde.
  * Después lo guarda en Supabase con su cliente_uid. Devuelve el id de Supabase.
  */
 export async function guardarClienteComercial(d: NuevoMayorista, id?: string): Promise<string> {
@@ -356,6 +363,7 @@ export async function guardarClienteComercial(d: NuevoMayorista, id?: string): P
   if (!cuitValido(cuit)) throw new Error('El CUIT no es válido: revisá los números.')
   const razon = d.razonSocial.trim()
   if (!razon) throw new Error('Poné la razón social o el nombre del comercio.')
+  if (!CONDICIONES_MAYORISTA.includes(d.condicionIva)) throw new Error('Elegí la condición frente al IVA.')
   const db = await getDb()
   const buscar = () => db.select<{ id: number }[]>(
     `SELECT id FROM clientes WHERE REPLACE(REPLACE(REPLACE(COALESCE(documento, ''), '-', ''), ' ', ''), '.', '') = ? ORDER BY id LIMIT 1`, [cuit])
@@ -365,10 +373,13 @@ export async function guardarClienteComercial(d: NuevoMayorista, id?: string): P
     const { useClientesStore } = await import('../../store/clientesStore')
     await useClientesStore.getState().crearCliente({
       nombre: razon, telefono: d.whatsapp.trim(), email: d.email.trim(), direccion: '', categoria: 'Mayorista', notas,
-      documento: cuit, tipoDoc: 80,
+      documento: cuit, tipoDoc: 80, condicionIva: d.condicionIva,
     })
     ;[cli] = await buscar()
-  } else if (notas) {
+  } else {
+    await db.execute('UPDATE clientes SET documento = ?, tipo_doc = 80, condicion_iva = ?, actualizado_en = ? WHERE id = ?', [cuit, d.condicionIva, new Date().toISOString(), cli.id])
+  }
+  if (cli && notas) {
     // Ya era cliente: se suman el rubro y la localidad a sus notas (si no estaban).
     const [n] = await db.select<{ notas: string | null }[]>('SELECT notas FROM clientes WHERE id = ?', [cli.id])
     if (!(n?.notas ?? '').includes(notas)) {
@@ -383,6 +394,15 @@ export async function guardarClienteComercial(d: NuevoMayorista, id?: string): P
   }, id)
   await registrarActividad({ modulo: 'Configuración', accion: id ? 'Editó un cliente del catálogo mayorista' : 'Agregó un cliente al catálogo mayorista', detalle: `${razon} (CUIT ${cuit})` })
   return nuevoId
+}
+
+/** 56: la condición frente al IVA del cliente local, por uid (null = falta). */
+export async function condicionesDeClientes(uids: string[]): Promise<Map<string, number | null>> {
+  const lista = uids.filter(u => /^[0-9a-f-]{8,64}$/i.test(u))
+  if (!lista.length) return new Map()
+  const db = await getDb()
+  const f = await db.select<{ uid: string; condicion_iva: number | null }[]>(`SELECT uid, condicion_iva FROM clientes WHERE uid IN (${lista.map(() => '?').join(', ')})`, lista)
+  return new Map(f.map(x => [x.uid, x.condicion_iva ?? null]))
 }
 
 /** Rubro y localidad del cliente local (de sus notas), por uid. */

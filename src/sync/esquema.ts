@@ -235,6 +235,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
     alcance: 'dispositivo',
     fks: { asociado_id: 'comprobantes_arca', venta_pos_id: 'ventas_pos', ot_id: 'ordenes_trabajo', cobro_caja_id: 'cobros_caja', devolucion_id: 'devoluciones', cita_id: 'citas' },
   },
+  // 56: las partes de la venta de una mesa (su ticket y su factura) viajan con la venta.
+  venta_partes: { alcance: 'dispositivo', fks: { venta_id: 'ventas_pos', comprobante_id: 'comprobantes_arca' } },
   // Señas de los turnos (39b): las cobra una caja; llegan a todas las PCs (39d).
   senas_turno: { alcance: 'dispositivo', fks: { cita_id: 'citas', cliente_id: 'clientes', cobro_caja_id: 'cobros_caja', venta_pos_id: 'ventas_pos' } },
   devoluciones: { alcance: 'dispositivo', fks: { ot_id: 'ordenes_trabajo', venta_pos_id: 'ventas_pos', cliente_id: 'clientes' } },

@@ -20,9 +20,11 @@ const AYUDA: Record<string, string> = {
   recibo: 'Para dejar constancia de un cobro, por ejemplo de cuenta corriente.',
 }
 
-export const ComprobanteCobro = ({ formaPago, clienteId, total, onCambio, inicial = null }: { formaPago: string; clienteId: number | null; total: number; onCambio: (e: EleccionComprobante | null, error: string | null) => void
+export const ComprobanteCobro = ({ formaPago, clienteId, total, onCambio, inicial = null, consumidorFinal = false }: { formaPago: string; clienteId: number | null; total: number; onCambio: (e: EleccionComprobante | null, error: string | null) => void
   /** 42e: el comprobante elegido en la venta (si no, el que propone Facturación). */
-  inicial?: number | 'ticket' | null }) => {
+  inicial?: number | 'ticket' | null
+  /** 56: arranca en Consumidor final (la factura de una parte de la mesa), con la opción de cargar DNI o CUIT. */
+  consumidorFinal?: boolean }) => {
   const { listo, cargar, fiscal, conexion, facturacion } = useArca()
   const [tipo, setTipo] = useState<number | 'ticket'>('ticket')
   const [modo, setModo] = useState<'cf' | 'datos'>('cf')
@@ -41,7 +43,7 @@ export const ComprobanteCobro = ({ formaPago, clienteId, total, onCambio, inicia
 
   useEffect(() => { if (!listo) void cargar() }, [listo, cargar])
   const activo = listo && factura(conexion, facturacion)
-  useEffect(() => { if (activo) { setTipo(inicial ?? propuestaAlCobrar(fiscal, facturacion, formaPago).tipo); setModo(facturacion.clienteDefecto) } }, [activo, formaPago, inicial]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (activo) { setTipo(inicial ?? propuestaAlCobrar(fiscal, facturacion, formaPago).tipo); setModo(consumidorFinal ? 'cf' : facturacion.clienteDefecto) } }, [activo, formaPago, inicial]) // eslint-disable-line react-hooks/exhaustive-deps
   // Con el cliente de la venta y sus datos fiscales, se usan.
   useEffect(() => {
     void receptorDeCliente(clienteId).then(x => { if (x) { setR(x); setModo('datos'); setDesdeCliente(true) } else setDesdeCliente(false) })

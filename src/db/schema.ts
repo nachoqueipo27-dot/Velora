@@ -1477,6 +1477,26 @@ export const promociones = sqliteTable('promociones', {
   creadoEn:   text('creado_en').notNull(),
 })
 
+// 56: comprobantes por pago de la mesa (cada parte: su ticket y su factura opcional).
+export const ventaPartes = sqliteTable('venta_partes', {
+  id:              integer('id').primaryKey({ autoIncrement: true }),
+  uid:             text('uid'),
+  ventaId:         integer('venta_id').notNull(),
+  origen:          text('origen').notNull(), // 'mp' | 'mesa' | 'caja'
+  pagoId:          text('pago_id'), // el pago de Supabase (NULL en caja)
+  nombre:          text('nombre').notNull(), // quién pagó, o "Resto de la mesa"
+  modo:            text('modo').notNull().default('todo'), // 'todo' | 'iguales' | 'lo_suyo' | 'monto'
+  partes:          integer('partes'), // en iguales: entre cuántos
+  monto:           integer('monto').notNull().default(0), // centavos, sin la propina
+  propina:         integer('propina').notNull().default(0), // centavos
+  medio:           text('medio'), // "Mercado Pago", "Efectivo"…
+  mesa:            text('mesa'), // "Mesa 7 · Salón"
+  items:           text('items'), // JSON (solo lo_suyo): [{ nombre, cantidad, precio, importe, productoId }]
+  comprobanteId:   integer('comprobante_id'),
+  ticketImpresoEn: text('ticket_impreso_en'),
+  creadoEn:        text('creado_en').notNull(),
+})
+
 // Promoción aplicada en una venta (para los reportes).
 export const ventaPromociones = sqliteTable('venta_promociones', {
   id:          integer('id').primaryKey({ autoIncrement: true }),

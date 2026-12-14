@@ -129,6 +129,64 @@ export function bloquesFidelidad(fidelidad: string[][] | undefined): Bloque[] {
   return b
 }
 
+/** 56: el ticket de una parte de la mesa (lo que pagó una persona, o el resto cobrado en la caja). */
+export interface ParteTicket {
+  numeroVenta: number
+  /** ISO, la de la venta. */
+  fecha: string
+  /** "Mesa 7 · Salón". */
+  mesa: string | null
+  /** "Parte de Martín" o "Resto de la mesa · 1 de 3". */
+  titulo: string
+  modo: 'todo' | 'iguales' | 'lo_suyo' | 'monto'
+  /** En iguales: entre cuántos. */
+  partes: number | null
+  /** Sus platos (lo_suyo). */
+  platos: { nombre: string; cantidad: number; precio: number; importe: number }[] | null
+  /** Centavos, sin la propina. */
+  monto: number
+  propina: number
+  /** El total de la mesa (la venta). */
+  totalMesa: number
+  medio: string | null
+}
+
+/** "Consumo mesa 7" (con "Mesa 7 · Salón"). */
+export const conceptoConsumo = (mesa: string | null) => {
+  const m = (mesa ?? '').split(' · ')[0].trim()
+  return m ? `Consumo ${m.charAt(0).toLowerCase()}${m.slice(1)}` : 'Consumo de la mesa'
+}
+
+export function armarTicketParte(p: ParteTicket, cfg: TicketConfig, neg: NegocioTicket, extras: Pick<ExtrasTicket, 'reimpresion'>): Bloque[] {
+  const b: Bloque[] = encabezado(neg, extras.reimpresion)
+  if (p.mesa) b.push({ tipo: 'texto', texto: p.mesa, negrita: true })
+  b.push({ tipo: 'texto', texto: `${fechaHora(p.fecha)} · VENTA ${numeroVenta(p.numeroVenta)}` })
+  b.push({ tipo: 'texto', texto: p.titulo, negrita: true })
+  b.push({ tipo: 'separador' })
+  if (p.modo === 'lo_suyo' && p.platos?.length) {
+    for (const i of p.platos) {
+      b.push({ tipo: 'fila', izq: `${i.cantidad.toLocaleString('es-AR', { maximumFractionDigits: 3 })} ${i.nombre}`, der: $(i.importe) })
+      if (i.cantidad !== 1) b.push({ tipo: 'texto', texto: `  ${$(i.precio)} c/u`, gris: true })
+    }
+  } else {
+    b.push({ tipo: 'fila', izq: conceptoConsumo(p.mesa), der: $(p.monto) })
+    b.push({
+      tipo: 'texto', chico: true, gris: true,
+      texto: p.modo === 'iguales' && p.partes ? `Total de la mesa ${$(p.totalMesa)} · dividido entre ${p.partes}` : `Pagó ${$(p.monto)} del total de ${$(p.totalMesa)}`,
+    })
+  }
+  b.push({ tipo: 'separador' })
+  b.push({ tipo: 'fila', izq: 'SUBTOTAL', der: $(p.monto) })
+  if (p.propina > 0) {
+    b.push({ tipo: 'fila', izq: 'PROPINA', der: $(p.propina) })
+    b.push({ tipo: 'texto', texto: '(no está en la factura)', chico: true, gris: true })
+  }
+  b.push({ tipo: 'fila', izq: 'TOTAL PAGADO', der: $(p.monto + p.propina), negrita: true, grande: true })
+  if (p.medio) b.push({ tipo: 'fila', izq: 'PAGADO CON', der: p.medio.toUpperCase() })
+  b.push(...pie(cfg))
+  return b
+}
+
 /** ¿Esta venta lleva el QR de reseña? (todas, o una de cada N) */
 export const llevaResena = (cfg: TicketConfig, neg: Pick<NegocioTicket, 'linkResenas'>, numero: number) =>
   cfg.resena && !!neg.linkResenas.trim() && numero % Math.max(1, cfg.resenaCada) === 0

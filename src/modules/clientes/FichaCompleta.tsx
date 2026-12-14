@@ -1,4 +1,5 @@
 import { FacturaDeVenta } from '../punto-venta/FacturaDeVenta'
+import { BotonComprobantesMesa } from '../punto-venta/ComprobantesMesa'
 import { useCallback, useEffect, useState } from 'react'
 import { ArrowLeft, Camera, ChevronDown, FileUp, ImagePlus, MessageCircle, MessageSquare, Pencil, Printer, Trash2, CalendarPlus } from 'lucide-react'
 import { format } from 'date-fns'
@@ -224,6 +225,7 @@ export const FichaCompleta = ({ cliente: c, onVolver, onEditar, onEliminado, onI
                         <div className="flex flex-wrap gap-1.5">
                           <Boton className="h-[30px] px-3 text-[12px]" onClick={() => void reimprimirVenta(h.ventaId!)}><Printer size={13} />Reimprimir ticket</Boton>
                           <FacturaDeVenta ventaId={h.ventaId!} compacto />
+                          <BotonComprobantesMesa ventaId={h.ventaId!} className="h-[30px] px-3 text-[12px]" />
                           <Boton className="h-[30px] px-3 text-[12px]" onClick={() => void whatsappDeVenta(h.ventaId!)}><MessageCircle size={13} />WhatsApp</Boton>
                           {puedeDevolver && h.ventaNumero != null && <Boton className="h-[30px] px-3 text-[12px]" onClick={() => setDevolver(h.ventaNumero!)}>Devolución o cambio</Boton>}
                         </div>

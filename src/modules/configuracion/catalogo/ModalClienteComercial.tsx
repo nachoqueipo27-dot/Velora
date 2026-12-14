@@ -3,7 +3,8 @@ import { Search } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { cuitValido, soloDigitos } from '../../../lib/arca/cuit'
 import { useClientesStore } from '../../../store/clientesStore'
-import { guardarClienteComercial, nuevaClaveMayorista, type Mayorista } from '../../../lib/catalogo/catalogoOnline'
+import { CONDICIONES_MAYORISTA, guardarClienteComercial, nuevaClaveMayorista, type Mayorista } from '../../../lib/catalogo/catalogoOnline'
+import { nombreCondicionReceptor } from '../../../lib/arca/tipos'
 import type { InfoLista } from '../../../lib/catalogo/listasMayorista'
 import { Boton, Dialogo, campo, etiqueta } from '../../../components/ui/kit'
 import { Chip, Interruptor, Subtitulo, centavosAPesos, cuitConGuiones, pesosACentavos } from './comunes'
@@ -13,9 +14,11 @@ import { Chip, Interruptor, Subtitulo, centavosAPesos, cuitConGuiones, pesosACen
 
 export interface ClaveNueva { nombre: string; contacto: string | null; cuit: string; whatsapp: string | null; clave: string }
 
-export const ModalClienteComercial = ({ mayorista, rubro, listas, pctGeneral, onCerrar, onGuardado }: {
+export const ModalClienteComercial = ({ mayorista, rubro, condicion = null, listas, pctGeneral, onCerrar, onGuardado }: {
   mayorista: Mayorista | null
   rubro: string
+  /** 56: la condición frente al IVA del cliente local (null = falta). */
+  condicion?: number | null
   listas: InfoLista[]
   pctGeneral: number
   onCerrar: () => void
@@ -30,6 +33,8 @@ export const ModalClienteComercial = ({ mayorista, rubro, listas, pctGeneral, on
   const [contacto, setContacto] = useState(mayorista?.contacto_nombre ?? '')
   const [whatsapp, setWhatsapp] = useState(mayorista?.whatsapp ?? '')
   const [email, setEmail] = useState(mayorista?.email ?? '')
+  // 56: obligatoria; en el alta viene en Responsable inscripto. Al editar uno sin el dato, hay que elegirla.
+  const [condicionIva, setCondicionIva] = useState<number | null>(mayorista ? (condicion != null && CONDICIONES_MAYORISTA.includes(condicion) ? condicion : null) : 1)
   const [listaUid, setListaUid] = useState<string | null>(mayorista?.lista_uid ?? null)
   const [minPropio, setMinPropio] = useState(!!mayorista?.minimo_tipo)
   const [minTipo, setMinTipo] = useState<'monto' | 'unidades'>(mayorista?.minimo_tipo ?? 'monto')
@@ -51,6 +56,7 @@ export const ModalClienteComercial = ({ mayorista, rubro, listas, pctGeneral, on
     const c = clientes.find(x => x.id === id)
     if (!c) return
     setRazon(c.nombre); setCuit(c.documento ? cuitConGuiones(c.documento) : ''); setWhatsapp(c.telefono); setEmail(c.email)
+    if (c.condicionIva != null && CONDICIONES_MAYORISTA.includes(c.condicionIva)) setCondicionIva(c.condicionIva)
     const r = /Rubro: ([^·\n]+)/.exec(c.notas)?.[1]?.trim(); const l = /Localidad: ([^·\n]+)/.exec(c.notas)?.[1]?.trim()
     if (r) setRubro(r)
     if (l) setLocalidad(l)
@@ -62,12 +68,13 @@ export const ModalClienteComercial = ({ mayorista, rubro, listas, pctGeneral, on
   const guardar = async () => {
     if (!razon.trim()) { setError('Poné la razón social o el nombre del comercio.'); return }
     if (!cuitValido(cuit)) { setError('El CUIT no es válido: revisá los números.'); return }
+    if (condicionIva === null) { setError('Elegí la condición frente al IVA.'); return }
     setGuardando(true); setError(null)
     try {
       const valor = minPropio ? (minTipo === 'monto' ? pesosACentavos(minValor) : Math.max(0, Number(minValor.replace(',', '.')) || 0)) : null
       const id = await guardarClienteComercial({
         razonSocial: razon, cuit, rubro: rubroTxt, localidad, contacto, whatsapp, email, listaUid,
-        minimoTipo: minPropio ? minTipo : null, minimoValor: valor,
+        minimoTipo: minPropio ? minTipo : null, minimoValor: valor, condicionIva,
       }, mayorista?.id)
       const clave = generar ? await nuevaClaveMayorista(id) : null
       onGuardado(clave ? { nombre: razon.trim(), contacto: contacto.trim() || null, cuit: cuitConGuiones(cuit), whatsapp: whatsapp.trim() || null, clave } : null)
@@ -111,6 +118,13 @@ export const ModalClienteComercial = ({ mayorista, rubro, listas, pctGeneral, on
             <input value={cuit} onChange={e => setCuit(e.target.value)} onBlur={() => setCuit(c => cuitConGuiones(c))} inputMode="numeric" placeholder="30-12345678-9"
               aria-label="CUIT" className={cn(campo, 'font-mono', cuitMal && 'border-error')} />
             {cuitMal && <span className="text-[12px] text-error">El dígito verificador no coincide: revisá el CUIT.</span>}
+          </label>
+          <label className={cn(etiqueta, 'sm:col-span-2')}>Condición frente al IVA
+            <select value={condicionIva ?? ''} onChange={e => setCondicionIva(e.target.value ? Number(e.target.value) : null)} aria-label="Condición frente al IVA" className={cn(campo, condicionIva === null && 'border-error')}>
+              {condicionIva === null && <option value="">Elegí la condición</option>}
+              {CONDICIONES_MAYORISTA.map(id => <option key={id} value={id}>{nombreCondicionReceptor(id)}</option>)}
+            </select>
+            <span className="text-[12px] text-texto-3">Queda en su ficha de Clientes: al pasar a venta un pedido suyo, el punto de venta propone la factura que le corresponde (A a un inscripto o monotributista).</span>
           </label>
           <label className={etiqueta}>Rubro<input value={rubroTxt} onChange={e => setRubro(e.target.value)} placeholder="Ej.: Ferretería" maxLength={60} className={campo} /></label>
           <label className={etiqueta}>Localidad<input value={localidad} onChange={e => setLocalidad(e.target.value)} placeholder="Ej.: Lanús" maxLength={60} className={campo} /></label>

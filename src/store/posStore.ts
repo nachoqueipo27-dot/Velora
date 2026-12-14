@@ -7,6 +7,7 @@ import { verificarClaveEmpleado } from '../db/claves'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { permiteDecimales } from '../types/inventario'
+import { ETIQUETA_FORMA } from '../types/pos'
 import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, MesaEnVenta, PagoVenta, PedidoEnVenta, TurnoEnVenta, VentaPOS } from '../types/pos'
 import type { Turno } from '../lib/agenda/turnos'
 import type { Producto } from '../types/inventario'
@@ -488,6 +489,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
     const db = await getDb()
     const { leerSesion } = await import('../lib/gastronomia/salon')
     const { armarCarritoMesa } = await import('../lib/gastronomia/mesaVenta')
+    const { partesDeCarta } = await import('../lib/gastronomia/partes')
     const d = await leerSesion(sesionId)
     if (!d) throw new Error('No se encontró la mesa: actualizá El salón y probá de nuevo.')
     // No se cobra dos veces: la venta de esta PC o la de otra caja (que llega sincronizada).
@@ -515,6 +517,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         sesionId, mesaUid: d.sesion.mesas.uid, titulo: `Mesa ${d.sesion.mesas?.numero ?? '?'}${d.salon ? ` · ${d.salon}` : ''}`,
         mozo: d.sesion.mozo, pagos: armado.pagosMp, pagado: armado.pagado, propinas: armado.propinas,
         propinaAlTurno: cfg.cuenta.propina.destino === 'turno', enMesa: armado.enMesa,
+        partes: partesDeCarta(d.rondas, d.pagos, new Map(filas.map(f => [f.uid, f.id]))),
       },
     })
     await get().setCliente(null)
@@ -893,6 +896,14 @@ export const usePosStore = create<PosStore>((set, get) => ({
             sqlMovimientoDeCobro('last_insert_rowid()', now),
             `UPDATE movimientos_fin SET categoria = 'Propinas' WHERE id = last_insert_rowid();`)
         }
+      }
+      // 56: las partes de la mesa (un ticket y una factura opcional por cada pago): las de la carta
+      // y lo cobrado acá, que es la parte de caja. Solo para los comprobantes: la venta es una.
+      if (mesa) {
+        const { completarPartes, sqlGuardarPartes } = await import('../lib/gastronomia/partes')
+        const formas = aCobrar > 0 ? [...new Set(pagos.filter(p => p.monto > 0).map(p => ETIQUETA_FORMA[p.forma] ?? p.forma))] : []
+        const medioCaja = formas.length ? formas.join(' y ') : null
+        script.push(...sqlGuardarPartes(String(entero(ventaId, 'venta')), mesa.titulo, completarPartes(mesa.partes ?? [], totalFinal, medioCaja), now))
       }
       if (pedido) {
         script.push(`UPDATE pedidos_online SET venta_id = ${entero(ventaId, 'venta')}, visto = 1 WHERE id = ${textoSql(pedido.id)};`)

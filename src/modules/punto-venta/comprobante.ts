@@ -15,9 +15,12 @@ import { toast } from '../../store/toastStore'
 
 export type ValorComprobante = number | 'ticket' | 'presupuesto'
 
-/** Lo que sugiere la venta (PURO): lo de Facturación y, con la letra del cliente, esa factura. */
-export function sugerirComprobante(o: { arca: boolean; propuesta: number | 'ticket'; facturas: { codigo: number; letra: string }[]; letraCliente: string | null }): number | 'ticket' {
-  if (!o.arca) return 'ticket'
+/**
+ * Lo que sugiere la venta (PURO): lo de Facturación y, con la letra del cliente, esa factura.
+ * 56: una mesa con pagos separados va con Ticket (cada uno se factura después, en Comprobantes de la mesa).
+ */
+export function sugerirComprobante(o: { arca: boolean; propuesta: number | 'ticket'; facturas: { codigo: number; letra: string }[]; letraCliente: string | null; mesaSeparada?: boolean }): number | 'ticket' {
+  if (!o.arca || o.mesaSeparada) return 'ticket'
   if (o.propuesta !== 'ticket' && o.letraCliente) return o.facturas.find(f => f.letra === o.letraCliente)?.codigo ?? o.propuesta
   return o.propuesta
 }
@@ -28,6 +31,7 @@ export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: V
   const elegido = usePosStore(s => s.comprobante)
   const cliente = usePosStore(s => s.cliente)
   const formaPago = usePosStore(s => s.formaPago)
+  const mesaSeparada = usePosStore(s => !!s.mesa?.partes?.length)
   const [letraCliente, setLetraCliente] = useState<string | null>(null)
   useEffect(() => { if (!listo) void cargar() }, [listo, cargar])
   const arca = listo && factura(conexion, facturacion)
@@ -48,7 +52,7 @@ export function useComprobanteVenta(): { opciones: OpcionComprobante[]; valor: V
   ]
   const sugerido: ValorComprobante = sugerirComprobante({
     arca, propuesta: arca ? propuestaAlCobrar(fiscal, facturacion, formaPago).tipo : 'ticket',
-    facturas: facturas.map(t => ({ codigo: t, letra: tipoCbte(t)?.letra ?? '' })), letraCliente,
+    facturas: facturas.map(t => ({ codigo: t, letra: tipoCbte(t)?.letra ?? '' })), letraCliente, mesaSeparada,
   })
   const valor = elegido !== null && opciones.some(o => o.valor === elegido) ? elegido : sugerido
   const elegir = (v: ValorComprobante | 'fiscal') => {

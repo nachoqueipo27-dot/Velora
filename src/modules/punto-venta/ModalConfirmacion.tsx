@@ -296,6 +296,8 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
           <ComprobanteCobro formaPago={formaPago} clienteId={cliente?.id ?? null} total={total} inicial={comprobanteInicial}
             onCambio={(e, err) => { setComprobante(e); setErrorComprobante(err) }} />
           {comprobante && comprobante.tipo !== 'ticket' && errorComprobante && <span className="-mt-1 text-[12.5px] text-error">{errorComprobante}</span>}
+          {/* 56: la mesa con pagos separados: cada uno se lleva su ticket y, si la pide, su factura. */}
+          {comprobante?.tipo === 'ticket' && !!mesa?.partes?.length && <span className="-mt-1 text-[12.5px] text-texto-2">Las facturas de cada uno se hacen después, en Comprobantes de la mesa.</span>}
 
           <div className="flex justify-between text-[12px] text-texto-3">
             <span>Vendedor</span><span className="text-texto-2">{empleadoNombre}</span>

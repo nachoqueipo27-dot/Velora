@@ -98,10 +98,14 @@ export async function leerComprobante(id: number): Promise<Comprobante | null> {
   return r ? mapComprobante(r) : null
 }
 
-/** El comprobante vigente de una venta (el último que no se descartó; sin las notas de crédito). */
+/**
+ * El comprobante vigente de una venta (el último que no se descartó; sin las notas de crédito).
+ * 56: sin las facturas de las partes de una mesa (esas son de cada parte, no de la venta entera).
+ */
 export async function comprobanteDeVenta(ventaId: number): Promise<Comprobante | null> {
   const db = await getDb()
-  const [r] = await db.select<any[]>(`SELECT * FROM comprobantes_arca WHERE venta_pos_id = ? AND estado <> 'descartado' AND asociado_id IS NULL ORDER BY id DESC LIMIT 1`, [ventaId])
+  const [r] = await db.select<any[]>(`SELECT * FROM comprobantes_arca WHERE venta_pos_id = ? AND estado <> 'descartado' AND asociado_id IS NULL
+    AND id NOT IN (SELECT comprobante_id FROM venta_partes WHERE venta_id = ? AND comprobante_id IS NOT NULL) ORDER BY id DESC LIMIT 1`, [ventaId, ventaId])
   return r ? mapComprobante(r) : null
 }
 

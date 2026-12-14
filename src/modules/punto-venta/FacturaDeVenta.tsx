@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { FileText } from 'lucide-react'
 import { toast } from '../../store/toastStore'
 import { getDb } from '../../db'
+import { formatearPesos } from '../../lib/dinero'
 import { factura, useArca } from '../../lib/arca/config'
 import { comprobanteDeVenta, type Comprobante } from '../../lib/arca/emitir'
 import { facturarVenta, imprimirComprobante } from '../../lib/arca/facturar'
@@ -14,21 +15,27 @@ import { BotonesNota } from './NotaManual'
 // La factura de una venta (40): su estado y, si se hizo con el ticket de Velora, "Emitir factura"
 // (facturar después). Con factura: reimprimirla y el PDF A4 para mandar por WhatsApp o mail.
 
-export const FacturaDeVenta = ({ ventaId, compacto }: { ventaId: number; compacto?: boolean }) => {
+export const FacturaDeVenta = ({ ventaId, compacto, onCambio }: { ventaId: number; compacto?: boolean; onCambio?: () => void }) => {
   const { listo, cargar, conexion, facturacion } = useArca()
   const [c, setC] = useState<Comprobante | null | undefined>(undefined)
   const [emitir, setEmitir] = useState(false)
-  const leer = useCallback(() => comprobanteDeVenta(ventaId).then(setC).catch(() => setC(null)), [ventaId])
+  // 56: la mesa facturada por partes no tiene "Emitir factura" de la venta entera.
+  const [porPartes, setPorPartes] = useState<{ facturado: number; total: number } | null>(null)
+  const leer = useCallback(() => Promise.all([
+    import('../../lib/gastronomia/partes').then(m => m.facturadoPorPartes(ventaId)).then(x => setPorPartes(x.cantidad ? x : null)).catch(() => setPorPartes(null)),
+    comprobanteDeVenta(ventaId).then(setC).catch(() => setC(null)),
+  ]), [ventaId])
   useEffect(() => { if (!listo) void cargar(); void leer() }, [listo, cargar, leer])
   // Mientras está en cola, se vuelve a mirar (la cola corre sola cada minuto).
   useEffect(() => { if (c?.estado !== 'pendiente') return; const t = setInterval(() => void leer(), 15000); return () => clearInterval(t) }, [c?.estado, leer])
 
   if (!listo || !factura(conexion, facturacion) || c === undefined) return null
+  if (porPartes && (!c || c.estado === 'descartado')) return <span className="text-[12px] text-texto-2">Facturada por partes: {formatearPesos(porPartes.facturado)} de {formatearPesos(porPartes.total)}</span>
   if (!c || c.estado === 'descartado') {
     return (
       <>
         <Boton onClick={() => setEmitir(true)} className={compacto ? 'h-[30px] px-3 text-[12px]' : undefined}><FileText size={13} />Emitir factura</Boton>
-        {emitir && <DialogoEmitir ventaId={ventaId} onCerrar={() => setEmitir(false)} onListo={() => { setEmitir(false); void leer() }} />}
+        {emitir && <DialogoEmitir ventaId={ventaId} onCerrar={() => setEmitir(false)} onListo={() => { setEmitir(false); void leer(); onCambio?.() }} />}
       </>
     )
   }

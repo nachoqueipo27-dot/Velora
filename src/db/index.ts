@@ -1719,6 +1719,34 @@ async function initSchema(database: Db) {
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_carta_rondas_sesion ON carta_rondas(sesion_id)`)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_carta_pagos_sesion ON carta_pagos(sesion_id)`)
+  // Comprobantes por pago de la mesa (56): la venta de una mesa sigue siendo una sola (stock y caja
+  // igual); cada parte es un pago (Mercado Pago, en la mesa o lo cobrado en la caja) con su ticket
+  // y su factura opcional. origen 'mp' | 'mesa' | 'caja'; pago_id, el de Supabase (NULL en caja);
+  // modo 'todo' | 'iguales' | 'lo_suyo' | 'monto' (partes: entre cuántos, en iguales); monto y
+  // propina en centavos (el monto, sin la propina); medio, cómo pagó ("Mercado Pago", "Efectivo");
+  // mesa, "Mesa 7 · Salón"; items, JSON con los platos de lo_suyo; comprobante_id, su factura.
+  // Tabla nueva (sin datos). Viaja con las ventas (alcance 'dispositivo').
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS venta_partes (
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      uid               TEXT,
+      venta_id          INTEGER NOT NULL,
+      origen            TEXT NOT NULL,
+      pago_id           TEXT,
+      nombre            TEXT NOT NULL,
+      modo              TEXT NOT NULL DEFAULT 'todo',
+      partes            INTEGER,
+      monto             INTEGER NOT NULL DEFAULT 0,
+      propina           INTEGER NOT NULL DEFAULT 0,
+      medio             TEXT,
+      mesa              TEXT,
+      items             TEXT,
+      comprobante_id    INTEGER,
+      ticket_impreso_en TEXT,
+      creado_en         TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_venta_partes_venta ON venta_partes(venta_id)`)
 
   // Gastronomía (53): el plano del salón y los modificadores de los platos. Tablas nuevas (no tocan
   // datos). Salones y mesas son del local: viajan a todas las PCs (alcance 'licencia') y cada una

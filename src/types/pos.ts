@@ -123,6 +123,8 @@ export interface MesaEnVenta {
   propinaAlTurno: boolean
   /** "Pago en la mesa" pendientes (quedan pagados al confirmar). */
   enMesa: string[]
+  /** 56: las partes que vienen de la carta (cada pago, con su ticket y su factura); lo cobrado acá es la de caja. */
+  partes: import('../lib/gastronomia/partes').ParteNueva[]
 }
 
 export interface ItemVentaPOS {
