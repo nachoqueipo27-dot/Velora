@@ -83,6 +83,9 @@ En `tokens.salon.lugares` (src/lib/tokens.ts): el fondo, el borde y el texto de 
 (barra, cocina, caja, baños, entrada, salida, plantas, pared y texto), y `tokens.salon.puntos` para la
 cuadrícula. Son los de `docs/diseno/PlanoSalon.dc.html` y no cambian con el modo oscuro.
 
+Desde el 54, `tokens.salon.estados`: el fondo, el borde, el texto y el punto de cada mesa según su
+estado (libre, abierta, pidió la cuenta, llama al mozo), los de `docs/diseno/QRMesas.dc.html`.
+
 ## Alias viejos (temporales)
 
 Siguen funcionando para no tocar pantallas. Al migrar cada pantalla, reemplazalos por el token nuevo.

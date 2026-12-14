@@ -9,7 +9,7 @@ pantalla: configuracion
 ruta: configuracion/plano
 resumen: Tus salones con sus mesas, la barra, la cocina y la entrada, para que el mozo y la caja vean dónde está cada mesa. Cada mesa tiene su QR.
 ojo: Se publican en internet los salones y las mesas (número, personas, forma y lugar en el plano), para que el QR de cada mesa funcione. Tus ventas y tus clientes siguen solo en esta PC.
-relacionadas: opciones-platos, catalogo-online
+relacionadas: opciones-platos, imprimir-qr-mesas, carta-online
 tour: configuracion/plano | plano-salones | Tus salones | Una pestaña por salón. Doble clic para cambiarle el nombre; «Agregar salón» para el patio o la terraza.
 tour: configuracion/plano | plano-piezas | Mesas y lugares | Cada botón agrega una pieza en el centro del salón, ya elegida.
 tour: configuracion/plano | plano-lienzo | El plano | Arrastrá cada pieza a su lugar. Tirá de la esquina para agrandarla; con las flechas se mueve de a poco.

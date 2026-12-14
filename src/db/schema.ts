@@ -269,6 +269,9 @@ export const categorias = sqliteTable('categorias', {
   nombre:   text('nombre').notNull().unique(),
   creadoEn: text('creado_en').notNull(),
   enCatalogo: integer('en_catalogo').default(1), // 51: se publica en el catálogo online
+  // 54: carta online: si está en la carta (de fábrica, no) y en qué turnos (JSON con los nombres; vacío = siempre).
+  enCarta:     integer('en_carta').default(0),
+  turnosCarta: text('turnos_carta'),
 })
 
 export const productos = sqliteTable('productos', {
@@ -320,6 +323,14 @@ export const productos = sqliteTable('productos', {
   // { sin_tacc, veggie, sin_lactosa }).
   sector:            text('sector'),
   etiquetasOnline:   text('etiquetas_online'),
+  // 54: carta online: si está en la carta (dentro de una categoría que está), nombre y descripción
+  // en inglés, orden en "Sugerencias del día" (NULL = no) con su fecha, y si está agotado.
+  enCarta:           integer('en_carta').default(1),
+  nombreEn:          text('nombre_en'),
+  descripcionEn:     text('descripcion_en'),
+  sugeridoHoy:       integer('sugerido_hoy'),
+  sugeridoFecha:     text('sugerido_fecha'),
+  agotadoCarta:      integer('agotado_carta').default(0),
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -829,6 +840,8 @@ export const mesas = sqliteTable('mesas', {
   nombre:        text('nombre'),
   qr:            text('qr'),     // lo da Supabase: no cambia aunque la mesa se mueva
   qrUrl:         text('qr_url'),
+  qrImpresoEn:   text('qr_impreso_en'), // 54: cuándo se imprimió su QR y en qué formato
+  qrFormato:     text('qr_formato'),
   activa:        integer('activa').default(1),
   localOrigen:   text('local_origen'),
   creadoEn:      text('creado_en').notNull(),

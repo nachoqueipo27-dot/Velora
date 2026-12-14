@@ -20,9 +20,11 @@ export const AYUDA_SOLO_VER = 'Tu rol solo puede ver esta sección'
 //  - Encargado: todo menos Finanzas (y con eso los reportes de ganancia) y la licencia.
 //  - Cajero: punto de venta, caja del día, clientes y devoluciones; stock solo para ver (sin costos).
 //  - Técnico: órdenes de trabajo, agenda y clientes; stock solo para ver (sin costos).
+// 54: Gastronomía (la carta del día: agotados y sugerencias): Encargado y Cajero la editan.
 const ENCARGADO: Niveles = {
   'punto-venta': 'editar', 'caja-diaria': 'editar',
   clientes: 'editar', presupuestos: 'editar', 'ordenes-trabajo': 'editar', agenda: 'editar', devoluciones: 'editar',
+  gastronomia: 'editar',
   inventario: 'editar', proveedores: 'editar', 'lista-precios': 'editar',
   dashboard: 'editar', reportes: 'solo_ver',
   empleados: 'editar', configuracion: 'editar',
@@ -33,7 +35,7 @@ const MODULOS = Object.keys(ENCARGADO) as ModuloPermiso[]
 const todos = (nivel: NivelPermiso) => Object.fromEntries(MODULOS.map(m => [m, nivel])) as Niveles
 const CAJERO: Niveles = {
   ...todos('sin_acceso'),
-  'punto-venta': 'editar', 'caja-diaria': 'editar', clientes: 'editar', devoluciones: 'editar',
+  'punto-venta': 'editar', 'caja-diaria': 'editar', clientes: 'editar', devoluciones: 'editar', gastronomia: 'editar',
   inventario: 'solo_ver', ayuda: 'solo_ver',
 }
 const TECNICO: Niveles = {
@@ -60,8 +62,10 @@ export async function nivelesDeRol(rol: { id: number; nombre: string }): Promise
   const guardados = new Map(filas.map(f => [f.modulo, f.nivel]))
   const niveles = todos('sin_acceso')
   for (const modulo of MODULOS) {
-    // Los roles configurados antes de que existiera 'devoluciones' usan el de OT.
+    // Los roles configurados antes de que existiera 'devoluciones' usan el de OT; antes de
+    // 'gastronomia' (54), el del Punto de venta.
     const valor = guardados.get(modulo) ?? (modulo === 'devoluciones' ? guardados.get('ordenes-trabajo') : undefined)
+      ?? (modulo === 'gastronomia' ? guardados.get('punto-venta') : undefined)
       ?? (ID_VIEJO[modulo] ? guardados.get(ID_VIEJO[modulo]!) : undefined)
     if (esNivel(valor)) niveles[modulo] = valor
   }

@@ -18,6 +18,7 @@ export type ModuleId =
   | 'devoluciones'
   | 'finanzas'
   | 'documentos'
+  | 'gastronomia'
   | 'configuracion'
   | 'ayuda'
 
@@ -37,6 +38,7 @@ export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'devoluciones',    label: 'Devoluciones' },
   { id: 'finanzas',        label: 'Finanzas' },
   { id: 'documentos',      label: 'Documentos' },
+  { id: 'gastronomia',     label: 'Gastronomía' }, // 54: la carta (y desde el 55, el salón)
   { id: 'configuracion',   label: 'Configuración' },
   { id: 'ayuda',           label: 'Ayuda' },
 ]
@@ -56,7 +58,7 @@ export interface GrupoMenu { id: string; label: string | null; modulos: ItemMenu
 export function gruposMenu({ veFinanzas }: { veFinanzas: boolean }): GrupoMenu[] {
   return [
     { id: 'inicio', label: null, modulos: ['dashboard'] },
-    { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'pedidos-online', 'caja-diaria', 'devoluciones'] },
+    { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'gastronomia', 'pedidos-online', 'caja-diaria', 'devoluciones'] },
     { id: 'mercaderia', label: 'Mercadería', modulos: ['inventario', 'recepcion', 'proveedores'] },
     { id: 'atender', label: 'Atender', modulos: ['agenda', 'clientes', 'ordenes-trabajo', 'presupuestos'] },
     { id: 'negocio', label: veFinanzas ? 'Mi negocio' : 'Control', modulos: ['reportes', 'finanzas', 'empleados', 'documentos'] },

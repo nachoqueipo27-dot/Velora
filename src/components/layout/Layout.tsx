@@ -52,6 +52,7 @@ import CajaDiaria from '../../modules/caja-diaria'
 import Devoluciones from '../../modules/devoluciones'
 import Finanzas from '../../modules/finanzas'
 import Documentos from '../../modules/documentos'
+import Gastronomia from '../../modules/gastronomia'
 import Configuracion from '../../modules/configuracion'
 import Ayuda from '../../modules/ayuda'
 import { TourAyuda } from '../../modules/ayuda/Tour'
@@ -73,6 +74,7 @@ const MODULE_COMPONENTS = {
   'devoluciones':    Devoluciones,
   'finanzas':        Finanzas,
   'documentos':      Documentos,
+  'gastronomia':     Gastronomia,
   'configuracion':   Configuracion,
   'ayuda':           Ayuda,
 }

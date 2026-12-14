@@ -30,6 +30,7 @@ const AYUDA: Partial<Record<ModuleId, string>> = {
   'dashboard': 'La pantalla de inicio con el resumen del día. Con "Solo ver" ve los números pero no toca nada.',
   'punto-venta': 'Escanear, armar ventas y cobrar. "Editar" es lo mínimo para atender el mostrador.',
   'caja-diaria': 'Cobros y gastos del día y el cierre de caja. Con "Solo ver" consulta pero no carga ni cierra.',
+  'gastronomia': 'La carta de todos los días: qué platos están, lo agotado y las sugerencias del día.',
   'devoluciones': 'Devolver plata o productos mueve la caja y el stock. Conviene darlo solo a quien autoriza.',
   'clientes': 'Datos, deudas y saldo a favor de los clientes.',
   'presupuestos': 'Armar, enviar y aprobar presupuestos.',

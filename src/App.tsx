@@ -149,6 +149,14 @@ function App() {
     const i = setInterval(publicar, 5 * 60_000)
     return () => clearInterval(i)
   }, [licenciaActiva, sesionVerificada, capturas])
+  // Carta online (54): al abrir publica la carta y lo agotado; a las 05:00 borra las sugerencias del día.
+  useEffect(() => {
+    if (!licenciaActiva || !sesionVerificada || capturas) return
+    let parar: (() => void) | null = null
+    let vivo = true
+    void import('./lib/gastronomia/cartaPublicar').then(m => { if (vivo) parar = m.iniciarCartaOnline() })
+    return () => { vivo = false; parar?.() }
+  }, [licenciaActiva, sesionVerificada, capturas])
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return

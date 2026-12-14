@@ -1,7 +1,7 @@
 import { puntaje, tokens } from '../ayuda/buscar'
 
-// Configuración ordenada (42d, ConfigNueva.dc.html): 29 ajustes (Reservas online, 48; Catálogo online, 51;
-// Gastronomía, 53) en 8 grupos y la franja Sistema. El grupo Gastronomía solo con esa función prendida.
+// Configuración ordenada (42d, ConfigNueva.dc.html): 30 ajustes (Reservas online, 48; Catálogo online, 51;
+// Gastronomía, 53; Carta online, 54) en 8 grupos y la franja Sistema. El grupo Gastronomía solo con esa función prendida.
 // Este archivo es PURO (lo usan las pruebas): qué ajustes hay, en qué grupo, quién los ve por
 // defecto, las palabras para el buscador y cómo se traducen los ids de sección de antes.
 // Las pantallas de cada ajuste están en modules/configuracion/index.tsx.
@@ -14,7 +14,7 @@ export type AjusteId =
   | 'dolar' | 'cat-gastos'
   | 'usuarios' | 'fichaje' | 'historial'
   | 'ot'
-  | 'gastronomia' | 'plano' | 'opciones-platos'
+  | 'gastronomia' | 'plano' | 'opciones-platos' | 'carta-online'
   | 'backup' | 'actualizar' | 'licencia'
 
 export type GrupoId = 'negocio' | 'vender' | 'gastronomia' | 'clientes' | 'productos' | 'plata' | 'equipo' | 'ot' | 'sistema'
@@ -76,6 +76,8 @@ export const AJUSTES: Ajuste[] = [
     ayuda: 'Dibujá tus salones con sus mesas, la barra, la cocina y la entrada. Cada mesa tiene su QR, que no cambia aunque la muevas.', palabras: 'plano salon salones mesas mesa qr patio terraza barra cocina dibujar mapa ubicar' },
   { id: 'opciones-platos', grupo: 'gastronomia', titulo: 'Opciones de los platos', descripcion: 'Punto, guarnición, agregados y «Sacale»', soloDueno: false, funcion: 'gastronomia',
     ayuda: 'Lo que el cliente elige de cada plato: el punto de la carne, la guarnición, los agregados con precio y lo que se le saca. Un grupo se usa en muchos platos.', palabras: 'opciones modificadores punto coccion guarnicion agregados extras sacale sin cebolla platos carta menu adicionales' },
+  { id: 'carta-online', grupo: 'gastronomia', titulo: 'Carta online', descripcion: 'La carta en el celular, los QR y la cuenta', soloDueno: false, funcion: 'gastronomia',
+    ayuda: 'Tu carta en internet: el QR general para mirar y pedir para llevar, el QR de cada mesa para pedir, llamar al mozo y pagar, los horarios y cómo se divide la cuenta.', palabras: 'carta online menu qr mesas pedir celular llevar mozo cuenta propina dividir horarios turnos ingles sugerencias agotados imprimir cartel sticker' },
 
   { id: 'agenda', grupo: 'clientes', titulo: 'Agenda', descripcion: 'Horarios, sobreturnos, señas y recursos', soloDueno: false,
     ayuda: 'La vista y la franja de la agenda de turnos, los sobreturnos, las señas y los recursos (camilla, sillón de lavado).', palabras: 'turnos seña senia sobreturno franja recursos camilla profesionales' },

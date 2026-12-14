@@ -10,6 +10,10 @@ import { listarPromociones, usePromosStore, vigente, type Promocion } from '../p
 import { precioEnLista, useListasPrecio } from '../listasPrecio'
 import { esPublicador, mensajeError, ErrorReservas } from '../agenda/reservasOnline'
 import { useInventarioStore } from '../../store/inventarioStore'
+import { ETIQUETAS, etiquetasDe } from '../gastronomia/opciones'
+import {
+  SQL_EN_CARTA, diaCarta, horarioDeCategoria, leerGuardadoCarta, publicarAgotadosAhora, useCartaOnline, type Horario,
+} from '../gastronomia/cartaOnline'
 import {
   TODO_CATALOGO, cambiarGuardadoCatalogo, completarCatalogo, completarMayorista, estadoCatalogo, guardarCatalogoRemoto, leerGuardadoCatalogo,
   publicarRemoto, subirImagenCatalogo, useCatalogoOnline, type GuardadoCatalogo, type LocalCatalogo, type ParteCatalogo,
@@ -20,8 +24,13 @@ import {
 // clientes: solo categorías, productos (con foto, precio y stock disponible), promociones vigentes,
 // cupones sin usar y, con el mayorista activo, las listas de precios.
 //
-// armarProductosOnline() es la ÚNICA que arma los productos para Supabase: la Carta (54) le suma
-// `en_carta` y no publica por su cuenta (porque `productos` reemplaza la lista entera).
+// armarProductosOnline() es la ÚNICA que arma los productos para Supabase, para el catálogo y para
+// la Carta (54): con el catálogo activo van los de siempre (`en_catalogo`); con la carta activa,
+// los de las categorías que están en la carta (`en_carta`, con su nombre en inglés, etiquetas,
+// sector, grupos de opciones y `destacado` = sugerido hoy). Un producto puede estar en los dos.
+// La carta no publica productos por su cuenta (porque `productos` reemplaza la lista entera).
+// Después de cada publicación de productos con la carta activa, se manda lo agotado (carta-pc
+// agotados): `publicar` vuelve a dejar todo sin agotar.
 //
 // Cuándo: todo junto al guardar la pantalla, al abrir la app y todos los días a las 00:05; los
 // productos a los 30 s de un cambio en el inventario (precio, categoría, producto); y cada 5 minutos
@@ -54,7 +63,19 @@ export interface ProductoOnline {
   unidad: string | null
   orden: number
   en_catalogo: boolean
+  /** 54: está en la carta online. Los de la carta llevan además lo que sigue. */
+  en_carta: boolean
+  nombre_en?: string | null
+  descripcion_en?: string | null
+  /** sin_tacc, veggie, sin_lactosa. */
+  etiquetas?: string[]
+  sector?: 'cocina' | 'barra'
+  /** Uids de sus grupos de opciones, en orden. */
+  grupos?: string[]
 }
+
+/** Qué está activo: el catálogo y la carta. */
+export interface QuienPublica { catalogo: boolean; carta: boolean }
 
 const fechaLocal = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const redondear3 = (n: number) => Math.round(n * 1000) / 1000
@@ -190,14 +211,24 @@ async function fotosDe(filas: { id: number; img_len: number | null; actualizado_
 
 interface Armado { productos: ProductoOnline[]; recortados: number; ids: Map<string, number> }
 
-async function armarProductos(subirFotosQueFaltan: boolean): Promise<Armado> {
+async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica): Promise<Armado> {
   const db = await getDb()
-  const filas = await db.select<{
+  const todas = await db.select<{
     id: number; nombre: string; tipo: string; descripcion: string | null; descripcion_online: string | null; categoria_id: number | null
     precio: number; stock: number | null; stock_seguridad_online: number | null; destacado_online: number | null; creado_en: string | null
     actualizado_en: string | null; unidad_medida: string | null; codigo_barras: string | null; img_len: number | null
+    cat_ok: number; carta_ok: number; nombre_en: string | null; descripcion_en: string | null; etiquetas_online: string | null
+    sector: string | null; sugerido_hoy: number | null; sugerido_fecha: string | null
   }[]>(`SELECT p.id, p.nombre, p.tipo, p.descripcion, p.descripcion_online, p.categoria_id, p.precio, p.stock, p.stock_seguridad_online,
-          p.destacado_online, p.creado_en, p.actualizado_en, p.unidad_medida, p.codigo_barras, LENGTH(p.imagen) AS img_len ${SQL_PUBLICABLES}`)
+          p.destacado_online, p.creado_en, p.actualizado_en, p.unidad_medida, p.codigo_barras, LENGTH(p.imagen) AS img_len,
+          CASE WHEN COALESCE(p.en_catalogo, 1) = 1 AND (c.id IS NULL OR COALESCE(c.en_catalogo, 1) = 1) THEN 1 ELSE 0 END AS cat_ok,
+          CASE WHEN ${SQL_EN_CARTA} THEN 1 ELSE 0 END AS carta_ok,
+          p.nombre_en, p.descripcion_en, p.etiquetas_online, p.sector, p.sugerido_hoy, p.sugerido_fecha
+     FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id
+    WHERE COALESCE(p.activo, 1) = 1 AND COALESCE(p.borrador, 0) = 0 AND p.tipo <> 'servicio'`)
+  const enCatalogo = (f: { cat_ok: number }) => quien.catalogo && f.cat_ok === 1
+  const enCarta = (f: { carta_ok: number }) => quien.carta && f.carta_ok === 1
+  const filas = todas.filter(f => enCatalogo(f) || enCarta(f))
 
   // Vendidos en los últimos 30 días (para "Más vendidos" y para el límite).
   const desde = new Date(Date.now() - 30 * 86_400_000).toISOString()
@@ -242,6 +273,20 @@ async function armarProductos(subirFotosQueFaltan: boolean): Promise<Armado> {
 
   const fotos = await fotosDe(elegidas, subirFotosQueFaltan)
 
+  // 54: los grupos de opciones de los platos de la carta, en orden.
+  const deCarta = elegidas.filter(enCarta)
+  const gruposDe = new Map<number, string[]>()
+  if (deCarta.length) {
+    const pg = await db.select<{ producto_id: number; grupo_id: number }[]>(
+      `SELECT producto_id, grupo_id FROM producto_opciones_grupos WHERE producto_id IN (${deCarta.map(f => entero(f.id, 'producto')).join(', ')}) ORDER BY producto_id, orden, id`)
+    const uidGrupo = await mapaUids('opciones_grupos', pg.map(x => x.grupo_id))
+    for (const x of pg) {
+      const u = uidGrupo.get(x.grupo_id)
+      if (u && !(gruposDe.get(x.producto_id) ?? []).includes(u)) gruposDe.set(x.producto_id, [...(gruposDe.get(x.producto_id) ?? []), u])
+    }
+  }
+  const hoy = diaCarta()
+
   const productos: ProductoOnline[] = []
   const mapaIds = new Map<string, number>()
   for (const f of elegidas) {
@@ -256,6 +301,8 @@ async function armarProductos(subirFotosQueFaltan: boolean): Promise<Armado> {
       ? Object.entries(otros.get(f.id)?.porLocal ?? {}).filter(([loc, n]) => loc !== info.localId && n > 0).map(([loc, n]) => ({ local: nombreLocal(loc), cantidad: n }))
       : null
     const foto = fotos.get(f.id)
+    const catalogo = enCatalogo(f), carta = enCarta(f)
+    const etiquetas = etiquetasDe(f.etiquetas_online)
     productos.push({
       uid,
       nombre: f.nombre.trim().slice(0, 120) || 'Producto',
@@ -263,33 +310,61 @@ async function armarProductos(subirFotosQueFaltan: boolean): Promise<Armado> {
       categoria_uid: f.categoria_id != null ? uidCat.get(f.categoria_id) ?? null : null,
       precio: Math.max(0, Math.round(Number(f.precio) || 0)),
       fotos: foto ? [foto] : [],
-      destacado: f.destacado_online ?? null,
-      stock,
+      // En la carta, `destacado` es "Sugerencias del día" (si también está en el catálogo, usa el mismo).
+      destacado: carta ? (f.sugerido_hoy != null && f.sugerido_fecha === hoy ? f.sugerido_hoy : null) : f.destacado_online ?? null,
+      // La carta no controla stock: los que están solo en la carta van sin stock.
+      stock: catalogo ? stock : null,
       stock_otros: stockOtros && stockOtros.length ? stockOtros : null,
       vendidos: Math.round(vendidos.get(f.id) ?? 0),
       alta: f.creado_en ?? null,
       codigo_barras: codigos.get(f.id) ?? (f.codigo_barras?.trim() || null),
       unidad: f.unidad_medida && f.unidad_medida !== 'unidad' ? f.unidad_medida : null,
       orden: 0,
-      en_catalogo: true,
+      en_catalogo: catalogo,
+      en_carta: carta,
+      ...(carta ? {
+        nombre_en: f.nombre_en?.trim().slice(0, 120) || null,
+        descripcion_en: f.descripcion_en?.trim().slice(0, 1000) || null,
+        etiquetas: ETIQUETAS.filter(e => etiquetas[e.id]).map(e => e.id),
+        sector: f.sector === 'barra' ? 'barra' as const : 'cocina' as const,
+        grupos: gruposDe.get(f.id) ?? [],
+      } : {}),
     })
   }
   return { productos, recortados, ids: mapaIds }
 }
 
-/** Los productos que se publican, listos para Supabase. ÚNICA función que los arma (ver arriba). */
-export async function armarProductosOnline(): Promise<ProductoOnline[]> {
-  return (await armarProductos(false)).productos
+/** Qué está activo ahora (el catálogo y la carta, como los guardó esta PC). */
+async function quienPublica(): Promise<QuienPublica> {
+  const [g, c] = await Promise.all([leerGuardadoCatalogo(), leerGuardadoCarta()])
+  return { catalogo: g.activo, carta: c.activa }
 }
 
-/** Todas las categorías, en orden alfabético. */
-async function armarCategorias() {
+/**
+ * Los productos que se publican, listos para Supabase. ÚNICA función que los arma (ver arriba).
+ * Sin `quien`, según lo que está activo en esta PC.
+ */
+export async function armarProductosOnline(quien?: QuienPublica): Promise<ProductoOnline[]> {
+  return (await armarProductos(false, quien ?? await quienPublica())).productos
+}
+
+/**
+ * Todas las categorías, en orden alfabético. Con la carta activa, las de la carta llevan
+ * `en_carta` y su `horario` (la unión de sus turnos; null = siempre).
+ */
+export async function armarCategorias(quien?: QuienPublica) {
+  const q = quien ?? await quienPublica()
+  const carta = await leerGuardadoCarta()
   const db = await getDb()
-  const cats = await db.select<{ id: number; nombre: string; en_catalogo: number | null }[]>('SELECT id, nombre, en_catalogo FROM categorias ORDER BY nombre COLLATE NOCASE')
+  const cats = await db.select<{ id: number; nombre: string; en_catalogo: number | null; en_carta: number | null; turnos_carta: string | null }[]>(
+    'SELECT id, nombre, en_catalogo, en_carta, turnos_carta FROM categorias ORDER BY nombre COLLATE NOCASE')
   const uids = await mapaUids('categorias', cats.map(c => c.id))
-  return cats.filter(c => uids.has(c.id)).map((c, i) => ({
-    uid: uids.get(c.id)!, nombre: c.nombre.slice(0, 120), orden: i, en_catalogo: c.en_catalogo !== 0, en_carta: false,
-  }))
+  const turnos = (j: string | null): string[] => { try { const v = j ? JSON.parse(j) : []; return Array.isArray(v) ? v.map(String) : [] } catch { return [] } }
+  return cats.filter(c => uids.has(c.id)).map((c, i) => {
+    const enCarta = q.carta && c.en_carta === 1
+    const horario: Horario[] | null = enCarta ? horarioDeCategoria(turnos(c.turnos_carta), carta.turnos, carta.porHorario) : null
+    return { uid: uids.get(c.id)!, nombre: c.nombre.slice(0, 120), orden: i, en_catalogo: c.en_catalogo !== 0, en_carta: enCarta, horario }
+  })
 }
 
 /** Las promociones vigentes hoy (sin las de medio de pago). */
@@ -414,13 +489,16 @@ async function correrPublicacion(): Promise<void> {
  */
 export async function publicarCatalogoAhora(partes: ParteCatalogo[] = TODO_CATALOGO, forzado = false): Promise<boolean> {
   const g = await leerGuardadoCatalogo()
-  if (!g.activo || !(await esPublicador())) return false
+  const carta = await leerGuardadoCarta()
+  // 54: también con solo la carta activa (entonces van solo las categorías y los productos).
+  if (!(g.activo || carta.activa) || !(await esPublicador())) return false
+  const quien: QuienPublica = { catalogo: g.activo, carta: carta.activa }
   const cfg = completarCatalogo(g.local?.catalogo_config)
-  const quiere = new Set(partes)
+  const quiere = new Set(g.activo ? partes : partes.filter(p => p === 'categorias' || p === 'productos'))
   // Las listas usan los productos publicados: si van listas, se arman también los productos.
-  const armado = quiere.has('productos') || quiere.has('listas') ? await armarProductos(true) : null
+  const armado = quiere.has('productos') || quiere.has('listas') ? await armarProductos(true, quien) : null
   const datos: Partial<Record<ParteCatalogo, unknown>> = {}
-  if (quiere.has('categorias')) datos.categorias = await armarCategorias()
+  if (quiere.has('categorias')) datos.categorias = await armarCategorias(quien)
   if (armado && quiere.has('productos')) datos.productos = armado.productos
   if (quiere.has('promos')) datos.promos = await armarPromos()
   if (quiere.has('cupones')) datos.cupones = await armarCupones(cfg.cupones)
@@ -445,6 +523,11 @@ export async function publicarCatalogoAhora(partes: ParteCatalogo[] = TODO_CATAL
       if (Object.keys(cuerpo).length) {
         await publicarRemoto(cuerpo)
         hecho.push(...cambiadas.filter(p => p !== 'promos'))
+        // 54: `publicar` deja todo sin agotar: con la carta activa, va lo agotado enseguida.
+        if (cuerpo.productos && carta.activa) {
+          await publicarAgotadosAhora().then(() => useCartaOnline.setState({ error: null }))
+            .catch(e => useCartaOnline.setState({ error: e instanceof Error ? e.message : mensajeError(undefined) }))
+        }
       }
       if (cambiadas.includes('promos')) {
         const promos = datos.promos as { tipo: string }[]
@@ -521,10 +604,10 @@ export function iniciarCatalogoOnline(): () => void {
     void (async () => { const g = await refrescarCatalogo(); if (g.activo) publicarCatalogoPronto(TODO_CATALOGO, 0) })().catch(silencio)
   }, 5 * 60_000)
 
-  // Cambios en el inventario, las promociones o las listas.
+  // Cambios en el inventario (también con solo la carta activa, 54), las promociones o las listas.
   const activo = () => useCatalogoOnline.getState().activo
   const q1 = useInventarioStore.subscribe((s, a) => {
-    if (activo() && (s.productos !== a.productos || s.categorias !== a.categorias)) publicarCatalogoPronto(['categorias', 'productos'], 30_000)
+    if ((activo() || useCartaOnline.getState().activa) && (s.productos !== a.productos || s.categorias !== a.categorias)) publicarCatalogoPronto(['categorias', 'productos'], 30_000)
   })
   const q2 = usePromosStore.subscribe((s, a) => { if (activo() && s.promos !== a.promos) publicarCatalogoPronto(['promos'], 5_000) })
   const q3 = useListasPrecio.subscribe((s, a) => {

@@ -200,7 +200,9 @@ async function initSchema(database: Db) {
       id        INTEGER PRIMARY KEY AUTOINCREMENT,
       nombre    TEXT NOT NULL UNIQUE,
       creado_en TEXT NOT NULL,
-      en_catalogo INTEGER DEFAULT 1
+      en_catalogo INTEGER DEFAULT 1,
+      en_carta  INTEGER DEFAULT 0,
+      turnos_carta TEXT
     )
   `)
 
@@ -231,7 +233,13 @@ async function initSchema(database: Db) {
       en_catalogo     INTEGER DEFAULT 1,
       destacado_online INTEGER,
       sector          TEXT,
-      etiquetas_online TEXT
+      etiquetas_online TEXT,
+      en_carta        INTEGER DEFAULT 1,
+      nombre_en       TEXT,
+      descripcion_en  TEXT,
+      sugerido_hoy    INTEGER,
+      sugerido_fecha  TEXT,
+      agotado_carta   INTEGER DEFAULT 0
     )
   `)
 
@@ -1698,6 +1706,8 @@ async function initSchema(database: Db) {
       nombre         TEXT,
       qr             TEXT,
       qr_url         TEXT,
+      qr_impreso_en  TEXT,
+      qr_formato     TEXT,
       activa         INTEGER DEFAULT 1,
       local_origen   TEXT,
       creado_en      TEXT NOT NULL,

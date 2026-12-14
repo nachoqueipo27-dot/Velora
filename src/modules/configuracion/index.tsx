@@ -48,6 +48,7 @@ import { ActualizarSistema } from './ActualizarSistema'
 import { GastroGeneral } from './gastronomia/GastroGeneral'
 import { PlanoSalon } from './gastronomia/PlanoSalon'
 import { OpcionesPlatos } from './gastronomia/OpcionesPlatos'
+import { CartaOnline } from './gastronomia/CartaOnline'
 import { funcionPrendida } from '../onboarding/types'
 import { puedeSalir } from '../../lib/salida'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
@@ -106,6 +107,7 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   gastronomia: () => [<GastroGeneral />],
   plano: () => [<PlanoSalon />],
   'opciones-platos': () => [<OpcionesPlatos />],
+  'carta-online': () => [<CartaOnline />],
   fidelidad: () => [<ConfigFidelidad />],
   avisos: () => [<ConfigAvisos />],
   categorias: () => [<Categorias />],

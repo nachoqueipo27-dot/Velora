@@ -19,6 +19,8 @@ import { Interruptor, Segmentos, Tarjeta } from '../catalogo/comunes'
 
 const NOMBRE_TIPO: Record<TipoGrupo, string> = { elegir: 'Elegir', agregar: 'Agregar', sacar: 'Sacar' }
 const pesos = (c: number) => formatearPesos(c, { sinCentavosSiCero: true })
+/** Con la carta online prendida (54), los grupos y los platos que los usan se publican de nuevo. */
+const republicarCarta = () => void import('../../../lib/gastronomia/cartaPublicar').then(m => m.publicarTodoCartaPronto(1000)).catch(e => console.error('carta', e))
 
 export const OpcionesPlatos = () => {
   const ed = useEdicion('configuracion')
@@ -115,13 +117,14 @@ export const ModalGrupo = ({ grupo, conPlatos, onCerrar, onGuardado }: {
     try {
       const id = await guardarGrupo(conPrecios, conPlatos ? platos ?? undefined : undefined)
       toast.success(grupo ? 'Grupo guardado.' : 'Grupo creado.')
+      republicarCarta()
       onGuardado(id)
     } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar el grupo.') } finally { setGuardando(false) }
   }
   const borrar = async () => {
     if (!grupo) return
     if (!window.confirm(`¿Borrar «${grupo.nombre}»? Se saca de ${grupo.platos === 1 ? '1 plato' : `${grupo.platos} platos`}.`)) return
-    try { await borrarGrupo(grupo.id); toast.success('Grupo borrado.'); onGuardado(grupo.id) } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo borrar.') }
+    try { await borrarGrupo(grupo.id); toast.success('Grupo borrado.'); republicarCarta(); onGuardado(grupo.id) } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo borrar.') }
   }
 
   const platosPosibles = useMemo(() => productos.filter(p => p.activo && (p.tipo === 'simple' || p.tipo === 'conjunto')), [productos])

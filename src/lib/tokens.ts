@@ -121,6 +121,13 @@ export const tokens = {
       texto:   { fondo: 'transparent', borde: 'transparent', texto: '#3A3832' },
     } as Record<string, { fondo: string; borde: string; texto: string; punteado?: boolean }>,
     puntos: '#D9D1C5', // la cuadrícula del lienzo
+    // 54 (QRMesas.dc.html): el estado de cada mesa en el plano.
+    estados: {
+      libre:   { fondo: '#FFFFFF', borde: '#CFC8BC', texto: '#1A1915', punto: '#B8B2A7' },
+      abierta: { fondo: '#FBEDE6', borde: '#E9A27F', texto: '#1A1915', punto: '#D9572B' },
+      cuenta:  { fondo: '#FFF3D6', borde: '#E0B04A', texto: '#5C3B00', punto: '#C08A12' },
+      llama:   { fondo: '#FBE3DD', borde: '#C8361E', texto: '#8A2412', punto: '#C8361E' },
+    },
   },
 
   // Vista previa de un mensaje de WhatsApp (42b, Ayuda → Soporte): los colores de WhatsApp, fijos.

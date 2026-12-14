@@ -59,7 +59,37 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_catalogo_online', sql: sqlCatalogoOnline },
   { id: '2026_12_pedidos_online', sql: sqlPedidosOnline },
   { id: '2026_12_gastronomia', sql: sqlGastronomia },
+  { id: '2026_12_carta_online', sql: sqlCartaOnline },
 ]
+
+// ─── 2026_12_carta_online ────────────────────────────────────────────────────
+// 54: carta online. Columnas nuevas (no cambia ningún dato):
+//  - categorias: si está en la carta (de fábrica, no) y en qué turnos se ofrece (JSON, vacío = siempre);
+//  - productos: si está en la carta dentro de su categoría (de fábrica, sí), el nombre y la
+//    descripción en inglés, el orden en "Sugerencias del día" con su fecha, y si está agotado;
+//  - mesas: cuándo y cómo se imprimió su QR.
+// Solo agrega las que faltan.
+const COLUMNAS_CARTA: [tabla: string, columna: string, tipo: string][] = [
+  ['categorias', 'en_carta', 'INTEGER DEFAULT 0'],
+  ['categorias', 'turnos_carta', 'TEXT'],
+  ['productos', 'en_carta', 'INTEGER DEFAULT 1'],
+  ['productos', 'nombre_en', 'TEXT'],
+  ['productos', 'descripcion_en', 'TEXT'],
+  ['productos', 'sugerido_hoy', 'INTEGER'],
+  ['productos', 'sugerido_fecha', 'TEXT'],
+  ['productos', 'agotado_carta', 'INTEGER DEFAULT 0'],
+  ['mesas', 'qr_impreso_en', 'TEXT'],
+  ['mesas', 'qr_formato', 'TEXT'],
+]
+async function sqlCartaOnline(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  for (const [tabla, columna, tipo] of COLUMNAS_CARTA) {
+    const cols = await db.select<{ name: string }[]>(`PRAGMA table_info(${tabla})`)
+    if (!cols.some(c => c.name === columna)) s.push(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo};`)
+  }
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_carta_online', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_gastronomia ─────────────────────────────────────────────────────
 // 53: gastronomía, la base. Columnas nuevas (no cambia ningún dato):

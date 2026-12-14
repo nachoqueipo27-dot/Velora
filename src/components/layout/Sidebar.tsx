@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   BarChart3, CalendarDays, CircleHelp, ClipboardList, FileStack, FileText, IdCard, Landmark, LayoutDashboard, LogOut, Package,
-  PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, ShoppingBag, Tags, TimerOff, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
+  PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, ShoppingBag, Tags, TimerOff, Truck, Users, UtensilsCrossed, Wallet, WifiOff, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { useNavigationStore, MODULES, MENU_SIMPLE, gruposMenu, type ItemMenu } from '../../store/navigationStore'
 import { useMenuSimple } from '../../lib/permisos'
@@ -34,6 +34,7 @@ import { Logo } from '../marca/Logo'
 const ICONOS: Record<ItemMenu, LucideIcon> = {
   'dashboard': LayoutDashboard,
   'punto-venta': ScanBarcode,
+  'gastronomia': UtensilsCrossed,
   'pedidos-online': ShoppingBag,
   'caja-diaria': Wallet,
   'devoluciones': RotateCcw,
