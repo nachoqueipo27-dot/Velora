@@ -60,7 +60,28 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_pedidos_online', sql: sqlPedidosOnline },
   { id: '2026_12_gastronomia', sql: sqlGastronomia },
   { id: '2026_12_carta_online', sql: sqlCartaOnline },
+  { id: '2026_12_salon_carta', sql: sqlSalonCarta },
 ]
+
+// ─── 2026_12_salon_carta ─────────────────────────────────────────────────────
+// 55: el salón en vivo. Columnas nuevas (no cambia ningún dato):
+//  - ventas_pos: la mesa de la carta (sesión de Supabase) que se cobró con la venta;
+//  - cobros_caja: si el cobro es una propina (no es de la venta: va al mozo o al turno).
+// Las tablas carta_sesiones, carta_rondas, carta_avisos y carta_pagos las crea initSchema (nuevas,
+// sin datos). Solo agrega las columnas que faltan.
+const COLUMNAS_SALON: [tabla: string, columna: string, tipo: string][] = [
+  ['ventas_pos', 'carta_sesion_id', 'TEXT'],
+  ['cobros_caja', 'propina', 'INTEGER DEFAULT 0'],
+]
+async function sqlSalonCarta(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  for (const [tabla, columna, tipo] of COLUMNAS_SALON) {
+    const cols = await db.select<{ name: string }[]>(`PRAGMA table_info(${tabla})`)
+    if (!cols.some(c => c.name === columna)) s.push(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo};`)
+  }
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_salon_carta', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_carta_online ────────────────────────────────────────────────────
 // 54: carta online. Columnas nuevas (no cambia ningún dato):

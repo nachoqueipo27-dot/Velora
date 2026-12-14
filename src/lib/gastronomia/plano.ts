@@ -212,9 +212,12 @@ export async function guardarPlanoLocal(p: Plano, qrs?: Map<string, { qr: string
 
 // ── Mesas abiertas (las abre el salón en vivo, desde el prompt 55) ─────────────
 
-/** Las mesas (uid) que tienen gente: no se pueden sacar del plano ni borrar su salón. Hasta la 55, ninguna. */
+/** Las mesas (uid) que tienen gente (abiertas o con la cuenta pedida, según la copia del salón): no se
+ *  pueden sacar del plano ni borrar su salón. Supabase igual lo controla al publicar (mesa_abierta). */
 export async function mesasAbiertas(): Promise<Set<string>> {
-  return new Set()
+  const db = await getDb()
+  const f = await db.select<{ mesa_uid: string | null }[]>(`SELECT mesa_uid FROM carta_sesiones WHERE estado IN ('abierta', 'cuenta')`)
+  return new Set(f.map(x => x.mesa_uid).filter((x): x is string => !!x))
 }
 
 // ── Publicar en Supabase ───────────────────────────────────────────────────────

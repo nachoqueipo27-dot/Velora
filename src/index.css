@@ -173,6 +173,16 @@ select option {
   .animate-latido {
     animation: latido 2s ease-out infinite;
   }
+  /* 55: la mesa que llama al mozo y el cartel "Llaman al mozo". */
+  .animate-llama {
+    animation: llama 1.2s ease-out infinite;
+  }
+}
+
+@keyframes llama {
+  0%   { box-shadow: 0 0 0 0 rgb(var(--error) / 0.55); }
+  70%  { box-shadow: 0 0 0 14px rgb(var(--error) / 0); }
+  100% { box-shadow: 0 0 0 0 rgb(var(--error) / 0); }
 }
 
 @keyframes latido {

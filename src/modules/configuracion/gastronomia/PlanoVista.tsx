@@ -7,16 +7,21 @@ import { lugarDe, textoDeLugar, type MesaPlano, type SalonPlano } from '../../..
 // el editor (PlanoSalon.tsx), pero sin poder mover nada. Cada mesa es un botón con el color de su
 // estado (tokens.salon.estados).
 
-export type EstadoMesa = 'libre' | 'abierta' | 'cuenta' | 'llama'
-export const NOMBRE_ESTADO: Record<EstadoMesa, string> = { libre: 'Libre', abierta: 'Abierta', cuenta: 'Pidió la cuenta', llama: 'Llama al mozo' }
+export type EstadoMesa = 'libre' | 'abierta' | 'cuenta' | 'llama' | 'pagada' | 'limpiar'
+export const NOMBRE_ESTADO: Record<EstadoMesa, string> = {
+  libre: 'Libre', abierta: 'Abierta', cuenta: 'Pidió la cuenta', llama: 'Llama al mozo', pagada: 'Pagada online', limpiar: 'Por limpiar',
+}
 export const LEYENDA_ESTADO: Record<EstadoMesa, string> = {
   libre: 'Libre · solo ver la carta', abierta: 'Abierta · se puede pedir', cuenta: 'Pidió la cuenta', llama: 'Llama al mozo',
+  pagada: 'Pagada online · falta la venta', limpiar: 'Por limpiar',
 }
 
-export const PlanoVista = ({ salon, mesas, estado, elegida, onElegir }: {
+export const PlanoVista = ({ salon, mesas, estado, sub, elegida, onElegir }: {
   salon: SalonPlano
   mesas: MesaPlano[]
   estado: (m: MesaPlano) => EstadoMesa
+  /** 55: el texto de abajo del número ("4 · Juan", "Pidió la cuenta"…); sin esto, las personas. */
+  sub?: (m: MesaPlano) => string
   elegida: string | null
   onElegir: (uid: string) => void
 }) => {
@@ -53,11 +58,11 @@ export const PlanoVista = ({ salon, mesas, estado, elegida, onElegir }: {
         const sel = m.uid === elegida
         return (
           <button key={m.uid} type="button" onClick={() => onElegir(m.uid)} aria-pressed={sel} aria-label={`Mesa ${m.numero}, ${NOMBRE_ESTADO[e]}`}
-            className={cn('absolute flex flex-col items-center justify-center gap-0.5 border-2 p-0 transition-transform',
+            className={cn('absolute flex flex-col items-center justify-center gap-0.5 border-2 p-0 transition-transform', e === 'llama' && 'animate-llama',
               m.forma === 'redonda' || m.forma === 'banqueta' ? 'rounded-pastilla' : 'rounded-[14px]', sel && 'z-[2] scale-105 ring-4 ring-texto ring-offset-2 ring-offset-fondo')}
             style={{ ...lugar(m), background: c.fondo, borderColor: c.borde, color: c.texto }}>
             <b className="font-mono font-bold leading-none" style={{ fontSize: Math.max(9, Math.min(20, px * (m.forma === 'banqueta' ? 1.4 : 2))) }}>{m.numero}</b>
-            {m.forma !== 'banqueta' && m.h * px >= 44 && <span className="text-[10.5px] font-semibold opacity-70">{m.personas}p</span>}
+            {m.forma !== 'banqueta' && m.h * px >= 44 && <span className="max-w-full truncate px-1 text-[10.5px] font-semibold opacity-80">{sub ? sub(m) : `${m.personas}p`}</span>}
           </button>
         )
       })}

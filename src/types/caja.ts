@@ -32,6 +32,8 @@ export interface CobroCaja {
   mpPaymentId?: string | null
   mpOrderId?: string | null
   mpVerificado?: boolean | null
+  /** 55: propina de una mesa de la carta (es del mozo o del turno, no de la venta). */
+  propina?: boolean
 }
 
 export interface GastoOperativo {
@@ -60,6 +62,8 @@ export interface ResumenCaja {
   sinVerificar: CobroCaja[]
   /** Solo cobros (sin los reintegros de devoluciones). */
   totalIngresos: number
+  /** 55: propinas de las mesas (entraron con su medio, pero no son ingresos: van a los mozos). */
+  totalPropinas: number
   /** Reintegros de devoluciones del día, en positivo (restan del saldo y de su medio). */
   totalDevoluciones: number
   totalGastos: number

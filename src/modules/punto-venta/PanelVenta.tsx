@@ -39,7 +39,7 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
   listas: ListaVenta[]; listaId: number | null; onLista: (id: number | null) => void
 }) => {
   const s = usePosStore()
-  const { carrito, cliente, saldoCliente, saldoUsado, credito, turno, pedido, cupon, abierto } = s
+  const { carrito, cliente, saldoCliente, saldoUsado, credito, turno, pedido, mesa, cupon, abierto } = s
   const ed = useEdicion('punto-venta')
   const permisos = usePermisosVenta()
   const puedeClientes = usePermiso('clientes') === 'editar'
@@ -220,6 +220,21 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
                 className="h-7 shrink-0 rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] font-medium text-texto hover:bg-superficie-suave disabled:opacity-40">Crear cliente</button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* 55: la mesa de la carta que se cobra; lo pagado desde el celular se descuenta y la propina va aparte. */}
+      {mesa && (
+        <div className="mx-4 mt-2.5 flex shrink-0 flex-col gap-1 rounded-control border border-acento/30 bg-acento-suave px-3 py-2 text-[13px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate font-medium">{mesa.titulo}{mesa.mozo ? ` · ${mesa.mozo}` : ''}</span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {pagadoPedido > 0 && <span className="font-mono tabular-nums">Pagado − {formatearPesos(pagadoPedido)}</span>}
+              <button type="button" onClick={s.quitarMesa} aria-label="Sacar la mesa de la venta" title="Vacía la venta. La mesa no cambia: sigue abierta en El salón." className="rounded-control p-0.5 text-texto-3 hover:text-texto"><X size={13} /></button>
+            </span>
+          </div>
+          {pagadoPedido > 0 && <span className="text-[12px] text-texto-2">Ya pagaron con Mercado Pago desde el celular: entra a la caja al cobrar, sin pedir el QR.</span>}
+          {mesa.propinas.length > 0 && <span className="text-[12px] text-texto-2">Propina {formatearPesos(mesa.propinas.reduce((t, p) => t + p.monto, 0))}: entra a la caja aparte, no es de la venta.</span>}
         </div>
       )}
 

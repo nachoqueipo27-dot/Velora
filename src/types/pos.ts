@@ -104,6 +104,27 @@ export interface PedidoEnVenta {
   clienteNuevo: { nombre: string; whatsapp: string | null; documento: string | null; email: string | null } | null
 }
 
+/**
+ * La mesa de la carta que se cobra (55). Lo pagado con Mercado Pago desde el celular se descuenta
+ * como pago ya hecho; las propinas entran a la caja aparte (no son de la venta).
+ */
+export interface MesaEnVenta {
+  /** La sesión de la mesa (Supabase). */
+  sesionId: string
+  mesaUid: string
+  /** "Mesa 7 · Salón": la referencia de la venta. */
+  titulo: string
+  mozo: string | null
+  /** Pagos con Mercado Pago ya acreditados (sin la propina). */
+  pagos: { id: string; monto: number; mpPaymentId: string | null; nombre: string | null }[]
+  pagado: number
+  propinas: { id: string; monto: number; mpPaymentId: string | null; nombre: string | null }[]
+  /** La propina va al mozo de la mesa o al turno (sin mozo en el concepto). */
+  propinaAlTurno: boolean
+  /** "Pago en la mesa" pendientes (quedan pagados al confirmar). */
+  enMesa: string[]
+}
+
 export interface ItemVentaPOS {
   id: number
   ventaId: number

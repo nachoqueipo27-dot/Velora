@@ -157,6 +157,15 @@ function App() {
     void import('./lib/gastronomia/cartaPublicar').then(m => { if (vivo) parar = m.iniciarCartaOnline() })
     return () => { vivo = false; parar?.() }
   }, [licenciaActiva, sesionVerificada, capturas])
+  // El salón en vivo (55): trae las mesas, rondas, avisos y pagos de la carta (cada 60 s y al sonar el
+  // timbre), con Gastronomía y el modo "Salón con mesas" (lib/gastronomia/salon.ts).
+  useEffect(() => {
+    if (!licenciaActiva || !sesionVerificada || capturas) return
+    let parar: (() => void) | null = null
+    let vivo = true
+    void import('./lib/gastronomia/salon').then(m => { if (vivo) parar = m.iniciarSalon() })
+    return () => { vivo = false; parar?.() }
+  }, [licenciaActiva, sesionVerificada, capturas])
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return

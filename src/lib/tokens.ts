@@ -127,6 +127,9 @@ export const tokens = {
       abierta: { fondo: '#FBEDE6', borde: '#E9A27F', texto: '#1A1915', punto: '#D9572B' },
       cuenta:  { fondo: '#FFF3D6', borde: '#E0B04A', texto: '#5C3B00', punto: '#C08A12' },
       llama:   { fondo: '#FBE3DD', borde: '#C8361E', texto: '#8A2412', punto: '#C8361E' },
+      // 55 (El salón): pagada online sin la venta registrada, y cerrada hasta que la limpian.
+      pagada:  { fondo: '#EAF3EC', borde: '#7FB892', texto: '#1E6A3C', punto: '#1E7A46' },
+      limpiar: { fondo: '#F1ECE5', borde: '#B8B2A7', texto: '#6E6A62', punto: '#8A857C' },
     },
   },
 

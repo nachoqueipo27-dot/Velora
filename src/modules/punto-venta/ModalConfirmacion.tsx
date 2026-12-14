@@ -34,7 +34,7 @@ interface ModalConfirmacionProps {
 export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprobanteInicial = null }: ModalConfirmacionProps) => {
   const {
     carrito, formaPago, procesando, calcularTotal, confirmarVenta, empleadoPOS, credito, cliente,
-    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, pedido, calcularPagadoPedido,
+    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, pedido, mesa, calcularPagadoPedido,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
   const puedeCaja = usePermiso('caja-diaria') === 'editar'
@@ -205,6 +205,12 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
           {pedido && pagadoPedido > 0 && (
             <div className="flex justify-between text-[13px]">
               <span className="text-texto-2">Pedido online #{pedido.numero} · ya pagó {pedido.forma === 'qr' ? 'con Mercado Pago' : 'por transferencia'}</span>
+              <span className="font-mono tabular-nums">− {formatearPesos(pagadoPedido)}</span>
+            </div>
+          )}
+          {mesa && pagadoPedido > 0 && (
+            <div className="flex justify-between text-[13px]">
+              <span className="text-texto-2">{mesa.titulo} · ya pagaron con Mercado Pago</span>
               <span className="font-mono tabular-nums">− {formatearPesos(pagadoPedido)}</span>
             </div>
           )}

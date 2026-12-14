@@ -256,6 +256,13 @@ export const CierreCaja = () => {
         </div>
       )}
 
+      {resumenHoy.totalPropinas > 0 && (
+        <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-tarjeta border border-borde px-4 py-3 text-[13px]">
+          <span><span className="font-medium">Propinas</span><span className="text-texto-2"> · las dejaron las mesas al pagar con Mercado Pago. Están incluidas en Mercado Pago, pero no son ventas: son de los mozos.</span></span>
+          <span className="font-mono font-medium">{money(resumenHoy.totalPropinas)}</span>
+        </div>
+      )}
+
       {ve && hayDiferencia && (
         <label className={etiqueta}>Motivo de la diferencia *
           <input value={motivo} onChange={e => setMotivo(e.target.value)} maxLength={200} placeholder="Ej.: se dio mal un vuelto, un gasto sin cargar…" className={cn(campo, faltaMotivo && 'border-error')} />

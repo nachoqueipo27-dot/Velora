@@ -44,8 +44,9 @@ export const MODULES: { id: ModuleId; label: string }[] = [
 ]
 
 /** Ítem del menú: un módulo, 'recepcion' (abre Proveedores en sus recepciones) o 'pedidos-online' (52: abre
- *  el Punto de venta en sus pedidos online; lo ve quien puede vender, con el catálogo prendido). */
-export type ItemMenu = ModuleId | 'recepcion' | 'pedidos-online'
+ *  el Punto de venta en sus pedidos online; lo ve quien puede vender, con el catálogo prendido). 55: 'salon' y
+ *  'pedidos-carta' abren Gastronomía en El salón y en Pedidos de la carta (con el modo "Salón con mesas"). */
+export type ItemMenu = ModuleId | 'recepcion' | 'pedidos-online' | 'salon' | 'pedidos-carta'
 
 export interface GrupoMenu { id: string; label: string | null; modulos: ItemMenu[] }
 
@@ -58,7 +59,7 @@ export interface GrupoMenu { id: string; label: string | null; modulos: ItemMenu
 export function gruposMenu({ veFinanzas }: { veFinanzas: boolean }): GrupoMenu[] {
   return [
     { id: 'inicio', label: null, modulos: ['dashboard'] },
-    { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'gastronomia', 'pedidos-online', 'caja-diaria', 'devoluciones'] },
+    { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'salon', 'pedidos-carta', 'gastronomia', 'pedidos-online', 'caja-diaria', 'devoluciones'] },
     { id: 'mercaderia', label: 'Mercadería', modulos: ['inventario', 'recepcion', 'proveedores'] },
     { id: 'atender', label: 'Atender', modulos: ['agenda', 'clientes', 'ordenes-trabajo', 'presupuestos'] },
     { id: 'negocio', label: veFinanzas ? 'Mi negocio' : 'Control', modulos: ['reportes', 'finanzas', 'empleados', 'documentos'] },

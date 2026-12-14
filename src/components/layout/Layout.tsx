@@ -24,6 +24,7 @@ import { DobleLlave } from '../autorizacion/DobleLlave'
 import { DialogoCodigosPin } from '../../modules/empleados/CodigoPin'
 import { DialogoVentaEscaneada } from '../ticket/DialogoVentaEscaneada'
 import { AvisoPedidoOnline } from './AvisoPedidoOnline'
+import { CartelMozo } from './CartelMozo'
 import { DialogoApertura } from '../caja/DialogoApertura'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { Logo } from '../marca/Logo'
@@ -162,6 +163,8 @@ export const Layout = () => {
       {/* Ticket escaneado desde cualquier pantalla: la venta con Devolución o cambio. */}
       <DialogoVentaEscaneada />
       <AvisoPedidoOnline />
+      {/* 55: "Llaman al mozo": encima de todo, con la carta activa. */}
+      <CartelMozo />
       {/* Abrir la caja con el fondo inicial (la primera venta o cobro del día). */}
       <DialogoApertura />
       <AvisoPantallaNueva />

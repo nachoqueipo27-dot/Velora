@@ -7,7 +7,7 @@ import { verificarClaveEmpleado } from '../db/claves'
 import { useSessionStore } from './sessionStore'
 import { useInventarioStore } from './inventarioStore'
 import { permiteDecimales } from '../types/inventario'
-import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, PagoVenta, PedidoEnVenta, TurnoEnVenta, VentaPOS } from '../types/pos'
+import type { CreditoCambio, DestinoExcedente, FormaPago, FormaVenta, ItemCarrito, MesaEnVenta, PagoVenta, PedidoEnVenta, TurnoEnVenta, VentaPOS } from '../types/pos'
 import type { Turno } from '../lib/agenda/turnos'
 import type { Producto } from '../types/inventario'
 import { aCentavos, aPesos, aplicarPorcentaje, porCantidad } from '../lib/dinero'
@@ -69,8 +69,13 @@ interface PosStore {
   quitarPedido: () => void
   /** 52: crea el cliente con los datos del pedido (nombre, WhatsApp, documento) y lo pone en la venta. */
   crearClientePedido: () => Promise<void>
-  /** 52: lo que el cliente ya pagó del pedido (hasta lo que queda después del crédito y la seña). */
+  /** 52: lo que el cliente ya pagó del pedido (hasta lo que queda después del crédito y la seña). 55: o la mesa con Mercado Pago. */
   calcularPagadoPedido: () => number
+  /** 55: la mesa de la carta que se cobra (lo pagado desde el celular se descuenta; las propinas van aparte). */
+  mesa: MesaEnVenta | null
+  /** 55: carga la mesa: lo que pidió (sin rondas rechazadas ni platos en 0), lo ya pagado y las propinas. */
+  cargarMesaCarta: (sesionId: string) => Promise<void>
+  quitarMesa: () => void
   /** El profesional de un servicio del carrito (venta sin turno: para que cuente la comisión). */
   setProfesionalItem: (productoId: number, empleadoId: number | null) => void
   /** Seña del turno que se descuenta (hasta lo que queda después del crédito). */
@@ -334,6 +339,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
   cupon: null,
   turno: null,
   pedido: null,
+  mesa: null,
   fidelidad: null,
   abierto: null,
   ultimoAgregado: null,
@@ -411,7 +417,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         precioManual: true, // 42e: el precio del turno no cambia con la lista
       }))
     const pagada = t.sena?.estado === 'pagada'
-    set({ carrito: recomputar(items, get().tipoDescuentoGlobal), descuentoGlobal: 0, cupon: null, saldoUsado: 0, pedido: null,
+    set({ carrito: recomputar(items, get().tipoDescuentoGlobal), descuentoGlobal: 0, cupon: null, saldoUsado: 0, pedido: null, mesa: null,
       turno: { citaId: t.id, titulo: t.clienteNombre ?? t.titulo, senaId: pagada ? t.sena!.id : null, sena: pagada ? t.sena!.monto : 0, premioProgramaId: t.premioProgramaId ?? null } })
     if (t.clienteId && t.clienteNombre) await get().setCliente({ id: t.clienteId, nombre: t.clienteNombre })
     await get().ofrecerSesiones()
@@ -454,7 +460,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
     const ya_pagado = p.pago_estado === 'pagado' && (p.pago === 'mp' || p.pago === 'transferencia')
     set({
       carrito: recomputar(armado.items, 'monto'), descuentoGlobal: aPesos(armado.descuento), tipoDescuentoGlobal: 'monto',
-      cupon: null, saldoUsado: 0, turno: null, listaId: null, variosMedios: false, abierto: null, ultimoAgregado: null, pctAutorizado: 0,
+      cupon: null, saldoUsado: 0, turno: null, listaId: null, variosMedios: false, abierto: null, ultimoAgregado: null, pctAutorizado: 0, mesa: null,
       pedido: {
         id: p.id, numero: p.numero, estado: p.estado, titulo: p.mayoristas?.razon_social?.trim() || p.cliente_nombre?.trim() || 'Cliente',
         pagado: ya_pagado ? p.total : 0, forma: ya_pagado ? (p.pago === 'mp' ? 'qr' : 'transferencia') : null,
@@ -476,6 +482,46 @@ export const usePosStore = create<PosStore>((set, get) => ({
   },
   quitarPedido: () => {
     if (!get().pedido) return
+    get().limpiarCarrito()
+  },
+  cargarMesaCarta: async (sesionId) => {
+    const db = await getDb()
+    const { leerSesion } = await import('../lib/gastronomia/salon')
+    const { armarCarritoMesa } = await import('../lib/gastronomia/mesaVenta')
+    const d = await leerSesion(sesionId)
+    if (!d) throw new Error('No se encontró la mesa: actualizá El salón y probá de nuevo.')
+    // No se cobra dos veces: la venta de esta PC o la de otra caja (que llega sincronizada).
+    const [ya] = await db.select<{ numero: number }[]>('SELECT numero FROM ventas_pos WHERE carta_sesion_id = ? OR (? IS NOT NULL AND uid = ?) LIMIT 1', [sesionId, d.sesion.venta_uid, d.sesion.venta_uid])
+    if (ya) throw new Error(`Esta mesa ya se cobró (Venta #${conCaja(ya.numero, 3)}).`)
+    if (d.sesion.venta_uid) throw new Error('Esta mesa ya la cobró otra caja.')
+    if (!d.sesion.mesas?.uid) throw new Error('La mesa ya no está en el plano: no se puede cobrar desde El salón.')
+    const uids = [...new Set(d.rondas.flatMap(r => (r.mesa_items ?? []).map(i => i.producto_uid)).filter((u): u is string => !!u))]
+    const filas = uids.length ? await db.select<{ id: number; uid: string }[]>(`SELECT id, uid FROM productos WHERE uid IN (${uids.map(() => '?').join(', ')}) AND activo = 1`, uids) : []
+    if (filas.length && !useInventarioStore.getState().productos.length) await useInventarioStore.getState().cargarProductos()
+    const inventario = useInventarioStore.getState().productos
+    const productos = new Map<string, ProductoParaPedido>()
+    for (const f of filas) {
+      const x = inventario.find(q => q.id === f.id)
+      if (x) productos.set(f.uid, { id: x.id, tipo: x.tipo, nombre: x.nombre, imagen: x.imagen, unidadMedida: x.unidadMedida })
+    }
+    const armado = armarCarritoMesa(d.rondas, d.pagos, productos)
+    if (!armado.items.length && !armado.pagado) throw new Error('La mesa no pidió nada todavía: no hay nada para cobrar.')
+    const { leerGuardadoCarta, completarCarta } = await import('../lib/gastronomia/cartaOnline')
+    const cfg = completarCarta((await leerGuardadoCarta()).local?.carta_config)
+    set({
+      carrito: recomputar(armado.items, 'monto'), descuentoGlobal: 0, tipoDescuentoGlobal: 'monto',
+      cupon: null, saldoUsado: 0, turno: null, pedido: null, listaId: null, variosMedios: false, abierto: null, ultimoAgregado: null, pctAutorizado: 0,
+      mesa: {
+        sesionId, mesaUid: d.sesion.mesas.uid, titulo: `Mesa ${d.sesion.mesas?.numero ?? '?'}${d.salon ? ` · ${d.salon}` : ''}`,
+        mozo: d.sesion.mozo, pagos: armado.pagosMp, pagado: armado.pagado, propinas: armado.propinas,
+        propinaAlTurno: cfg.cuenta.propina.destino === 'turno', enMesa: armado.enMesa,
+      },
+    })
+    await get().setCliente(null)
+    if (armado.faltantes.length) toast.info(`${armado.faltantes.join(', ')} ya no ${armado.faltantes.length === 1 ? 'está' : 'están'} en Velora: ${armado.faltantes.length === 1 ? 'va' : 'van'} como Producto X.`)
+  },
+  quitarMesa: () => {
+    if (!get().mesa) return
     get().limpiarCarrito()
   },
   crearClientePedido: async () => {
@@ -613,7 +659,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
   setEmpleadoPOS: (empleado) => set({ empleadoPOS: empleado }),
   // Vaciar el carrito no saca el cliente ni el crédito del cambio (siguen esperando la venta).
   // 52: el pedido online sale con lo que se vacía (el pedido no cambia: sigue esperando su venta).
-  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0, cupon: null, abierto: null, ultimoAgregado: null, pctAutorizado: 0, variosMedios: false, pedido: null }),
+  limpiarCarrito: () => set({ carrito: [], descuentoGlobal: 0, tipoDescuentoGlobal: 'porcentaje', itemEnEdicion: null, saldoUsado: 0, cupon: null, abierto: null, ultimoAgregado: null, pctAutorizado: 0, variosMedios: false, pedido: null, mesa: null }),
 
   aplicarCupon: async (codigo) => {
     const r = await validarCupon(codigo)
@@ -663,7 +709,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
   calcularTotal: () => Math.max(0, get().calcularSubtotal() - get().calcularDescuentoGlobal() - (get().calcularPromoMedio()?.ahorro ?? 0)),
   calcularCredito: () => Math.min(get().credito?.monto ?? 0, get().calcularTotal()),
   calcularSena: () => Math.min(get().turno?.sena ?? 0, Math.max(0, get().calcularTotal() - get().calcularCredito())),
-  calcularPagadoPedido: () => Math.min(get().pedido?.pagado ?? 0, Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena())),
+  calcularPagadoPedido: () => Math.min((get().pedido?.pagado ?? 0) + (get().mesa?.pagado ?? 0), Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena())),
   calcularSaldo: () => Math.min(get().saldoUsado, get().saldoCliente, Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena() - get().calcularPagadoPedido())),
   calcularACobrar: () => Math.max(0, get().calcularTotal() - get().calcularCredito() - get().calcularSena() - get().calcularPagadoPedido() - get().calcularSaldo() - get().calcularDiferido()),
   calcularExcedente: () => Math.max(0, (get().credito?.monto ?? 0) - get().calcularTotal()),
@@ -727,9 +773,16 @@ export const usePosStore = create<PosStore>((set, get) => ({
         const [ya] = await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM ventas_pos WHERE pedido_online_id = ?', [pedido.id])
         if (ya?.n) throw new Error('Este pedido ya se pasó a venta.')
       }
+      // 55: la mesa de la carta no se cobra dos veces (esta caja u otra, con la venta sincronizada).
+      const mesa = get().mesa
+      if (mesa) {
+        const [ya] = await db.select<{ numero: number }[]>('SELECT numero FROM ventas_pos WHERE carta_sesion_id = ? LIMIT 1', [mesa.sesionId])
+        if (ya) throw new Error(`Esta mesa ya se cobró (Venta #${conCaja(ya.numero, 3)}).`)
+      }
+      const formaPrevia: FormaVenta | null = pedido?.forma ?? (mesa ? 'qr' : null)
       const formaPago: FormaVenta = aCobrar > 0
-        ? [...pagos, ...(pedido?.forma && pagadoPedido > 0 ? [{ forma: pedido.forma, monto: pagadoPedido }] : [])].reduce((a, b) => (b.monto > a.monto ? b : a)).forma
-        : pedido?.forma && pagadoPedido > 0 ? pedido.forma : saldo > 0 ? 'saldo_favor' : senaAplicada > 0 ? 'sena' : 'cambio'
+        ? [...pagos, ...(formaPrevia && pagadoPedido > 0 ? [{ forma: formaPrevia, monto: pagadoPedido }] : [])].reduce((a, b) => (b.monto > a.monto ? b : a)).forma
+        : formaPrevia && pagadoPedido > 0 ? formaPrevia : saldo > 0 ? 'saldo_favor' : senaAplicada > 0 ? 'sena' : 'cambio'
       const comisiones = await comisionesDe(carrito)
       const empleado = get().empleadoPOS ?? (() => {
         const u = useSessionStore.getState().usuario
@@ -744,14 +797,14 @@ export const usePosStore = create<PosStore>((set, get) => ({
       const res = await db.execute(
         `INSERT INTO ventas_pos (numero, empleado_id, empleado_nombre, subtotal, descuento, total_final, forma_pago, fecha, creado_en,
                                  cliente_id, credito, credito_devolucion_id, saldo_usado, recibido, cupon_codigo, cupon_pct, promo_medio, promo_medio_ahorro, caja,
-                                 cita_id, sena_aplicada, lista_precio_id, pedido_online_id)
+                                 cita_id, sena_aplicada, lista_precio_id, pedido_online_id, carta_sesion_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                 CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END, ?, ?, ?, ?)`,
+                 CASE WHEN (SELECT dispositivo_uid FROM _sync_estado WHERE id = 1) = 'local' THEN NULL ELSE (SELECT nro_caja FROM _sync_estado WHERE id = 1) END, ?, ?, ?, ?, ?)`,
         [numero, vendedor?.id ?? null, vendedor?.nombre ?? null, subtotal, descuento, totalFinal, formaPago, now, now,
          cliente?.id ?? null, creditoAplicado, credito?.devolucionId ?? null, saldo,
          formaPago === 'efectivo' && opciones.recibido != null ? Math.round(opciones.recibido) : null,
          cupon?.codigo ?? null, cupon?.pct ?? null, promoMedio?.nombre ?? null, promoMedio?.ahorro ?? 0,
-         turno?.citaId ?? null, senaAplicada, get().listaId, pedido?.id ?? null]
+         turno?.citaId ?? null, senaAplicada, get().listaId, pedido?.id ?? null, mesa?.sesionId ?? null]
       )
       const ventaId = Number(res.lastInsertId)
 
@@ -815,6 +868,31 @@ export const usePosStore = create<PosStore>((set, get) => ({
                    ${entero(ventaId, 'venta')}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)},
                    ${textoSql(pedido.mpPaymentId)}, ${pedido.forma === 'qr' && pedido.mpPaymentId ? 1 : 'NULL'});`,
           sqlMovimientoDeCobro('last_insert_rowid()', now))
+      }
+      // 55: lo que la mesa pagó con Mercado Pago desde el celular: un cobro ya hecho por pago (verificado),
+      // hasta lo que se descuenta de la venta. La propina de cada pago es otro cobro, sin venta: entra a
+      // Mercado Pago pero no es de la venta (Finanzas, categoría Propinas; en el cierre, su propia línea).
+      if (mesa) {
+        let falta = pagadoPedido
+        for (const p of mesa.pagos) {
+          const monto = Math.min(p.monto, falta)
+          if (monto <= 0) break
+          falta -= monto
+          script.push(
+            `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, venta_pos_id, empleado_id, creado_en, mp_payment_id, mp_verificado)
+             VALUES (${fechaSql(now)}, ${entero(monto, 'mesa')}, 'qr', ${textoSql(`${etiquetaVenta} · ${mesa.titulo}${p.nombre ? ` · ${p.nombre}` : ''}`)},
+                     ${entero(ventaId, 'venta')}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)}, ${textoSql(p.mpPaymentId)}, ${p.mpPaymentId ? 1 : 'NULL'});`,
+            sqlMovimientoDeCobro('last_insert_rowid()', now))
+        }
+        const conceptoPropina = `Propina · ${mesa.titulo.split(' · ')[0]}${!mesa.propinaAlTurno && mesa.mozo ? ` · ${mesa.mozo}` : ''}`
+        for (const p of mesa.propinas) {
+          script.push(
+            `INSERT INTO cobros_caja (fecha, monto, forma_pago, concepto, empleado_id, creado_en, mp_payment_id, mp_verificado, propina)
+             VALUES (${fechaSql(now)}, ${entero(p.monto, 'propina')}, 'qr', ${textoSql(conceptoPropina)}, ${enteroONull(empleado?.id, 'empleado')}, ${fechaSql(now)},
+                     ${textoSql(p.mpPaymentId)}, ${p.mpPaymentId ? 1 : 'NULL'}, 1);`,
+            sqlMovimientoDeCobro('last_insert_rowid()', now),
+            `UPDATE movimientos_fin SET categoria = 'Propinas' WHERE id = last_insert_rowid();`)
+        }
       }
       if (pedido) {
         script.push(`UPDATE pedidos_online SET venta_id = ${entero(ventaId, 'venta')}, visto = 1 WHERE id = ${textoSql(pedido.id)};`)
@@ -915,6 +993,8 @@ export const usePosStore = create<PosStore>((set, get) => ({
       set({ cliente: null, saldoCliente: 0, saldoUsado: 0, credito: null, turno: null, fidelidad: null, listaId: null })
       // 52: Supabase sabe qué venta salió del pedido (y si seguía Nuevo, pasa a En preparación).
       if (pedido) void import('../lib/catalogo/pedidos').then(m => m.despuesDePasarAVenta(pedido.id, ventaId)).catch(e => console.error('pedido online', e))
+      // 55: los "pago en la mesa" quedan pagados, la mesa se cierra con su venta y queda por limpiar.
+      if (mesa) void import('../lib/gastronomia/salon').then(m => m.despuesDeCobrarMesa(mesa.sesionId, mesa.mesaUid, ventaId)).catch(e => console.error('mesa de la carta', e))
       // 42c: visitas, ritmo, estado y nivel de la clienta (no frena la venta si falla).
       if (cliente) await despuesDeVenta(cliente.id)
       await useInventarioStore.getState().cargarProductos()

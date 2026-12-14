@@ -85,6 +85,9 @@ cuadrícula. Son los de `docs/diseno/PlanoSalon.dc.html` y no cambian con el mod
 
 Desde el 54, `tokens.salon.estados`: el fondo, el borde, el texto y el punto de cada mesa según su
 estado (libre, abierta, pidió la cuenta, llama al mozo), los de `docs/diseno/QRMesas.dc.html`.
+Desde el 55 suma `pagada` (verde: la mesa pagó todo desde el celular y falta registrar la venta) y
+`limpiar` (gris: se cerró y falta limpiarla), con los verdes y grises de la paleta del plano. La mesa
+que llama al mozo titila con `.animate-llama` (src/index.css; con "Reducir animaciones" no titila).
 
 ## Alias viejos (temporales)
 

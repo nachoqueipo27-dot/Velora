@@ -28,6 +28,7 @@ const mapCobro = (r: any): CobroCaja => ({
   devolucionId: r.devolucion_id ?? null,
   mpPaymentId: r.mp_payment_id ?? null, mpOrderId: r.mp_order_id ?? null,
   mpVerificado: r.mp_verificado == null ? null : r.mp_verificado === 1,
+  propina: r.propina === 1,
 })
 
 const mapGasto = (r: any): GastoOperativo => ({
@@ -152,7 +153,9 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
   calcularResumen: (cobros, gastos, saldoFavorUsado = 0) => {
     // Cada forma neta de reintegros: una devolución en efectivo resta del efectivo.
     const por = (f: FormaPago) => cobros.filter(c => c.formaPago === f).reduce((s, c) => s + c.monto, 0)
-    const totalIngresos = cobros.filter(c => c.monto > 0).reduce((s, c) => s + c.monto, 0)
+    // 55: las propinas de las mesas entran a su medio (Mercado Pago) pero no son ingresos del comercio.
+    const totalPropinas = cobros.filter(c => c.propina).reduce((s, c) => s + c.monto, 0)
+    const totalIngresos = cobros.filter(c => c.monto > 0 && !c.propina).reduce((s, c) => s + c.monto, 0)
     const totalDevoluciones = -cobros.filter(c => c.monto < 0).reduce((s, c) => s + c.monto, 0)
     const totalGastos = gastos.reduce((s, g) => s + g.monto, 0)
     return {
@@ -163,6 +166,7 @@ export const useCajaStore = create<CajaStore>((set, get) => ({
       totalTransferenciaMp: cobros.filter(c => c.formaPago === 'transferencia' && c.mpVerificado === true).reduce((s, c) => s + c.monto, 0),
       sinVerificar: cobros.filter(c => c.mpVerificado === false),
       totalIngresos,
+      totalPropinas,
       totalDevoluciones,
       totalGastos,
       saldoNeto: totalIngresos - totalDevoluciones - totalGastos,

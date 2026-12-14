@@ -130,11 +130,16 @@ export interface GuardadoCarta {
   huellaMods: string | null
   /** El día de la carta (cambia a las 05:00) en que se borraron las sugerencias viejas. */
   diaSugerencias: string | null
+  /** 55: hasta qué cambio del salón trajo esta PC (carta-pc traer). */
+  cursor: number
+  /** 55: el canal del timbre (Realtime) que devolvió `estado`. */
+  timbre: { canal: string; evento: string } | null
 }
 
 const GUARDADO_FABRICA: GuardadoCarta = {
   activa: false, local: null, porHorario: false, turnos: [], avisosDemora: true, motivos: [],
   propina: { opciones: [0, 10, 15], otro: true }, publicadoEn: null, huellaMods: null, diaSugerencias: null,
+  cursor: 0, timbre: null,
 }
 
 export async function leerGuardadoCarta(): Promise<GuardadoCarta> {

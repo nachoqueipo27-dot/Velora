@@ -530,6 +530,41 @@ export const pedidosOnline = sqliteTable('pedidos_online', {
   creadoEn:   text('creado_en').notNull(),
 })
 
+// 55: el salón en vivo (copia de Supabase en esta PC; no viaja). datos = la fila completa (JSON).
+export const cartaSesiones = sqliteTable('carta_sesiones', {
+  id:        text('id').primaryKey(), // el de Supabase
+  mesaUid:   text('mesa_uid'),
+  estado:    text('estado').notNull(), // 'abierta' | 'cuenta' | 'pagada' | 'cerrada'
+  datos:     text('datos').notNull(),
+  limpia:    integer('limpia').default(0),
+  abiertaEn: text('abierta_en'),
+  cerradaEn: text('cerrada_en'),
+})
+export const cartaRondas = sqliteTable('carta_rondas', {
+  id:        text('id').primaryKey(),
+  sesionId:  text('sesion_id').notNull(),
+  estado:    text('estado').notNull(), // 'enviada' | 'en_cocina' | 'servida' | 'rechazada'
+  datos:     text('datos').notNull(),
+  impresa:   integer('impresa').default(0),
+  enviadaEn: text('enviada_en'),
+})
+export const cartaAvisos = sqliteTable('carta_avisos', {
+  id:       integer('id').primaryKey(), // el de Supabase
+  sesionId: text('sesion_id'),
+  mesaUid:  text('mesa_uid'),
+  tipo:     text('tipo').notNull(), // 'mozo' | 'cuenta' | 'abrio' | 'llegamos' | 'pagar_en_mesa' | 'pagada'
+  estado:   text('estado').notNull(), // 'nuevo' | 'avisado' | 'atendido' | 'mas_tarde'
+  datos:    text('datos').notNull(),
+  creadoEn: text('creado_en'),
+})
+export const cartaPagos = sqliteTable('carta_pagos', {
+  id:       text('id').primaryKey(),
+  sesionId: text('sesion_id').notNull(),
+  estado:   text('estado').notNull(), // 'pendiente' | 'pagado' | 'cancelado'
+  medio:    text('medio'), // 'mp' | 'mesa'
+  datos:    text('datos').notNull(),
+})
+
 export const historialPrecios = sqliteTable('historial_precios', {
   id:             integer('id').primaryKey({ autoIncrement: true }),
   productoId:     integer('producto_id').notNull(),
@@ -1143,6 +1178,7 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   canal:          text('canal'),
   listaPrecioId:  integer('lista_precio_id'), // 42e: lista con la que se vendió (NULL = Minorista)
   pedidoOnlineId: text('pedido_online_id'), // 52: el pedido online (id de Supabase) que se pasó a esta venta
+  cartaSesionId:  text('carta_sesion_id'), // 55: la mesa de la carta (sesión de Supabase) que se cobró con esta venta
 })
 
 export const itemsVentaPOS = sqliteTable('items_venta_pos', {
@@ -1185,6 +1221,8 @@ export const cobrosCaja = sqliteTable('cobros_caja', {
   mpVerificado: integer('mp_verificado'),
   // 39b: seña de un turno (va a "Señas" en Finanzas).
   citaId: integer('cita_id'),
+  // 55: propina de una mesa (1): la cobró Mercado Pago, es del mozo o del turno, no de la venta.
+  propina: integer('propina').default(0),
 })
 
 // ─── Caja diaria ───────────────────────────────────────────────

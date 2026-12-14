@@ -648,7 +648,8 @@ async function initSchema(database: Db) {
       credito               INTEGER DEFAULT 0,
       credito_devolucion_id INTEGER,
       saldo_usado           INTEGER DEFAULT 0,
-      pedido_online_id      TEXT
+      pedido_online_id      TEXT,
+      carta_sesion_id       TEXT
     )
   `)
 
@@ -682,7 +683,8 @@ async function initSchema(database: Db) {
       venta_pos_id  INTEGER,
       empleado_id   INTEGER,
       creado_en     TEXT NOT NULL,
-      devolucion_id INTEGER
+      devolucion_id INTEGER,
+      propina       INTEGER DEFAULT 0
     )
   `)
 
@@ -1670,6 +1672,53 @@ async function initSchema(database: Db) {
     )
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_pedidos_online_creado ON pedidos_online(creado_en)`)
+  // El salón en vivo (55): la copia de esta PC de lo que pasa en las mesas (carta-pc traer). ids de
+  // Supabase; datos, la fila completa (JSON: los comensales de la sesión, los platos de la ronda).
+  // Cada PC trae lo suyo con su cursor (no viaja): el estado vive en Supabase. limpia: la mesa ya se
+  // limpió después de cerrar esta sesión (si no, queda "por limpiar"). impresa: ya salió la comanda.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS carta_sesiones (
+      id          TEXT PRIMARY KEY,
+      mesa_uid    TEXT,
+      estado      TEXT NOT NULL,
+      datos       TEXT NOT NULL,
+      limpia      INTEGER DEFAULT 0,
+      abierta_en  TEXT,
+      cerrada_en  TEXT
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS carta_rondas (
+      id         TEXT PRIMARY KEY,
+      sesion_id  TEXT NOT NULL,
+      estado     TEXT NOT NULL,
+      datos      TEXT NOT NULL,
+      impresa    INTEGER DEFAULT 0,
+      enviada_en TEXT
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS carta_avisos (
+      id        INTEGER PRIMARY KEY,
+      sesion_id TEXT,
+      mesa_uid  TEXT,
+      tipo      TEXT NOT NULL,
+      estado    TEXT NOT NULL,
+      datos     TEXT NOT NULL,
+      creado_en TEXT
+    )
+  `)
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS carta_pagos (
+      id        TEXT PRIMARY KEY,
+      sesion_id TEXT NOT NULL,
+      estado    TEXT NOT NULL,
+      medio     TEXT,
+      datos     TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_carta_rondas_sesion ON carta_rondas(sesion_id)`)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_carta_pagos_sesion ON carta_pagos(sesion_id)`)
 
   // Gastronomía (53): el plano del salón y los modificadores de los platos. Tablas nuevas (no tocan
   // datos). Salones y mesas son del local: viajan a todas las PCs (alcance 'licencia') y cada una
