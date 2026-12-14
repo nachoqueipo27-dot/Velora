@@ -23,6 +23,7 @@ import { DialogoAutorizacion } from '../autorizacion/DialogoAutorizacion'
 import { DobleLlave } from '../autorizacion/DobleLlave'
 import { DialogoCodigosPin } from '../../modules/empleados/CodigoPin'
 import { DialogoVentaEscaneada } from '../ticket/DialogoVentaEscaneada'
+import { AvisoPedidoOnline } from './AvisoPedidoOnline'
 import { DialogoApertura } from '../caja/DialogoApertura'
 import { AccesoRestringido } from '../ui/AccesoRestringido'
 import { Logo } from '../marca/Logo'
@@ -158,6 +159,7 @@ export const Layout = () => {
       <DialogoCodigosPin />
       {/* Ticket escaneado desde cualquier pantalla: la venta con Devolución o cambio. */}
       <DialogoVentaEscaneada />
+      <AvisoPedidoOnline />
       {/* Abrir la caja con el fondo inicial (la primera venta o cobro del día). */}
       <DialogoApertura />
       <AvisoPantallaNueva />

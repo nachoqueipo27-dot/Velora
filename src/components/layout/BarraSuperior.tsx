@@ -21,7 +21,9 @@ export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
   const { theme, toggleTheme } = useThemeStore()
   const simple = useMenuSimple()
   // 42d: con el menú simple, la Caja es "Mi caja".
-  const titulo = simple && activeModule === 'caja-diaria' ? 'Mi caja' : MODULES.find(m => m.id === activeModule)?.label
+  // 52: Pedidos online es una sección del Punto de venta.
+  const enPedidos = useNavigationStore(s => s.activeModule === 'punto-venta' && s.subseccion === 'pedidos')
+  const titulo = simple && activeModule === 'caja-diaria' ? 'Mi caja' : enPedidos ? 'Pedidos online' : MODULES.find(m => m.id === activeModule)?.label
   const abrirBuscador = useAtajosStore(s => s.abrirBuscador)
 
   return (

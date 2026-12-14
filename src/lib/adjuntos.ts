@@ -159,6 +159,25 @@ export async function guardarFoto(
   return { id: Number(res.lastInsertId), entidad, entidadId, ruta, nombre, tipo: 'imagen', creadoEn: ahora, citaId: extra.citaId ?? null, etiqueta: extra.etiqueta ?? null }
 }
 
+/** 52: guarda un archivo que ya está en memoria (el comprobante de un pedido online): la foto achicada o el PDF tal cual. */
+export async function guardarArchivo(
+  entidad: string, entidadId: number, relativa: string, bytes: Uint8Array, nombre: string, mime: string,
+): Promise<Adjunto> {
+  const pdf = mime === 'application/pdf' || nombre.toLowerCase().endsWith('.pdf')
+  if (pdf && bytes.length > MAX_PDF) throw new Error('El PDF pesa más de 10 MB.')
+  const db = await getDb()
+  const carpeta = await join(await appDataDir(), ...relativa.split('/'))
+  await mkdir(carpeta, { recursive: true })
+  const archivo = `${Date.now()}-${nombre.replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '_').slice(0, 40) || 'archivo'}.${pdf ? 'pdf' : 'jpg'}`
+  await writeFile(await join(carpeta, archivo), pdf ? bytes : await achicarFoto(bytes, mime || 'image/jpeg'))
+  const ahora = new Date().toISOString()
+  const ruta = `${relativa}/${archivo}`
+  const tipo: TipoAdjunto = pdf ? 'pdf' : 'imagen'
+  const res = await db.execute('INSERT INTO adjuntos (entidad, entidad_id, ruta, nombre, tipo, creado_en) VALUES (?, ?, ?, ?, ?, ?)',
+    [entidad, entidadId, ruta, nombre, tipo, ahora])
+  return { id: Number(res.lastInsertId), entidad, entidadId, ruta, nombre, tipo, creadoEn: ahora, citaId: null, etiqueta: null }
+}
+
 /** Quita un adjunto (archivo y registro). Solo mientras la recepción está abierta. */
 export async function quitarAdjunto(a: Adjunto): Promise<void> {
   exigirEditar(a.entidad === 'recepcion' ? 'proveedores' : 'clientes')

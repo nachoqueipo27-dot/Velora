@@ -74,10 +74,35 @@ export interface ItemCarrito {
   precioManual?: boolean
   /** 42e: nota de la línea (sale en el ticket junto al nombre). */
   nota?: string | null
+  /** 52: línea de un pedido online: va con el precio que vio el cliente, sin promociones automáticas ni premios. */
+  fijo?: boolean
 }
 
 /** El turno que se cobra (39b): su seña pagada se descuenta como pago ya hecho. */
 export interface TurnoEnVenta { citaId: number; titulo: string; senaId: number | null; sena: number; premioProgramaId?: number | null }
+
+/**
+ * El pedido online que se pasa a venta (52). Lo que el cliente ya pagó (Mercado Pago o una
+ * transferencia confirmada) se descuenta como pago ya hecho y entra a la caja con la venta.
+ */
+export interface PedidoEnVenta {
+  /** El id del pedido (Supabase). */
+  id: string
+  numero: number
+  titulo: string
+  estado: string
+  /** Centavos ya pagados (0 si se cobra en el POS). */
+  pagado: number
+  /** Cómo se pagó: 'qr' (Mercado Pago) o 'transferencia'. */
+  forma: 'qr' | 'transferencia' | null
+  mpPaymentId: string | null
+  /** Cupón del pedido (si es uno de Velora, queda usado por esta venta). */
+  cupon: string | null
+  /** Hay descuento del catálogo (promos y cupón): el descuento de la venta se llama "Promos del catálogo". */
+  conDescuento: boolean
+  /** Sin cliente en Velora: los datos del pedido para crearlo. */
+  clienteNuevo: { nombre: string; whatsapp: string | null; documento: string | null; email: string | null } | null
+}
 
 export interface ItemVentaPOS {
   id: number

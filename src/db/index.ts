@@ -636,7 +636,8 @@ async function initSchema(database: Db) {
       cliente_id            INTEGER,
       credito               INTEGER DEFAULT 0,
       credito_devolucion_id INTEGER,
-      saldo_usado           INTEGER DEFAULT 0
+      saldo_usado           INTEGER DEFAULT 0,
+      pedido_online_id      TEXT
     )
   `)
 
@@ -1638,6 +1639,26 @@ async function initSchema(database: Db) {
     )
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_fotos_online_huella ON fotos_online(huella)`)
+  // Pedidos online (52): la copia de esta PC de los pedidos del catálogo, el mayorista, WhatsApp y la
+  // carta para llevar. id es el de Supabase; datos, el pedido completo (JSON, con sus ítems). Cada PC
+  // trae su copia con su propio cursor (no viaja): el estado lo manda Supabase.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS pedidos_online (
+      id          TEXT PRIMARY KEY,
+      numero      INTEGER NOT NULL,
+      canal       TEXT NOT NULL,
+      estado      TEXT NOT NULL,
+      pago        TEXT,
+      pago_estado TEXT,
+      total       INTEGER NOT NULL DEFAULT 0,
+      datos       TEXT NOT NULL,
+      cliente_id  INTEGER,
+      venta_id    INTEGER,
+      visto       INTEGER DEFAULT 0,
+      creado_en   TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_pedidos_online_creado ON pedidos_online(creado_en)`)
 
   // Tareas de hoy (45). Tabla nueva (no toca datos): lo que hay que hacer en el día, con responsable
   // opcional. Viaja a todas las PCs (alcance 'licencia'); local_origen dice de qué local es (NULL con

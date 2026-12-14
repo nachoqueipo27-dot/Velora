@@ -9,7 +9,7 @@ pantalla: configuracion
 ruta: configuracion/catalogo
 resumen: Tu catálogo en internet: los clientes ven tus productos, precios y stock, y te piden solos.
 ojo: Se publican solo los productos, precios, fotos y el stock disponible de las categorías que elijas. Tus costos, proveedores y los datos de tus clientes siguen solo en esta PC.
-relacionadas: mayorista-acceso, reservas-online, conectar-mercado-pago
+relacionadas: atender-pedido-online, mayorista-acceso, reservas-online, conectar-mercado-pago
 tour: configuracion/catalogo | catalogo-pagina | Tu página | La dirección, la portada y el color (los mismos de Reservas). Desde acá copiás el link, bajás el QR o armás el catálogo en PDF.
 tour: configuracion/catalogo | catalogo-pedidos | Cómo te piden | Solo mostrar, por WhatsApp o con carrito y pago. Con carrito elegís retiro, envío por zonas y cómo te pagan.
 tour: configuracion/catalogo | catalogo-publica | Qué se publica | Cómo se ve el stock, qué categorías salen, los destacados del carrusel y los cupones.

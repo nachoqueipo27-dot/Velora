@@ -10,6 +10,7 @@ import {
   type ConfigMayorista, type LocalCatalogo, type Mayorista,
 } from '../../../lib/catalogo/catalogoOnline'
 import { guardarCatalogo } from '../../../lib/catalogo/publicar'
+import { haceTanto, ultimosPedidos } from '../../../lib/catalogo/pedidos'
 import { duplicarLista, listarListasMayorista, productosParaListas, type InfoLista, type ProductoLista } from '../../../lib/catalogo/listasMayorista'
 import { Boton, Dialogo, Pastilla, campo } from '../../../components/ui/kit'
 import { Chip, Fila, Interruptor, Opcion, Subtitulo, Tarjeta, centavosAPesos, cuitConGuiones, pesosACentavos } from './comunes'
@@ -34,6 +35,7 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
   const [cfg, setCfg] = useState<ConfigMayorista | null>(local?.mayorista_config ?? null)
   const [mayoristas, setMayoristas] = useState<Mayorista[] | null>(null)
   const [rubros, setRubros] = useState<Map<string, string>>(new Map())
+  const [ultimos, setUltimos] = useState<Map<string, { creadoEn: string; total: number }>>(new Map())
   const [listas, setListas] = useState<InfoLista[]>([])
   const [productos, setProductos] = useState<ProductoLista[]>([])
   const [clave, setClave] = useState<ClaveNueva | null>(null)
@@ -48,6 +50,7 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
       const ms = await listarMayoristas()
       setMayoristas(ms)
       setRubros(await rubrosDeClientes(ms.map(m => m.cliente_uid).filter((u): u is string => !!u)))
+      setUltimos(await ultimosPedidos().catch(() => new Map()))
     } catch (e) { setAviso(e instanceof Error ? e.message : 'No se pudieron traer los clientes comerciales.') }
   }
   const cargarListas = () => listarListasMayorista().then(setListas).catch(() => {})
@@ -154,7 +157,7 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
                                 {m.estado === 'bloqueada' && editarClientes && <button type="button" onClick={() => void accion(() => desbloquearMayorista(m.id), 'Desbloqueado')} className="text-[12px] font-semibold text-acento-texto hover:underline">Desbloquear</button>}
                               </span>
                             </td>
-                            <td className="pr-2 text-texto-2">—</td>
+                            <td className="pr-2 text-texto-2">{(() => { const u = m.cliente_uid ? ultimos.get(m.cliente_uid) : undefined; return u ? `${haceTanto(u.creadoEn)} · ${formatearPesos(u.total, { sinCentavosSiCero: true })}` : '—' })()}</td>
                             <td className="text-right">
                               {editarClientes && (
                                 <span className="inline-flex gap-1">

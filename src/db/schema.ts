@@ -497,6 +497,22 @@ export const fotosOnline = sqliteTable('fotos_online', {
   subidaEn:   text('subida_en').notNull(),
 })
 
+// 52: pedidos online (copia de Supabase en esta PC; no viaja). Montos en centavos.
+export const pedidosOnline = sqliteTable('pedidos_online', {
+  id:         text('id').primaryKey(), // el de Supabase
+  numero:     integer('numero').notNull(),
+  canal:      text('canal').notNull(), // 'catalogo' | 'mayorista' | 'whatsapp' | 'carta_llevar'
+  estado:     text('estado').notNull(), // 'nuevo' | 'en_preparacion' | 'listo' | 'entregado' | 'cancelado'
+  pago:       text('pago'), // 'mp' | 'transferencia' | 'al_retirar'
+  pagoEstado: text('pago_estado'), // 'pendiente' | 'informado' | 'pagado' | 'rechazado' | 'devuelto'
+  total:      integer('total').notNull().default(0),
+  datos:      text('datos').notNull(), // el pedido completo (JSON)
+  clienteId:  integer('cliente_id'),
+  ventaId:    integer('venta_id'),
+  visto:      integer('visto').default(0),
+  creadoEn:   text('creado_en').notNull(),
+})
+
 export const historialPrecios = sqliteTable('historial_precios', {
   id:             integer('id').primaryKey({ autoIncrement: true }),
   productoId:     integer('producto_id').notNull(),
@@ -1038,6 +1054,7 @@ export const ventasPOS = sqliteTable('ventas_pos', {
   // 42: canal de la venta. NULL = el local; 'tiendanube' | 'mercadolibre'.
   canal:          text('canal'),
   listaPrecioId:  integer('lista_precio_id'), // 42e: lista con la que se vendió (NULL = Minorista)
+  pedidoOnlineId: text('pedido_online_id'), // 52: el pedido online (id de Supabase) que se pasó a esta venta
 })
 
 export const itemsVentaPOS = sqliteTable('items_venta_pos', {

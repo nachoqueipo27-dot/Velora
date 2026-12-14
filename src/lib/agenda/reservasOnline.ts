@@ -159,13 +159,13 @@ export function mensajeError(codigo: string | undefined, campo?: string): string
     case 'demasiado':
       if (campo === 'catalogo') return 'Hay demasiados datos para publicar en el catálogo.'
       return 'Hay demasiados datos para publicar (más de 400 servicios o 80 profesionales).'
-    case 'no_encontrado': return campo === 'mayorista' ? 'Ese cliente comercial ya no está en internet.' : 'Esa reserva ya no está en internet.'
+    case 'no_encontrado': return campo === 'mayorista' ? 'Ese cliente comercial ya no está en internet.' : campo === 'pedido' ? 'Ese pedido (o su comprobante) ya no está en internet.' : 'Esa reserva ya no está en internet.'
     // 51: catálogo online y mayorista.
     case 'sin_direccion': return 'Primero elegí la dirección de tu página.'
     case 'cuit_repetido': return 'Ya hay un cliente comercial con ese CUIT.'
     case 'licencia_invalida': case 'licencia_revocada': case 'licencia_suspendida': case 'equipo_no_autorizado': case 'equipo_desvinculado':
-      return 'La licencia no respondió: las reservas online se retoman cuando vuelva a estar al día.'
-    default: return 'No se pudo hablar con el servidor de reservas. Velora lo vuelve a intentar sola.'
+      return `La licencia no respondió: ${campo === 'pedido' ? 'los pedidos online' : 'las reservas online'} se retoman cuando vuelva a estar al día.`
+    default: return `No se pudo hablar con el servidor de ${campo === 'pedido' ? 'pedidos' : 'reservas'}. Velora lo vuelve a intentar sola.`
   }
 }
 

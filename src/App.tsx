@@ -133,6 +133,14 @@ function App() {
     void import('./lib/catalogo/publicar').then(m => { if (vivo) parar = m.iniciarCatalogoOnline() })
     return () => { vivo = false; parar?.() }
   }, [licenciaActiva, sesionVerificada, capturas])
+  // Pedidos online (52): los trae al abrir y cada 60 s, con el catálogo prendido (lib/catalogo/pedidos.ts).
+  useEffect(() => {
+    if (!licenciaActiva || !sesionVerificada || capturas) return
+    let parar: (() => void) | null = null
+    let vivo = true
+    void import('./lib/catalogo/pedidos').then(m => { if (vivo) parar = m.iniciarPedidosOnline() })
+    return () => { vivo = false; parar?.() }
+  }, [licenciaActiva, sesionVerificada, capturas])
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return

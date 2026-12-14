@@ -63,6 +63,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
   ayuda_votos: { alcance: 'local_solo' },
   // 51: fotos del catálogo online ya subidas desde esta PC (cada PC publica las suyas).
   fotos_online: { alcance: 'local_solo' },
+  // 52: pedidos online. Cada PC trae su copia de Supabase con su cursor; el estado vive en Supabase.
+  pedidos_online: { alcance: 'local_solo' },
 
   // ── Catálogo y precios ─────────────────────────────────────────────────────
   categorias: { alcance: 'licencia', natural: ['nombre'] },

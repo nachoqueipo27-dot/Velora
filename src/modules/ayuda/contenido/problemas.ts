@@ -55,4 +55,14 @@ export const PROBLEMAS: ProblemaAyuda[] = [
       { titulo: 'Revisar las opciones del lector', texto: 'Están en Configuración → Mi negocio → Pantalla y sonido. Si el código queda escrito en el buscador en vez de sumarse (lector lento o PC vieja), prendé «Lector o PC lenta».' },
     ],
   },
+  {
+    id: 'pedidos-catalogo', titulo: 'No me llegan los pedidos del catálogo', opcion: 'No me llegan los pedidos del catálogo',
+    resumen: 'Un cliente dice que pidió y el pedido no aparece en Velora.', palabras: 'pedido online catálogo carrito mayorista whatsapp no llega aviso',
+    chequeos: [
+      { titulo: '¿El catálogo está activo?', texto: 'En Configuración → Catálogo online, el interruptor de arriba tiene que estar prendido (o el acceso mayorista, si el pedido es de un comercio).' },
+      { titulo: '¿Esta PC tiene internet?', texto: 'Velora trae los pedidos cada minuto mientras está abierta. Mirá el ícono de la nube, arriba a la derecha.' },
+      { titulo: 'Abrí Pedidos online', texto: 'Al entrar a Vender → Pedidos online, Velora los busca en el momento. Si hay un problema, lo ves en una franja arriba de la lista.' },
+      { titulo: '¿El cliente terminó de pagar?', texto: 'Los pedidos con Mercado Pago llegan cuando el pago se aprueba. Si el cliente cerró la página antes de pagar, el pedido no entra.' },
+    ],
+  },
 ]

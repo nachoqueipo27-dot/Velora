@@ -57,7 +57,19 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_paquetes_precio', sql: sqlPaquetesPrecio },
   { id: '2026_12_reservas_online', sql: sqlReservasOnline },
   { id: '2026_12_catalogo_online', sql: sqlCatalogoOnline },
+  { id: '2026_12_pedidos_online', sql: sqlPedidosOnline },
 ]
+
+// ─── 2026_12_pedidos_online ──────────────────────────────────────────────────
+// 52: pedidos online. Agrega ventas_pos.pedido_online_id (el pedido que se pasó a esa venta) si
+// falta. No cambia ningún dato. La tabla pedidos_online la crea initSchema (es nueva, sin datos).
+async function sqlPedidosOnline(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  const cols = await db.select<{ name: string }[]>('PRAGMA table_info(ventas_pos)')
+  if (!cols.some(c => c.name === 'pedido_online_id')) s.push('ALTER TABLE ventas_pos ADD COLUMN pedido_online_id TEXT;')
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_pedidos_online', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_catalogo_online ─────────────────────────────────────────────────
 // 51: catálogo online y mayorista. Columnas nuevas (no cambia ningún dato):

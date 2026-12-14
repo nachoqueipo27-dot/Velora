@@ -120,9 +120,11 @@ export interface GuardadoCatalogo {
   recortados: number
   /** 'YYYY-MM-DD' de la última publicación completa del día (la de las 00:05). */
   dia: string | null
+  /** 52: hasta qué cambio de los pedidos online trajo esta PC (`traer`). */
+  cursor: number
 }
 
-const GUARDADO_FABRICA: GuardadoCatalogo = { activo: false, mayorista: false, local: null, publicadoEn: null, huellas: {}, recortados: 0, dia: null }
+const GUARDADO_FABRICA: GuardadoCatalogo = { activo: false, mayorista: false, local: null, publicadoEn: null, huellas: {}, recortados: 0, dia: null, cursor: 0 }
 
 export async function leerGuardadoCatalogo(): Promise<GuardadoCatalogo> {
   const db = await getDb()
@@ -222,6 +224,78 @@ export const bajaMayorista = async (id: string) => { await pedir('mayorista_baja
 export const desbloquearMayorista = async (id: string) => { await pedir('mayorista_desbloquear', { id }, 'mayorista') }
 
 // ── Ayudas ───────────────────────────────────────────────────────────────────
+
+// ── Pedidos online (52) ──────────────────────────────────────────────────────
+
+export type CanalPedido = 'catalogo' | 'mayorista' | 'whatsapp' | 'carta_llevar'
+export type EstadoPedido = 'nuevo' | 'en_preparacion' | 'listo' | 'entregado' | 'cancelado'
+export type PagoPedido = 'mp' | 'transferencia' | 'al_retirar'
+export type PagoEstadoPedido = 'pendiente' | 'informado' | 'pagado' | 'rechazado' | 'devuelto'
+
+/** Un ítem del pedido. Montos en centavos (precio por unidad; total de la línea, con su promo). */
+export interface ItemPedidoOnline {
+  producto_uid: string
+  variante_uid: string | null
+  nombre: string
+  variante: string | null
+  cantidad: number
+  precio: number
+  total: number
+  promo: string | null
+  /** Carta para llevar: las opciones elegidas del plato. */
+  opciones?: { nombre: string; grupo?: string | null; precio?: number | null }[] | null
+  observacion?: string | null
+}
+
+/** Un pedido como lo trae `traer`. Montos en centavos. */
+export interface PedidoOnline {
+  id: string
+  numero: number
+  canal: CanalPedido
+  estado: EstadoPedido
+  cliente_nombre: string | null
+  cliente_whatsapp: string | null
+  cliente_email: string | null
+  cliente_doc: string | null
+  entrega: 'retiro' | 'envio' | 'flete'
+  zona: string | null
+  direccion: string | null
+  pago: PagoPedido | null
+  pago_estado: PagoEstadoPedido
+  comprobante_path: string | null
+  cupon: string | null
+  subtotal: number
+  descuento: number
+  envio: number
+  iva: number
+  total: number
+  promos: { nombre: string; descuento: number }[] | null
+  observaciones: string | null
+  reserva_hasta: string | null
+  mp_payment_id: string | null
+  venta_uid: string | null
+  motivo: string | null
+  creado_en: string
+  actualizado_en: string
+  cambio: number
+  pedidos_online_items: ItemPedidoOnline[]
+  mayoristas: { razon_social: string; cuit: string; cliente_uid: string | null } | null
+}
+
+export interface AvisameOnline { id: number; producto_uid: string; variante_uid: string | null; contacto: string; creado_en: string }
+
+/** Los pedidos nuevos o cambiados desde `cursor` (de a 100). */
+export const traerPedidosRemoto = (cursor: number) =>
+  pedir<{ pedidos: PedidoOnline[]; cursor_nuevo: number; hay_mas: boolean }>('traer', { cursor }, 'pedido')
+export const estadoPedidoRemoto = async (id: string, estado: EstadoPedido, motivo?: string) => {
+  await pedir('pedido_estado', { id, estado, ...(motivo ? { motivo } : {}) }, 'pedido')
+}
+export const pagoPedidoRemoto = async (id: string, estado: 'pagado' | 'rechazado') => { await pedir('pago', { id, estado }, 'pedido') }
+/** Link al comprobante de transferencia (vale 10 minutos). */
+export const comprobantePedidoRemoto = async (id: string) => (await pedir<{ url: string }>('comprobante', { id }, 'pedido')).url
+export const pasarAVentaRemoto = async (id: string, ventaUid: string) => { await pedir('pasar_a_venta', { id, venta_uid: ventaUid }, 'pedido') }
+export const avisameRemoto = async () => (await pedir<{ avisame: AvisameOnline[] }>('avisame')).avisame
+export const avisameMarcarRemoto = async (ids: number[]) => { await pedir('avisame_marcar', { ids }) }
 
 export const TEXTO_ESTADO: Record<EstadoMayorista, string> = { activa: 'Activa', sin_usar: 'Sin usar', sin_clave: 'Sin clave', bloqueada: 'Bloqueada', baja: 'De baja' }
 

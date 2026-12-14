@@ -30,6 +30,8 @@ import { useRecarga } from '../../lib/refrescar'
 import { useInventarioStore } from '../../store/inventarioStore'
 import type { ValorComprobante } from './comprobante'
 import { MINORISTA, useListasPrecio } from '../../lib/listasPrecio'
+import { useNavigationStore } from '../../store/navigationStore'
+import { PedidosOnline } from './pedidos/PedidosOnline'
 
 // Punto de venta (42e, PosNuevo.dc.html): a la izquierda el buscador y el escaneo, las categorías y
 // la grilla de productos; a la derecha la venta. El cobro (ModalConfirmacion) es el de siempre.
@@ -275,4 +277,25 @@ const PuntoVenta = () => {
   )
 }
 
-export default PuntoVenta
+/**
+ * 52: Ventas → Pedidos online es una sección del Punto de venta (el menú la abre con pedir
+ * { seccion: 'pedidos' }). Con los pedidos a la vista, la venta no escucha el lector ni F2: sigue
+ * guardada en el posStore y vuelve al tocar Punto de Venta o Pasar a venta.
+ */
+const Ventas = () => {
+  const [vista, setVista] = useState<'venta' | 'pedidos'>('venta')
+  const [abrir, setAbrir] = useState<string | null>(null)
+  const pedido = useNavigationStore(s => s.pedido)
+  const setSubseccion = useNavigationStore(s => s.setSubseccion)
+  useEffect(() => {
+    const p = useNavigationStore.getState().tomarPedido('punto-venta')
+    if (!p) return
+    if (p.seccion === 'pedidos') { setVista('pedidos'); setAbrir(p.nombre ?? null) }
+    else if (p.seccion === 'venta') setVista('venta')
+  }, [pedido])
+  useEffect(() => { setSubseccion(vista === 'pedidos' ? 'pedidos' : null) }, [vista, setSubseccion])
+  useEffect(() => () => setSubseccion(null), [setSubseccion])
+  return vista === 'pedidos' ? <PedidosOnline abrir={abrir} onVenta={() => setVista('venta')} /> : <PuntoVenta />
+}
+
+export default Ventas

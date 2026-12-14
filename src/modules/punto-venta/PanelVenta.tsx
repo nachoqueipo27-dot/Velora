@@ -10,7 +10,7 @@ import { permiteDecimales } from '../../types/inventario'
 import { useMPStore } from '../../lib/mercadopago'
 import { CuentaTransferencia } from './CobroTransferenciaBanco'
 import { aCentavos, aPesos, formatearPesos } from '../../lib/dinero'
-import { useEdicion } from '../../lib/permisos'
+import { useEdicion, usePermiso } from '../../lib/permisos'
 import { numeroVenta } from '../../lib/ticket/contenido'
 import { ElegirCliente } from '../../components/ui/ElegirCliente'
 import { DialogoCambioASaldo, type CambioAConvertir } from './CambiosPendientes'
@@ -19,6 +19,7 @@ import { BotonEnEspera, ListaEnEspera } from './VentasEnEspera'
 import { LineaVenta } from './components/LineaVenta'
 import { useComprobanteVenta, type ValorComprobante } from './comprobante'
 import { usePermisosVenta } from './permisosVenta'
+import { toast } from '../../store/toastStore'
 
 // La venta (42e, PosNuevo.dc.html, a la derecha): "Venta #N", En espera (F8) y Vaciar; el cliente
 // (Consumidor final → Cambiar abre el buscador de clientes de siempre; con un cliente, su saldo a
@@ -38,9 +39,10 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
   listas: ListaVenta[]; listaId: number | null; onLista: (id: number | null) => void
 }) => {
   const s = usePosStore()
-  const { carrito, cliente, saldoCliente, saldoUsado, credito, turno, cupon, abierto } = s
+  const { carrito, cliente, saldoCliente, saldoUsado, credito, turno, pedido, cupon, abierto } = s
   const ed = useEdicion('punto-venta')
   const permisos = usePermisosVenta()
+  const puedeClientes = usePermiso('clientes') === 'editar'
   const usuario = useSessionStore(x => x.usuario)
   const comp = useComprobanteVenta()
   const mpConectado = useMPStore(x => x.cuenta.conectada)
@@ -63,12 +65,18 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
   const ahorro = s.calcularAhorroPromos()
   const creditoAplicado = s.calcularCredito()
   const sena = s.calcularSena()
+  const pagadoPedido = s.calcularPagadoPedido()
+  const [creandoCliente, setCreandoCliente] = useState(false)
+  const crearCliente = async () => {
+    setCreandoCliente(true)
+    try { await s.crearClientePedido() } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo crear el cliente') } finally { setCreandoCliente(false) }
+  }
   const saldo = s.calcularSaldo()
   const diferido = s.calcularDiferido()
   const aCobrar = s.calcularACobrar()
   const excedente = s.calcularExcedente()
   const vacio = carrito.length === 0
-  const restoParaSaldo = Math.max(0, total - creditoAplicado - sena)
+  const restoParaSaldo = Math.max(0, total - creditoAplicado - sena - pagadoPedido)
   // Los de kg (o metros, litros) cuentan como 1.
   const unidades = carrito.reduce((t, i) => t + (permiteDecimales(i.unidadMedida) ? 1 : i.cantidad), 0)
   const presupuesto = comp.valor === 'presupuesto'
@@ -194,6 +202,27 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
         </div>
       )}
 
+      {/* 52: el pedido online que se pasa a venta; lo ya pagado se descuenta y entra a la caja con la venta. */}
+      {pedido && (
+        <div className="mx-4 mt-2.5 flex shrink-0 flex-col gap-1 rounded-control border border-acento/30 bg-acento-suave px-3 py-2 text-[13px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate font-medium">Pedido online #{pedido.numero} · {pedido.titulo}</span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              {pagadoPedido > 0 && <span className="font-mono tabular-nums">Pagado − {formatearPesos(pagadoPedido)}</span>}
+              <button type="button" onClick={s.quitarPedido} aria-label="Sacar el pedido de la venta" title="Vacía la venta. El pedido no cambia: sigue esperando su venta." className="rounded-control p-0.5 text-texto-3 hover:text-texto"><X size={13} /></button>
+            </span>
+          </div>
+          {pagadoPedido > 0 && <span className="text-[12px] text-texto-2">Ya pagó {pedido.forma === 'qr' ? 'con Mercado Pago' : 'por transferencia'}: entra a la caja al cobrar, sin pedir el QR.</span>}
+          {pedido.clienteNuevo && !cliente && (
+            <div className="flex items-center justify-between gap-2 text-[12px] text-texto-2">
+              <span className="min-w-0 truncate">{pedido.clienteNuevo.nombre} no está en Clientes.</span>
+              <button type="button" onClick={() => void crearCliente()} disabled={creandoCliente || !puedeClientes}
+                className="h-7 shrink-0 rounded-pastilla border border-borde-fuerte bg-superficie px-3 text-[12px] font-medium text-texto hover:bg-superficie-suave disabled:opacity-40">Crear cliente</button>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto">
         {vacio ? (
           <div className="flex h-full flex-col items-center justify-center gap-2.5 p-8 text-center text-texto-2">
@@ -217,7 +246,7 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
         )}
         {conDescuento && (
           <div className="flex items-center justify-between gap-2 text-[13px] text-texto-2">
-            <span>Descuento a toda la venta</span>
+            <span>{pedido?.conDescuento ? 'Promos del catálogo' : 'Descuento a toda la venta'}</span>
             <span className="flex items-center gap-2">
               {desc > 0 && <span className="font-mono tabular-nums text-texto">− {formatearPesos(desc)}</span>}
               <input type="number" min={0} value={s.descuentoGlobal || ''} placeholder="0" aria-label="Descuento de la venta" autoFocus={s.descuentoGlobal === 0}
@@ -237,7 +266,7 @@ export const PanelVenta = ({ numero, hora, puedeCobrar, onCobrar, listas, listaI
         {diferido > 0 && <div className="flex justify-between text-[13px] text-texto-2"><span>Queda en la cuenta corriente <span className="text-[12px]">(paquete)</span></span><span className="font-mono tabular-nums text-texto">− {formatearPesos(diferido)}</span></div>}
         {promoMedio && <div className="flex justify-between text-[13px] text-texto-2"><span>{promoMedio.nombre} <span className="text-[12px]">({promoMedio.etiqueta})</span></span><span className="font-mono tabular-nums text-texto">− {formatearPesos(promoMedio.ahorro)}</span></div>}
         {ahorro > 0 && <div className="flex justify-end"><span className="rounded-pastilla bg-ok-suave px-2.5 py-0.5 text-[12px] font-medium text-ok">Ahorraste {formatearPesos(ahorro)} con las promos</span></div>}
-        {(creditoAplicado > 0 || saldo > 0 || sena > 0 || diferido > 0) && (
+        {(creditoAplicado > 0 || saldo > 0 || sena > 0 || diferido > 0 || pagadoPedido > 0) && (
           <div className="flex justify-between text-[13px] text-texto-2"><span>Total de la venta</span><span className="font-mono tabular-nums text-texto">{formatearPesos(total)}</span></div>
         )}
         <div className="flex items-center justify-between gap-2">

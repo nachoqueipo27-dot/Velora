@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   BarChart3, CalendarDays, CircleHelp, ClipboardList, FileStack, FileText, IdCard, Landmark, LayoutDashboard, LogOut, Package,
-  PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, Tags, TimerOff, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
+  PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, ShoppingBag, Tags, TimerOff, Truck, Users, Wallet, WifiOff, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { useNavigationStore, MODULES, MENU_SIMPLE, gruposMenu, type ItemMenu } from '../../store/navigationStore'
 import { useMenuSimple } from '../../lib/permisos'
 import { useAvisosMenu, useCargarAvisosMenu } from '../../lib/avisosMenu'
+import { usePedidosOnline } from '../../lib/catalogo/pedidos'
 import { hayNovedadSinVer, useActualizacion } from '../../lib/actualizador'
 import { useNegocioStore } from '../../store/negocioStore'
 import { useSessionStore } from '../../store/sessionStore'
@@ -33,6 +34,7 @@ import { Logo } from '../marca/Logo'
 const ICONOS: Record<ItemMenu, LucideIcon> = {
   'dashboard': LayoutDashboard,
   'punto-venta': ScanBarcode,
+  'pedidos-online': ShoppingBag,
   'caja-diaria': Wallet,
   'devoluciones': RotateCcw,
   'clientes': Users,
@@ -107,6 +109,9 @@ export const Sidebar = () => {
   const simple = useMenuSimple()
   useCargarAvisosMenu(!simple)
   const avisos = useAvisosMenu()
+  // 52: Pedidos online, con el catálogo prendido (o con pedidos sin abrir).
+  const pedidosSinVer = usePedidosOnline(s => s.sinVer)
+  const recibiendo = usePedidosOnline(s => s.recibiendo)
   // 45: punto terracota en Inicio con una versión nueva o novedades sin ver (se apaga al abrir el Inicio).
   const novedad = useActualizacion(hayNovedadSinVer)
 
@@ -125,16 +130,18 @@ export const Sidebar = () => {
   // Recepción se ve si se ve Proveedores (usa su permiso).
   // 42e: con permiso de Precios pero no de Productos y precios, el ítem igual aparece (abre en Precios).
   const soloPrecios = !modulosVisibles.includes('inventario') && modulosVisibles.includes('lista-precios')
-  const visible = (id: ItemMenu) => modulosVisibles.includes(id === 'recepcion' ? 'proveedores' : id) || (id === 'inventario' && soloPrecios)
+  const visible = (id: ItemMenu) => id === 'pedidos-online' ? modulosVisibles.includes('punto-venta') && (recibiendo || pedidosSinVer > 0)
+    : modulosVisibles.includes(id === 'recepcion' ? 'proveedores' : id) || (id === 'inventario' && soloPrecios)
   const grupos = (simple
     ? [{ id: 'simple', label: null, modulos: MENU_SIMPLE }]
     : gruposMenu({ veFinanzas: visible('finanzas') }))
     .map(g => ({ ...g, modulos: g.modulos.filter(visible) }))
     .filter(g => g.modulos.length > 0)
   const enRecepcion = activeModule === 'proveedores' && SECCIONES_RECEPCION.includes(subseccion ?? '')
-  const etiqueta = (id: ItemMenu) => (id === 'recepcion' ? 'Recepción' : simple && id === 'caja-diaria' ? 'Mi caja' : MODULES.find(m => m.id === id)?.label ?? id)
-  // Números rojos (no en el menú simple).
-  const badge = (id: ItemMenu) => (simple ? 0 : id === 'recepcion' ? avisos.recepcion : id === 'ordenes-trabajo' ? avisos.ot : 0)
+  const enPedidos = activeModule === 'punto-venta' && subseccion === 'pedidos'
+  const etiqueta = (id: ItemMenu) => (id === 'recepcion' ? 'Recepción' : id === 'pedidos-online' ? 'Pedidos online' : simple && id === 'caja-diaria' ? 'Mi caja' : MODULES.find(m => m.id === id)?.label ?? id)
+  // Números rojos (no en el menú simple, salvo los pedidos online: el mostrador los atiende).
+  const badge = (id: ItemMenu) => (id === 'pedidos-online' ? pedidosSinVer : simple ? 0 : id === 'recepcion' ? avisos.recepcion : id === 'ordenes-trabajo' ? avisos.ot : 0)
   const nombre = negocio.nombreNegocio.trim()
   const iniciales = (usuario?.nombre ?? 'Velora').split(' ').map(p => p[0]).join('').slice(0, 2).toUpperCase()
 
@@ -142,17 +149,19 @@ export const Sidebar = () => {
     // Contraído: el ícono despliega el menú; no va a la función.
     if (contraido) { fijarContraido(false); return }
     if (id === 'recepcion') pedir({ modulo: 'proveedores', seccion: 'recepciones' })
+    else if (id === 'pedidos-online') pedir({ modulo: 'punto-venta', seccion: 'pedidos' })
+    else if (id === 'punto-venta' && enPedidos) pedir({ modulo: 'punto-venta', seccion: 'venta' })
     else if (id === 'inventario' && soloPrecios) pedir({ modulo: 'inventario', seccion: 'precios' })
     else setModule(id)
     fijarContraido(true)
   }
 
   const item = (id: ItemMenu, grande = false) => {
-    const activo = id === 'recepcion' ? enRecepcion : activeModule === id && !(id === 'proveedores' && enRecepcion)
+    const activo = id === 'recepcion' ? enRecepcion : id === 'pedidos-online' ? enPedidos : activeModule === id && !(id === 'proveedores' && enRecepcion) && !(id === 'punto-venta' && enPedidos)
     const Icono = ICONOS[id]
     const n = badge(id)
     const punto = id === 'dashboard' && novedad && activeModule !== 'dashboard'
-    const texto = n ? `${etiqueta(id)} (${n} ${id === 'recepcion' ? 'por controlar' : 'para entregar'})` : punto ? `${etiqueta(id)} (novedades de Velora)` : etiqueta(id)
+    const texto = n ? `${etiqueta(id)} (${n} ${id === 'recepcion' ? 'por controlar' : id === 'pedidos-online' ? 'sin abrir' : 'para entregar'})` : punto ? `${etiqueta(id)} (novedades de Velora)` : etiqueta(id)
     return (
       <button key={id} type="button" onClick={() => ir(id)} aria-current={activo ? 'page' : undefined}
         title={contraido ? `${texto} · tocá para desplegar el menú` : undefined} aria-label={n || punto ? texto : undefined}

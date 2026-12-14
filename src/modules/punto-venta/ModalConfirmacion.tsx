@@ -34,7 +34,7 @@ interface ModalConfirmacionProps {
 export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprobanteInicial = null }: ModalConfirmacionProps) => {
   const {
     carrito, formaPago, procesando, calcularTotal, confirmarVenta, empleadoPOS, credito, cliente,
-    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente,
+    calcularCredito, calcularSaldo, calcularACobrar, calcularExcedente, pedido, calcularPagadoPedido,
   } = usePosStore()
   const ed = useEdicion('punto-venta')
   const puedeCaja = usePermiso('caja-diaria') === 'editar'
@@ -78,6 +78,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
   const total = calcularTotal() // centavos
   const creditoAplicado = calcularCredito()
   const saldo = calcularSaldo()
+  const pagadoPedido = calcularPagadoPedido()
   const aCobrar = calcularACobrar()
   const excedente = calcularExcedente()
   const recibidoNum = aCentavos(Number(recibido) || 0) // el cajero tipea pesos
@@ -104,7 +105,8 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
     const manual = bruto - pos.calcularAhorroPromos() - conDescuento
     const pct = (bruto > 0 ? (manual / bruto) * 100 : 0) - pctCupon
     // 42e: un descuento ya autorizado con PIN en la línea no se vuelve a pedir (hasta ese %).
-    if (pct > Math.max(await leerUmbralDescuento(), pos.pctAutorizado) + 1e-9) {
+    // 52: el descuento de un pedido online lo dieron las promos y el cupón del catálogo: no pide PIN.
+    if (!pos.pedido && pct > Math.max(await leerUmbralDescuento(), pos.pctAutorizado) + 1e-9) {
       const ok = await autorizar({
         accion: 'descuento', titulo: `Descuento del ${pct.toLocaleString('es-AR', { maximumFractionDigits: 1 })}% en la venta`,
         resumen: [`Total ${formatearPesos(bruto)}`, `Con descuento ${formatearPesos(conDescuento)}`],
@@ -200,7 +202,13 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
               <span className="font-mono tabular-nums">− {formatearPesos(saldo)}</span>
             </div>
           )}
-          {(creditoAplicado > 0 || saldo > 0) && (
+          {pedido && pagadoPedido > 0 && (
+            <div className="flex justify-between text-[13px]">
+              <span className="text-texto-2">Pedido online #{pedido.numero} · ya pagó {pedido.forma === 'qr' ? 'con Mercado Pago' : 'por transferencia'}</span>
+              <span className="font-mono tabular-nums">− {formatearPesos(pagadoPedido)}</span>
+            </div>
+          )}
+          {(creditoAplicado > 0 || saldo > 0 || pagadoPedido > 0) && (
             <div className="flex items-baseline justify-between">
               <span className="text-seccion font-medium">A cobrar</span>
               <span className="font-mono text-[20px] font-semibold tabular-nums">{formatearPesos(aCobrar)}</span>

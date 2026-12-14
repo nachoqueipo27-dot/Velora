@@ -40,8 +40,9 @@ export const MODULES: { id: ModuleId; label: string }[] = [
   { id: 'ayuda',           label: 'Ayuda' },
 ]
 
-/** Ítem del menú: un módulo, o 'recepcion' (abre Proveedores en sus recepciones). */
-export type ItemMenu = ModuleId | 'recepcion'
+/** Ítem del menú: un módulo, 'recepcion' (abre Proveedores en sus recepciones) o 'pedidos-online' (52: abre
+ *  el Punto de venta en sus pedidos online; lo ve quien puede vender, con el catálogo prendido). */
+export type ItemMenu = ModuleId | 'recepcion' | 'pedidos-online'
 
 export interface GrupoMenu { id: string; label: string | null; modulos: ItemMenu[] }
 
@@ -54,7 +55,7 @@ export interface GrupoMenu { id: string; label: string | null; modulos: ItemMenu
 export function gruposMenu({ veFinanzas }: { veFinanzas: boolean }): GrupoMenu[] {
   return [
     { id: 'inicio', label: null, modulos: ['dashboard'] },
-    { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'caja-diaria', 'devoluciones'] },
+    { id: 'vender', label: 'Vender', modulos: ['punto-venta', 'pedidos-online', 'caja-diaria', 'devoluciones'] },
     { id: 'mercaderia', label: 'Mercadería', modulos: ['inventario', 'recepcion', 'proveedores'] },
     { id: 'atender', label: 'Atender', modulos: ['agenda', 'clientes', 'ordenes-trabajo', 'presupuestos'] },
     { id: 'negocio', label: veFinanzas ? 'Mi negocio' : 'Control', modulos: ['reportes', 'finanzas', 'empleados', 'documentos'] },
@@ -62,7 +63,7 @@ export function gruposMenu({ veFinanzas }: { veFinanzas: boolean }): GrupoMenu[]
 }
 
 /** Menú simple (42d): sin títulos de grupo, para el mostrador. "Mi caja" es la Caja de esta PC. */
-export const MENU_SIMPLE: ItemMenu[] = ['agenda', 'punto-venta', 'clientes', 'ordenes-trabajo', 'caja-diaria']
+export const MENU_SIMPLE: ItemMenu[] = ['agenda', 'punto-venta', 'pedidos-online', 'clientes', 'ordenes-trabajo', 'caja-diaria']
 
 /** Pedido a un módulo desde afuera (menú, buscador): abrir una sección o un registro. */
 export interface PedidoModulo { modulo: ModuleId; seccion: string; id?: number; /** 39c: un dato más (ej. el nombre del cliente). */ nombre?: string }
