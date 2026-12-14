@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · QR de las mesas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+@keyframes abre{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes velo{from{opacity:0}to{opacity:1}}
+@keyframes late{0%{box-shadow:0 0 0 0 rgba(200,54,30,.55)}70%{box-shadow:0 0 0 16px rgba(200,54,30,0)}100%{box-shadow:0 0 0 0 rgba(200,54,30,0)}}
+@keyframes timbre{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg)}30%{transform:rotate(14deg)}45%{transform:rotate(-10deg)}60%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+@keyframes entra{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.modal{animation:abre .22s ease both}
+.velo{animation:velo .2s ease both}
+.late{animation:late 1.2s ease-out infinite}
+.timbre{display:inline-flex;animation:timbre 1s ease infinite;transform-origin:50% 10%}
+.nuevo{animation:entra .25s ease both}
+@media (prefers-reduced-motion: reduce){.late,.timbre{animation:none}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1200px; box-sizing: border-box; padding: 32px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 20px; position: relative; overflow: hidden">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Configuración · Carta online · ventana aparte</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">QR de las <span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">mesas</span></h1></div>
+<div style="display: flex; align-items: center; gap: 10px"><div style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F1ECE5"><sc-for list="{{ sectores }}" as="z" hint-placeholder-count="2"><button type="button" onClick="{{ z.pick }}" aria-pressed="{{ z.on }}" style="{{ z.estilo }}">{{ z.nombre }}</button></sc-for></div><button type="button" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Imprimir todos</button><a href="CartaPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>Cerrar ventana</a></div>
+</div>
+<div style="padding: 14px 18px; border-radius: 14px; background: #FBEDE6; font-size: 13.5px; line-height: 1.5; color: #3A3832">Cada mesa del plano tiene su QR fijo. Tocá una mesa o un QR y se marcan los dos. Si movés una mesa en el plano o le cambiás el número, su QR sigue siendo el mismo. <a href="PlanoPC.dc.html" style="font-weight: 600; color: #1A1915">Editar el plano</a></div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="padding: 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 16px">Plano · {{ nombreSector }}</b><span style="font-size: 12.5px; color: #6E6A62">Tocá una mesa para ver su QR</span></div>
+<div style="position: relative; height: 414px; border-radius: 14px; background: #F7F2EC; overflow: hidden">
+<sc-if value="{{ sector.esSalon }}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" style="position: absolute; left: 690px; top: 30px; width: 70px; height: 230px; border-radius: 12px; background: #EDE6DC; display: flex; align-items: center; justify-content: center"><span style="transform: rotate(-90deg); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Barra</span></div><div aria-hidden="true" style="position: absolute; left: 520px; top: 300px; width: 240px; height: 74px; border-radius: 12px; border: 1.5px dashed #CFC8BC; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Entrada</div><div aria-hidden="true" style="position: absolute; left: 520px; top: 40px; width: 140px; height: 74px; border-radius: 12px; background: #EDE6DC; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Cocina</div></sc-if><sc-if value="{{ sector.esPatio }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position: absolute; left: 600px; top: 40px; width: 160px; height: 334px; border-radius: 14px; background: #E6EDE2; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6B7A62">Canteros</div></sc-if>
+<sc-for list="{{ mesas }}" as="m" hint-placeholder-count="12">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.elegida }}" aria-label="{{ m.label }}" style="{{ m.estilo }}"><b style="font-size: 20px; font-weight: 700; line-height: 1">{{ m.num }}</b><span style="display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; opacity: .75"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z"></path></svg>{{ m.pers }}</span></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: #3A3832"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFFFFF; border: 1.5px solid #CFC8BC"></span>Libre · solo ver la carta</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FBEDE6; border: 1.5px solid #E9A27F"></span>Abierta · se puede pedir</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFF3D6; border: 1.5px solid #E0B04A"></span>Pidió la cuenta</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FBE3DD; border: 1.5px solid #C8361E"></span>Llama al mozo</span></div>
+</div>
+
+<div style="padding: 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-size: 16px">Todos los QR · {{ nombreSector }}</b><span style="font-size: 12.5px; color: #6E6A62">{{ cuantos }}</span></div>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{ mesas }}" as="m" hint-placeholder-count="12">
+<button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.elegida }}" style="{{ m.tarjeta }}"><svg width="76" height="76" viewBox="-2 -2 29 29" role="img" aria-label="Código QR" style="display: block; flex: none; background: #FFFFFF; border-radius: 6px"><path fill="#1A1915" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM21 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM13 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM11 2h1v1h-1zM15 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM21 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM15 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM21 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM19 6h1v1h-1zM20 6h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM10 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM15 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM24 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM23 9h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM0 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM12 11h1v1h-1zM16 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM3 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM1 13h1v1h-1zM5 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM2 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM21 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM0 15h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM5 15h1v1h-1zM8 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM13 15h1v1h-1zM17 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM0 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM21 16h1v1h-1zM22 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM8 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM16 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM3 18h1v1h-1zM4 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM20 19h1v1h-1zM22 19h1v1h-1zM23 19h1v1h-1zM24 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM9 20h1v1h-1zM11 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM18 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM0 21h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM4 21h1v1h-1zM6 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM16 21h1v1h-1zM17 21h1v1h-1zM18 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM21 21h1v1h-1zM23 21h1v1h-1zM0 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM21 22h1v1h-1zM22 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM16 23h1v1h-1zM17 23h1v1h-1zM20 23h1v1h-1zM22 23h1v1h-1zM24 23h1v1h-1zM0 24h1v1h-1zM1 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM5 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM11 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1z"></path></svg><b style="font-size: 14px">Mesa {{ m.num }}</b><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: #6E6A62"><span style="{{ m.punto }}"></span>{{ m.estadoCorto }}</span></button>
+</sc-for>
+</div>
+</div>
+</div>
+
+<div style="padding: 22px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<span style="display: flex; flex-direction: column; gap: 4px"><b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">Mesa {{ d.num }}</b><span style="font-size: 13.5px; color: #6E6A62">{{ d.info }}</span></span>
+<span style="{{ d.chip }}">{{ d.estado }}</span>
+</div>
+<div style="align-self: center; padding: 14px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E8E2D8; box-shadow: 0 6px 18px rgba(26, 25, 21, .08)"><svg width="210" height="210" viewBox="-2 -2 29 29" role="img" aria-label="Código QR" style="display: block; flex: none; background: #FFFFFF; border-radius: 6px"><path fill="#1A1915" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM20 0h1v1h-1zM21 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM12 1h1v1h-1zM13 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM24 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM11 2h1v1h-1zM15 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM14 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM21 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM15 4h1v1h-1zM18 4h1v1h-1zM20 4h1v1h-1zM21 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM18 5h1v1h-1zM24 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM19 6h1v1h-1zM20 6h1v1h-1zM21 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM10 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM15 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM20 8h1v1h-1zM24 8h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM23 9h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM0 11h1v1h-1zM5 11h1v1h-1zM7 11h1v1h-1zM12 11h1v1h-1zM16 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM0 12h1v1h-1zM3 12h1v1h-1zM6 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM12 12h1v1h-1zM13 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM17 12h1v1h-1zM19 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM1 13h1v1h-1zM5 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM10 13h1v1h-1zM11 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM2 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM18 14h1v1h-1zM19 14h1v1h-1zM21 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM0 15h1v1h-1zM1 15h1v1h-1zM2 15h1v1h-1zM5 15h1v1h-1zM8 15h1v1h-1zM10 15h1v1h-1zM11 15h1v1h-1zM13 15h1v1h-1zM17 15h1v1h-1zM21 15h1v1h-1zM22 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM0 16h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM4 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM12 16h1v1h-1zM13 16h1v1h-1zM14 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM18 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM21 16h1v1h-1zM22 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM8 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM16 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM3 18h1v1h-1zM4 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM0 19h1v1h-1zM6 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM20 19h1v1h-1zM22 19h1v1h-1zM23 19h1v1h-1zM24 19h1v1h-1zM0 20h1v1h-1zM2 20h1v1h-1zM3 20h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM9 20h1v1h-1zM11 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM18 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM0 21h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM4 21h1v1h-1zM6 21h1v1h-1zM11 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM16 21h1v1h-1zM17 21h1v1h-1zM18 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM21 21h1v1h-1zM23 21h1v1h-1zM0 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM6 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM16 22h1v1h-1zM18 22h1v1h-1zM19 22h1v1h-1zM21 22h1v1h-1zM22 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM11 23h1v1h-1zM12 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM16 23h1v1h-1zM17 23h1v1h-1zM20 23h1v1h-1zM22 23h1v1h-1zM24 23h1v1h-1zM0 24h1v1h-1zM1 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM5 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM11 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM14 24h1v1h-1zM15 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1z"></path></svg></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Lleva a</span><div style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 10px; border: 1px solid #D8D2C7"><span style="flex: 1; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">carta.velorasistema.com.ar/lo-de-tito/mesa/{{ d.num }}</span><button type="button" onClick="{{ copiar }}" style="{{ copiarEstilo }}">{{ copiarTxt }}</button></div></div>
+<div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; background: #F7F2EC"><b style="font-size: 13.5px">{{ d.ahora }}</b><span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">{{ d.ahoraAyuda }}</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #1A1915; background: #1A1915; font: 600 14px Geist, sans-serif; color: #FBF6F1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Reimprimir este QR</button>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><button type="button" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Descargar PNG</button><a href="CartaMesa.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Ver como cliente</a></div>
+<sc-if value="{{ d.puedeCerrar }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ cerrarSesion }}" style="min-height: 40px; padding: 0 4px; border: 0; background: transparent; cursor: pointer; font: 600 13px Geist, sans-serif; color: #A3341C; text-decoration: underline">Cerrar la sesión de la mesa ahora</button></sc-if>
+</div>
+<span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">Impreso el 02/12/2026 como cartel de mesa. Reimprimilo solo si se rompe o se pierde: el QR nuevo es igual al anterior.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 1200}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this.tc); }
+  renderVals() {
+    const st = this.state || {};
+    const SALON = [[1, 'Salón', 'cuad', 40, 40, 74, 74, 4, 'libre'], [2, 'Salón', 'cuad', 150, 40, 74, 74, 4, 'abierta'], [3, 'Salón', 'cuad', 260, 40, 74, 74, 4, 'libre'], [4, 'Salón', 'cuad', 370, 40, 74, 74, 4, 'abierta'], [5, 'Salón', 'larga', 40, 170, 160, 74, 6, 'cuenta'], [6, 'Salón', 'larga', 240, 170, 160, 74, 6, 'libre'], [7, 'Salón', 'red', 440, 162, 90, 90, 4, 'llama'], [8, 'Salón', 'red', 560, 162, 90, 90, 2, 'libre'], [9, 'Salón', 'cuad', 40, 300, 74, 74, 2, 'libre'], [10, 'Salón', 'cuad', 150, 300, 74, 74, 4, 'abierta'], [11, 'Salón', 'cuad', 260, 300, 74, 74, 4, 'libre'], [12, 'Salón', 'cuad', 370, 300, 74, 74, 2, 'libre']];
+    const PATIO = [[20, 'Patio', 'red', 80, 70, 90, 90, 4, 'abierta'], [21, 'Patio', 'red', 240, 70, 90, 90, 4, 'libre'], [22, 'Patio', 'red', 400, 70, 90, 90, 4, 'libre'], [23, 'Patio', 'red', 80, 240, 90, 90, 2, 'libre'], [24, 'Patio', 'red', 240, 240, 90, 90, 2, 'cuenta'], [25, 'Patio', 'red', 400, 240, 90, 90, 6, 'libre']];
+
+    const EST = {
+      libre: { nombre: 'Libre', fondo: '#FFFFFF', borde: '#CFC8BC', tinta: '#1A1915', punto: '#B8B2A7' },
+      abierta: { nombre: 'Abierta', fondo: '#FBEDE6', borde: '#E9A27F', tinta: '#1A1915', punto: '#D9572B' },
+      cuenta: { nombre: 'Pidió la cuenta', fondo: '#FFF3D6', borde: '#E0B04A', tinta: '#5C3B00', punto: '#C08A12' },
+      llama: { nombre: 'Llama al mozo', fondo: '#FBE3DD', borde: '#C8361E', tinta: '#8A2412', punto: '#C8361E' }
+    };
+
+    const sec = st.sec === undefined ? 0 : st.sec;
+    const segE = (on) => 'min-width: 110px; min-height: 40px; padding: 0 14px; border-radius: 9px; border: 0; cursor: pointer; font: 600 13px Geist, sans-serif; ' + (on ? 'background: #FFFFFF; color: #1A1915; box-shadow: 0 1px 3px rgba(26, 25, 21, .12)' : 'background: transparent; color: #6E6A62');
+    const sectores = [['Salón', SALON.length], ['Patio', PATIO.length]].map(([n, c], i) => ({ nombre: n + ' · ' + c, on: i === sec, pick: () => this.setState({ sec: i, sel: i === 0 ? 7 : 20 }), estilo: segE(i === sec) }));
+    const lista = sec === 0 ? SALON : PATIO;
+    const sector = { esSalon: sec === 0, esPatio: sec === 1 };
+
+    const sel = st.sel === undefined ? 7 : st.sel;
+    const cerradas = st.cerradas || [];
+    const mesas = lista.map(([num, sectorN, forma, x, y, w, h, pers, est0]) => {
+      const estado = cerradas.indexOf(num) >= 0 ? 'libre' : (est0 === 'llama' ? 'abierta' : est0);
+
+      const e = EST[estado];
+      const radio = forma === 'red' ? '999px' : '14px';
+      const elegida = num === sel;
+      const estilo = 'position: absolute; left: ' + x + 'px; top: ' + y + 'px; width: ' + w + 'px; height: ' + h + 'px; box-sizing: border-box; border-radius: ' + radio + '; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: Geist, sans-serif; transition: box-shadow .15s, transform .15s; background: ' + e.fondo + '; color: ' + e.tinta + '; border: 2px solid ' + e.borde + (elegida ? '; box-shadow: 0 0 0 3px #FBF6F1, 0 0 0 6px #1A1915; transform: scale(1.04)' : '');
+
+      return {
+        num: String(num), pers: pers + 'p', elegida, estilo, label: 'Mesa ' + num + ', ' + e.nombre,
+        pick: () => this.setState({ sel: num }),
+        estadoCorto: e.nombre,
+        punto: 'width: 8px; height: 8px; border-radius: 9px; background: ' + e.punto,
+        tarjeta: 'display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: 14px; cursor: pointer; font-family: Geist, sans-serif; color: #1A1915; background: ' + (elegida ? '#FBF6F1' : '#FFFFFF') + '; border: ' + (elegida ? '2px solid #1A1915' : '1px solid #E8E2D8')
+      };
+    });
+    const m = lista.find((r) => r[0] === sel) || lista[0];
+    const estado = cerradas.indexOf(m[0]) >= 0 ? 'libre' : (m[8] === 'llama' ? 'abierta' : m[8]);
+    const e = EST[estado];
+    const formas = { cuad: 'cuadrada', larga: 'larga', red: 'redonda' };
+    const ahora = {
+      libre: ['Libre · solo ver la carta', 'Si alguien escanea, ve la carta pero no puede pedir hasta que abras la mesa en el plano.'],
+      abierta: ['Abierta desde las 20:58 · se puede pedir', 'Conectados: Ignacio, Sofi y Martín. Al cerrar la mesa se cierra la sesión.'],
+      cuenta: ['Pidió la cuenta a las 21:52', 'Ya no se pueden sumar rondas. Cuando pagan todo, la mesa se libera sola.']
+    }[estado];
+    const copiado = !!st.copiado;
+    return {
+      sectores, sector, mesas,
+      nombreSector: sec === 0 ? 'Salón' : 'Patio',
+      cuantos: lista.length + ' mesas · ' + lista.length + ' QR',
+      d: {
+        num: String(m[0]), info: m[1] + ' · ' + m[7] + ' personas · ' + formas[m[2]],
+        estado: e.nombre, ahora: ahora[0], ahoraAyuda: ahora[1], puedeCerrar: estado !== 'libre',
+        chip: 'flex: none; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: ' + e.fondo + '; color: ' + e.tinta + '; border: 1px solid ' + e.borde
+      },
+      cerrarSesion: () => this.setState({ cerradas: cerradas.concat([m[0]]) }),
+      copiar: () => { this.setState({ copiado: true }); clearTimeout(this.tc); this.tc = setTimeout(() => this.setState({ copiado: false }), 1500); },
+      copiarTxt: copiado ? 'Copiado' : 'Copiar',
+      copiarEstilo: 'flex: none; min-height: 36px; padding: 0 12px; border-radius: 8px; cursor: pointer; font: 600 12.5px Geist, sans-serif; ' + (copiado ? 'background: #EAF3EC; color: #1E5A36; border: 1px solid #BFD9C6' : 'background: #FFFFFF; color: #1A1915; border: 1px solid #D8D2C7')
+    };
+  }
+}
+</script>
+</body>
+</html>

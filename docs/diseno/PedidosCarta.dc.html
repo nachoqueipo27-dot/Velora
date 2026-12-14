@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · Pedidos de la carta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+@keyframes abre{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes velo{from{opacity:0}to{opacity:1}}
+@keyframes late{0%{box-shadow:0 0 0 0 rgba(200,54,30,.55)}70%{box-shadow:0 0 0 16px rgba(200,54,30,0)}100%{box-shadow:0 0 0 0 rgba(200,54,30,0)}}
+@keyframes timbre{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg)}30%{transform:rotate(14deg)}45%{transform:rotate(-10deg)}60%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+@keyframes entra{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.modal{animation:abre .22s ease both}
+.velo{animation:velo .2s ease both}
+.late{animation:late 1.2s ease-out infinite}
+.timbre{display:inline-flex;animation:timbre 1s ease infinite;transform-origin:50% 10%}
+.nuevo{animation:entra .25s ease both}
+@media (prefers-reduced-motion: reduce){.late,.timbre{animation:none}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 960px; box-sizing: border-box; padding: 32px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 20px; position: relative; overflow: hidden">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Gastronomía · turno noche</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">Pedidos de la <span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">carta</span></h1></div>
+<a href="MozoPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Volver al salón</a>
+</div>
+
+<div style="display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 18px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F1ECE5"><sc-for list="{{ filtros }}" as="f" hint-placeholder-count="2"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="{{ f.estilo }}">{{ f.nombre }}</button></sc-for></div>
+<sc-for list="{{ cola }}" as="p" hint-placeholder-count="3">
+<button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.on }}" style="{{ p.tarjeta }}">
+<span style="display: flex; align-items: center; gap: 10px"><b style="flex: 1; font-size: 17px; text-align: left">{{ p.titulo }}</b><span style="{{ p.chip }}">{{ p.estado }}</span></span>
+<span style="font-size: 13px; color: #6E6A62; text-align: left">{{ p.sub }}</span>
+<span style="display: flex; align-items: center; gap: 6px"><sc-for list="{{ p.caras }}" as="c" hint-placeholder-count="2"><span style="{{ c.estilo }}">{{ c.ini }}</span></sc-for><span style="flex: 1"></span><b style="font-size: 14px">{{ p.total }}</b></span>
+</button>
+</sc-for>
+<sc-if value="{{ vacia }}" hint-placeholder-val="{{ false }}"><div style="padding: 22px; border-radius: 16px; border: 1.5px dashed #D8D2C7; font-size: 14px; line-height: 1.5; color: #6E6A62; text-align: center">No hay nada por confirmar. Cuando una mesa envíe una ronda, aparece acá con un sonido.</div></sc-if>
+</div>
+
+<sc-if value="{{ hay }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 24px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 18px">
+<sc-if value="{{ okVisible }}" hint-placeholder-val="{{ false }}"><div class="nuevo" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #EAF3EC; color: #1E5A36; font-size: 13.5px; font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>{{ okTexto }}</div></sc-if>
+<div style="display: flex; align-items: flex-start; gap: 16px">
+<span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 40px; line-height: 1">{{ s.titulo }}</b><span style="font-size: 13.5px; color: #6E6A62">{{ s.info }}</span></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-size: 12.5px; color: #6E6A62">Esta ronda</span><b style="font-size: 22px">{{ s.total }}</b><span style="font-size: 12.5px; color: #6E6A62">Cuenta de la mesa {{ s.cuenta }}</span></span>
+</div>
+<sc-if value="{{ s.hayObsMesa }}" hint-placeholder-val="{{ true }}"><div style="display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #FFF3D6; color: #5C3B00"><b style="font-size: 13.5px; white-space: nowrap">Para toda la mesa:</b><span style="font-size: 13.5px">«{{ s.obsMesa }}»</span></div></sc-if>
+
+<div style="display: flex; flex-direction: column; border: 1px solid #E8E2D8; border-radius: 14px; overflow: hidden">
+<sc-for list="{{ s.personas }}" as="g" hint-placeholder-count="2">
+<div style="{{ g.bloque }}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: #F7F2EC"><span style="{{ g.cara }}">{{ g.ini }}</span><b style="flex: 1; font-size: 15px">Pidió {{ g.nombre }}</b><span style="font-size: 13px; color: #6E6A62">{{ g.cuantas }}</span><b style="font-size: 14px">{{ g.total }}</b></div>
+<sc-for list="{{ g.items }}" as="i" hint-placeholder-count="2">
+<div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-top: 1px solid #ECE8E1">
+<sc-if value="{{ i.fijo }}" hint-placeholder-val="{{ true }}"><b style="flex: none; width: 28px; font-size: 15px">{{ i.cant }}×</b></sc-if><sc-if value="{{ i.editable }}" hint-placeholder-val="{{ false }}"><div style="flex: none; display: inline-flex; align-items: center; height: 36px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ i.menos }}" aria-label="Uno menos" style="width: 34px; height: 34px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 22px; text-align: center; font-size: 14px; font-weight: 700">{{ i.cant }}</span><button type="button" onClick="{{ i.mas }}" aria-label="Uno más" style="width: 34px; height: 34px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">+</button></div></sc-if>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px"><b style="{{ i.nombreEstilo }}">{{ i.nombre }}</b><sc-if value="{{ i.cambiado }}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; padding: 2px 7px; border-radius: 6px; background: #E6EEF6; color: #1F4E7A; font-size: 11.5px; font-weight: 700">{{ i.cambioTxt }}</span></sc-if><span style="font-size: 13px; color: #6E6A62">{{ i.mods }}</span><sc-if value="{{ i.hayObs }}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; padding: 3px 8px; border-radius: 6px; background: #FFF3D6; color: #5C3B00; font-size: 12.5px; font-weight: 600">«{{ i.obs }}»</span></sc-if></span>
+<span style="{{ i.sector }}">{{ i.sectorNombre }}</span>
+<b style="flex: none; width: 86px; text-align: right; font-size: 14px">{{ i.precio }}</b>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #3A3832"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"></path></svg><span>Al confirmar sale la comanda en: <b>{{ s.sectores }}</b>. La mesa lo ve como «En la cocina».</span></div>
+
+<sc-if value="{{ rechazando }}" hint-placeholder-val="{{ false }}">
+<div class="nuevo" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: #FBEAE6">
+<b style="font-size: 14px; color: #8A2A14">¿Por qué no se puede hacer? Se lo avisamos a la mesa.</b>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ motivos }}" as="m" hint-placeholder-count="3"><button type="button" onClick="{{ m.pick }}" aria-pressed="{{ m.on }}" style="{{ m.estilo }}">{{ m.nombre }}</button></sc-for></div>
+<div style="display: flex; gap: 8px"><button type="button" onClick="{{ rechazar }}" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 0; background: #A3341C; color: #FFFFFF; font: 600 14px Geist, sans-serif; cursor: pointer">Rechazar la ronda</button><button type="button" onClick="{{ noRechazar }}" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Volver</button></div>
+</div>
+</sc-if>
+<sc-if value="{{ editando }}" hint-placeholder-val="{{ false }}">
+<div class="nuevo" style="display: flex; flex-direction: column; gap: 10px; padding: 16px; border-radius: 14px; background: #EEF3F8">
+<b style="font-size: 14px; color: #1F4E7A">Cambiá las cantidades. Lo que quede en 0 se saca de la ronda.</b>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600; color: #1A1915">Mensaje para la mesa (opcional)</span><input type="text" value="{{ nota }}" onInput="{{ escribirNota }}" placeholder="Ej.: no queda flan, les ofrecemos panqueque" style="box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #C9D6E4; background: #FFFFFF; font: 400 14px Geist, sans-serif; color: #1A1915; outline: 0"></label>
+<span style="font-size: 12.5px; line-height: 1.45; color: #3A3832">La mesa ve el cambio en su pedido, marcado como «Lo cambió el mozo». Para sumar algo nuevo, cargalo en la mesa desde el punto de venta.</span>
+<div style="display: flex; gap: 8px"><button type="button" onClick="{{ confirmarCambios }}" style="min-height: 46px; padding: 0 18px; border-radius: 12px; border: 0; background: #D9572B; color: #FFFFFF; font: 600 14px Geist, sans-serif; cursor: pointer">Confirmar con los cambios</button><button type="button" onClick="{{ cancelarCambios }}" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Cancelar</button></div>
+</div>
+</sc-if>
+<sc-if value="{{ botones }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 10px">
+<button type="button" onClick="{{ abrirRechazo }}" style="min-height: 52px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #A3341C; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">No se puede</button>
+<button type="button" onClick="{{ abrirCambios }}" style="min-height: 52px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Cambiar algo</button>
+<button type="button" onClick="{{ confirmar }}" style="min-height: 52px; border-radius: 12px; border: 0; background: #D9572B; color: #FFFFFF; font: 600 16px Geist, sans-serif; cursor: pointer">Confirmar y mandar a la cocina</button>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 960}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this.tOk); }
+  renderVals() {
+    const st = this.state || {};
+    const fmt = (v) => '$ ' + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const SECT = { Cocina: 'background: #FBEDE6; color: #A8431F', Barra: 'background: #E6EEF6; color: #1F4E7A' };
+    const caraColor = { Ignacio: '#7A2633', 'Martín': '#D8D2C7', 'Lucía': '#E9E2D6', Pablo: '#D8D2C7', Caro: '#E9E2D6' };
+    const P = [
+      { id: 7, titulo: 'Mesa 7 · Ronda 2', info: 'Salón · Juan · enviada 21:34 · hace 1 min', cuenta: 46100, obsMesa: 'Traigan todo junto',
+        personas: [['Ignacio', [[1, 'Bife de chorizo', 'A punto · papas rústicas · huevo frito', 'Cortado en tiras, por favor', 24200, 'Cocina'], [1, 'Cerveza tirada', 'Pinta · rubia', '', 5500, 'Barra']]],
+                   ['Martín', [[1, 'Panqueque', 'Con dulce de leche', '', 5800, 'Cocina']]]] },
+      { id: 10, titulo: 'Mesa 10 · Ronda 1', info: 'Salón · Pedro · enviada 21:32 · espera hace 9 min', demora: true, cuenta: 31000, obsMesa: '',
+        personas: [['Lucía', [[2, 'Empanada de carne', 'Al horno', '', 4800, 'Cocina'], [1, 'Malbec de la casa', 'Copa', '', 4500, 'Barra']]],
+                   ['Pablo', [[1, 'Vacío', 'Papas fritas', '', 18900, 'Cocina'], [1, 'Agua sin gas', '500 ml', '', 2800, 'Barra']]]] },
+      { id: 20, titulo: 'Mesa 20 · Ronda 3', info: 'Patio · Pedro · enviada 21:35 · recién', cuenta: 52300, obsMesa: '',
+        personas: [['Caro', [[1, 'Flan casero', 'Con dulce de leche', 'Sin crema', 5200, 'Cocina']]]] }
+    ];
+    const hechos = st.hechos || {};
+    const filtro = st.filtro || 0;
+    const segF = (on) => 'flex: 1; min-height: 40px; padding: 0 6px; border-radius: 9px; border: 0; cursor: pointer; font: 600 13px Geist, sans-serif; ' + (on ? 'background: #FFFFFF; color: #1A1915; box-shadow: 0 1px 3px rgba(26, 25, 21, .12)' : 'background: transparent; color: #6E6A62');
+    const pend = P.filter((p) => !hechos[p.id]);
+    const listos = P.filter((p) => hechos[p.id]);
+    const filtros = [['Por confirmar · ' + pend.length, 0], ['Resueltos hoy · ' + (17 + listos.length), 1]].map(([nombre, i]) => ({ nombre, on: i === filtro, pick: () => this.setState({ filtro: i }), estilo: segF(i === filtro) }));
+    const visibles = filtro === 0 ? pend : listos;
+    let selId = st.sel === undefined ? 7 : st.sel;
+    if (!visibles.find((p) => p.id === selId)) selId = visibles.length ? visibles[0].id : null;
+    const camb = st.camb || {};
+    const cantDe = (pid, gi, ii, orig) => { const k = pid + '-' + gi + '-' + ii; return camb[k] === undefined ? orig : camb[k]; };
+    const totalDe = (p) => p.personas.reduce((a, g, gi) => a + g[1].reduce((b, i, ii) => b + cantDe(p.id, gi, ii, i[0]) * (i[4] / i[0]), 0), 0);
+    const cuantasDe = (p) => p.personas.reduce((a, g, gi) => a + g[1].reduce((b, i, ii) => b + cantDe(p.id, gi, ii, i[0]), 0), 0);
+    const cara = (n, size) => 'flex: none; width: ' + size + 'px; height: ' + size + 'px; border-radius: 999px; background: ' + caraColor[n] + '; color: ' + (n === 'Ignacio' ? '#FFFFFF' : '#1A1915') + '; font-size: ' + (size > 26 ? 12 : 10.5) + 'px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center';
+    const cola = visibles.map((p) => {
+      const on = p.id === selId, h = hechos[p.id];
+      const n = cuantasDe(p);
+      return {
+        titulo: p.titulo, on, pick: () => this.setState({ sel: p.id, rechazando: false }),
+        sub: p.info.split(' · ').slice(0, 2).join(' · ') + ' · ' + n + (n === 1 ? ' cosa' : ' cosas'),
+        estado: h ? (h === 'ok' ? 'Confirmado' : h === 'okc' ? 'Con cambios' : 'Rechazado') : p.info.split(' · ').pop(),
+        chip: 'flex: none; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; ' + (h === 'ok' || h === 'okc' ? 'background: #EAF3EC; color: #1E7A46' : h ? 'background: #FBEAE6; color: #A3341C' : p.demora ? 'background: #C8361E; color: #FFFFFF' : 'background: #FBEDE6; color: #A8431F'),
+        caras: p.personas.map((g) => ({ ini: g[0][0], estilo: cara(g[0], 26) })),
+        total: fmt(totalDe(p)),
+        tarjeta: 'display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 16px; cursor: pointer; font-family: Geist, sans-serif; color: #1A1915; background: #FFFFFF; ' + (on ? 'border: 2px solid #1A1915' : 'border: 1px solid #E8E2D8')
+      };
+    });
+    const p = P.find((x) => x.id === selId);
+    let s = {};
+    if (p) {
+      const sectores = {};
+      p.personas.forEach((g, gi) => g[1].forEach((i, ii) => { const q = cantDe(p.id, gi, ii, i[0]); if (q) sectores[i[5]] = (sectores[i[5]] || 0) + q; }));
+      s = {
+        titulo: p.titulo, info: p.info, total: fmt(totalDe(p)), cuenta: fmt(p.cuenta),
+        obsMesa: p.obsMesa, hayObsMesa: !!p.obsMesa,
+        sectores: Object.keys(sectores).map((k) => k + ' (' + sectores[k] + ')').join(' y '),
+        personas: p.personas.map(([nombre, items], gi) => {
+          const c = items.reduce((a, i, ii) => a + cantDe(p.id, gi, ii, i[0]), 0);
+          return {
+            nombre, ini: nombre[0], cara: cara(nombre, 30),
+            cuantas: c + (c === 1 ? ' cosa' : ' cosas'),
+            total: fmt(items.reduce((a, i, ii) => a + cantDe(p.id, gi, ii, i[0]) * (i[4] / i[0]), 0)),
+            bloque: gi ? 'border-top: 1px solid #E8E2D8' : '',
+            items: items.map(([cant0, n, mods, obs, precio, sec], ii) => {
+              const cant = cantDe(p.id, gi, ii, cant0), k = p.id + '-' + gi + '-' + ii;
+              const poner = (v) => this.setState({ camb: Object.assign({}, (this.state && this.state.camb) || {}, { [k]: v }) });
+              return {
+              cant: String(cant), nombre: n, mods, obs, hayObs: !!obs, precio: fmt(cant * precio / cant0), sectorNombre: sec,
+              editable: !!st.editando, fijo: !st.editando,
+              menos: () => poner(Math.max(0, cant - 1)), mas: () => poner(cant + 1),
+              cambiado: cant !== cant0, cambioTxt: cant === 0 ? 'Se saca' : 'Antes ' + cant0,
+              nombreEstilo: 'font-size: 15px' + (cant === 0 ? '; text-decoration: line-through; color: #8A857C' : ''),
+              sector: 'flex: none; padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; ' + SECT[sec]
+            }; })
+          };
+        })
+      };
+    }
+    const resuelto = p && hechos[p.id];
+    const MOT = ['Se terminó un plato', 'La cocina ya cerró', 'Hablalo con el mozo'];
+    const mot = st.mot === undefined ? 0 : st.mot;
+    const motivos = MOT.map((nombre, i) => ({ nombre, on: i === mot, pick: () => this.setState({ mot: i }),
+      estilo: 'min-height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer; font: 600 13px Geist, sans-serif; ' + (i === mot ? 'background: #A3341C; color: #FFFFFF; border: 1px solid #A3341C' : 'background: #FFFFFF; color: #1A1915; border: 1px solid #E0B8AC') }));
+    const resolver = (como) => {
+      const n = Object.assign({}, hechos, { [p.id]: como });
+      const quedan = P.filter((x) => !n[x.id]);
+      this.setState({ hechos: n, rechazando: false, editando: false, sel: quedan.length ? quedan[0].id : p.id, ok: (como === 'ok' || como === 'okc' ? p.titulo + ' confirmada' + (como === 'okc' ? ' con cambios' : '') + ' · salió la comanda en ' + s.sectores : p.titulo + ' rechazada · le avisamos a la mesa') });
+      clearTimeout(this.tOk); this.tOk = setTimeout(() => this.setState({ ok: '' }), 3500);
+    };
+    return {
+      filtros, cola, s, motivos,
+      vacia: visibles.length === 0, hay: !!p,
+      okVisible: !!st.ok, okTexto: st.ok || '',
+      rechazando: !!st.rechazando && !st.editando && !resuelto,
+      botones: !st.rechazando && !st.editando && !resuelto,
+      editando: !!st.editando && !resuelto,
+      abrirCambios: () => this.setState({ editando: true, rechazando: false }),
+      cancelarCambios: () => { const c = Object.assign({}, camb); Object.keys(c).forEach((k) => { if (k.indexOf(p.id + '-') === 0) delete c[k]; }); this.setState({ editando: false, camb: c }); },
+      confirmarCambios: () => resolver('okc'),
+      nota: st.nota || '', escribirNota: (e) => this.setState({ nota: e.target.value }),
+      confirmar: () => resolver('ok'),
+      abrirRechazo: () => this.setState({ rechazando: true }),
+      noRechazar: () => this.setState({ rechazando: false }),
+      rechazar: () => resolver('no')
+    };
+  }
+}
+</script>
+</body>
+</html>

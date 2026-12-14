@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · Pedidos online</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+input::placeholder{color:#8A857C}
+@keyframes entra{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+@keyframes suena{0%,100%{transform:rotate(0)}20%{transform:rotate(-14deg)}40%{transform:rotate(12deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(5deg)}}
+.aviso{animation:entra .35s cubic-bezier(.2,.8,.2,1) both}
+@keyframes abre{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.modal{animation:abre .22s ease both}
+.timbre svg{animation:suena .8s ease .35s 2}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1000px; box-sizing: border-box; padding: 36px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 20px; position: relative; overflow: hidden">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Ventas</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">Pedidos <span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">online</span></h1></div><div style="display: flex; align-items: center; gap: 10px"><span style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #1E7A46; font-weight: 600"><span style="width: 8px; height: 8px; border-radius: 9px; background: #1E7A46"></span>Recibiendo pedidos</span><a href="CatalogoPC.dc.html" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">Configurar catálogo</a></div></div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{ filtros }}" as="f" hint-placeholder-count="4"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="{{ f.estilo }}">{{ f.nombre }}<span style="{{ f.numEstilo }}">{{ f.n }}</span></button></sc-for></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{ pedidos }}" as="p" hint-placeholder-count="5"><button type="button" onClick="{{ p.pick }}" aria-pressed="{{ p.sel }}" style="{{ p.estilo }}">
+<span style="display: flex; align-items: center; gap: 8px; width: 100%"><b style="font-size: 14.5px">#{{ p.num }}</b><span style="flex: 1; min-width: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ p.cliente }}</span><b style="font-size: 14.5px">{{ p.total }}</b></span>
+<span style="display: flex; align-items: center; gap: 6px; width: 100%; flex-wrap: wrap"><span style="{{ p.estadoEstilo }}">{{ p.estado }}</span><sc-if value="{{ p.mayorista }}" hint-placeholder-val="{{ false }}"><span style="padding: 2px 8px; border-radius: 999px; background: #1A1915; color: #FBF6F1; font-size: 11.5px; font-weight: 600">Mayorista</span></sc-if><span style="font-size: 12.5px; color: #6E6A62">{{ p.resumen }}</span><span style="flex: 1"></span><span style="font-size: 12px; color: #6E6A62">{{ p.hace }}</span></span>
+</button></sc-for></div>
+<div style="padding: 22px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px"><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #6E6A62">{{ d.origen }} · {{ d.hora }}</span><b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 34px; line-height: 1">Pedido #{{ d.num }}</b></span><span style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px"><b style="font-size: 24px">{{ d.total }}</b><span style="{{ d.pagoEstilo }}">{{ d.pago }}</span><sc-if value="{{ d.conComp }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ abrirComp }}" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; margin-top: 4px"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6"></path></svg>Ver comprobante</button></sc-if></span></div>
+<div style="display: flex; gap: 6px"><sc-for list="{{ d.pasos }}" as="s" hint-placeholder-count="4"><button type="button" onClick="{{ s.pick }}" aria-pressed="{{ s.on }}" style="{{ s.estilo }}"><span style="{{ s.bola }}"><sc-if value="{{ s.hecho }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></span>{{ s.nombre }}</button></sc-for></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="padding: 14px; border-radius: 12px; background: #F7F2EC; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6E6A62">Cliente</span><b style="font-size: 15px">{{ d.cliente }}</b><span style="font-size: 13.5px; color: #3A3832">{{ d.tel }}</span><a href="#" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; align-self: flex-start; margin-top: 6px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1L4 20z"></path></svg>Escribirle</a></div>
+<div style="padding: 14px; border-radius: 12px; background: #F7F2EC; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6E6A62">Entrega</span><b style="font-size: 15px">{{ d.entrega }}</b><span style="font-size: 13.5px; color: #3A3832">{{ d.entregaDet }}</span></div>
+</div>
+<div style="border: 1px solid #ECE8E1; border-radius: 12px; overflow: hidden"><sc-for list="{{ d.items }}" as="i" hint-placeholder-count="4"><div style="{{ i.fila }}"><span style="width: 28px; font-size: 14px; font-weight: 700">{{ i.q }}×</span><span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span style="font-size: 14px; font-weight: 500">{{ i.nombre }}</span><span style="font-size: 12px; color: #6E6A62">{{ i.detalle }}</span></span><span style="{{ i.stockEstilo }}">{{ i.stock }}</span><b style="width: 92px; text-align: right; font-size: 14px">{{ i.total }}</b></div></sc-for></div>
+<sc-if value="{{ d.conObs }}" hint-placeholder-val="{{ true }}"><div style="padding: 12px 14px; border-radius: 12px; background: #FBEDE6; font-size: 13.5px; color: #3A3832"><b>Observaciones:</b> {{ d.obs }}</div></sc-if>
+<sc-if value="{{ d.vendido }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #EAF3EC; border: 1px solid #BFD9C6; font-size: 13.5px; color: #1E5A36"><span style="width: 22px; height: 22px; border-radius: 999px; background: #1E7A46; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span style="flex: 1"><b>Venta #{{ d.venta }}</b> · descontó el stock y entró a Caja 1 como {{ d.medioCaja }}.</span><a href="#" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">Ver venta</a></div></sc-if>
+<div style="display: flex; gap: 10px; align-items: center; padding-top: 4px; border-top: 1px solid #ECE8E1; padding-top: 16px">
+<sc-if value="{{ d.sinVender }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ d.vender }}" style="min-height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: #D9572B; font: 600 13.5px Geist, sans-serif; color: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 46px; padding: 0 20px; font-size: 14.5px">Pasar a venta</button></sc-if>
+<button type="button" onClick="{{ d.siguiente }}" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 46px">{{ d.siguienteTxt }}</button>
+<button type="button" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 46px">Imprimir</button>
+<span style="flex: 1"></span>
+<button type="button" style="min-height: 46px; padding: 0 12px; border: 0; background: transparent; cursor: pointer; font: 600 13px Geist, sans-serif; color: #A33A1E">Cancelar pedido</button>
+</div>
+<span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62; margin-top: -6px">{{ d.ayudaVenta }}</span>
+</div>
+</div>
+<sc-if value="{{ hayAviso }}" hint-placeholder-val="{{ true }}"><div class="aviso" role="status" style="position: absolute; top: 24px; right: 40px; width: 380px; z-index: 5; padding: 16px; border-radius: 16px; background: #1A1915; color: #FBF6F1; box-shadow: 0 18px 40px rgba(26, 25, 21, .28); display: flex; gap: 12px">
+<span class="timbre" style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: #D9572B; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><b style="font-size: 15px">Pedido nuevo · #1043</b><span style="font-size: 13px; color: #CFC8BD">Laura Gómez · 9 productos · $ 111.900</span><span style="font-size: 12.5px; color: #9FD5B0; font-weight: 600">Pagado con Mercado Pago · Retira hoy</span>
+<span style="display: flex; gap: 8px; margin-top: 8px"><button type="button" onClick="{{ verNuevo }}" style="min-height: 36px; padding: 0 14px; border-radius: 10px; border: 0; background: #D9572B; color: #FFFFFF; font: 600 13px Geist, sans-serif; cursor: pointer">Ver pedido</button><button type="button" onClick="{{ cerrarAviso }}" style="min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #4A4740; background: transparent; color: #FBF6F1; font: 600 13px Geist, sans-serif; cursor: pointer">Más tarde</button></span></span>
+</div></sc-if>
+<sc-if value="{{ compAbierto }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center">
+<button type="button" onClick="{{ cerrarComp }}" aria-label="Cerrar" style="position: absolute; inset: 0; border: 0; background: rgba(26, 25, 21, .45); cursor: pointer"></button>
+<div role="dialog" aria-label="Comprobante de transferencia" class="modal" style="position: relative; width: 760px; max-height: 880px; box-sizing: border-box; padding: 24px; border-radius: 20px; background: #FBF6F1; box-shadow: 0 24px 60px rgba(26, 25, 21, .3); display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px"><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; color: #6E6A62">Pedido #1042 · Corralón Norte</span><b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 32px; line-height: 1">Comprobante de transferencia</b></span><button type="button" onClick="{{ cerrarComp }}" aria-label="Cerrar" style="width: 40px; height: 40px; border-radius: 999px; border: 1px solid #E8E2D8; background: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #1A1915"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>
+<div style="display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px">
+<div data-picture-slot="contain" style="height: 470px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E8E2D8; color: #6E6A62; font-size: 13px; display: flex; align-items: center; justify-content: center; text-align: center">Imagen del comprobante<br>que subió el cliente</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="padding: 22px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; padding: 16px; gap: 10px">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span style="color: #6E6A62">Total del pedido</span><b>$ 486.000</b></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; padding-top: 10px; border-top: 1px solid #ECE8E1"><span style="color: #6E6A62">Subido</span><span>Hoy 13:15</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; padding-top: 10px; border-top: 1px solid #ECE8E1"><span style="color: #6E6A62">Archivo</span><span>comprobante-1042.jpg</span></div>
+<div style="display: flex; justify-content: space-between; font-size: 14px; padding-top: 10px; border-top: 1px solid #ECE8E1"><span style="color: #6E6A62">A la cuenta</span><span>LA.TUERCA.FERRE</span></div>
+</div>
+<span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">Antes de confirmar, fijate en tu banco que la plata haya entrado: un comprobante se puede falsificar.</span>
+<sc-if value="{{ compPendiente }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 8px"><button type="button" onClick="{{ confirmarPago }}" style="min-height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: #D9572B; font: 600 13.5px Geist, sans-serif; color: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 46px; justify-content: center; font-size: 14.5px">Ya me llegó, confirmar pago</button><a href="#" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-height: 44px; justify-content: center">Todavía no llegó, escribirle</a></div></sc-if>
+<sc-if value="{{ compConfirmado }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #EAF3EC; border: 1px solid #BFD9C6; font-size: 13.5px; color: #1E5A36"><span style="width: 22px; height: 22px; border-radius: 999px; background: #1E7A46; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; flex: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></span><span>Pago confirmado. El cliente lo ve en su link.</span></div></sc-if>
+<span style="flex: 1"></span>
+<div style="display: flex; gap: 8px"><button type="button" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">Descargar</button><button type="button" style="min-height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; text-decoration: none">Imprimir</button></div>
+<span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">Se guarda en esta PC y en la nube de Velora, junto con el pedido.</span>
+</div>
+</div>
+</div>
+</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.defaults = {}; }
+  componentWillUnmount() { clearTimeout(this.tm); }
+  renderVals() {
+    const st = this.state || {};
+    const T = Object.assign({}, this.defaults || {}, st.t || {});
+    const t = {};
+    Object.keys(T).forEach((k) => {
+      const on = !!T[k];
+      t[k] = {
+        on, label: k,
+        pick: () => this.setState({ t: Object.assign({}, T, { [k]: !on }) }),
+        sw: 'position: relative; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; transition: background .2s; background: ' + (on ? '#D9572B' : '#D2CCC2'),
+        pe: 'position: absolute; top: 3px; left: ' + (on ? 21 : 3) + 'px; width: 20px; height: 20px; border-radius: 999px; background: #FFFFFF; transition: left .2s'
+      };
+    });
+    const fmt = (v) => '$ ' + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const ESTADOS = ['Nuevo', 'En preparación', 'Listo', 'Entregado'];
+    const base = [
+      { num: 1043, cliente: 'Laura Gómez', tel: '11 2345-6789', total: 111900, pago: 'Pagado · Mercado Pago', pagoOk: true, medioCaja: 'Mercado Pago', entrega: 'Retira en el local', entregaDet: 'Hoy desde las 15:30', hace: 'hace 1 min', hora: 'Hoy 13:52', estado: 0, obs: 'Lo retira mi hermano Martín.', mayorista: false,
+        items: [[1, 'Taladro percutor 13 mm', '650 W', 89900], [3, 'Cinta métrica 5 m', 'Precio por cantidad', 17700], [3, 'Lija al agua', 'Grano 120 · 3x2', 1300], [2, 'Disco de corte 115 mm', 'Acero y metal', 3000]] },
+      { num: 1042, cliente: 'Corralón Norte', tel: '11 4012-3344', total: 486000, pago: 'Transferencia · a confirmar', pagoOk: false, comp: true, medioCaja: 'Transferencia', entrega: 'Flete a coordinar', entregaDet: 'Av. Congreso 5100, Villa Urquiza', hace: 'hace 40 min', hora: 'Hoy 13:13', estado: 1, obs: '', mayorista: true,
+        items: [[40, 'Cable unipolar 2,5 mm', 'Rollo x 100 m', 312000], [24, 'Látex interior 4 L', 'Blanco mate · Mayorista', 174000]] },
+      { num: 1041, cliente: 'Martín Ríos', tel: '11 5566-7788', total: 12300, pago: 'Paga al retirar', pagoOk: false, medioCaja: 'Efectivo', entrega: 'Retira en el local', entregaDet: 'Listo desde 12:30', hace: 'hace 2 h', hora: 'Hoy 11:47', estado: 2, obs: '', mayorista: false,
+        items: [[1, 'Zapatilla 5 tomas', 'Con térmica · 1,5 m', 12300]] },
+      { num: 1040, cliente: 'Sofía Paz', tel: '11 3456-1122', total: 24400, pago: 'Pagado · Mercado Pago', pagoOk: true, medioCaja: 'Mercado Pago', entrega: 'Envío · Resto de CABA', entregaDet: 'Entregado ayer 17:20', hace: 'ayer', hora: 'Ayer 10:05', estado: 3, obs: '', mayorista: false,
+        items: [[1, 'Látex interior 4 L', 'Blanco mate', 21800], [1, 'Rodillo antigota 22 cm', 'Para látex', 5600]] }
+    ];
+    const est = st.est || {};
+    const vend = st.vend || {};
+    const selNum = st.sel || 1043;
+    const filtro = st.filtro || 0;
+    const estadoDe = (p) => est[p.num] === undefined ? p.estado : est[p.num];
+    const fil = [['Activos', (p) => estadoDe(p) < 3], ['Nuevos', (p) => estadoDe(p) === 0], ['Listos', (p) => estadoDe(p) === 2], ['Todos', () => true]];
+    const filtros = fil.map(([nombre, f], i) => ({
+      nombre, n: base.filter(f).length, on: i === filtro, pick: () => this.setState({ filtro: i }),
+      estilo: 'min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font: 600 13.5px Geist, sans-serif; ' + (i === filtro ? 'background: #1A1915; color: #FBF6F1; border: 1px solid #1A1915' : 'background: #FFFFFF; color: #1A1915; border: 1px solid #D8D2C7'),
+      numEstilo: 'min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; font-size: 11.5px; display: inline-flex; align-items: center; justify-content: center; ' + (i === filtro ? 'background: #D9572B; color: #FFFFFF' : 'background: #F3EEE7; color: #3A3832')
+    }));
+    const colEstado = ['background: #FBEDE6; color: #A3401F', 'background: #F6EBD5; color: #6B4E1E', 'background: #EAF3EC; color: #1E5A36', 'background: #EFEBE4; color: #5E5A53'];
+    const chip = (e) => 'padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; ' + colEstado[e];
+    const pedidos = base.filter(fil[filtro][1]).map((p) => {
+      const e = estadoDe(p), sel = p.num === selNum;
+      return {
+        num: p.num, cliente: p.cliente, total: fmt(p.total), hace: p.hace, mayorista: p.mayorista, sel,
+        estado: ESTADOS[e], estadoEstilo: chip(e), resumen: p.items.reduce((a, i) => a + i[0], 0) + ' u. · ' + p.entrega.split(' · ')[0],
+        pick: () => this.setState({ sel: p.num }),
+        estilo: 'width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: #FFFFFF; cursor: pointer; text-align: left; font-family: Geist, sans-serif; color: #1A1915; ' + (sel ? 'border: 1.5px solid #D9572B; box-shadow: 0 4px 14px rgba(217, 87, 43, .12)' : 'border: 1px solid #E8E2D8') + (e === 0 && !sel ? '; border-left: 1px solid #E8E2D8' : '')
+      };
+    });
+    const p = base.find((x) => x.num === selNum) || base[0];
+    const e = estadoDe(p);
+    const vendido = !!vend[p.num] || e === 3;
+    const setE = (n) => this.setState({ est: Object.assign({}, est, { [p.num]: n }) });
+    const pagoConf = !!st.pagoConf;
+    const pagoOk = p.pagoOk || (p.comp && pagoConf);
+    const d = {
+      num: p.num, cliente: p.cliente, tel: p.tel, total: fmt(p.total), hora: p.hora, origen: p.mayorista ? 'Catálogo mayorista' : 'Catálogo online',
+      pago: p.comp && pagoConf ? 'Transferencia · confirmada' : p.pago, conComp: !!p.comp, pagoEstilo: 'padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; ' + (pagoOk ? 'background: #EAF3EC; color: #1E5A36' : 'background: #F6EBD5; color: #6B4E1E'),
+      entrega: p.entrega, entregaDet: p.entregaDet, obs: p.obs, conObs: !!p.obs,
+      pasos: ESTADOS.map((nombre, i) => ({
+        nombre, on: i === e, hecho: i < e, pick: () => setE(i),
+        estilo: 'flex: 1; min-height: 44px; padding: 0 10px; border-radius: 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 600 13px Geist, sans-serif; ' + (i === e ? 'background: #1A1915; color: #FBF6F1; border: 1px solid #1A1915' : i < e ? 'background: #F7F2EC; color: #1A1915; border: 1px solid #E8E2D8' : 'background: #FFFFFF; color: #8A857C; border: 1px solid #E8E2D8'),
+        bola: 'width: 18px; height: 18px; border-radius: 999px; display: ' + (i < e ? 'inline-flex' : 'none') + '; align-items: center; justify-content: center; background: #1E7A46; color: #FFFFFF'
+      })),
+      items: p.items.map(([q, nombre, detalle, t], i) => ({
+        q, nombre, detalle, total: fmt(t), stock: vendido ? 'Descontado' : 'Reservado',
+        stockEstilo: 'padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; ' + (vendido ? 'background: #EFEBE4; color: #5E5A53' : 'background: #E8EEF6; color: #1D4E89'),
+        fila: 'display: flex; align-items: center; gap: 10px; padding: 10px 14px' + (i ? '; border-top: 1px solid #ECE8E1' : '')
+      })),
+      vendido, sinVender: !vendido, venta: 20871 + (p.num - 1040), medioCaja: p.medioCaja,
+      vender: () => this.setState({ vend: Object.assign({}, vend, { [p.num]: true }), est: Object.assign({}, est, { [p.num]: Math.max(e, 1) }) }),
+      siguiente: () => setE(Math.min(3, e + 1)),
+      siguienteTxt: ['Empezar a preparar', 'Marcar listo para retirar', 'Marcar entregado', 'Entregado'][e],
+      ayudaVenta: vendido ? 'El cliente ve en su link en qué paso está el pedido.' : 'Pasar a venta descuenta el stock, emite el comprobante y lo suma a la caja. Hasta entonces, el stock queda reservado.'
+    };
+    return { t, filtros, pedidos, d, hayAviso: !st.sinAviso,
+      compAbierto: !!st.comp, abrirComp: () => this.setState({ comp: true, sinAviso: true }), cerrarComp: () => this.setState({ comp: false }),
+      compPendiente: !pagoConf, compConfirmado: pagoConf, confirmarPago: () => this.setState({ pagoConf: true }),
+      verNuevo: () => this.setState({ sel: 1043, sinAviso: true, filtro: 0 }), cerrarAviso: () => this.setState({ sinAviso: true }) };
+  }
+}
+</script>
+</body>
+</html>

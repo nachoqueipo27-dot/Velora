@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · El salón</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+@keyframes abre{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes velo{from{opacity:0}to{opacity:1}}
+@keyframes late{0%{box-shadow:0 0 0 0 rgba(200,54,30,.55)}70%{box-shadow:0 0 0 16px rgba(200,54,30,0)}100%{box-shadow:0 0 0 0 rgba(200,54,30,0)}}
+@keyframes timbre{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg)}30%{transform:rotate(14deg)}45%{transform:rotate(-10deg)}60%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+@keyframes entra{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.modal{animation:abre .22s ease both}
+.velo{animation:velo .2s ease both}
+.late{animation:late 1.2s ease-out infinite}
+.timbre{display:inline-flex;animation:timbre 1s ease infinite;transform-origin:50% 10%}
+.nuevo{animation:entra .25s ease both}
+@media (prefers-reduced-motion: reduce){.late,.timbre{animation:none}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1400px; box-sizing: border-box; padding: 32px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 20px; position: relative; overflow: hidden">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Gastronomía · turno noche · Juan y Pedro</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">El <span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">salón</span></h1></div>
+<div style="display: flex; align-items: center; gap: 10px"><a href="PlanoPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg>Editar el plano</a><a href="QRMesasPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z"></path></svg>QR de las mesas</a></div>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="padding: 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 12px">
+<div role="tablist" aria-label="Salones" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F1ECE5">
+<sc-for list="{{ sectores }}" as="z" hint-placeholder-count="2"><button type="button" role="tab" onClick="{{ z.pick }}" aria-selected="{{ z.on }}" style="{{ z.estilo }}"><span>{{ z.nombre }}</span><span style="font-size: 12px; font-weight: 500; opacity: .75">{{ z.cuantas }}</span><sc-if value="{{ z.hayNuevos }}" hint-placeholder-val="{{ false }}"><span style="min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #D9572B; color: #FFFFFF; font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{ z.nuevos }}</span></sc-if></button></sc-for>
+</div>
+<span style="flex: 1"></span><span style="font-size: 12.5px; color: #6E6A62">{{ resumenMesas }}</span>
+</div>
+<div style="position: relative; height: 414px; border-radius: 14px; background: #F7F2EC; overflow: hidden">
+<sc-if value="{{ sector.esSalon }}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" style="position: absolute; left: 690px; top: 30px; width: 70px; height: 230px; border-radius: 12px; background: #EDE6DC; display: flex; align-items: center; justify-content: center"><span style="transform: rotate(-90deg); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Barra</span></div><div aria-hidden="true" style="position: absolute; left: 520px; top: 300px; width: 240px; height: 74px; border-radius: 12px; border: 1.5px dashed #CFC8BC; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Entrada</div><div aria-hidden="true" style="position: absolute; left: 520px; top: 40px; width: 140px; height: 74px; border-radius: 12px; background: #EDE6DC; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Cocina</div></sc-if><sc-if value="{{ sector.esPatio }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position: absolute; left: 600px; top: 40px; width: 160px; height: 334px; border-radius: 14px; background: #E6EDE2; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6B7A62">Canteros</div></sc-if>
+<sc-for list="{{ mesas }}" as="m" hint-placeholder-count="12">
+<button type="button" class="{{ m.clase }}" aria-label="{{ m.label }}" style="{{ m.estilo }}"><b style="font-size: 20px; font-weight: 700; line-height: 1">{{ m.num }}</b><span style="font-size: 10.5px; font-weight: 600; opacity: .8">{{ m.sub }}</span></button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: #3A3832"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFFFFF; border: 1.5px solid #CFC8BC"></span>Libre · solo ver la carta</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FBEDE6; border: 1.5px solid #E9A27F"></span>Abierta · se puede pedir</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFF3D6; border: 1.5px solid #E0B04A"></span>Pidió la cuenta</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FBE3DD; border: 1.5px solid #C8361E"></span>Llama al mozo</span></div>
+</div>
+
+<div style="padding: 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 12px; margin-bottom: 4px"><b style="font-size: 16px">Lo último de los pedidos</b><sc-if value="{{ hayDemoras }}" hint-placeholder-val="{{ true }}"><span style="padding: 3px 9px; border-radius: 999px; background: #C8361E; color: #FFFFFF; font-size: 12px; font-weight: 700">{{ demoras }}</span></sc-if><span style="flex: 1"></span>
+<div style="display: flex; gap: 4px; padding: 4px; border-radius: 10px; background: #F1ECE5"><sc-for list="{{ filtrosFeed }}" as="f" hint-placeholder-count="2"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="{{ f.estilo }}">{{ f.nombre }}</button></sc-for></div></div>
+<sc-for list="{{ feed }}" as="r" hint-placeholder-count="6">
+<div style="{{ r.fila }}">
+<span style="flex: none; width: 44px; font-size: 13px; font-weight: 600; color: #6E6A62">{{ r.hora }}</span>
+<sc-if value="{{ r.verSector }}" hint-placeholder-val="{{ false }}"><span style="flex: none; padding: 3px 8px; border-radius: 6px; background: #F1ECE5; font-size: 11.5px; font-weight: 700; color: #3A3832">{{ r.sector }}</span></sc-if>
+<b style="flex: none; font-size: 14px">Mesa {{ r.mesa }}</b>
+<span style="flex: 1; min-width: 0; font-size: 13.5px; color: #3A3832">{{ r.texto }}</span>
+<span style="{{ r.chip }}">{{ r.estado }}</span>
+<sc-if value="{{ r.hayVer }}" hint-placeholder-val="{{ false }}"><a href="ConfirmarPC.dc.html" style="flex: none; min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid #1A1915; display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 600; color: #1A1915; text-decoration: none">Ver</a></sc-if>
+</div>
+</sc-for>
+<button type="button" onClick="{{ simularPedido }}" style="align-self: flex-start; min-height: 36px; margin-top: 6px; padding: 0; border: 0; background: transparent; cursor: pointer; font: 600 12.5px Geist, sans-serif; color: #6E6A62; text-decoration: underline">Simular un pedido en el otro salón</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="padding: 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px"><b style="flex: 1; font-size: 16px">Avisos de la carta</b><span style="{{ badgeEstilo }}">{{ pendientes }}</span></div>
+<sc-for list="{{ avisos }}" as="a" hint-placeholder-count="3">
+<div style="{{ a.fila }}">
+<span style="{{ a.icono }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 14px">{{ a.titulo }}</b><span style="font-size: 12.5px; line-height: 1.4; color: #6E6A62">{{ a.detalle }}</span><span style="{{ a.cuandoEstilo }}">{{ a.cuando }}</span></span>
+<sc-if value="{{ a.pendiente }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ a.abrir }}" style="flex: none; min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #1A1915; background: #1A1915; color: #FBF6F1; font: 600 12.5px Geist, sans-serif; cursor: pointer">{{ a.boton }}</button></sc-if>
+</div>
+</sc-for>
+<button type="button" onClick="{{ simular }}" style="align-self: flex-start; min-height: 36px; margin-top: 6px; padding: 0; border: 0; background: transparent; cursor: pointer; font: 600 12.5px Geist, sans-serif; color: #6E6A62; text-decoration: underline">Simular otro «Llamar al mozo»</button>
+</div>
+<div style="padding: 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; gap: 10px"><b style="flex: 1; font-size: 16px">Pedidos por confirmar</b><span style="padding: 3px 9px; border-radius: 999px; background: #D9572B; color: #FFFFFF; font-size: 12px; font-weight: 700">{{ porConfirmar }}</span></div>
+<span style="font-size: 13px; line-height: 1.5; color: #3A3832">{{ porConfirmarTexto }}</span>
+<a href="ConfirmarPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #1A1915; background: #1A1915; font: 600 14px Geist, sans-serif; color: #FBF6F1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Ver y confirmar</a>
+</div>
+<div style="padding: 16px 18px; border-radius: 16px; background: #F1ECE5; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 13px">{{ modoTitulo }}</b><span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">{{ modoAyuda }} Se cambia en Configuración → Carta online.</span></div>
+</div>
+</div>
+
+<sc-if value="{{ toast }}" hint-placeholder-val="{{ false }}">
+<div class="nuevo" role="status" style="position: absolute; right: 40px; top: 24px; z-index: 30; width: 400px; box-sizing: border-box; padding: 16px; border-radius: 18px; background: #1A1915; color: #FBF6F1; box-shadow: 0 18px 40px rgba(26, 25, 21, .35); display: flex; gap: 14px">
+<span style="flex: none; width: 40px; height: 40px; border-radius: 999px; background: #D9572B; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"></path></svg></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #F2B79F">En {{ toastSector }} · no lo estás viendo</span><b style="font-size: 15px">{{ toastTitulo }}</b><span style="font-size: 13px; color: #CFC8BC">{{ toastDetalle }}</span>
+<span style="display: flex; gap: 8px; margin-top: 6px"><button type="button" onClick="{{ irAlSector }}" style="min-height: 36px; padding: 0 12px; border-radius: 10px; border: 0; background: #FBF6F1; color: #1A1915; font: 600 13px Geist, sans-serif; cursor: pointer">Ver {{ toastSector }}</button><button type="button" onClick="{{ cerrarToast }}" style="min-height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #5A564E; background: transparent; color: #FBF6F1; font: 600 13px Geist, sans-serif; cursor: pointer">Cerrar</button></span></span>
+</div>
+</sc-if>
+
+<sc-if value="{{ cartel }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0; z-index: 10">
+<div class="velo" aria-hidden="true" style="position: absolute; inset: 0; background: rgba(26, 25, 21, .35)"></div>
+<div class="modal" role="alertdialog" aria-label="Mesa 7 llama al mozo" style="position: absolute; left: 330px; top: 190px; width: 620px; box-sizing: border-box; padding: 30px; border-radius: 24px; background: #FFFFFF; box-shadow: 0 28px 70px rgba(26, 25, 21, .3); display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 18px">
+<span class="late" style="flex: none; width: 76px; height: 76px; border-radius: 999px; background: #C8361E; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center"><span class="timbre"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"></path></svg></span></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #C8361E">Llaman al mozo</span><b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 52px; line-height: .95">Mesa 7</b></span>
+<span style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><b style="font-size: 15px">Salón</b><span style="font-size: 13px; color: #6E6A62">hace 12 s</span></span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: #FBE3DD"><span style="font-size: 12.5px; color: #8A2412">Para qué</span><b style="font-size: 17px; color: #5C1A0D">Que venga a la mesa</b></span>
+<span style="display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border-radius: 14px; background: #F7F2EC"><span style="font-size: 12.5px; color: #6E6A62">{{ infoMozoTitulo }}</span><b style="font-size: 17px">{{ infoMozo }}</b></span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px"><b style="font-size: 14px">¿Quién va?</b>
+<sc-if value="{{ porMesa }}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: 1fr 1fr 0.7fr; gap: 10px">
+<button type="button" onClick="{{ vaElDeLaMesa }}" style="min-height: 56px; padding: 0 10px; border-radius: 14px; border: 0; background: #1A1915; color: #FBF6F1; font: 600 15px Geist, sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2"><span>Juan</span><span style="font-size: 12px; font-weight: 500; opacity: .8">el mozo de la mesa</span></button>
+<button type="button" onClick="{{ vaCualquiera }}" style="min-height: 56px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 15px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; flex-direction: column; gap: 0; line-height: 1.2"><span>Cualquiera disponible</span><span style="font-size: 12px; font-weight: 500; color: #6E6A62">le avisa a Pedro y a Juan</span></button>
+<button type="button" onClick="{{ masTarde }}" style="min-height: 56px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 15px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Más tarde</button>
+</div>
+</sc-if>
+<sc-if value="{{ todos }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px">
+<button type="button" onClick="{{ vaCualquiera }}" style="min-height: 56px; padding: 0 10px; border-radius: 14px; border: 0; background: #1A1915; color: #FBF6F1; font: 600 15px Geist, sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2"><span>Avisar a los disponibles</span><span style="font-size: 12px; font-weight: 500; opacity: .8">Pedro y Juan · va el primero que lo toma</span></button>
+<button type="button" onClick="{{ masTarde }}" style="min-height: 56px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 15px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Más tarde</button>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid #ECE8E1; font-size: 13px; color: #6E6A62"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"></path></svg><span style="flex: 1">{{ sonidoTexto }}</span><button type="button" style="min-height: 36px; padding: 0 4px; border: 0; background: transparent; cursor: pointer; font: 600 13px Geist, sans-serif; color: #1A1915; text-decoration: underline">Repetir sonido</button></div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mozos": {"editor": "enum", "options": ["Mozo por mesa", "Cualquiera disponible"], "default": "Mozo por mesa"}, "$preview": {"width": 1280, "height": 1400}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.tAuto = setTimeout(() => this.nuevoEvento(), 5000); }
+  componentWillUnmount() { clearTimeout(this.tAuto); }
+  nuevoEvento() {
+    const s = this.state || {};
+    const viendo = s.sec === undefined ? 0 : s.sec;
+    const otro = viendo === 0 ? 1 : 0;
+    const n = (s.extra || []).length;
+    const ev = otro === 1
+      ? { sec: 1, hora: '21:4' + (2 + n % 8), mesa: ['22', '21', '25'][n % 3], texto: ['Envió la ronda 1 · 4 cosas', 'Envió la ronda 2 · 2 cosas', 'Envió la ronda 1 · 6 cosas'][n % 3], tipo: 'pend' }
+      : { sec: 0, hora: '21:4' + (2 + n % 8), mesa: ['3', '11', '9'][n % 3], texto: ['Envió la ronda 1 · 3 cosas', 'Envió la ronda 1 · 2 cosas', 'Envió la ronda 1 · 5 cosas'][n % 3], tipo: 'pend' };
+    const nuevos = (s.nuevos || [0, 0]).slice();
+    nuevos[otro] += 1;
+    this.setState({ extra: [ev].concat(s.extra || []), nuevos, toast: ev });
+  }
+  renderVals() {
+    const st = this.state || {};
+    const SALON = [[1, 'Salón', 'cuad', 40, 40, 74, 74, 4, 'libre'], [2, 'Salón', 'cuad', 150, 40, 74, 74, 4, 'abierta'], [3, 'Salón', 'cuad', 260, 40, 74, 74, 4, 'libre'], [4, 'Salón', 'cuad', 370, 40, 74, 74, 4, 'abierta'], [5, 'Salón', 'larga', 40, 170, 160, 74, 6, 'cuenta'], [6, 'Salón', 'larga', 240, 170, 160, 74, 6, 'libre'], [7, 'Salón', 'red', 440, 162, 90, 90, 4, 'llama'], [8, 'Salón', 'red', 560, 162, 90, 90, 2, 'libre'], [9, 'Salón', 'cuad', 40, 300, 74, 74, 2, 'libre'], [10, 'Salón', 'cuad', 150, 300, 74, 74, 4, 'abierta'], [11, 'Salón', 'cuad', 260, 300, 74, 74, 4, 'libre'], [12, 'Salón', 'cuad', 370, 300, 74, 74, 2, 'libre']];
+    const PATIO = [[20, 'Patio', 'red', 80, 70, 90, 90, 4, 'abierta'], [21, 'Patio', 'red', 240, 70, 90, 90, 4, 'libre'], [22, 'Patio', 'red', 400, 70, 90, 90, 4, 'libre'], [23, 'Patio', 'red', 80, 240, 90, 90, 2, 'libre'], [24, 'Patio', 'red', 240, 240, 90, 90, 2, 'cuenta'], [25, 'Patio', 'red', 400, 240, 90, 90, 6, 'libre']];
+
+    const EST = {
+      libre: { nombre: 'Libre', fondo: '#FFFFFF', borde: '#CFC8BC', tinta: '#1A1915', punto: '#B8B2A7' },
+      abierta: { nombre: 'Abierta', fondo: '#FBEDE6', borde: '#E9A27F', tinta: '#1A1915', punto: '#D9572B' },
+      cuenta: { nombre: 'Pidió la cuenta', fondo: '#FFF3D6', borde: '#E0B04A', tinta: '#5C3B00', punto: '#C08A12' },
+      llama: { nombre: 'Llama al mozo', fondo: '#FBE3DD', borde: '#C8361E', tinta: '#8A2412', punto: '#C8361E' }
+    };
+
+    const sec = st.sec === undefined ? 0 : st.sec;
+    const nuevos = st.nuevos || [0, 0];
+    const segE = (on) => 'display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 9px; border: 0; cursor: pointer; font: 600 14px Geist, sans-serif; ' + (on ? 'background: #FFFFFF; color: #1A1915; box-shadow: 0 1px 3px rgba(26, 25, 21, .12)' : 'background: transparent; color: #6E6A62');
+    const irA = (i) => { const n = ((this.state && this.state.nuevos) || [0, 0]).slice(); n[i] = 0; this.setState({ sec: i, nuevos: n, toast: null }); };
+    const sectores = [['Salón', SALON], ['Patio', PATIO]].map(([nombre, l], i) => ({
+      nombre, cuantas: l.length + ' mesas', on: i === sec, pick: () => irA(i),
+      nuevos: String(nuevos[i]), hayNuevos: nuevos[i] > 0 && i !== sec, estilo: segE(i === sec)
+    }));
+    const lista = sec === 0 ? SALON : PATIO;
+    const sector = { esSalon: sec === 0, esPatio: sec === 1 };
+    const cartel = st.cartel === undefined ? true : st.cartel;
+    const estado7 = st.estado7 || 'llama';
+    const subs = { libre: '', abierta: 'abierta', cuenta: 'cuenta', llama: 'llama' };
+    const mesas = lista.map(([num, sectorN, forma, x, y, w, h, pers, est0]) => {
+      const estado = num === 7 ? estado7 : (num === 9 ? 'abierta' : est0);
+
+      const e = EST[estado];
+      const radio = forma === 'red' ? '999px' : '14px';
+      const elegida = false;
+      const estilo = 'position: absolute; left: ' + x + 'px; top: ' + y + 'px; width: ' + w + 'px; height: ' + h + 'px; box-sizing: border-box; border-radius: ' + radio + '; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: Geist, sans-serif; transition: box-shadow .15s, transform .15s; background: ' + e.fondo + '; color: ' + e.tinta + '; border: 2px solid ' + e.borde + (elegida ? '; box-shadow: 0 0 0 3px #FBF6F1, 0 0 0 6px #1A1915; transform: scale(1.04)' : '');
+
+      return { num: String(num), sub: num === 7 && estado === 'llama' ? '¡Llama!' : (estado === 'libre' ? pers + 'p' : subs[estado]), estilo, clase: estado === 'llama' ? 'late' : '', label: 'Mesa ' + num + ', ' + e.nombre };
+    });
+
+    const porMesa = (this.props.mozos ?? 'Mozo por mesa') === 'Mozo por mesa';
+    const at = st.at || {};
+    const base = [
+      { id: 'm7', mesa: 7, titulo: 'Mesa 7 · Llama al mozo', detalle: 'Salón · Que venga a la mesa', cuando: 'hace 12 s', boton: 'Atender' },
+      { id: 'm5', mesa: 5, titulo: 'Mesa 5 · Pidió la cuenta', detalle: 'Salón · paga en la mesa: llevá la cuenta y el posnet', cuando: 'hace 2 min', boton: 'Listo' },
+      { id: 'm9', mesa: 9, titulo: 'Mesa 9 · Se abrió desde el QR', detalle: 'Salón · 2 personas · la abrió Ignacio. Asignala o pasá a saludar.', cuando: 'hace 1 min', boton: 'Visto', abre: true },
+      { id: 'm24', mesa: 24, titulo: 'Mesa 24 · Pidió la cuenta', detalle: 'Patio · pagan con Mercado Pago desde el celular. No hace falta ir.', cuando: 'hace 4 min', info: true }
+    ];
+    const resolverMozo = (quien) => {
+      const n = Object.assign({}, (this.state && this.state.at) || {}, { m7: quien });
+      this.setState({ at: n, cartel: false, estado7: 'abierta' });
+    };
+    const avisos = base.map((a) => {
+      const hecho = at[a.id];
+      const llama = a.id === 'm7';
+      return {
+        titulo: a.titulo, detalle: a.detalle,
+        pendiente: !hecho && !a.info, boton: a.boton,
+        abrir: () => { if (llama) this.setState({ cartel: true }); else this.setState({ at: Object.assign({}, at, { [a.id]: 'Juan' }) }); },
+        cuando: hecho ? '✓ ' + hecho : a.cuando,
+        cuandoEstilo: 'font-size: 12px; font-weight: 600; color: ' + (hecho ? '#1E7A46' : (llama ? '#C8361E' : '#8A857C')),
+        fila: 'display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid #ECE8E1; opacity: ' + (hecho ? .6 : 1),
+        icono: 'flex: none; width: 34px; height: 34px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; ' + (llama && !hecho ? 'background: #C8361E; color: #FFFFFF' : (a.titulo.indexOf('cuenta') > 0 ? 'background: #FFF3D6; color: #7A4E00' : a.abre ? 'background: #FBEDE6; color: #A8431F' : 'background: #EAF3EC; color: #1E7A46'))
+      };
+    });
+    const pend = base.filter((a) => !at[a.id] && !a.info).length;
+
+    const SECN = ['Salón', 'Patio'];
+    const FEED = [
+      { sec: 0, hora: '21:41', mesa: '7', texto: 'Llamó al mozo · que venga a la mesa', tipo: 'mozo' },
+      { sec: 0, hora: '21:40', mesa: '9', texto: 'Se abrió desde el QR · 2 personas (Ignacio)', tipo: 'abre' },
+      { sec: 1, hora: '21:35', mesa: '20', texto: 'Envió la ronda 3 · 1 cosa', tipo: 'pend' },
+      { sec: 0, hora: '21:34', mesa: '7', texto: 'Envió la ronda 2 · 3 cosas (Ignacio y Martín)', tipo: 'pend' },
+      { sec: 0, hora: '21:32', mesa: '10', texto: 'Envió la ronda 1 · 6 cosas (Lucía y Pablo)', tipo: 'pend', demora: 'Espera hace 9 min' },
+      { sec: 1, hora: '21:31', mesa: '24', texto: 'Pidió la cuenta · paga con Mercado Pago', tipo: 'cuenta' },
+      { sec: 0, hora: '21:30', mesa: '2', texto: 'Juan confirmó la ronda 1 · salió en Cocina y Barra', tipo: 'cocina' },
+      { sec: 1, hora: '21:14', mesa: '20', texto: 'Ronda 2 · el bife de chorizo lleva 28 min en la cocina', tipo: 'cocina', demora: 'Demorado' },
+      { sec: 0, hora: '21:28', mesa: '5', texto: 'Pidió la cuenta · paga en la mesa', tipo: 'cuenta' },
+      { sec: 0, hora: '21:22', mesa: '4', texto: 'Ronda 2 entregada en la mesa', tipo: 'ok' }
+    ];
+    if (at.m7) FEED.unshift({ sec: 0, hora: '21:42', mesa: '7', texto: at.m7 + ' va a la mesa', tipo: 'ok' });
+    const EST2 = {
+      pend: ['Por confirmar', 'background: #FBEDE6; color: #A8431F'],
+      mozo: [at.m7 ? 'Atendido' : 'Sin atender', at.m7 ? 'background: #EAF3EC; color: #1E7A46' : 'background: #FBE3DD; color: #8A2412'],
+      cuenta: ['Cuenta', 'background: #FFF3D6; color: #7A4E00'],
+      cocina: ['En la cocina', 'background: #E6EEF6; color: #1F4E7A'],
+      ok: ['Listo', 'background: #EAF3EC; color: #1E7A46'],
+      abre: ['Mesa abierta', 'background: #FBEDE6; color: #A8431F']
+    };
+    const filtroFeed = st.ff === undefined ? 0 : st.ff;
+    const segF = (on) => 'min-height: 34px; padding: 0 12px; border-radius: 7px; border: 0; cursor: pointer; font: 600 12.5px Geist, sans-serif; ' + (on ? 'background: #FFFFFF; color: #1A1915; box-shadow: 0 1px 3px rgba(26, 25, 21, .12)' : 'background: transparent; color: #6E6A62');
+    const filtrosFeed = [['Este salón', 0], ['Todos', 1]].map(([nombre, i]) => ({ nombre, on: i === filtroFeed, pick: () => this.setState({ ff: i }), estilo: segF(i === filtroFeed) }));
+    const extra = st.extra || [];
+    const todosFeed = extra.map((e) => Object.assign({ nuevo: true }, e)).concat(FEED).sort((x, y) => y.hora.localeCompare(x.hora));
+    const feed = todosFeed.filter((r) => filtroFeed === 1 || r.sec === sec).slice(0, 10).map((r, i) => ({
+      hora: r.hora, mesa: r.mesa, texto: r.texto, sector: SECN[r.sec], verSector: filtroFeed === 1,
+      estado: r.demora || EST2[r.tipo][0], hayVer: r.tipo === 'pend',
+      chip: 'flex: none; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; ' + (r.demora ? 'background: #C8361E; color: #FFFFFF' : EST2[r.tipo][1]),
+      fila: 'display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 8px; margin: 0 -8px; border-radius: 10px; border-top: 1px solid #ECE8E1; background: ' + (r.nuevo ? '#FFF6F1' : 'transparent')
+    }));
+    const pendTotal = todosFeed.filter((r) => r.tipo === 'pend').length;
+    const nDem = todosFeed.filter((r) => r.demora && (filtroFeed === 1 || r.sec === sec)).length;
+    const toast = st.toast || null;
+    return {
+      sectores, sector, mesas, avisos, cartel, feed, filtrosFeed,
+      hayDemoras: nDem > 0, demoras: nDem + (nDem === 1 ? ' demorado' : ' demorados'),
+      resumenMesas: sec === 0 ? '5 abiertas · 1 pidió la cuenta · 6 libres' : '1 abierta · 1 pidió la cuenta · 4 libres',
+      pendientes: pend ? pend + ' sin atender' : 'Todo atendido',
+      badgeEstilo: 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; ' + (pend ? 'background: #C8361E; color: #FFFFFF' : 'background: #EAF3EC; color: #1E7A46'),
+      porConfirmar: String(pendTotal),
+      porConfirmarTexto: todosFeed.filter((r) => r.tipo === 'pend').slice(0, 4).map((r) => 'Mesa ' + r.mesa + ' (' + SECN[r.sec].toLowerCase() + ')').join(' · '),
+      porMesa, todos: !porMesa,
+      infoMozoTitulo: porMesa ? 'Mozo de la mesa' : 'Disponibles ahora',
+      infoMozo: porMesa ? 'Juan · 3 personas' : 'Pedro y Juan',
+      sonidoTexto: porMesa ? 'Sonó en esta PC y en el celular de Juan. El cartel no se va solo.' : 'Sonó en esta PC y en el celular de Pedro y de Juan. El cartel no se va solo.',
+      modoTitulo: porMesa ? 'Cada mesa tiene su mozo' : 'Va cualquier mozo disponible',
+      modoAyuda: porMesa ? 'Al llamar, la caja elige si va el mozo de la mesa o cualquiera disponible.' : 'Los avisos le llegan a todos los mozos del turno y va el primero que lo toma.',
+      vaElDeLaMesa: () => resolverMozo('Juan'),
+      vaCualquiera: () => resolverMozo('Pedro (lo tomó primero)'),
+      masTarde: () => this.setState({ cartel: false }),
+      simular: () => this.setState({ cartel: true, estado7: 'llama', at: Object.assign({}, at, { m7: undefined }), sec: 0 }),
+      simularPedido: () => this.nuevoEvento(),
+      toast: !!toast,
+      toastSector: toast ? SECN[toast.sec].toLowerCase() === 'salón' ? 'el salón' : 'el patio' : '',
+      toastTitulo: toast ? 'Mesa ' + toast.mesa + ' · ' + toast.texto.split(' · ')[0] : '',
+      toastDetalle: toast ? toast.texto.split(' · ').slice(1).join(' · ') + ' · por confirmar' : '',
+      irAlSector: () => { if (toast) irA(toast.sec); },
+      cerrarToast: () => this.setState({ toast: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

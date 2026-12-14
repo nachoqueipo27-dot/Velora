@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · Editar el plano del salón</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+@keyframes abre{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes velo{from{opacity:0}to{opacity:1}}
+@keyframes late{0%{box-shadow:0 0 0 0 rgba(200,54,30,.55)}70%{box-shadow:0 0 0 16px rgba(200,54,30,0)}100%{box-shadow:0 0 0 0 rgba(200,54,30,0)}}
+@keyframes timbre{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg)}30%{transform:rotate(14deg)}45%{transform:rotate(-10deg)}60%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+@keyframes entra{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.modal{animation:abre .22s ease both}
+.velo{animation:velo .2s ease both}
+.late{animation:late 1.2s ease-out infinite}
+.timbre{display:inline-flex;animation:timbre 1s ease infinite;transform-origin:50% 10%}
+.nuevo{animation:entra .25s ease both}
+@media (prefers-reduced-motion: reduce){.late,.timbre{animation:none}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 940px; box-sizing: border-box; padding: 32px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 16px; position: relative; overflow: hidden; user-select: none">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Configuración · Gastronomía</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">Plano del <span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">salón</span></h1></div>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="font-size: 13px; color: #6E6A62">{{ resumen }}</span>
+<button type="button" onClick="{{ deshacer }}" aria-disabled="{{ sinHistoria }}" style="{{ deshacerEstilo }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3"></path></svg>Deshacer</button>
+<button type="button" onClick="{{ guardar }}" style="{{ guardarEstilo }}">{{ guardarTxt }}</button>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #E8E2D8">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="2"><button type="button" onClick="{{ t.pick }}" aria-pressed="{{ t.on }}" style="{{ t.estilo }}">{{ t.nombre }}</button></sc-for>
+<button type="button" onClick="{{ nuevoSalon }}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 0; background: transparent; cursor: pointer; font: 600 14px Geist, sans-serif; color: #D9572B"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Agregar salón</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6E6A62; margin-right: 4px">Mesas</span>
+<sc-for list="{{ paletaMesas }}" as="p" hint-placeholder-count="4"><button type="button" onClick="{{ p.agregar }}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap"><span style="{{ p.muestra }}"></span>{{ p.nombre }}</button></sc-for>
+<span style="width: 1px; height: 28px; background: #E8E2D8; margin: 0 6px"></span>
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6E6A62; margin-right: 4px">Lugares</span>
+<sc-for list="{{ paletaLugares }}" as="p" hint-placeholder-count="7"><button type="button" onClick="{{ p.agregar }}" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 13px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap"><span style="{{ p.muestra }}"></span>{{ p.nombre }}</button></sc-for>
+</div>
+
+<div style="display: grid; grid-template-columns: 860px minmax(0, 1fr); gap: 18px; align-items: start">
+<div style="padding: 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 12px">
+<div style="position: relative; width: 820px; height: 480px; border-radius: 14px; background-color: #F7F2EC; background-image: radial-gradient(#D9D1C5 1px, transparent 1px); background-size: 20px 20px; overflow: hidden">
+<button type="button" onPointerDown="{{ deseleccionar }}" aria-label="Quitar la selección" style="position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: default"></button>
+<sc-if value="{{ vacio }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 360px; text-align: center; font-size: 14px; line-height: 1.5; color: #6E6A62; pointer-events: none">Este salón está vacío. Agregá mesas y lugares con los botones de arriba y arrastralos a donde van.</div></sc-if>
+<sc-for list="{{ items }}" as="it" hint-placeholder-count="12">
+<button type="button" onPointerDown="{{ it.down }}" onPointerMove="{{ it.move }}" onPointerUp="{{ it.up }}" onKeyDown="{{ it.tecla }}" aria-label="{{ it.label }}" aria-pressed="{{ it.sel }}" style="{{ it.estilo }}">
+<b style="{{ it.tituloEstilo }}">{{ it.titulo }}</b>
+<sc-if value="{{ it.hayPie }}" hint-placeholder-val="{{ true }}"><span style="font-size: 10.5px; font-weight: 600; opacity: .7">{{ it.pie }}</span></sc-if>
+<sc-if value="{{ it.sel }}" hint-placeholder-val="{{ false }}"><span onPointerDown="{{ it.downResize }}" onPointerMove="{{ it.move }}" onPointerUp="{{ it.up }}" aria-hidden="true" style="position: absolute; right: -7px; bottom: -7px; width: 14px; height: 14px; box-sizing: border-box; border-radius: 4px; background: #FFFFFF; border: 2px solid #D9572B; cursor: nwse-resize"></span></sc-if>
+</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; font-size: 12.5px; color: #6E6A62">
+<span>Arrastrá para mover · tirá de la esquina para agrandar · con una pieza elegida, las flechas la mueven</span>
+<span style="flex: 1"></span>
+<button type="button" role="switch" onClick="{{ toggleImanes }}" aria-checked="{{ imanes }}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0; border: 0; background: transparent; cursor: pointer; font: 600 12.5px Geist, sans-serif; color: #3A3832"><span style="{{ swImanes }}"><span style="{{ peImanes }}"></span></span>Ajustar a la cuadrícula</button>
+</div>
+</div>
+
+<div style="padding: 22px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{ nadaSel }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px"><b style="font-size: 16px">Tocá una pieza del plano</b><span style="font-size: 13px; line-height: 1.5; color: #6E6A62">Para cambiarle el número, las personas, la forma o el nombre. Todo se mueve arrastrando.</span>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #F7F2EC; font-size: 13px; line-height: 1.5; color: #3A3832"><b>Así lo usan después</b><span>El mozo y la caja ven este mismo plano en Gastronomía → Salón, con el estado de cada mesa. Cada mesa tiene su QR: si la movés o le cambiás la forma, el QR sigue siendo el mismo.</span></div></div>
+</sc-if>
+
+<sc-if value="{{ esMesa }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: baseline; justify-content: space-between"><b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 36px; line-height: 1">Mesa {{ s.num }}</b><span style="font-size: 12.5px; color: #6E6A62">{{ s.salon }}</span></div>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600">Número</span><input type="text" inputmode="numeric" value="{{ s.num }}" onInput="{{ s.ponerNum }}" style="box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 15px Geist, sans-serif; color: #1A1915; outline: 0"></label>
+<sc-if value="{{ s.repetido }}" hint-placeholder-val="{{ false }}"><span style="margin-top: -8px; padding: 8px 10px; border-radius: 8px; background: #FBEAE6; font-size: 12.5px; color: #8A2A14">Ya hay otra mesa {{ s.num }}. Usá otro número.</span></sc-if>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 13px">Personas</b><span style="font-size: 12px; color: #6E6A62">Se usa para ubicar a la gente</span></span>
+<div style="display: inline-flex; align-items: center; height: 42px; box-sizing: border-box; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ s.menosPers }}" aria-label="Una persona menos" style="width: 40px; height: 40px; border: 0; background: transparent; cursor: pointer; font: 700 18px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 26px; text-align: center; font-size: 15px; font-weight: 700">{{ s.pers }}</span><button type="button" onClick="{{ s.masPers }}" aria-label="Una persona más" style="width: 40px; height: 40px; border: 0; background: transparent; cursor: pointer; font: 700 18px Geist, sans-serif; color: #1A1915">+</button></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><b style="font-size: 13px">Forma</b>
+<div style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F1ECE5"><sc-for list="{{ s.formas }}" as="f" hint-placeholder-count="3"><button type="button" onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="{{ f.estilo }}">{{ f.nombre }}</button></sc-for></div></div>
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #F7F2EC; font-size: 12.5px; color: #3A3832"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z"></path></svg><span style="flex: 1">{{ s.qr }}</span></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ esLugar }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<b style="font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 36px; line-height: 1">{{ s.nombre }}</b>
+<label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 600">Nombre en el plano</span><input type="text" value="{{ s.nombre }}" onInput="{{ s.ponerNombre }}" maxlength="24" style="box-sizing: border-box; height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 15px Geist, sans-serif; color: #1A1915; outline: 0"></label>
+<span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">{{ s.ayuda }}</span>
+</div>
+</sc-if>
+
+<sc-if value="{{ haySel }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid #ECE8E1">
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+<button type="button" onClick="{{ girar }}" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"></path></svg>Girar</button>
+<button type="button" onClick="{{ duplicar }}" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"></path></svg>Duplicar</button>
+</div>
+<button type="button" onClick="{{ borrar }}" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #A3341C; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>{{ borrarTxt }}</button>
+<span style="font-size: 12px; line-height: 1.45; color: #6E6A62">{{ borrarAyuda }}</span>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 940}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this.tG); }
+  renderVals() {
+    const st = this.state || {};
+    const W = 820, H = 480;
+    const M = (id, num, forma, x, y, w, h, pers) => ({ id, tipo: 'mesa', forma, num: String(num), x, y, w, h, pers });
+    const L = (id, clase, nombre, x, y, w, h) => ({ id, tipo: 'lugar', clase, nombre, x, y, w, h });
+    const INICIAL = {
+      'Salón': [
+        M('m1', 1, 'cuad', 40, 40, 80, 80, 4), M('m2', 2, 'cuad', 150, 40, 80, 80, 4), M('m3', 3, 'cuad', 260, 40, 80, 80, 4), M('m4', 4, 'cuad', 370, 40, 80, 80, 4),
+        M('m5', 5, 'larga', 40, 170, 160, 80, 6), M('m6', 6, 'larga', 240, 170, 160, 80, 6), M('m7', 7, 'red', 440, 170, 80, 80, 4), M('m8', 8, 'red', 560, 170, 80, 80, 2),
+        M('m9', 9, 'cuad', 40, 300, 80, 80, 2), M('m10', 10, 'cuad', 150, 300, 80, 80, 4), M('m11', 11, 'cuad', 260, 300, 80, 80, 4), M('m12', 12, 'cuad', 370, 300, 80, 80, 2),
+        L('l1', 'cocina', 'Cocina', 500, 20, 160, 100), L('l2', 'barra', 'Barra', 700, 20, 80, 260), L('l3', 'caja', 'Caja', 700, 300, 80, 60),
+        L('l4', 'banos', 'Baños', 40, 410, 140, 50), L('l5', 'entrada', 'Entrada', 480, 410, 160, 50), L('l6', 'salida', 'Salida', 660, 410, 120, 50)
+      ],
+      'Patio': [
+        M('p20', 20, 'red', 60, 60, 90, 90, 4), M('p21', 21, 'red', 220, 60, 90, 90, 4), M('p22', 22, 'red', 380, 60, 90, 90, 4),
+        M('p23', 23, 'red', 60, 240, 90, 90, 2), M('p24', 24, 'red', 220, 240, 90, 90, 2), M('p25', 25, 'red', 380, 240, 90, 90, 6),
+        L('pl1', 'planta', 'Canteros', 600, 40, 180, 300), L('pl2', 'entrada', 'Entrada desde el salón', 40, 410, 260, 50)
+      ]
+    };
+    const salones = st.salones || INICIAL;
+    const nombres = st.orden || Object.keys(INICIAL);
+    const actual = st.actual || 'Salón';
+    const items = salones[actual] || [];
+    const sel = st.sel || null;
+    const imanes = st.imanes === undefined ? true : st.imanes;
+    const snap = (v) => imanes ? Math.round(v / 10) * 10 : Math.round(v);
+    const lim = (v, a, b) => Math.max(a, Math.min(b, v));
+
+    const cur = () => this.state || {};
+    const curItems = () => { const s = cur(); return ((s.salones || INICIAL)[s.actual || 'Salón']) || []; };
+    const poner = (nuevos, extra) => {
+      const s = cur();
+      const sal = Object.assign({}, s.salones || INICIAL, { [s.actual || 'Salón']: nuevos });
+      this.setState(Object.assign({ salones: sal, guardado: false }, extra || {}));
+    };
+    const recordar = () => {
+      const s = cur();
+      const h = (s.hist || []).concat([JSON.stringify(s.salones || INICIAL)]).slice(-30);
+      this.setState({ hist: h });
+    };
+    const cambiar = (id, cambios) => poner(curItems().map((i) => i.id === id ? Object.assign({}, i, cambios) : i));
+
+    const LUG = {
+      barra: { fondo: '#E3D3BE', borde: '#C9B293', tinta: '#5A4330', ayuda: 'Donde se preparan los tragos. Las comandas de bebidas salen por la impresora de barra.' },
+      cocina: { fondo: '#EDE6DC', borde: '#D2C7B8', tinta: '#6E6A62', ayuda: 'Solo de referencia, para que el mozo se ubique.' },
+      caja: { fondo: '#F1ECE5', borde: '#D2C7B8', tinta: '#6E6A62', ayuda: 'Solo de referencia.' },
+      banos: { fondo: '#E6EEF6', borde: '#B9CCE0', tinta: '#1F4E7A', ayuda: 'Solo de referencia.' },
+      entrada: { fondo: 'transparent', borde: '#B8B2A7', tinta: '#6E6A62', dash: true, ayuda: 'Por dónde entra la gente.' },
+      salida: { fondo: '#EAF3EC', borde: '#7FB892', tinta: '#1E6A3C', dash: true, ayuda: 'Salida o salida de emergencia.' },
+      planta: { fondo: '#E6EDE2', borde: '#BCCDB3', tinta: '#4E6146', ayuda: 'Canteros, plantas o decoración.' },
+      pared: { fondo: '#3A3832', borde: '#3A3832', tinta: '#FBF6F1', ayuda: 'Paredes, columnas o lo que no se puede mover.' }
+    };
+
+    const vistaItems = items.map((it) => {
+      const esSel = it.id === sel;
+      let estilo = 'position: absolute; left: ' + it.x + 'px; top: ' + it.y + 'px; width: ' + it.w + 'px; height: ' + it.h + 'px; box-sizing: border-box; padding: 0; cursor: grab; touch-action: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: Geist, sans-serif; overflow: visible; ';
+      let titulo, pie = '', tituloEstilo;
+      if (it.tipo === 'mesa') {
+        estilo += 'border-radius: ' + (it.forma === 'red' ? '999px' : '14px') + '; background: #FFFFFF; color: #1A1915; border: 2px solid ' + (esSel ? '#D9572B' : '#CFC8BC');
+        titulo = it.num; pie = it.pers + 'p';
+        tituloEstilo = 'font-size: 20px; font-weight: 700; line-height: 1';
+      } else {
+        const c = LUG[it.clase];
+        estilo += 'border-radius: 10px; background: ' + c.fondo + '; color: ' + c.tinta + '; border: 2px ' + (c.dash ? 'dashed ' : 'solid ') + (esSel ? '#D9572B' : c.borde);
+        titulo = it.nombre;
+        const vertical = it.h > it.w * 1.6 && it.w < 90;
+        tituloEstilo = 'font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; text-align: center; line-height: 1.2' + (vertical ? '; transform: rotate(-90deg); white-space: nowrap' : '; padding: 0 6px');
+      }
+      if (esSel) estilo += '; box-shadow: 0 0 0 4px rgba(217, 87, 43, .18); z-index: 3';
+      const empezar = (modo) => (e) => {
+        e.stopPropagation();
+        const el = e.currentTarget;
+        const r = el.getBoundingClientRect();
+        const escala = (el.offsetWidth ? r.width / el.offsetWidth : 1) || 1;
+        recordar();
+        this.drag = { id: it.id, modo, sx: e.clientX, sy: e.clientY, ox: it.x, oy: it.y, ow: it.w, oh: it.h, escala, movio: false };
+        try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        this.setState({ sel: it.id });
+      };
+      return {
+        titulo, pie, hayPie: !!pie, tituloEstilo, estilo, sel: esSel,
+        label: it.tipo === 'mesa' ? 'Mesa ' + it.num + ', ' + it.pers + ' personas' : it.nombre,
+        down: empezar('mover'), downResize: empezar('tamano'),
+        move: (e) => {
+          const d = this.drag; if (!d || d.id !== it.id) return;
+          e.stopPropagation();
+          const dx = (e.clientX - d.sx) / d.escala, dy = (e.clientY - d.sy) / d.escala;
+          if (d.modo === 'mover') cambiar(it.id, { x: lim(snap(d.ox + dx), 0, W - d.ow), y: lim(snap(d.oy + dy), 0, H - d.oh) });
+          else {
+            const nw = lim(snap(d.ow + dx), 40, W - d.ox), nh = lim(snap(d.oh + dy), 40, H - d.oy);
+            cambiar(it.id, it.tipo === 'mesa' && it.forma === 'red' ? { w: Math.max(nw, nh), h: Math.max(nw, nh) } : { w: nw, h: nh });
+          }
+        },
+        up: (e) => { if (this.drag && this.drag.id === it.id) { e.stopPropagation(); this.drag = null; } },
+        tecla: (e) => {
+          const paso = e.shiftKey ? 1 : 10;
+          const m = { ArrowLeft: [-paso, 0], ArrowRight: [paso, 0], ArrowUp: [0, -paso], ArrowDown: [0, paso] }[e.key];
+          if (!m) return;
+          e.preventDefault();
+          if (sel !== it.id) this.setState({ sel: it.id });
+          cambiar(it.id, { x: lim(it.x + m[0], 0, W - it.w), y: lim(it.y + m[1], 0, H - it.h) });
+        }
+      };
+    });
+
+    const mesas = items.filter((i) => i.tipo === 'mesa');
+    const proxNum = () => {
+      const todos = [].concat.apply([], Object.keys(cur().salones || INICIAL).map((k) => ((cur().salones || INICIAL)[k]))).filter((i) => i.tipo === 'mesa').map((i) => parseInt(i.num, 10) || 0);
+      return String(Math.max(0, ...todos) + 1);
+    };
+    const nid = () => 'n' + Date.now().toString(36) + Math.floor(Math.random() * 1000);
+    const lugarLibre = (w, h) => {
+      const its = curItems();
+      for (let y = 20; y <= H - h; y += 20) for (let x = 20; x <= W - w; x += 20) {
+        if (!its.some((i) => x < i.x + i.w + 10 && x + w + 10 > i.x && y < i.y + i.h + 10 && y + h + 10 > i.y)) return { x, y };
+      }
+      return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2) };
+    };
+    const agregar = (base) => () => {
+      recordar();
+      const p = lugarLibre(base.w, base.h);
+      const n = Object.assign({ id: nid() }, base, p);
+      if (n.tipo === 'mesa') n.num = proxNum();
+      poner(curItems().concat([n]), { sel: n.id });
+    };
+    const muestra = (forma) => 'flex: none; width: 14px; height: ' + (forma === 'larga' ? 9 : 14) + 'px; border-radius: ' + (forma === 'red' ? '999px' : '3px') + '; border: 2px solid #8A857C; background: #FFFFFF';
+    const muestraL = (c) => 'flex: none; width: 14px; height: 14px; border-radius: 3px; background: ' + (LUG[c].fondo === 'transparent' ? '#FFFFFF' : LUG[c].fondo) + '; border: 2px ' + (LUG[c].dash ? 'dashed ' : 'solid ') + LUG[c].borde;
+    const paletaMesas = [
+      ['Cuadrada', { tipo: 'mesa', forma: 'cuad', w: 80, h: 80, pers: 4 }],
+      ['Redonda', { tipo: 'mesa', forma: 'red', w: 80, h: 80, pers: 4 }],
+      ['Larga', { tipo: 'mesa', forma: 'larga', w: 160, h: 80, pers: 6 }],
+      ['Para 2', { tipo: 'mesa', forma: 'cuad', w: 60, h: 60, pers: 2 }]
+    ].map(([nombre, b]) => ({ nombre, agregar: agregar(b), muestra: muestra(b.forma) }));
+    const paletaLugares = [
+      ['Barra', 'barra', 80, 220], ['Cocina', 'cocina', 160, 100], ['Entrada', 'entrada', 160, 50], ['Salida', 'salida', 120, 50],
+      ['Baños', 'banos', 140, 60], ['Caja', 'caja', 80, 60], ['Pared o columna', 'pared', 20, 120], ['Plantas', 'planta', 120, 60]
+    ].map(([nombre, clase, w, h]) => ({ nombre, agregar: agregar({ tipo: 'lugar', clase, nombre: nombre === 'Pared o columna' ? 'Pared' : nombre, w, h }), muestra: muestraL(clase) }));
+
+    const tabs = nombres.map((n) => ({
+      nombre: n + ' · ' + ((salones[n] || []).filter((i) => i.tipo === 'mesa').length),
+      on: n === actual, pick: () => this.setState({ actual: n, sel: null }),
+      estilo: 'display: inline-flex; align-items: center; min-height: 44px; padding: 0 6px; border: 0; background: transparent; cursor: pointer; font: ' + (n === actual ? 600 : 500) + ' 15px Geist, sans-serif; color: ' + (n === actual ? '#1A1915' : '#6E6A62') + '; border-bottom: 2px solid ' + (n === actual ? '#D9572B' : 'transparent') + '; margin-right: 12px'
+    }));
+    const nuevoSalon = () => {
+      const s = cur();
+      const ord = (s.orden || Object.keys(INICIAL)).slice();
+      let k = 'Terraza'; let i = 2;
+      while (ord.indexOf(k) >= 0) { k = 'Salón ' + (++i); }
+      ord.push(k);
+      this.setState({ orden: ord, salones: Object.assign({}, s.salones || INICIAL, { [k]: [] }), actual: k, sel: null });
+    };
+
+    const it = items.find((i) => i.id === sel) || null;
+    let s = {};
+    if (it && it.tipo === 'mesa') {
+      const seg = (on) => 'flex: 1; min-height: 38px; padding: 0 6px; border-radius: 9px; border: 0; cursor: pointer; font: 600 13px Geist, sans-serif; ' + (on ? 'background: #FFFFFF; color: #1A1915; box-shadow: 0 1px 3px rgba(26, 25, 21, .12)' : 'background: transparent; color: #6E6A62');
+      const todasLasMesas = [].concat.apply([], nombres.map((k) => salones[k] || [])).filter((i) => i.tipo === 'mesa');
+      s = {
+        num: it.num, pers: String(it.pers), salon: actual,
+        repetido: todasLasMesas.filter((m) => m.num === it.num).length > 1,
+        ponerNum: (e) => cambiar(it.id, { num: e.target.value.replace(/\D/g, '').slice(0, 3) }),
+        menosPers: () => cambiar(it.id, { pers: Math.max(1, it.pers - 1) }),
+        masPers: () => cambiar(it.id, { pers: Math.min(30, it.pers + 1) }),
+        formas: [['Cuadrada', 'cuad'], ['Redonda', 'red'], ['Larga', 'larga']].map(([nombre, f]) => ({
+          nombre, on: it.forma === f, estilo: seg(it.forma === f),
+          pick: () => { recordar(); const t = f === 'larga' ? { w: Math.max(it.w, it.h) * 2, h: Math.min(it.w, it.h) } : { w: Math.min(it.w, it.h), h: Math.min(it.w, it.h) }; t.w = Math.min(t.w, W - it.x); cambiar(it.id, Object.assign({ forma: f }, t)); }
+        })),
+        qr: it.id.charAt(0) === 'n' ? 'Mesa nueva: su QR se crea al guardar.' : 'Su QR no cambia aunque la muevas o le cambies el número.'
+      };
+    } else if (it) {
+      s = { nombre: it.nombre, ayuda: LUG[it.clase].ayuda, ponerNombre: (e) => cambiar(it.id, { nombre: e.target.value }) };
+    }
+    const hist = st.hist || [];
+    const guardado = !!st.guardado;
+    const totalPers = mesas.reduce((a, m) => a + m.pers, 0);
+    return {
+      items: vistaItems, tabs, nuevoSalon, paletaMesas, paletaLugares, s,
+      vacio: items.length === 0,
+      nadaSel: !it, haySel: !!it, esMesa: !!it && it.tipo === 'mesa', esLugar: !!it && it.tipo === 'lugar',
+      resumen: mesas.length + ' mesas · ' + totalPers + ' lugares para sentarse',
+      deseleccionar: () => this.setState({ sel: null }),
+      girar: () => { recordar(); cambiar(it.id, { w: Math.min(it.h, W - it.x), h: Math.min(it.w, H - it.y) }); },
+      duplicar: () => { recordar(); const p = lugarLibre(it.w, it.h); const n = Object.assign({}, it, { id: nid() }, p); if (n.tipo === 'mesa') n.num = proxNum(); poner(curItems().concat([n]), { sel: n.id }); },
+      borrar: () => { recordar(); poner(curItems().filter((i) => i.id !== it.id), { sel: null }); },
+      borrarTxt: it && it.tipo === 'mesa' ? 'Sacar la mesa ' + it.num : 'Sacar del plano',
+      borrarAyuda: it && it.tipo === 'mesa' ? 'Si la mesa está abierta, no se puede sacar hasta que se cierre. Su QR deja de funcionar.' : 'Lo podés volver a poner cuando quieras.',
+      deshacer: () => { const h = (cur().hist || []).slice(); if (!h.length) return; const prev = JSON.parse(h.pop()); this.setState({ salones: prev, hist: h, sel: null, guardado: false }); },
+      sinHistoria: hist.length === 0,
+      deshacerEstilo: 'min-height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; opacity: ' + (hist.length ? 1 : .45),
+      guardar: () => { this.setState({ guardado: true }); },
+      guardarTxt: guardado ? '✓ Guardado' : 'Guardar plano',
+      guardarEstilo: 'min-height: 42px; padding: 0 18px; border-radius: 12px; cursor: pointer; font: 600 14px Geist, sans-serif; transition: background .2s; ' + (guardado ? 'background: #EAF3EC; color: #1E7A46; border: 1px solid #BFD9C6' : 'background: #D9572B; color: #FFFFFF; border: 1px solid #D9572B'),
+      imanes, toggleImanes: () => this.setState({ imanes: !imanes }),
+      swImanes: 'position: relative; display: inline-block; width: 40px; height: 24px; border-radius: 999px; transition: background .2s; background: ' + (imanes ? '#D9572B' : '#D2CCC2'),
+      peImanes: 'position: absolute; top: 3px; left: ' + (imanes ? 19 : 3) + 'px; width: 18px; height: 18px; border-radius: 999px; background: #FFFFFF; transition: left .2s'
+    };
+  }
+}
+</script>
+</body>
+</html>
