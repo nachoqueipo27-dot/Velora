@@ -125,6 +125,14 @@ function App() {
     void import('./lib/agenda/reservasOnline').then(m => { if (vivo) parar = m.iniciarReservasOnline() })
     return () => { vivo = false; parar?.() }
   }, [licenciaActiva, sesionVerificada, capturas])
+  // Catálogo online (51): al abrir publica todo; después, lo que cambie (ver lib/catalogo/publicar.ts).
+  useEffect(() => {
+    if (!licenciaActiva || !sesionVerificada || capturas) return
+    let parar: (() => void) | null = null
+    let vivo = true
+    void import('./lib/catalogo/publicar').then(m => { if (vivo) parar = m.iniciarCatalogoOnline() })
+    return () => { vivo = false; parar?.() }
+  }, [licenciaActiva, sesionVerificada, capturas])
   // Base compartida de códigos (3.4.0): los aportes que quedaron sin enviar (sin internet) salen al rato.
   useEffect(() => {
     if (!licenciaActiva) return

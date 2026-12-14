@@ -68,6 +68,9 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
   const [garantiaMeses, setGarantiaMeses] = useState('')
   // 40 (ARCA): '' = la de Configuración → Facturación.
   const [alicuotaIva, setAlicuotaIva] = useState('')
+  // 51: catálogo online.
+  const [enCatalogo, setEnCatalogo] = useState(true)
+  const [descripcionOnline, setDescripcionOnline] = useState('')
   const [plu, setPlu] = useState('')
   const [unidadMedida, setUnidadMedida] = useState<UnidadMedida>('unidad')
   const [imagen, setImagen] = useState<string | null>(null)
@@ -96,6 +99,8 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       setTrazabilidad(producto.trazabilidad)
       setGarantiaMeses(producto.garantiaMeses != null ? String(producto.garantiaMeses) : '')
       setAlicuotaIva(producto.alicuotaIva ?? '')
+      setEnCatalogo(producto.enCatalogo !== false)
+      setDescripcionOnline(producto.descripcionOnline ?? '')
       setPlu(producto.plu ?? '')
       setUnidadMedida(producto.unidadMedida)
       setImagen(producto.imagen)
@@ -108,6 +113,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       setTipo(tipoInicial); setNombre(''); setDescripcion(''); setPrecio(''); setPrecioCosto('')
       setMonedaCosto('ARS'); setCodigoSku(''); setCategoriaId(''); setStock(''); setStockMinimo('')
       setTrazabilidad('ninguna'); setUnidadMedida('unidad'); setImagen(null); setComponentes([]); setCodigos([]); setPlu('')
+      setEnCatalogo(true); setDescripcionOnline('')
     }
     setNuevaCat(''); setMostrarNuevaCat(false); setTouched(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -159,6 +165,8 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
         trazabilidad,
         garantiaMeses: garantiaMeses === '' ? null : Math.max(0, Math.round(Number(garantiaMeses) || 0)),
         alicuotaIva: alicuotaIva || null,
+        enCatalogo,
+        descripcionOnline,
         plu: tipo === 'simple' ? plu : null,
         unidadMedida,
         activo: producto?.activo ?? true,
@@ -305,6 +313,18 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
                 <option value="">La de siempre</option>
                 {ALICUOTAS.map(a => <option key={a.id} value={a.id}>{a.t}</option>)}
               </select>
+            </Campo>
+          </Seccion>
+          <Seccion titulo="Catálogo online">
+            <Campo label="Mostrar en el catálogo online" ayuda="Apagado, este producto no aparece en tu catálogo de internet aunque su categoría esté publicada.">
+              <label className="flex cursor-pointer items-center gap-2 text-cuerpo text-texto">
+                <input type="checkbox" checked={enCatalogo} onChange={e => setEnCatalogo(e.target.checked)} className="h-4 w-4 accent-acento" />
+                Se muestra en el catálogo
+              </label>
+            </Campo>
+            <Campo label="Descripción para la web" ayuda="Lo que lee el cliente en el catálogo online (y en Reservas, si es un servicio). Vacío: usa la descripción común.">
+              <textarea rows={2} maxLength={300} value={descripcionOnline} onChange={e => setDescripcionOnline(e.target.value)}
+                placeholder="Ej.: Ideal para hormigón y mampostería. Incluye maletín." className={cn(campo, 'h-auto py-2')} />
             </Campo>
           </Seccion>
         </div>

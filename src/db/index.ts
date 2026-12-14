@@ -198,7 +198,8 @@ async function initSchema(database: Db) {
     CREATE TABLE IF NOT EXISTS categorias (
       id        INTEGER PRIMARY KEY AUTOINCREMENT,
       nombre    TEXT NOT NULL UNIQUE,
-      creado_en TEXT NOT NULL
+      creado_en TEXT NOT NULL,
+      en_catalogo INTEGER DEFAULT 1
     )
   `)
 
@@ -225,7 +226,9 @@ async function initSchema(database: Db) {
       actualizado_en  TEXT NOT NULL,
       descripcion_online TEXT,
       reserva_online  INTEGER DEFAULT 1,
-      popular_online  INTEGER DEFAULT 0
+      popular_online  INTEGER DEFAULT 0,
+      en_catalogo     INTEGER DEFAULT 1,
+      destacado_online INTEGER
     )
   `)
 
@@ -1608,7 +1611,9 @@ async function initSchema(database: Db) {
       ajuste_pct     REAL NOT NULL DEFAULT 0,
       activa         INTEGER NOT NULL DEFAULT 1,
       creado_en      TEXT NOT NULL,
-      actualizado_en TEXT NOT NULL
+      actualizado_en TEXT NOT NULL,
+      solo_estos     INTEGER DEFAULT 0,
+      para_quien     TEXT
     )
   `)
   await database.execute(`
@@ -1621,6 +1626,18 @@ async function initSchema(database: Db) {
     )
   `)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_precios_lista_lista ON precios_lista(lista_id, producto_id)`)
+  // Catálogo online (51): las fotos de productos ya subidas a Supabase (huella de la imagen → url),
+  // para no volver a subir una que no cambió. Solo de esta PC (no viaja).
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS fotos_online (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      producto_id INTEGER NOT NULL,
+      huella      TEXT NOT NULL,
+      url         TEXT NOT NULL,
+      subida_en   TEXT NOT NULL
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_fotos_online_huella ON fotos_online(huella)`)
 
   // Tareas de hoy (45). Tabla nueva (no toca datos): lo que hay que hacer en el día, con responsable
   // opcional. Viaja a todas las PCs (alcance 'licencia'); local_origen dice de qué local es (NULL con

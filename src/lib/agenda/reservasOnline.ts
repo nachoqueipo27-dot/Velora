@@ -156,8 +156,13 @@ export function mensajeError(codigo: string | undefined, campo?: string): string
       if (campo === 'slug') return 'La dirección va en minúsculas, sin acentos ni espacios (letras, números y guiones), de 3 a 40 letras.'
       if (campo === 'color') return 'El color tiene que ser un código como #2F5D50.'
       return 'Supabase no aceptó los datos. Revisalos y probá de nuevo.'
-    case 'demasiado': return 'Hay demasiados datos para publicar (más de 400 servicios o 80 profesionales).'
-    case 'no_encontrado': return 'Esa reserva ya no está en internet.'
+    case 'demasiado':
+      if (campo === 'catalogo') return 'Hay demasiados datos para publicar en el catálogo.'
+      return 'Hay demasiados datos para publicar (más de 400 servicios o 80 profesionales).'
+    case 'no_encontrado': return campo === 'mayorista' ? 'Ese cliente comercial ya no está en internet.' : 'Esa reserva ya no está en internet.'
+    // 51: catálogo online y mayorista.
+    case 'sin_direccion': return 'Primero elegí la dirección de tu página.'
+    case 'cuit_repetido': return 'Ya hay un cliente comercial con ese CUIT.'
     case 'licencia_invalida': case 'licencia_revocada': case 'licencia_suspendida': case 'equipo_no_autorizado': case 'equipo_desvinculado':
       return 'La licencia no respondió: las reservas online se retoman cuando vuelva a estar al día.'
     default: return 'No se pudo hablar con el servidor de reservas. Velora lo vuelve a intentar sola.'
@@ -761,6 +766,28 @@ export async function guardarReservas(cambio: Partial<Omit<LocalReservas, 'url' 
     void traerAhora()
   }
   await registrarActividad({ modulo: 'Configuración', accion: 'Guardó las reservas online', detalle: l.slug ? `${SITIO_RESERVAS}/${l.slug}${l.reservas_activas ? '' : ' (desactivadas)'}` : undefined })
+  return l
+}
+
+/**
+ * Guarda solo la ficha del local (dirección, color, WhatsApp), sin tocar las reglas de reservas.
+ * La usa el Catálogo online (51): la ficha es una sola para las dos páginas. Lo que falte de la
+ * ficha (nombre, dirección, WhatsApp, horario) sale de Datos del negocio, como en Reservas.
+ */
+export async function guardarFichaLocal(cambio: Partial<Pick<LocalReservas, 'slug' | 'color' | 'whatsapp'>>): Promise<LocalReservas> {
+  exigirEditar('configuracion')
+  const c = await leerConfigReservas()
+  const v = await valoresDelNegocio()
+  const { useNegocioStore } = await import('../../store/negocioStore')
+  const telefono = useNegocioStore.getState().datos.telefono
+  const previo = c.local
+  const completar: Partial<LocalReservas> = {}
+  if (!previo?.nombre_publico && v.negocio && v.negocio !== 'el negocio') completar.nombre_publico = v.negocio
+  if (!previo?.direccion && v.direccion) completar.direccion = v.direccion
+  if (!previo?.whatsapp && normalizarTelefono(telefono)) completar.whatsapp = normalizarTelefono(telefono)
+  if (!previo?.horario_texto && v.horario) completar.horario_texto = v.horario
+  const l = await guardarLocal({ ...completar, ...cambio })
+  await cambiarConfigReservas(k => ({ ...k, local: l }))
   return l
 }
 

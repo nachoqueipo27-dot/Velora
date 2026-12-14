@@ -266,6 +266,7 @@ export const categorias = sqliteTable('categorias', {
   id:       integer('id').primaryKey({ autoIncrement: true }),
   nombre:   text('nombre').notNull().unique(),
   creadoEn: text('creado_en').notNull(),
+  enCatalogo: integer('en_catalogo').default(1), // 51: se publica en el catálogo online
 })
 
 export const productos = sqliteTable('productos', {
@@ -310,6 +311,9 @@ export const productos = sqliteTable('productos', {
   descripcionOnline: text('descripcion_online'),
   reservaOnline:     integer('reserva_online').default(1),
   popularOnline:     integer('popular_online').default(0),
+  // 51: catálogo online: si se muestra (de fábrica, sí) y su lugar en el carrusel de destacados (NULL = no).
+  enCatalogo:        integer('en_catalogo').default(1),
+  destacadoOnline:   integer('destacado_online'),
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -482,6 +486,15 @@ export const adjuntos = sqliteTable('adjuntos', {
   creadoEn:  text('creado_en').notNull(),
   citaId:    integer('cita_id'),  // 39c: fotos de la ficha del cliente, del turno
   etiqueta:  text('etiqueta'),    // 39c: 'antes' | 'despues' | null
+})
+
+// Catálogo online (51): fotos de productos ya subidas a Supabase (huella de la imagen → url). No viaja.
+export const fotosOnline = sqliteTable('fotos_online', {
+  id:         integer('id').primaryKey({ autoIncrement: true }),
+  productoId: integer('producto_id').notNull(),
+  huella:     text('huella').notNull(),
+  url:        text('url').notNull(),
+  subidaEn:   text('subida_en').notNull(),
 })
 
 export const historialPrecios = sqliteTable('historial_precios', {
@@ -750,6 +763,8 @@ export const listasPrecio = sqliteTable('listas_precio', {
   activa:        integer('activa').notNull().default(1),
   creadoEn:      text('creado_en').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
+  soloEstos:     integer('solo_estos').default(0), // 51: los clientes con esta lista ven solo los productos con precio
+  paraQuien:     text('para_quien'),               // 51: "Instaladores y electricistas" (opcional)
 })
 
 // Precio fijo de un producto en una lista (42e). Sin fila, se usa el % de la lista.

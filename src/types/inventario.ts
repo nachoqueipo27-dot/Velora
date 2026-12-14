@@ -23,6 +23,10 @@ export interface Producto {
   garantiaMeses: number | null
   /** 40 (ARCA): alícuota de IVA propia ('21', '10.5'… 'exento'); null = la de Configuración → Facturación. */
   alicuotaIva?: string | null
+  /** 51: se muestra en el catálogo online (de fábrica, sí). */
+  enCatalogo?: boolean
+  /** 51 (y 48): descripción para la web ('' = la común). */
+  descripcionOnline?: string
   /** Código de producto en la balanza (PLU, desde 3.5.0), sin ceros adelante; null si no se pesa. */
   plu: string | null
   unidadMedida: UnidadMedida

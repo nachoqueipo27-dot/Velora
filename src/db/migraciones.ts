@@ -56,7 +56,31 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_turnos_locales', sql: sqlTurnosLocales },
   { id: '2026_12_paquetes_precio', sql: sqlPaquetesPrecio },
   { id: '2026_12_reservas_online', sql: sqlReservasOnline },
+  { id: '2026_12_catalogo_online', sql: sqlCatalogoOnline },
 ]
+
+// ─── 2026_12_catalogo_online ─────────────────────────────────────────────────
+// 51: catálogo online y mayorista. Columnas nuevas (no cambia ningún dato):
+//  - categorias y productos: si se publican en el catálogo (de fábrica, sí);
+//  - productos: su lugar en el carrusel de destacados (NULL = no está);
+//  - listas_precio: "ven solo estos productos" y para quién es.
+// La tabla fotos_online la crea initSchema (es nueva, sin datos). Solo agrega las que faltan.
+const COLUMNAS_CATALOGO: [tabla: string, columna: string, tipo: string][] = [
+  ['categorias', 'en_catalogo', 'INTEGER DEFAULT 1'],
+  ['productos', 'en_catalogo', 'INTEGER DEFAULT 1'],
+  ['productos', 'destacado_online', 'INTEGER'],
+  ['listas_precio', 'solo_estos', 'INTEGER DEFAULT 0'],
+  ['listas_precio', 'para_quien', 'TEXT'],
+]
+async function sqlCatalogoOnline(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  for (const [tabla, columna, tipo] of COLUMNAS_CATALOGO) {
+    const cols = await db.select<{ name: string }[]>(`PRAGMA table_info(${tabla})`)
+    if (!cols.some(c => c.name === columna)) s.push(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo};`)
+  }
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_catalogo_online', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_reservas_online ─────────────────────────────────────────────────
 // 48: reservas online. Columnas nuevas (no cambia ningún dato):

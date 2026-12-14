@@ -1,13 +1,13 @@
 import { puntaje, tokens } from '../ayuda/buscar'
 
-// Configuración ordenada (42d, ConfigNueva.dc.html): 25 ajustes (Reservas online, 48) en 7 grupos y la franja Sistema.
+// Configuración ordenada (42d, ConfigNueva.dc.html): 26 ajustes (Reservas online, 48; Catálogo online, 51) en 7 grupos y la franja Sistema.
 // Este archivo es PURO (lo usan las pruebas): qué ajustes hay, en qué grupo, quién los ve por
 // defecto, las palabras para el buscador y cómo se traducen los ids de sección de antes.
 // Las pantallas de cada ajuste están en modules/configuracion/index.tsx.
 
 export type AjusteId =
   | 'negocio' | 'funciones' | 'locales' | 'pantalla-sonido'
-  | 'punto-venta' | 'cobro' | 'facturacion' | 'ticket' | 'pantalla-cliente'
+  | 'punto-venta' | 'cobro' | 'facturacion' | 'ticket' | 'pantalla-cliente' | 'catalogo'
   | 'agenda' | 'reservas' | 'fidelidad' | 'avisos'
   | 'categorias' | 'stock' | 'online'
   | 'dolar' | 'cat-gastos'
@@ -64,6 +64,8 @@ export const AJUSTES: Ajuste[] = [
     ayuda: 'La impresora de tickets (térmica o común con hojas), el papel, dónde va el ticket en la hoja, el cajón y qué sale en el ticket. El diseño de presupuestos, remitos y recibos está en Documentos → Diseño.', palabras: 'impresora ticketera termica papel 58 80 mm cajon imprimir prueba logo qr reseñas hoja a4 carta oficio a5 tamaño posicion ubicar agrandar achicar' },
   { id: 'pantalla-cliente', grupo: 'vender', titulo: 'Pantalla del cliente', descripcion: 'El segundo monitor con el QR y los videos', soloDueno: false,
     ayuda: 'Monitores extra para mostrarle la venta al cliente (con el QR y el vuelto) o pasar videos e imágenes.', palabras: 'pantalla externa monitor segundo cliente videos imagenes qr vuelto' },
+  { id: 'catalogo', grupo: 'vender', titulo: 'Catálogo online', descripcion: 'Tu catálogo en internet y el mayorista con clave', soloDueno: false,
+    ayuda: 'Tu catálogo en internet para que los clientes vean tus productos y te pidan solos, y el catálogo mayorista con CUIT y clave para los comercios que te compran por mayor.', palabras: 'catalogo online tienda web pagina pedidos carrito whatsapp mayorista mayoristas cuit clave lista precios envio zonas destacados qr pdf instagram' },
 
   { id: 'agenda', grupo: 'clientes', titulo: 'Agenda', descripcion: 'Horarios, sobreturnos, señas y recursos', soloDueno: false,
     ayuda: 'La vista y la franja de la agenda de turnos, los sobreturnos, las señas y los recursos (camilla, sillón de lavado).', palabras: 'turnos seña senia sobreturno franja recursos camilla profesionales' },

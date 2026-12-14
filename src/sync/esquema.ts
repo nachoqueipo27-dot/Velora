@@ -61,6 +61,8 @@ export const ESQUEMA: Record<string, DefTabla> = {
   // Fidelidad (42c): visitas, ritmo y estado de cada clienta, calculados en cada PC.
   fidelidad_metricas: { alcance: 'local_solo' },
   ayuda_votos: { alcance: 'local_solo' },
+  // 51: fotos del catálogo online ya subidas desde esta PC (cada PC publica las suyas).
+  fotos_online: { alcance: 'local_solo' },
 
   // ── Catálogo y precios ─────────────────────────────────────────────────────
   categorias: { alcance: 'licencia', natural: ['nombre'] },

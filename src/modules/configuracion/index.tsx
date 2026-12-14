@@ -41,6 +41,7 @@ import { Dispositivos } from './Dispositivos'
 import { ConfigAvisos } from './ConfigAvisos'
 import { ConfigAgenda } from './ConfigAgenda'
 import { ReservasOnline } from './ReservasOnline'
+import { CatalogoOnline } from './catalogo/CatalogoOnline'
 import { ConfigFidelidad } from './fidelidad/ConfigFidelidad'
 import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
 import { ActualizarSistema } from './ActualizarSistema'
@@ -95,6 +96,7 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   'pantalla-cliente': () => [<ConfigPantallaExterna />],
   agenda: () => [<ConfigAgenda />],
   reservas: () => [<ReservasOnline />],
+  catalogo: () => [<CatalogoOnline />],
   fidelidad: () => [<ConfigFidelidad />],
   avisos: () => [<ConfigAvisos />],
   categorias: () => [<Categorias />],

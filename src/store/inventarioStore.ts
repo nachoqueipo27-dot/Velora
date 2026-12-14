@@ -38,6 +38,10 @@ export interface NuevoProducto {
   plu?: string | null
   /** 40 (ARCA): alícuota de IVA. undefined = no tocar; null = la de Configuración. */
   alicuotaIva?: string | null
+  /** 51: "Mostrar en el catálogo online". undefined = no tocar (de fábrica, sí). */
+  enCatalogo?: boolean
+  /** 51: "Descripción para la web". undefined = no tocar. */
+  descripcionOnline?: string
   unidadMedida: UnidadMedida
   activo: boolean
   /** Códigos de barras. undefined = no tocar los que ya tiene. */
@@ -96,6 +100,8 @@ export const mapProducto = (r: any): Producto => ({
   trazabilidad: (r.trazabilidad ?? 'ninguna') as Trazabilidad,
   garantiaMeses: r.garantia_meses ?? null,
   alicuotaIva: r.alicuota_iva ?? null,
+  enCatalogo: r.en_catalogo !== 0,
+  descripcionOnline: r.descripcion_online ?? '',
   plu: r.plu ?? null,
   unidadMedida: (r.unidad_medida ?? 'unidad') as UnidadMedida,
   duracionMin: r.duracion_min ?? null,
@@ -242,11 +248,12 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     const plu = await validarPLU(db, null, data.plu)
     const res = await db.execute(
       `INSERT INTO productos
-       (nombre, tipo, descripcion, categoria_id, precio, precio_costo, moneda_costo, codigo_sku, stock, stock_minimo, imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en, garantia_meses, plu, alicuota_iva)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (nombre, tipo, descripcion, categoria_id, precio, precio_costo, moneda_costo, codigo_sku, stock, stock_minimo, imagen, trazabilidad, unidad_medida, activo, borrador, creado_en, actualizado_en, garantia_meses, plu, alicuota_iva, en_catalogo, descripcion_online)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [data.nombre, data.tipo, data.descripcion, data.categoriaId, data.precio, data.precioCosto, data.monedaCosto,
        data.codigoSku, data.stock, data.stockMinimo, data.imagen, data.trazabilidad, data.unidadMedida, data.activo ? 1 : 0,
-       data.borrador ? 1 : 0, now, now, data.garantiaMeses ?? null, plu ?? null, data.alicuotaIva ?? null]
+       data.borrador ? 1 : 0, now, now, data.garantiaMeses ?? null, plu ?? null, data.alicuotaIva ?? null,
+       data.enCatalogo === false ? 0 : 1, data.descripcionOnline?.trim().slice(0, 300) || null]
     )
     const id = Number(res.lastInsertId)
     // Multi-local: el stock con que se crea queda respaldado por un movimiento (con 1 PC no hace nada).
@@ -290,11 +297,14 @@ export const useInventarioStore = create<InventarioStore>((set, get) => ({
     await db.execute(
       `UPDATE productos SET nombre=?, tipo=?, descripcion=?, categoria_id=?, precio=?, precio_costo=?, moneda_costo=?,
         codigo_sku=?, stock=CASE WHEN ${STOCK_POR_MOVIMIENTOS} THEN stock ELSE ? END, stock_minimo=?, imagen=?, trazabilidad=?, unidad_medida=?, activo=?, borrador=?, actualizado_en=?,
-        garantia_meses=?, plu=?, alicuota_iva=? WHERE id=?`,
+        garantia_meses=?, plu=?, alicuota_iva=?, en_catalogo=COALESCE(?, en_catalogo),
+        descripcion_online=CASE WHEN ? THEN ? ELSE descripcion_online END WHERE id=?`,
       [data.nombre, data.tipo, data.descripcion, data.categoriaId, data.precio, data.precioCosto, data.monedaCosto,
        data.codigoSku, data.stock, data.stockMinimo, data.imagen, data.trazabilidad, data.unidadMedida, data.activo ? 1 : 0,
        sigueBorrador ? 1 : 0, now, data.garantiaMeses === undefined ? (previo?.garantiaMeses ?? null) : data.garantiaMeses,
-       plu === undefined ? (previo?.plu ?? null) : plu, data.alicuotaIva === undefined ? (previo?.alicuotaIva ?? null) : data.alicuotaIva, id]
+       plu === undefined ? (previo?.plu ?? null) : plu, data.alicuotaIva === undefined ? (previo?.alicuotaIva ?? null) : data.alicuotaIva,
+       data.enCatalogo === undefined ? null : data.enCatalogo ? 1 : 0,
+       data.descripcionOnline === undefined ? 0 : 1, data.descripcionOnline?.trim().slice(0, 300) || null, id]
     )
     if (porMovimientos && previo && data.stock !== previo.stock) {
       await ejecutarScript(db, sqlMovimientoStock({ productoId: id, tipo: 'ajuste', cantidad: data.stock, motivo: 'Ajuste desde la ficha del producto', ahora: now }, { fija: data.stock }))
