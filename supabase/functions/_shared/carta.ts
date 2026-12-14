@@ -55,12 +55,17 @@ export function estadoHorario(hs: Horario[], ahora = new Date()): { abierto: boo
 }
 
 export type Division = 'todo' | 'iguales' | 'lo_suyo' | 'monto'
+export interface Estacion { uid: string; nombre: string; amarillo: number; rojo: number }
+export interface Limites { amarillo: number; rojo: number }
 export interface ConfigCarta {
   mesas: { cliente_abre: boolean; pedir_nombre: boolean }
   horarios: Horario[]; ver_fuera_horario: boolean
   pedidos: { activo: boolean; mozo_confirma: boolean; observaciones: boolean; sugerencias: boolean
     agotados: 'mostrar' | 'ocultar'; otra_igual: boolean; dietas: boolean; ingles: boolean }
   demoras: { ronda_min: number; cocina_min: number }
+  estaciones: Estacion[]
+  tiempos: { confirmar: Limites; llevar: Limites }
+  cliente: { cronometro: boolean; aviso_demora: boolean }
   mozo: { activo: boolean; a_quien: 'mesa' | 'cualquiera'; motivos: string[] }
   llevar: { activo: boolean; minutos: number }
   cuenta: {
@@ -78,6 +83,19 @@ export function configCarta(c: unknown): ConfigCarta {
   const opciones = Array.isArray(pr.opciones) ? [...new Set(pr.opciones.map(Number).filter(n => Number.isFinite(n) && n >= 0 && n <= 50))].slice(0, 5) : [0, 10, 15]
   const sugerida = pr.sugerida == null ? 10 : Number(pr.sugerida)
   const resena = typeof cu.resena_url === 'string' && /^https:\/\/[^\s]{5,300}$/.test(cu.resena_url) ? cu.resena_url : null
+  const estaciones: Estacion[] = Array.isArray(x.estaciones) ? x.estaciones.slice(0, 20).map(v => {
+    const e = obj(v)
+    const uid = String(e.uid ?? '').trim().slice(0, 40)
+    const amarillo = num(e.amarillo, 15, 1, 240)
+    return { uid, nombre: String(e.nombre ?? '').trim().slice(0, 30) || uid, amarillo, rojo: Math.max(amarillo, num(e.rojo, 25, 1, 240)) }
+  }).filter(e => /^[A-Za-z0-9_.:-]{1,40}$/.test(e.uid)) : []
+  if (!estaciones.some(e => e.uid === 'cocina')) estaciones.unshift({ uid: 'cocina', nombre: 'Cocina', amarillo: 20, rojo: 30 })
+  if (!estaciones.some(e => e.uid === 'barra')) estaciones.splice(1, 0, { uid: 'barra', nombre: 'Barra', amarillo: 5, rojo: 10 })
+  const limites = (v: unknown, am: number, ro: number): Limites => {
+    const o = obj(v), amarillo = num(o.amarillo, am, 1, 120)
+    return { amarillo, rojo: Math.max(amarillo, num(o.rojo, ro, 1, 180)) }
+  }
+  const ti = obj(x.tiempos), cl = obj(x.cliente)
   const motivos = Array.isArray(z.motivos) ? z.motivos.map(v => String(v).trim().slice(0, 40)).filter(Boolean).slice(0, 8) : []
   return {
     mesas: { cliente_abre: si(m.cliente_abre, false), pedir_nombre: si(m.pedir_nombre, true) },
@@ -88,6 +106,9 @@ export function configCarta(c: unknown): ConfigCarta {
       dietas: si(p.dietas, true), ingles: si(p.ingles, false),
     },
     demoras: { ronda_min: num(d.ronda_min, 5, 1, 60), cocina_min: num(d.cocina_min, 25, 5, 180) },
+    estaciones,
+    tiempos: { confirmar: limites(ti.confirmar, 3, 5), llevar: limites(ti.llevar, 3, 5) },
+    cliente: { cronometro: si(cl.cronometro, true), aviso_demora: si(cl.aviso_demora, true) },
     mozo: { activo: si(z.activo, true), a_quien: z.a_quien === 'cualquiera' ? 'cualquiera' : 'mesa',
       motivos: motivos.length ? motivos : ['Hielo', 'Servilletas', 'Cubiertos', 'Otra cosa'] },
     llevar: { activo: si(l.activo, false), minutos: num(l.minutos, 30, 5, 240) },

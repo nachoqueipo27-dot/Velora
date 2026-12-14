@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · Comandas en vivo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+@keyframes abre{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes velo{from{opacity:0}to{opacity:1}}
+@keyframes late{0%{box-shadow:0 0 0 0 rgba(200,54,30,.55)}70%{box-shadow:0 0 0 16px rgba(200,54,30,0)}100%{box-shadow:0 0 0 0 rgba(200,54,30,0)}}
+@keyframes timbre{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg)}30%{transform:rotate(14deg)}45%{transform:rotate(-10deg)}60%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+@keyframes entra{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.modal{animation:abre .22s ease both}
+.velo{animation:velo .2s ease both}
+.late{animation:late 1.2s ease-out infinite}
+.timbre{display:inline-flex;animation:timbre 1s ease infinite;transform-origin:50% 10%}
+.nuevo{animation:entra .25s ease both}
+@media (prefers-reduced-motion: reduce){.late,.timbre{animation:none}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2000px; box-sizing: border-box; padding: 32px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 18px; position: relative; overflow: hidden">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Gastronomía · turno noche · {{ hora }}</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">Comandas en <span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">vivo</span></h1></div>
+<div style="display: flex; align-items: center; gap: 10px"><a href="EstacionesPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>Estaciones y tiempos</a><a href="MozoPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Ver el salón</a></div>
+</div>
+<div style="padding: 12px 18px; border-radius: 14px; background: #FBEDE6; font-size: 13.5px; line-height: 1.5; color: #3A3832">La cocina y la barra siguen con la comanda en papel. Esta pantalla es para la caja y los mozos: tocá <b>Listo</b> cuando avisan que salió, y <b>En la mesa</b> cuando lo llevaste.</div>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{ promedios }}" as="p" hint-placeholder-count="4">
+<div style="padding: 14px 16px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #3A3832"><span style="{{ p.punto }}"></span>{{ p.nombre }}</span>
+<span style="display: flex; align-items: baseline; gap: 6px"><b style="font-size: 28px; font-variant-numeric: tabular-nums">{{ p.prom }}</b><span style="font-size: 13px; color: #6E6A62">promedio de hoy</span></span>
+<span style="font-size: 12px; color: #6E6A62">{{ p.detalle }}</span>
+</div>
+</sc-for>
+</div>
+
+<div style="padding: 16px 18px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; align-items: center; gap: 14px">
+<span style="flex: none; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 15px">Esperando confirmar</b><span style="font-size: 12.5px; color: #6E6A62">Todavía no salió la comanda</span></span>
+<div style="flex: 1; display: flex; gap: 10px; overflow-x: auto">
+<sc-for list="{{ espera }}" as="e" hint-placeholder-count="2">
+<a href="ConfirmarPC.dc.html" style="{{ e.estilo }}"><span style="display: flex; flex-direction: column; gap: 1px"><b style="font-size: 14px">Mesa {{ e.mesa }} · Ronda {{ e.ronda }}</b><span style="font-size: 12px; opacity: .85">{{ e.info }}</span></span><b style="font-size: 24px; font-variant-numeric: tabular-nums">{{ e.tiempo }}</b></a>
+</sc-for>
+</div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px">
+<div role="tablist" aria-label="Estaciones" style="display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: #F1ECE5"><sc-for list="{{ tabs }}" as="t" hint-placeholder-count="4"><button type="button" role="tab" onClick="{{ t.pick }}" aria-selected="{{ t.on }}" style="{{ t.estilo }}">{{ t.nombre }}<span style="{{ t.badge }}">{{ t.cuantas }}</span></button></sc-for></div>
+<span style="flex: 1"></span>
+<span style="display: inline-flex; align-items: center; gap: 14px; font-size: 12.5px; color: #3A3832"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #EAF3EC; border: 1.5px solid #7FB892"></span>A tiempo</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFF3D6; border: 1.5px solid #E0B04A"></span>Amarillo</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #C8361E"></span>Rojo</span></span>
+</div>
+
+<div style="{{ grilla }}">
+<sc-for list="{{ columnas }}" as="col" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 8px; padding: 0 4px"><span style="{{ col.punto }}"></span><b style="flex: 1; font-size: 16px">{{ col.nombre }}</b><span style="font-size: 12.5px; color: #6E6A62">{{ col.limites }}</span></div>
+<div style="{{ col.cuerpo }}">
+<sc-for list="{{ col.cards }}" as="c" hint-placeholder-count="3">
+<div class="{{ c.clase }}" style="{{ c.tarjeta }}">
+<div style="display: flex; align-items: flex-start; gap: 10px">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 17px">Mesa {{ c.mesa }} · Ronda {{ c.ronda }}</b><span style="font-size: 12.5px; color: #6E6A62">{{ c.info }}</span></span>
+<sc-if value="{{ c.verEstacion }}" hint-placeholder-val="{{ false }}"><span style="flex: none; padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700; {{ c.estColor }}">{{ c.estacion }}</span></sc-if>
+</div>
+<div style="{{ c.reloj }}">
+<span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85">{{ c.etapa }}</span><span style="font-size: 12px; opacity: .85">{{ c.desde }}</span></span>
+<b style="font-size: 38px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.02em">{{ c.tiempo }}</b>
+</div>
+<sc-if value="{{ c.hayAviso }}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; font-weight: 600; color: {{ c.avisoColor }}">{{ c.aviso }}</span></sc-if>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ c.items }}" as="i" hint-placeholder-count="2">
+<div style="display: flex; gap: 10px"><b style="flex: none; width: 24px; font-size: 15px">{{ i.cant }}×</b><span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 14.5px">{{ i.nombre }}</b><sc-if value="{{ i.hayMods }}" hint-placeholder-val="{{ true }}"><span style="font-size: 12.5px; color: #6E6A62">{{ i.mods }}</span></sc-if><sc-if value="{{ i.hayObs }}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; padding: 2px 7px; border-radius: 6px; background: #FFF3D6; color: #5C3B00; font-size: 12px; font-weight: 600">«{{ i.obs }}»</span></sc-if></span></div>
+</sc-for>
+</div>
+<sc-if value="{{ c.enEstacion }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ c.listo }}" style="min-height: 46px; border-radius: 12px; border: 0; background: #1A1915; color: #FBF6F1; font: 600 15px Geist, sans-serif; cursor: pointer">Listo</button></sc-if>
+<sc-if value="{{ c.paraLlevar }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ c.enMesa }}" style="min-height: 46px; border-radius: 12px; border: 0; background: #1E7A46; color: #FFFFFF; font: 600 15px Geist, sans-serif; cursor: pointer">En la mesa</button></sc-if>
+</div>
+
+</sc-for>
+<sc-if value="{{ col.vacia }}" hint-placeholder-val="{{ false }}"><div style="padding: 24px 16px; border-radius: 16px; border: 1.5px dashed #D8D2C7; text-align: center; font-size: 13.5px; color: #6E6A62">Nada pendiente en {{ col.nombre }}</div></sc-if>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="padding: 16px 18px; border-radius: 16px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 4px">
+<b style="font-size: 15px; margin-bottom: 4px">Servidas recién</b>
+<sc-for list="{{ servidas }}" as="v" hint-placeholder-count="2">
+<div class="{{ v.clase }}" style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid #ECE8E1">
+<span style="flex: none; width: 44px; font-size: 13px; font-weight: 600; color: #6E6A62">{{ v.hora }}</span><b style="flex: none; font-size: 14px">Mesa {{ v.mesa }} · Ronda {{ v.ronda }}</b><span style="flex: 1; min-width: 0; font-size: 13px; color: #3A3832">{{ v.detalle }}</span><span style="{{ v.chip }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"></path></svg>{{ v.llego }}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 2000}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.t0 = Date.now(); this.tick = setInterval(() => this.setState({ ahora: Date.now() }), 1000); }
+  componentWillUnmount() { clearInterval(this.tick); }
+  renderVals() {
+    const st = this.state || {};
+    const pasados = this.t0 ? Math.floor(((st.ahora || Date.now()) - this.t0) / 1000) : 0;
+    const mmss = (s) => { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+    const EST = {
+      cocina: { nombre: 'Cocina', amarillo: 20, rojo: 30, punto: '#D9572B', tag: 'background: #FBEDE6; color: #A8431F' },
+      barra: { nombre: 'Barra', amarillo: 5, rojo: 10, punto: '#1F4E7A', tag: 'background: #E6EEF6; color: #1F4E7A' },
+      postres: { nombre: 'Postres', amarillo: 10, rojo: 15, punto: '#7A5A9C', tag: 'background: #F0E9F6; color: #5E3F80' }
+    };
+    const LLEVAR = { amarillo: 3, rojo: 5 };
+    const CONF = { amarillo: 3, rojo: 5 };
+    // [id, estación, mesa, ronda, mozo, salón, etapa, segundos en la etapa, segundos desde el pedido, items]
+    const BASE = [
+      ['c7', 'cocina', '7', 2, 'Juan', 'Salón', 'estacion', 492, 612, [[1, 'Bife de chorizo', 'A punto · papas rústicas · huevo frito', 'Cortado en tiras, por favor']]],
+      ['c20', 'cocina', '20', 2, 'Pedro', 'Patio', 'estacion', 1880, 1990, [[1, 'Bife de chorizo', 'Jugoso · puré de papas', ''], [1, 'Vacío', 'Papas fritas', 'Bien cocido']]],
+      ['c11', 'cocina', '11', 1, 'Juan', 'Salón', 'estacion', 1290, 1400, [[3, 'Empanada de carne', 'Al horno', '']]],
+      ['c2', 'cocina', '2', 1, 'Juan', 'Salón', 'listo', 70, 1100, [[2, 'Ñoquis de papa', 'Con estofado', ''], [1, 'Provoleta a la parrilla', '', '']]],
+      ['b7', 'barra', '7', 2, 'Juan', 'Salón', 'estacion', 125, 612, [[1, 'Cerveza tirada', 'Pinta · rubia', '']]],
+      ['b4', 'barra', '4', 3, 'Pedro', 'Salón', 'listo', 220, 480, [[2, 'Malbec de la casa', 'Copa', '']]],
+      ['p7', 'postres', '7', 2, 'Juan', 'Salón', 'estacion', 270, 612, [[1, 'Panqueque', 'Con dulce de leche', 'Que salga con el café']]]
+    ];
+    const cambios = st.cambios || {};
+    const servExtra = st.servExtra || [];
+    const nivel = (seg, lim) => seg >= lim.rojo * 60 ? 2 : seg >= lim.amarillo * 60 ? 1 : 0;
+    const PAL = [
+      { reloj: 'background: #EAF3EC; color: #1E5A36', borde: '#BFD9C6' },
+      { reloj: 'background: #FFF3D6; color: #6B4600', borde: '#E0B04A' },
+      { reloj: 'background: #C8361E; color: #FFFFFF', borde: '#C8361E' }
+    ];
+    const comandas = BASE.map((b) => {
+      const c = cambios[b[0]] || {};
+      const etapa = c.etapa || b[6];
+      const enEtapa = (c.desde !== undefined ? c.desde : b[7]) + pasados - (c.offset || 0);
+      return { id: b[0], est: b[1], mesa: b[2], ronda: b[3], mozo: b[4], salon: b[5], etapa, enEtapa, total: b[8] + pasados, items: b[9] };
+    }).filter((c) => c.etapa !== 'mesa');
+    const vista = st.vista || 'todas';
+    const tarjeta = (c) => {
+      const e = EST[c.est];
+      const lim = c.etapa === 'listo' ? LLEVAR : e;
+      const n = nivel(c.enEtapa, lim);
+      const marcar = (etapa) => {
+        const s = this.state || {};
+        const ch = Object.assign({}, s.cambios || {});
+        const p = this.t0 ? Math.floor(((s.ahora || Date.now()) - this.t0) / 1000) : 0;
+        ch[c.id] = { etapa, desde: 0, offset: p };
+        const extra = { cambios: ch };
+        if (etapa === 'mesa') {
+          const m0 = 21 * 60 + 46 + Math.floor(p / 60); const hora = String(Math.floor(m0 / 60)).padStart(2, '0') + ':' + String(m0 % 60).padStart(2, '0');
+          extra.servExtra = [{ hora, mesa: c.mesa, ronda: c.ronda, detalle: e.nombre + ' · ' + c.items.map((i) => i[0] + '× ' + i[1]).join(', '), min: Math.round(c.total / 60) }].concat(s.servExtra || []);
+        }
+        this.setState(extra);
+      };
+      const aviso = n === 2 ? (c.etapa === 'listo' ? 'Está listo hace rato: llevalo a la mesa' : 'Pasó los ' + e.rojo + ' min de ' + e.nombre.toLowerCase() + ': avisale a la mesa') : n === 1 ? 'Se está por demorar' : '';
+      return {
+        mesa: c.mesa, ronda: String(c.ronda), info: c.salon + ' · ' + c.mozo + ' · pidieron hace ' + mmss(c.total),
+        estacion: e.nombre, estColor: e.tag, verEstacion: vista === 'todas' ? false : false,
+        etapa: c.etapa === 'listo' ? 'Para llevar a la mesa' : 'En ' + (c.est === 'barra' ? 'la barra' : c.est === 'cocina' ? 'la cocina' : e.nombre.toLowerCase()),
+        desde: c.etapa === 'listo' ? 'desde que está listo' : 'desde que salió la comanda',
+        tiempo: mmss(c.enEtapa),
+        reloj: 'display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 12px; transition: background .4s, color .4s; ' + PAL[n].reloj,
+        tarjeta: 'display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: #FFFFFF; border: ' + (n ? '2px solid ' + PAL[n].borde : '1px solid #E8E2D8'),
+        clase: c.id === st.ultimo ? 'nuevo' : '',
+        hayAviso: !!aviso, aviso, avisoColor: n === 2 ? '#A3341C' : '#8A5A00',
+        items: c.items.map(([cant, nombre, mods, obs]) => ({ cant: String(cant), nombre, mods, hayMods: !!mods, obs, hayObs: !!obs })),
+        enEstacion: c.etapa === 'estacion', paraLlevar: c.etapa === 'listo',
+        listo: () => { marcar('listo'); this.setState({ ultimo: c.id }); },
+        enMesa: () => marcar('mesa'),
+        orden: c.etapa === 'listo' ? 100000 + c.enEtapa : c.enEtapa
+      };
+    };
+    const ordenar = (a, b) => b.orden - a.orden;
+    const claves = Object.keys(EST);
+    const segT = (on) => 'display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 9px; border: 0; cursor: pointer; font: 600 14px Geist, sans-serif; ' + (on ? 'background: #FFFFFF; color: #1A1915; box-shadow: 0 1px 3px rgba(26, 25, 21, .12)' : 'background: transparent; color: #6E6A62');
+    const badge = 'min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #ECE6DD; color: #3A3832; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center';
+    const tabs = [['todas', 'Todas', comandas.length]].concat(claves.map((k) => [k, EST[k].nombre, comandas.filter((c) => c.est === k).length])).map(([k, nombre, n]) => ({
+      nombre, cuantas: String(n), on: vista === k, pick: () => this.setState({ vista: k }), estilo: segT(vista === k), badge
+    }));
+    let columnas, grilla;
+    if (vista === 'todas') {
+      grilla = 'display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start';
+      columnas = claves.map((k) => {
+        const cards = comandas.filter((c) => c.est === k).map(tarjeta).sort(ordenar);
+        return { nombre: EST[k].nombre, cards, vacia: cards.length === 0, limites: 'amarillo ' + EST[k].amarillo + ' · rojo ' + EST[k].rojo + ' min',
+          punto: 'width: 10px; height: 10px; border-radius: 999px; background: ' + EST[k].punto, cuerpo: 'display: flex; flex-direction: column; gap: 12px' };
+      });
+    } else {
+      grilla = 'display: flex; flex-direction: column; gap: 16px';
+      const cards = comandas.filter((c) => c.est === vista).map(tarjeta).sort(ordenar);
+      columnas = [{ nombre: EST[vista].nombre, cards, vacia: cards.length === 0, limites: 'amarillo ' + EST[vista].amarillo + ' · rojo ' + EST[vista].rojo + ' min',
+        punto: 'width: 10px; height: 10px; border-radius: 999px; background: ' + EST[vista].punto, cuerpo: 'display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: start' }];
+    }
+    const esperaB = [['10', 1, 'Pedro · Salón · 6 cosas', 552], ['20', 3, 'Pedro · Patio · 1 cosa', 40]];
+    const espera = esperaB.map(([mesa, ronda, info, s0]) => {
+      const seg = s0 + pasados, n = nivel(seg, CONF);
+      return { mesa, ronda: String(ronda), info, tiempo: mmss(seg),
+        estilo: 'flex: none; display: flex; align-items: center; gap: 16px; min-height: 52px; padding: 8px 14px; border-radius: 12px; text-decoration: none; ' + PAL[n].reloj + (n ? '' : '; border: 1px solid #BFD9C6') };
+    });
+    const promB = [
+      ['Cocina', '17:20', '22 platos · objetivo: menos de 20 min', '#D9572B'],
+      ['Barra', '03:40', '41 tragos y bebidas · menos de 5 min', '#1F4E7A'],
+      ['Postres', '08:10', '9 postres · menos de 10 min', '#7A5A9C'],
+      ['Del pedido a la mesa', '21:30', '18 rondas servidas hoy', '#1A1915']
+    ];
+    const promedios = promB.map(([nombre, prom, detalle, color]) => ({ nombre, prom, detalle, punto: 'width: 10px; height: 10px; border-radius: 999px; background: ' + color }));
+    const servB = [
+      { hora: '21:41', mesa: '4', ronda: 2, detalle: 'Cocina y Barra · 2× Vacío, 2× Gaseosa', min: 16 },
+      { hora: '21:33', mesa: '5', ronda: 3, detalle: 'Cocina · 1× Matambre a la pizza, 1× Rabas', min: 34 }
+    ];
+    const servidas = servExtra.map((x) => Object.assign({ nuevo: true }, x)).concat(servB).slice(0, 5).map((v) => {
+      const n = v.min >= 30 ? 2 : v.min >= 20 ? 1 : 0;
+      return { hora: v.hora, mesa: v.mesa, ronda: String(v.ronda), detalle: v.detalle, llego: 'Llegó en ' + v.min + ' min', clase: v.nuevo ? 'nuevo' : '',
+        chip: 'flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 700; ' + PAL[n].reloj };
+    });
+    const m1 = 21 * 60 + 46 + Math.floor(pasados / 60);
+    return {
+      promedios, espera, tabs, columnas, grilla, servidas,
+      hora: String(Math.floor(m1 / 60)).padStart(2, '0') + ':' + String(m1 % 60).padStart(2, '0')
+    };
+  }
+}
+</script>
+</body>
+</html>

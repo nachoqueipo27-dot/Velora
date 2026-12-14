@@ -28,7 +28,7 @@ a{color:inherit}
 <div style="width: 1280px; height: 1400px; box-sizing: border-box; padding: 32px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 20px; position: relative; overflow: hidden">
 <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px">
 <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Gastronomía · turno noche · Juan y Pedro</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">El <span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">salón</span></h1></div>
-<div style="display: flex; align-items: center; gap: 10px"><a href="PlanoPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg>Editar el plano</a><a href="QRMesasPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z"></path></svg>QR de las mesas</a></div>
+<div style="display: flex; align-items: center; gap: 10px"><a href="ComandasPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #1A1915; background: #1A1915; font: 600 14px Geist, sans-serif; color: #FBF6F1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"></path></svg>Comandas en vivo</a><a href="PlanoPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"></path></svg>Editar el plano</a><a href="QRMesasPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2z"></path></svg>QR de las mesas</a></div>
 </div>
 
 <div style="display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start">
@@ -43,7 +43,7 @@ a{color:inherit}
 <div style="position: relative; height: 414px; border-radius: 14px; background: #F7F2EC; overflow: hidden">
 <sc-if value="{{ sector.esSalon }}" hint-placeholder-val="{{ true }}"><div aria-hidden="true" style="position: absolute; left: 690px; top: 30px; width: 70px; height: 230px; border-radius: 12px; background: #EDE6DC; display: flex; align-items: center; justify-content: center"><span style="transform: rotate(-90deg); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Barra</span></div><div aria-hidden="true" style="position: absolute; left: 520px; top: 300px; width: 240px; height: 74px; border-radius: 12px; border: 1.5px dashed #CFC8BC; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Entrada</div><div aria-hidden="true" style="position: absolute; left: 520px; top: 40px; width: 140px; height: 74px; border-radius: 12px; background: #EDE6DC; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #8A857C">Cocina</div></sc-if><sc-if value="{{ sector.esPatio }}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position: absolute; left: 600px; top: 40px; width: 160px; height: 334px; border-radius: 14px; background: #E6EDE2; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #6B7A62">Canteros</div></sc-if>
 <sc-for list="{{ mesas }}" as="m" hint-placeholder-count="12">
-<button type="button" class="{{ m.clase }}" aria-label="{{ m.label }}" style="{{ m.estilo }}"><b style="font-size: 20px; font-weight: 700; line-height: 1">{{ m.num }}</b><span style="font-size: 10.5px; font-weight: 600; opacity: .8">{{ m.sub }}</span></button>
+<button type="button" class="{{ m.clase }}" aria-label="{{ m.label }}" style="{{ m.estilo }}"><b style="font-size: 20px; font-weight: 700; line-height: 1">{{ m.num }}</b><sc-if value="{{ m.sinReloj }}" hint-placeholder-val="{{ true }}"><span style="font-size: 10.5px; font-weight: 600; opacity: .8">{{ m.sub }}</span></sc-if><sc-if value="{{ m.hayReloj }}" hint-placeholder-val="{{ false }}"><span style="{{ m.reloj }}">{{ m.tiempo }}</span></sc-if></button>
 </sc-for>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: #3A3832"><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFFFFF; border: 1.5px solid #CFC8BC"></span>Libre · solo ver la carta</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FBEDE6; border: 1.5px solid #E9A27F"></span>Abierta · se puede pedir</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FFF3D6; border: 1.5px solid #E0B04A"></span>Pidió la cuenta</span><span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 4px; background: #FBE3DD; border: 1.5px solid #C8361E"></span>Llama al mozo</span></div>
@@ -131,8 +131,8 @@ a{color:inherit}
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"mozos": {"editor": "enum", "options": ["Mozo por mesa", "Cualquiera disponible"], "default": "Mozo por mesa"}, "$preview": {"width": 1280, "height": 1400}}'>
 class Component extends DCLogic {
-  componentDidMount() { this.tAuto = setTimeout(() => this.nuevoEvento(), 5000); }
-  componentWillUnmount() { clearTimeout(this.tAuto); }
+  componentDidMount() { this.tAuto = setTimeout(() => this.nuevoEvento(), 5000); this.t0 = Date.now(); this.tick = setInterval(() => this.setState({ ahora: Date.now() }), 1000); }
+  componentWillUnmount() { clearTimeout(this.tAuto); clearInterval(this.tick); }
   nuevoEvento() {
     const s = this.state || {};
     const viendo = s.sec === undefined ? 0 : s.sec;
@@ -167,18 +167,31 @@ class Component extends DCLogic {
     }));
     const lista = sec === 0 ? SALON : PATIO;
     const sector = { esSalon: sec === 0, esPatio: sec === 1 };
+    const pasados = this.t0 ? Math.floor(((st.ahora || Date.now()) - this.t0) / 1000) : 0;
+    const mmss = (x) => String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0');
+    // ronda más atrasada de cada mesa: [segundos, etapa] · etapa: conf, cocina, barra, llevar
+    const RELOJ = { 2: [70, 'llevar'], 4: [220, 'llevar'], 7: [492, 'cocina'], 10: [552, 'conf'], 11: [1290, 'cocina'], 20: [1880, 'cocina'] };
+    const LIM = { conf: [3, 5], cocina: [20, 30], barra: [5, 10], llevar: [3, 5] };
     const cartel = st.cartel === undefined ? true : st.cartel;
     const estado7 = st.estado7 || 'llama';
     const subs = { libre: '', abierta: 'abierta', cuenta: 'cuenta', llama: 'llama' };
     const mesas = lista.map(([num, sectorN, forma, x, y, w, h, pers, est0]) => {
-      const estado = num === 7 ? estado7 : (num === 9 ? 'abierta' : est0);
+      const rel = RELOJ[num];
+      const estado = num === 7 ? estado7 : (num === 9 || num === 11 ? 'abierta' : est0);
 
       const e = EST[estado];
       const radio = forma === 'red' ? '999px' : '14px';
       const elegida = false;
       const estilo = 'position: absolute; left: ' + x + 'px; top: ' + y + 'px; width: ' + w + 'px; height: ' + h + 'px; box-sizing: border-box; border-radius: ' + radio + '; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: Geist, sans-serif; transition: box-shadow .15s, transform .15s; background: ' + e.fondo + '; color: ' + e.tinta + '; border: 2px solid ' + e.borde + (elegida ? '; box-shadow: 0 0 0 3px #FBF6F1, 0 0 0 6px #1A1915; transform: scale(1.04)' : '');
 
-      return { num: String(num), sub: num === 7 && estado === 'llama' ? '¡Llama!' : (estado === 'libre' ? pers + 'p' : subs[estado]), estilo, clase: estado === 'llama' ? 'late' : '', label: 'Mesa ' + num + ', ' + e.nombre };
+      let reloj = '', tiempo = '', hayReloj = false;
+      if (rel) {
+        const seg = rel[0] + pasados, lim = LIM[rel[1]];
+        const n = seg >= lim[1] * 60 ? 2 : seg >= lim[0] * 60 ? 1 : 0;
+        hayReloj = true; tiempo = mmss(seg);
+        reloj = 'padding: 2px 6px; border-radius: 6px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; ' + ['background: #EAF3EC; color: #1E5A36', 'background: #FFF3D6; color: #6B4600', 'background: #C8361E; color: #FFFFFF'][n];
+      }
+      return { num: String(num), sub: num === 7 && estado === 'llama' ? '¡Llama!' : (estado === 'libre' ? pers + 'p' : subs[estado]), estilo, clase: estado === 'llama' ? 'late' : '', label: 'Mesa ' + num + ', ' + e.nombre + (hayReloj ? ', ronda más atrasada ' + tiempo : ''), hayReloj, sinReloj: !hayReloj, reloj, tiempo };
     });
 
     const porMesa = (this.props.mozos ?? 'Mozo por mesa') === 'Mozo por mesa';
@@ -217,7 +230,7 @@ class Component extends DCLogic {
       { sec: 0, hora: '21:32', mesa: '10', texto: 'Envió la ronda 1 · 6 cosas (Lucía y Pablo)', tipo: 'pend', demora: 'Espera hace 9 min' },
       { sec: 1, hora: '21:31', mesa: '24', texto: 'Pidió la cuenta · paga con Mercado Pago', tipo: 'cuenta' },
       { sec: 0, hora: '21:30', mesa: '2', texto: 'Juan confirmó la ronda 1 · salió en Cocina y Barra', tipo: 'cocina' },
-      { sec: 1, hora: '21:14', mesa: '20', texto: 'Ronda 2 · el bife de chorizo lleva 28 min en la cocina', tipo: 'cocina', demora: 'Demorado' },
+      { sec: 1, hora: '21:14', mesa: '20', texto: 'Ronda 2 · el bife de chorizo lleva 31 min en la cocina', tipo: 'cocina', demora: 'Demorado' },
       { sec: 0, hora: '21:28', mesa: '5', texto: 'Pidió la cuenta · paga en la mesa', tipo: 'cuenta' },
       { sec: 0, hora: '21:22', mesa: '4', texto: 'Ronda 2 entregada en la mesa', tipo: 'ok' }
     ];
@@ -247,7 +260,7 @@ class Component extends DCLogic {
     return {
       sectores, sector, mesas, avisos, cartel, feed, filtrosFeed,
       hayDemoras: nDem > 0, demoras: nDem + (nDem === 1 ? ' demorado' : ' demorados'),
-      resumenMesas: sec === 0 ? '5 abiertas · 1 pidió la cuenta · 6 libres' : '1 abierta · 1 pidió la cuenta · 4 libres',
+      resumenMesas: sec === 0 ? '6 abiertas · 1 pidió la cuenta · 5 libres · el reloj es la ronda más atrasada' : '1 abierta · 1 pidió la cuenta · 4 libres · el reloj es la ronda más atrasada',
       pendientes: pend ? pend + ' sin atender' : 'Todo atendido',
       badgeEstilo: 'padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; ' + (pend ? 'background: #C8361E; color: #FFFFFF' : 'background: #EAF3EC; color: #1E7A46'),
       porConfirmar: String(pendTotal),

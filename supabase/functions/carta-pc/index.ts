@@ -11,6 +11,7 @@
 //   traer { cursor }                          → sesiones, rondas (con platos), avisos y pagos que cambiaron
 //   ronda_confirmar { id } · ronda_cambiar { id, items: [{ id, cantidad }], mensaje? } · ronda_rechazar { id, motivo }
 //   ronda_servida { id } · aviso { id, estado, a_quien? } · pago { id, estado: pagado|cancelado }
+//   comanda_listo { id } · comanda_servida { id }   (una comanda = una ronda en una estación)
 import { clienteServicio, leerCuerpo, responder, servir, texto } from '../_shared/licencias.ts'
 import { verificarEquipo } from '../_shared/equipo.ts'
 import { SITIO_CARTA, configCarta, localCartaPorId, marcarSiPagada, resolverPagosMesa } from '../_shared/carta.ts'
@@ -184,7 +185,7 @@ servir(async req => {
     await db.from('mesa_sesiones').delete().eq('local_id', local.id).eq('estado', 'cerrada').lt('cerrada_en', new Date(Date.now() - 30 * 86_400_000).toISOString())
 
     const cursor = Math.max(0, Math.floor(Number(cuerpo?.cursor) || 0))
-    const [ss, rs, av, pg] = await Promise.all([
+    const [ss, rs, av, pg, cm] = await Promise.all([
       db.from('mesa_sesiones').select('id, mesa_id, estado, abierta_por, personas, mozo_uid, mozo, observaciones, venta_uid, abierta_en, cerrada_en, cambio, mesas(uid, numero, salon_uid), mesa_comensales(id, nombre)')
         .eq('local_id', local.id).gt('cambio', cursor).order('cambio').limit(LOTE),
       db.from('mesa_rondas').select('id, sesion_id, numero, estado, observaciones, mensaje, motivo, enviada_en, confirmada_en, servida_en, cambio, mesa_items(id, comensal_id, producto_uid, nombre, opciones, observacion, sector, cantidad, pedida, precio, total)')
@@ -193,20 +194,22 @@ servir(async req => {
         .eq('local_id', local.id).gt('cambio', cursor).order('cambio').limit(LOTE),
       db.from('mesa_pagos').select('id, sesion_id, comensal_id, nombre, modo, partes, monto, propina, total, medio, estado, mp_payment_id, creado_en, pagado_en, cambio')
         .eq('local_id', local.id).gt('cambio', cursor).order('cambio').limit(LOTE),
+      db.from('mesa_comandas').select('id, sesion_id, ronda_id, estacion, estado, pedida_en, en_estacion_desde, listo_en, servido_en, cambio')
+        .eq('local_id', local.id).gt('cambio', cursor).order('cambio').limit(LOTE),
     ])
-    for (const r of [ss, rs, av, pg]) if (r.error) throw r.error
+    for (const r of [ss, rs, av, pg, cm]) if (r.error) throw r.error
     // Si alguna lista llegó llena, el cursor nuevo es el menor de sus últimos, y se recorta el resto hasta ahí.
-    const llenas = [ss.data!, rs.data!, av.data!, pg.data!].filter(l => l.length === LOTE)
+    const llenas = [ss.data!, rs.data!, av.data!, pg.data!, cm.data!].filter(l => l.length === LOTE)
     const tope = llenas.length ? Math.min(...llenas.map(l => Number(l[l.length - 1].cambio))) : Infinity
     const hasta = <T extends { cambio: unknown }>(l: T[]) => l.filter(x => Number(x.cambio) <= tope).map(x => ({ ...x, cambio: Number(x.cambio) }))
-    const todos = [...hasta(ss.data!), ...hasta(rs.data!), ...hasta(av.data!), ...hasta(pg.data!)]
+    const todos = [...hasta(ss.data!), ...hasta(rs.data!), ...hasta(av.data!), ...hasta(pg.data!), ...hasta(cm.data!)]
     // Las rondas abiertas no viajan (todavía se están armando), pero su cambio también mueve el cursor.
     const { data: ab } = await db.from('mesa_rondas').select('cambio').eq('local_id', local.id).gt('cambio', cursor).eq('estado', 'abierta').order('cambio', { ascending: false }).limit(1)
     const maxAbierta = ab?.length ? Number(ab[0].cambio) : 0
     const cursor_nuevo = Math.max(cursor, ...todos.map(x => x.cambio), Number.isFinite(tope) ? 0 : maxAbierta)
     return responder({
-      ok: true, cursor_nuevo, hay_mas: llenas.length > 0,
-      sesiones: hasta(ss.data!), rondas: hasta(rs.data!), avisos: hasta(av.data!), pagos: hasta(pg.data!),
+      ok: true, ahora: new Date().toISOString(), cursor_nuevo, hay_mas: llenas.length > 0,
+      sesiones: hasta(ss.data!), rondas: hasta(rs.data!), avisos: hasta(av.data!), pagos: hasta(pg.data!), comandas: hasta(cm.data!),
     })
   }
 
@@ -242,6 +245,7 @@ servir(async req => {
     }
     const ahora = new Date().toISOString()
     await db.from('mesa_rondas').update({ mensaje: texto(cuerpo?.mensaje, 200), ...(r.estado === 'enviada' ? { estado: 'en_cocina', confirmada_en: ahora } : {}) }).eq('id', r.id)
+    await db.rpc('comandas_sincronizar', { p_ronda: r.id })     // una estación que quedó sin platos se va
     return responder({ ok: true })
   }
 
@@ -252,6 +256,19 @@ servir(async req => {
     if (!motivo) return fallo('datos_invalidos')
     const { data } = await db.from('mesa_rondas').update({ estado: 'rechazada', motivo }).eq('id', r.id).eq('estado', 'enviada').select('id')
     return data?.length ? responder({ ok: true }) : fallo('no_disponible', { estado: r.estado })
+  }
+
+  if (accion === 'comanda_listo' || accion === 'comanda_servida') {
+    if (!id) return fallo('datos_invalidos')
+    const ahora = new Date().toISOString()
+    const { data: c } = await db.from('mesa_comandas').select('id, estado, listo_en').eq('id', id).eq('local_id', local.id).maybeSingle()
+    if (!c) return fallo('no_encontrado')
+    const listo = accion === 'comanda_listo'
+    const desde = listo ? ['en_estacion'] : ['en_estacion', 'listo']
+    if (!desde.includes(c.estado)) return fallo('no_disponible', { estado: c.estado })
+    const { data } = await db.from('mesa_comandas').update(listo ? { estado: 'listo', listo_en: ahora } : { estado: 'servido', servido_en: ahora, listo_en: c.listo_en ?? ahora })
+      .eq('id', c.id).in('estado', desde).select('id')
+    return data?.length ? responder({ ok: true }) : fallo('no_disponible')
   }
 
   if (accion === 'aviso') {

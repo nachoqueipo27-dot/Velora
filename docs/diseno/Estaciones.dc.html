@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Velora · Estaciones</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}
+@keyframes abre{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes velo{from{opacity:0}to{opacity:1}}
+@keyframes late{0%{box-shadow:0 0 0 0 rgba(200,54,30,.55)}70%{box-shadow:0 0 0 16px rgba(200,54,30,0)}100%{box-shadow:0 0 0 0 rgba(200,54,30,0)}}
+@keyframes timbre{0%,100%{transform:rotate(0)}15%{transform:rotate(-16deg)}30%{transform:rotate(14deg)}45%{transform:rotate(-10deg)}60%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}}
+@keyframes entra{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.modal{animation:abre .22s ease both}
+.velo{animation:velo .2s ease both}
+.late{animation:late 1.2s ease-out infinite}
+.timbre{display:inline-flex;animation:timbre 1s ease infinite;transform-origin:50% 10%}
+.nuevo{animation:entra .25s ease both}
+@media (prefers-reduced-motion: reduce){.late,.timbre{animation:none}}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1180px; box-sizing: border-box; padding: 32px 40px; background: #FBF6F1; color: #1A1915; font-family: 'Geist', sans-serif; display: flex; flex-direction: column; gap: 18px; position: relative; overflow: hidden">
+<div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #6E6A62">Configuración · Gastronomía</span><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 44px; line-height: 1">Esta<span style="font-family: 'Geist', sans-serif; font-weight: 700; font-size: .86em; letter-spacing: -0.045em; color: #D9572B">ciones</span></h1></div>
+<div style="display: flex; align-items: center; gap: 10px"><a href="ComandasPC.dc.html" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #1A1915; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none">Ver comandas en vivo</a><button type="button" onClick="{{ guardar }}" style="{{ guardarEstilo }}">{{ guardarTxt }}</button></div>
+</div>
+<div style="padding: 14px 18px; border-radius: 14px; background: #FBEDE6; font-size: 13.5px; line-height: 1.5; color: #3A3832">Cada plato sale por una estación. Su comanda se imprime en la impresora de esa estación, y el cronómetro de Comandas en vivo y de El salón se pone amarillo y después rojo con los minutos que elijas acá.</div>
+
+<div style="padding: 8px 24px 20px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px 150px 150px 44px; gap: 16px; padding: 14px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #6E6A62"><span>Estación</span><span>Qué sale por acá</span><span>Impresora de comandas</span><span>Se pone amarillo</span><span>Se pone rojo</span><span></span></div>
+<sc-for list="{{ estaciones }}" as="e" hint-placeholder-count="3">
+<div class="{{ e.clase }}" style="display: grid; grid-template-columns: 220px minmax(0, 1fr) 220px 150px 150px 44px; gap: 16px; align-items: center; padding: 16px 0; border-top: 1px solid #ECE8E1">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="display: flex; align-items: center; gap: 8px"><span style="{{ e.punto }}"></span><input type="text" value="{{ e.nombre }}" onInput="{{ e.ponerNombre }}" aria-label="Nombre de la estación" maxlength="20" style="flex: 1; min-width: 0; box-sizing: border-box; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 15px Geist, sans-serif; color: #1A1915; outline: 0"></span>
+<sc-if value="{{ e.fabrica }}" hint-placeholder-val="{{ true }}"><span style="align-self: flex-start; margin-left: 18px; padding: 2px 8px; border-radius: 999px; background: #F1ECE5; font-size: 11.5px; font-weight: 700; color: #6E6A62">De fábrica</span></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ e.categorias }}" as="k" hint-placeholder-count="3"><button type="button" onClick="{{ k.pick }}" aria-pressed="{{ k.on }}" style="{{ k.estilo }}">{{ k.nombre }}</button></sc-for></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><button type="button" onClick="{{ e.cambiarImpresora }}" style="display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF; cursor: pointer; font: 500 13.5px Geist, sans-serif; color: #1A1915; text-align: left"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z"></path></svg><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ e.impresora }}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none"><path d="M6 9l6 6 6-6"></path></svg></button><button type="button" onClick="{{ e.probar }}" style="align-self: flex-start; min-height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; font: 600 12.5px Geist, sans-serif; color: {{ e.probarColor }}; text-decoration: underline">{{ e.probarTxt }}</button></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; color: #8A5A00">Amarillo a los</span><div style="display: inline-flex; align-items: center; height: 40px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ e.am.menos }}" aria-label="Un minuto menos" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 44px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{ e.am.valor }} min</span><button type="button" onClick="{{ e.am.mas }}" aria-label="Un minuto más" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">+</button></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; color: #A3341C">Rojo a los</span><div style="display: inline-flex; align-items: center; height: 40px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ e.ro.menos }}" aria-label="Un minuto menos" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 44px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{ e.ro.valor }} min</span><button type="button" onClick="{{ e.ro.mas }}" aria-label="Un minuto más" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">+</button></div></div>
+<sc-if value="{{ e.sePuedeSacar }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ e.sacar }}" aria-label="Sacar la estación" style="width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E8E2D8; background: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: #A3341C"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button></sc-if>
+<sc-if value="{{ e.fabrica }}" hint-placeholder-val="{{ true }}"><span></span></sc-if>
+<div style="grid-column: 2 / -1; display: flex; align-items: center; gap: 10px"><div style="flex: 1; display: flex; height: 8px; border-radius: 999px; overflow: hidden"><span style="{{ e.barraVerde }}"></span><span style="{{ e.barraAmarilla }}"></span><span style="flex: 1; background: #C8361E"></span></div><span style="flex: none; font-size: 12px; color: #6E6A62">{{ e.resumen }}</span></div>
+</div>
+
+</sc-for>
+<div style="display: flex; align-items: center; gap: 12px; padding-top: 16px; border-top: 1px solid #ECE8E1">
+<button type="button" onClick="{{ agregar }}" style="min-height: 42px; padding: 0 16px; border-radius: 12px; border: 1px solid #D8D2C7; background: #FFFFFF; font: 600 14px Geist, sans-serif; color: #D9572B; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Agregar estación</button>
+<span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">Por ejemplo Postres, Pizzería o Cafetería. Cocina y Barra vienen de fábrica: se les cambia el nombre y los tiempos, pero no se pueden sacar.</span>
+</div>
+<sc-if value="{{ hayAviso }}" hint-placeholder-val="{{ false }}"><span class="nuevo" style="margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #FFF3D6; font-size: 12.5px; color: #5C3B00">{{ aviso }}</span></sc-if>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+<div style="padding: 22px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 14px"><b style="font-size: 16px">Otros tiempos</b>
+<div style="display: flex; align-items: center; gap: 12px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 14px">Ronda esperando que el mozo la confirme</b><span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">Antes de que salga la comanda.</span></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; color: #8A5A00">Amarillo</span><div style="display: inline-flex; align-items: center; height: 40px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ conf.am.menos }}" aria-label="Un minuto menos" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 44px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{ conf.am.valor }} min</span><button type="button" onClick="{{ conf.am.mas }}" aria-label="Un minuto más" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">+</button></div></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; color: #A3341C">Rojo</span><div style="display: inline-flex; align-items: center; height: 40px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ conf.ro.menos }}" aria-label="Un minuto menos" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 44px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{ conf.ro.valor }} min</span><button type="button" onClick="{{ conf.ro.mas }}" aria-label="Un minuto más" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">+</button></div></span></div>
+<div style="display: flex; align-items: center; gap: 12px; padding-top: 14px; border-top: 1px solid #ECE8E1"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 14px">Plato listo esperando que lo lleven</b><span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">Desde que tocan Listo hasta En la mesa.</span></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; color: #8A5A00">Amarillo</span><div style="display: inline-flex; align-items: center; height: 40px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ llevar.am.menos }}" aria-label="Un minuto menos" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 44px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{ llevar.am.valor }} min</span><button type="button" onClick="{{ llevar.am.mas }}" aria-label="Un minuto más" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">+</button></div></span><span style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12px; font-weight: 600; color: #A3341C">Rojo</span><div style="display: inline-flex; align-items: center; height: 40px; box-sizing: border-box; border-radius: 10px; border: 1px solid #D8D2C7; background: #FFFFFF"><button type="button" onClick="{{ llevar.ro.menos }}" aria-label="Un minuto menos" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">−</button><span style="min-width: 44px; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums">{{ llevar.ro.valor }} min</span><button type="button" onClick="{{ llevar.ro.mas }}" aria-label="Un minuto más" style="width: 36px; height: 38px; border: 0; background: transparent; cursor: pointer; font: 700 16px Geist, sans-serif; color: #1A1915">+</button></div></span></div>
+</div>
+<div style="padding: 22px; border-radius: 18px; background: #FFFFFF; border: 1px solid #E8E2D8; display: flex; flex-direction: column; gap: 4px"><b style="font-size: 16px; margin-bottom: 4px">Qué ve el cliente</b>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 14px">Mostrar el cronómetro en el celular</b><span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">«Pediste hace 12:34» y el estado de cada estación. Apagado, ve solo los pasos.</span></span><button type="button" role="switch" onClick="{{ t.reloj.pick }}" aria-checked="{{ t.reloj.on }}" aria-label="Mostrar el cronómetro en el celular" style="{{ t.reloj.sw }}"><span style="{{ t.reloj.pe }}"></span></button></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #ECE8E1"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><b style="font-size: 14px">Avisar al cliente cuando pasa a rojo</b><span style="font-size: 12.5px; line-height: 1.45; color: #6E6A62">«Está tardando más de lo normal. Ya le avisamos a Juan.»</span></span><button type="button" role="switch" onClick="{{ t.avisoRojo.pick }}" aria-checked="{{ t.avisoRojo.on }}" aria-label="Avisar al cliente cuando pasa a rojo" style="{{ t.avisoRojo.sw }}"><span style="{{ t.avisoRojo.pe }}"></span></button></div>
+</div>
+</div>
+
+<sc-if value="{{ eligiendo }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 10">
+<button type="button" class="velo" onClick="{{ cerrarImp }}" aria-label="Cerrar" style="position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: rgba(26, 25, 21, .35); cursor: pointer"></button>
+<div class="modal" role="dialog" aria-label="Elegir impresora" style="position: absolute; left: 400px; top: 260px; width: 480px; box-sizing: border-box; padding: 24px; border-radius: 20px; background: #FBF6F1; box-shadow: 0 24px 60px rgba(26, 25, 21, .25); display: flex; flex-direction: column; gap: 14px">
+<b style="font-size: 18px">Impresora de {{ eligiendoNombre }}</b>
+<div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{ impresoras }}" as="i" hint-placeholder-count="4"><button type="button" onClick="{{ i.pick }}" role="radio" aria-checked="{{ i.on }}" style="{{ i.fila }}"><span style="{{ i.punto }}"></span><span style="flex: 1; display: flex; flex-direction: column; gap: 2px; text-align: left"><b style="font-size: 14px">{{ i.nombre }}</b><span style="font-size: 12.5px; color: #6E6A62">{{ i.ayuda }}</span></span></button></sc-for></div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview": {"width": 1280, "height": 1180}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { clearTimeout(this.tP); }
+  renderVals() {
+    const st = this.state || {};
+    const CATS = ['Entradas', 'Parrilla', 'Pastas', 'Postres', 'Bebidas', 'Tragos', 'Cafetería'];
+    const IMP = [['Cocina · Epson TM-T20', 'USB · al lado de la plancha'], ['Barra · Epson TM-T20', 'Red · 192.168.0.31'], ['La de la caja', 'La misma que imprime los tickets'], ['Sin impresora', 'Solo se ve en Comandas en vivo']];
+    const INICIAL = [
+      { id: 'cocina', nombre: 'Cocina', fabrica: true, cats: ['Entradas', 'Parrilla', 'Pastas'], imp: 0, am: 20, ro: 30, color: '#D9572B' },
+      { id: 'barra', nombre: 'Barra', fabrica: true, cats: ['Bebidas', 'Tragos', 'Cafetería'], imp: 1, am: 5, ro: 10, color: '#1F4E7A' },
+      { id: 'postres', nombre: 'Postres', fabrica: false, cats: ['Postres'], imp: 0, am: 10, ro: 15, color: '#7A5A9C' }
+    ];
+    const lista = st.lista || INICIAL;
+    const poner = (nueva, extra) => this.setState(Object.assign({ lista: nueva, guardado: false }, extra || {}));
+    const cambiar = (id, c) => poner(((this.state && this.state.lista) || INICIAL).map((e) => e.id === id ? Object.assign({}, e, c) : e));
+    const COLORES = ['#2F7A6B', '#9C6A1F', '#3F6E9C', '#8A3F6B'];
+    const probando = st.probando || '';
+    const estaciones = lista.map((e) => {
+      const ajustar = (campo, d) => () => {
+        let am = e.am, ro = e.ro;
+        if (campo === 'am') { am = Math.max(1, Math.min(90, am + d)); if (ro <= am) ro = am + 1; }
+        else { ro = Math.max(2, Math.min(120, ro + d)); if (ro <= am) am = ro - 1; }
+        cambiar(e.id, { am, ro });
+      };
+      const tope = e.ro * 1.25;
+      return {
+        nombre: e.nombre, fabrica: e.fabrica, sePuedeSacar: !e.fabrica, clase: e.id === st.ultimo ? 'nuevo' : '',
+        punto: 'flex: none; width: 10px; height: 10px; border-radius: 999px; background: ' + e.color,
+        ponerNombre: (ev) => cambiar(e.id, { nombre: ev.target.value }),
+        categorias: CATS.map((k) => {
+          const on = e.cats.indexOf(k) >= 0;
+          const otra = !on && lista.find((x) => x.id !== e.id && x.cats.indexOf(k) >= 0);
+          return {
+            nombre: k, on,
+            pick: () => {
+              const L = ((this.state && this.state.lista) || INICIAL).map((x) => {
+                if (x.id === e.id) return Object.assign({}, x, { cats: on ? x.cats.filter((c) => c !== k) : x.cats.concat([k]) });
+                if (!on) return Object.assign({}, x, { cats: x.cats.filter((c) => c !== k) });
+                return x;
+              });
+              poner(L, { aviso: !on && otra ? k + ' pasó de ' + otra.nombre + ' a ' + e.nombre + '. Cada categoría sale por una sola estación.' : '' });
+            },
+            estilo: 'min-height: 32px; padding: 0 10px; border-radius: 999px; cursor: pointer; font: 600 12.5px Geist, sans-serif; ' + (on ? 'background: #1A1915; color: #FBF6F1; border: 1px solid #1A1915' : 'background: #FFFFFF; color: #8A857C; border: 1px dashed #C9C3B8')
+          };
+        }),
+        impresora: IMP[e.imp][0],
+        cambiarImpresora: () => this.setState({ eligiendo: e.id }),
+        probar: () => { this.setState({ probando: e.id }); clearTimeout(this.tP); this.tP = setTimeout(() => this.setState({ probando: '' }), 2000); },
+        probarTxt: probando === e.id ? '✓ Salió la prueba' : 'Imprimir una prueba',
+        probarColor: probando === e.id ? '#1E7A46' : '#3A3832',
+        am: { valor: String(e.am), menos: ajustar('am', -1), mas: ajustar('am', 1) },
+        ro: { valor: String(e.ro), menos: ajustar('ro', -1), mas: ajustar('ro', 1) },
+        barraVerde: 'width: ' + (e.am / tope * 100) + '%; background: #7FB892',
+        barraAmarilla: 'width: ' + ((e.ro - e.am) / tope * 100) + '%; background: #E0B04A',
+        resumen: 'a tiempo hasta ' + e.am + ' min · rojo desde ' + e.ro + ' min',
+        sacar: () => poner(lista.filter((x) => x.id !== e.id), { aviso: e.nombre + ' se sacó. Sus categorías pasan a Cocina cuando guardes.' })
+      };
+    });
+    const agregar = () => {
+      const n = lista.filter((e) => !e.fabrica).length;
+      const id = 'e' + Date.now();
+      poner(lista.concat([{ id, nombre: ['Pizzería', 'Cafetería', 'Parrilla afuera'][n % 3], fabrica: false, cats: [], imp: 3, am: 15, ro: 25, color: COLORES[n % COLORES.length] }]), { ultimo: id, aviso: '' });
+    };
+    const elig = lista.find((e) => e.id === st.eligiendo);
+    const impresoras = IMP.map(([nombre, ayuda], i) => ({
+      nombre, ayuda, on: elig && elig.imp === i,
+      pick: () => { cambiar(elig.id, { imp: i }); this.setState({ eligiendo: null }); },
+      fila: 'width: 100%; display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border-radius: 12px; cursor: pointer; font-family: Geist, sans-serif; color: #1A1915; background: #FFFFFF; ' + (elig && elig.imp === i ? 'border: 1.5px solid #D9572B' : 'border: 1px solid #E8E2D8'),
+      punto: 'flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 999px; ' + (elig && elig.imp === i ? 'border: 5px solid #D9572B' : 'border: 2px solid #C9C3B8')
+    }));
+    const otros = st.otros || { confAm: 3, confRo: 5, llevarAm: 3, llevarRo: 5 };
+    const paso = (k, d, par, esRojo) => () => {
+      const o = Object.assign({}, (this.state && this.state.otros) || otros);
+      o[k] = Math.max(1, Math.min(60, o[k] + d));
+      if (esRojo && o[k] <= o[par]) o[par] = o[k] - 1;
+      if (!esRojo && o[par] <= o[k]) o[par] = o[k] + 1;
+      this.setState({ otros: o, guardado: false });
+    };
+    const T = Object.assign({ reloj: true, avisoRojo: true }, st.t || {});
+    const t = {};
+    Object.keys(T).forEach((k) => { const on = !!T[k]; t[k] = { on, pick: () => this.setState({ t: Object.assign({}, T, { [k]: !on }) }), sw: 'position: relative; flex: none; width: 44px; height: 26px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; transition: background .2s; background: ' + (on ? '#D9572B' : '#D2CCC2'), pe: 'position: absolute; top: 3px; left: ' + (on ? 21 : 3) + 'px; width: 20px; height: 20px; border-radius: 999px; background: #FFFFFF; transition: left .2s' }; });
+    const guardado = !!st.guardado;
+    return {
+      estaciones, agregar, impresoras, t,
+      hayAviso: !!st.aviso, aviso: st.aviso || '',
+      eligiendo: !!elig, eligiendoNombre: elig ? elig.nombre : '', cerrarImp: () => this.setState({ eligiendo: null }),
+      conf: { am: { valor: String(otros.confAm), menos: paso('confAm', -1, 'confRo', false), mas: paso('confAm', 1, 'confRo', false) }, ro: { valor: String(otros.confRo), menos: paso('confRo', -1, 'confAm', true), mas: paso('confRo', 1, 'confAm', true) } },
+      llevar: { am: { valor: String(otros.llevarAm), menos: paso('llevarAm', -1, 'llevarRo', false), mas: paso('llevarAm', 1, 'llevarRo', false) }, ro: { valor: String(otros.llevarRo), menos: paso('llevarRo', -1, 'llevarAm', true), mas: paso('llevarRo', 1, 'llevarAm', true) } },
+      guardar: () => this.setState({ guardado: true }),
+      guardarTxt: guardado ? '✓ Guardado' : 'Guardar',
+      guardarEstilo: 'min-height: 42px; padding: 0 18px; border-radius: 12px; cursor: pointer; font: 600 14px Geist, sans-serif; ' + (guardado ? 'background: #EAF3EC; color: #1E7A46; border: 1px solid #BFD9C6' : 'background: #D9572B; color: #FFFFFF; border: 1px solid #D9572B')
+    };
+  }
+}
+</script>
+</body>
+</html>

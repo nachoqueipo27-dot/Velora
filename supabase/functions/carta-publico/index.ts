@@ -76,13 +76,15 @@ async function categoriaEnHorario(db: DB, localId: string, cat: string | null): 
 
 /** Lo que ve la mesa: rondas con sus platos (de quién es cada cosa), avisos y la cuenta. */
 async function vistaMesa(db: DB, local: LocalCarta, sesion: Sesion, yo: string | null) {
-  const [{ data: cs }, { data: rs }, { data: av }, cuenta, { data: pagos }] = await Promise.all([
+  const estaciones = new Map(configCarta(local.carta_config).estaciones.map(e => [e.uid, e.nombre]))
+  const [{ data: cs }, { data: rs }, { data: av }, cuenta, { data: pagos }, { data: cms }] = await Promise.all([
     db.from('mesa_comensales').select('id, nombre, creado_en').eq('sesion_id', sesion.id).order('creado_en'),
     db.from('mesa_rondas').select('id, numero, estado, observaciones, mensaje, motivo, enviada_en, confirmada_en, servida_en, mesa_items(id, comensal_id, producto_uid, nombre, opciones, observacion, cantidad, pedida, precio, total)')
       .eq('sesion_id', sesion.id).order('numero'),
     db.from('mesa_avisos').select('tipo, estado, creado_en').eq('sesion_id', sesion.id).in('tipo', ['mozo', 'cuenta', 'pagar_en_mesa']).order('creado_en', { ascending: false }).limit(5),
     cuentaMesa(db, sesion.id),
     db.from('mesa_pagos').select('id, comensal_id, nombre, modo, monto, propina, total, medio, estado, mp_ref, vence, creado_en').eq('sesion_id', sesion.id).neq('estado', 'cancelado').order('creado_en'),
+    db.from('mesa_comandas').select('ronda_id, estacion, estado, pedida_en, en_estacion_desde, listo_en, servido_en').eq('sesion_id', sesion.id).neq('estado', 'rechazada'),
   ])
   const nombres = new Map((cs ?? []).map(c => [c.id, c.nombre]))
   const ultimo = (t: string) => (av ?? []).find(a => a.tipo === t) ?? null
@@ -96,6 +98,7 @@ async function vistaMesa(db: DB, local: LocalCarta, sesion: Sesion, yo: string |
     rondas: (rs ?? []).map(r => ({
       numero: r.numero, estado: r.estado, observaciones: r.observaciones, mensaje: r.mensaje, motivo: r.motivo,
       enviada_en: r.enviada_en, confirmada_en: r.confirmada_en, servida_en: r.servida_en,
+      comandas: (cms ?? []).filter(c => c.ronda_id === r.id).map(({ ronda_id: _r, ...c }) => ({ ...c, nombre: estaciones.get(c.estacion) ?? c.estacion })),
       items: ((r.mesa_items ?? []) as Record<string, unknown>[]).sort((a, b) => Number(a.id) - Number(b.id)).map(i => ({
         id: Number(i.id), plato: i.producto_uid, nombre: i.nombre, opciones: i.opciones, observacion: i.observacion,
         cantidad: Number(i.cantidad), pedida: i.pedida == null ? null : Number(i.pedida), precio: Number(i.precio), total: Number(i.total),
@@ -350,6 +353,8 @@ servir(async req => {
       config: {
         pedidos: cfg.pedidos.activo, observaciones: cfg.pedidos.observaciones, otra_igual: cfg.pedidos.otra_igual, dietas: cfg.pedidos.dietas,
         ingles: cfg.pedidos.ingles, mozo: cfg.mozo.activo ? { motivos: cfg.mozo.motivos } : null, pedir_nombre: cfg.mesas.pedir_nombre,
+        estaciones: cfg.estaciones.map(e => ({ uid: e.uid, nombre: e.nombre, amarillo: e.amarillo, rojo: e.rojo })),
+        cronometro: cfg.cliente.cronometro, aviso_demora: cfg.cliente.aviso_demora,
         cliente_abre: cfg.mesas.cliente_abre,
         llevar: cfg.llevar.activo && !!mp ? { minutos: cfg.llevar.minutos } : null,
         cuenta: cfg.cuenta.activa ? {
@@ -385,7 +390,7 @@ servir(async req => {
         const { data: cs } = await db.from('mesa_comensales').select('nombre').eq('sesion_id', sesion.id).order('creado_en')
         return responder({ ok: true, mesa: info, libre: false, en_horario: enHorario, sesion: { estado: sesion.estado, mozo: sesion.mozo }, comensales: (cs ?? []).map(c => c.nombre) })
       }
-      return responder({ ok: true, mesa: info, libre: false, en_horario: enHorario, yo, canal, ...(await vistaMesa(db, local, sesion, yo)) })
+      return responder({ ok: true, ahora: new Date().toISOString(), mesa: info, libre: false, en_horario: enHorario, yo, canal, ...(await vistaMesa(db, local, sesion, yo)) })
     }
 
     if (accion === 'llegamos') {
