@@ -1,12 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Printer, RefreshCw } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Printer } from 'lucide-react'
 import { toast } from '../../../store/toastStore'
-import { cn } from '../../../lib/utils'
-import { listarImpresoras, mensajeDeError } from '../../../lib/ticket/impresora'
-import {
-  NOMBRE_SECTOR, guardarImpresorasComandas, leerImpresorasComandas, probarImpresoraComandas, type ImpresorasComandas, type Sector,
-} from '../../../lib/gastronomia/comandas'
-import { Boton, campo } from '../../../components/ui/kit'
+import { useNavigationStore } from '../../../store/navigationStore'
+import { Boton } from '../../../components/ui/kit'
 import { useEdicion } from '../../../lib/permisos'
 import {
   MODOS, guardarConfigGastronomia, leerConfigGastronomia, listarMozos, marcarMozo,
@@ -16,39 +12,14 @@ import { publicarPlanoPendiente } from '../../../lib/gastronomia/plano'
 import { Fila, Interruptor, Tarjeta } from '../catalogo/comunes'
 
 // Configuración → Gastronomía → General (53): cómo atiende el local (uno o varios modos) y quiénes
-// de los empleados atienden mesas. 55: las impresoras de las comandas (cocina y barra), de esta PC.
+// de los empleados atienden mesas. 58: las impresoras de las comandas pasaron a Estaciones (una por
+// estación); acá queda el link.
 
 export const GastroGeneral = () => {
   const ed = useEdicion('configuracion')
   const soloVer = 'disabled' in ed
   const [config, setConfig] = useState<ConfigGastronomia | null>(null)
   const [mozos, setMozos] = useState<EmpleadoMozo[] | null>(null)
-  const [comandas, setComandas] = useState<ImpresorasComandas | null>(null)
-  const [impresoras, setImpresoras] = useState<string[] | null>(null)
-  const [probando, setProbando] = useState<Sector | null>(null)
-  const buscarImpresoras = useCallback(() => {
-    setImpresoras(null)
-    listarImpresoras().then(setImpresoras).catch(e => { setImpresoras([]); toast.error(mensajeDeError(e)) })
-  }, [])
-  useEffect(() => {
-    void leerImpresorasComandas().then(setComandas).catch(e => console.error('gastronomía: comandas', e))
-    buscarImpresoras()
-  }, [buscarImpresoras])
-  const cambiarImpresora = async (sector: Sector, impresora: string | null) => {
-    if (!comandas) return
-    const nueva = { ...comandas, [sector]: impresora }
-    try { await guardarImpresorasComandas(nueva); setComandas(nueva) } catch (e) { toast.error(e instanceof Error ? e.message : 'No se pudo guardar.') }
-  }
-  const probar = async (sector: Sector) => {
-    const impresora = comandas?.[sector]
-    if (!impresora) return
-    setProbando(sector)
-    const error = await probarImpresoraComandas(sector, impresora)
-    setProbando(null)
-    if (error) toast.error(error)
-    else toast.success(`Salió la comanda de prueba de ${NOMBRE_SECTOR[sector].toLowerCase()}`)
-  }
-
   useEffect(() => {
     void leerConfigGastronomia().then(setConfig).catch(e => console.error('gastronomía: config', e))
     void listarMozos().then(setMozos).catch(e => console.error('gastronomía: mozos', e))
@@ -59,7 +30,7 @@ export const GastroGeneral = () => {
     const modos = prendido ? [...config.modos, id] : config.modos.filter(m => m !== id)
     if (!modos.length) { toast.info('Dejá prendida al menos una forma de atender.'); return }
     try {
-      await guardarConfigGastronomia({ ...config, modos })
+      await guardarConfigGastronomia({ modos })
       setConfig({ ...config, modos })
       // Al prender el salón, el plano que había se publica (para que las mesas tengan su QR).
       if (id === 'salon' && prendido) void publicarPlanoPendiente()
@@ -95,28 +66,12 @@ export const GastroGeneral = () => {
         </Tarjeta>
       </div>
       <div data-ayuda="gastro-comandas">
-        <Tarjeta titulo="Impresoras de las comandas" ayuda="Son de esta PC y opcionales. Al confirmar una ronda de la carta sale una comanda por sector, con letra grande, en el rollo del ticket. Sin impresora, la cocina ve el pedido en Gastronomía → Pedidos de la carta.">
-          {(['cocina', 'barra'] as Sector[]).map((s, i) => {
-            const actual = comandas?.[s] ?? null
-            return (
-              <Fila key={s} primera={i === 0} titulo={`Impresora de la ${s === 'cocina' ? 'cocina' : 'barra'}`}
-                ayuda={s === 'cocina' ? 'Los platos de cocina de cada ronda. Puede ser la misma impresora del ticket.' : 'Las bebidas y lo que prepara la barra. Si es la misma que la de la cocina, salen dos comandas.'}>
-                <div className="flex items-center gap-2">
-                  <select value={actual ?? ''} onChange={e => void cambiarImpresora(s, e.target.value || null)} disabled={!comandas || soloVer}
-                    aria-label={`Impresora de la ${s}`} className={cn(campo, 'w-60')}>
-                    <option value="">{impresoras === null ? 'Buscando impresoras…' : 'Sin impresora'}</option>
-                    {actual && impresoras && !impresoras.includes(actual) && <option value={actual}>{actual} (no conectada)</option>}
-                    {impresoras?.map(n => <option key={n} value={n}>{n}</option>)}
-                  </select>
-                  <Boton className="h-10 px-3" onClick={() => void probar(s)} disabled={!actual || probando !== null} title={actual ? undefined : 'Primero elegí la impresora'}>
-                    <Printer size={14} aria-hidden="true" />{probando === s ? 'Imprimiendo…' : 'Probar'}
-                  </Boton>
-                </div>
-              </Fila>
-            )
-          })}
-          <div className="flex justify-end pt-2">
-            <Boton className="h-9 px-3" onClick={buscarImpresoras}><RefreshCw size={14} aria-hidden="true" />Buscar impresoras</Boton>
+        <Tarjeta titulo="Comandas e impresoras" ayuda="Las impresoras de las comandas ahora se eligen por estación (Cocina, Barra y las que sumes), junto con los minutos de su cronómetro.">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}>
+              <Printer size={14} aria-hidden="true" />Ir a Estaciones
+            </Boton>
+            <span className="text-[12.5px] text-texto-2">Configuración → Gastronomía → Estaciones</span>
           </div>
         </Tarjeta>
       </div>

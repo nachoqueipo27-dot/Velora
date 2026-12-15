@@ -46,6 +46,7 @@ import { ConfigFidelidad } from './fidelidad/ConfigFidelidad'
 import { ConfigFacturacion } from './facturacion/ConfigFacturacion'
 import { ActualizarSistema } from './ActualizarSistema'
 import { GastroGeneral } from './gastronomia/GastroGeneral'
+import { Estaciones } from './gastronomia/Estaciones'
 import { PlanoSalon } from './gastronomia/PlanoSalon'
 import { OpcionesPlatos } from './gastronomia/OpcionesPlatos'
 import { CartaOnline } from './gastronomia/CartaOnline'
@@ -105,6 +106,7 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   reservas: () => [<ReservasOnline />],
   catalogo: () => [<CatalogoOnline />],
   gastronomia: () => [<GastroGeneral />],
+  estaciones: () => [<Estaciones />],
   plano: () => [<PlanoSalon />],
   'opciones-platos': () => [<OpcionesPlatos />],
   'carta-online': () => [<CartaOnline />],

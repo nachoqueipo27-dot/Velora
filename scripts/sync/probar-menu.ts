@@ -28,7 +28,7 @@ const comercio = visibles([...encargado.filter(m => m !== 'agenda'), 'finanzas']
 ok(plano(comercio).includes('Mercadería: inventario, recepcion, proveedores | Atender: clientes, ordenes-trabajo, presupuestos'), 'comercio sin turnos: Atender sin Agenda, después de Mercadería')
 ok(!gruposMenu({ veFinanzas: true }).some(g => g.modulos.includes('lista-precios' as never)), 'Lista de precios sale del menú')
 ok(MENU_SIMPLE.join() === 'agenda,punto-venta,pedidos-online,clientes,ordenes-trabajo,caja-diaria', 'menú simple: Agenda, Punto de venta, Pedidos online (52, con el catálogo prendido), Clientes, OT y Mi caja')
-ok(gruposMenu({ veFinanzas: true })[1].modulos.join() === 'punto-venta,salon,pedidos-carta,gastronomia,pedidos-online,caja-diaria,devoluciones', 'Vender: El salón y Pedidos de la carta (55), la Carta (54) y Pedidos online (52) van después del Punto de venta')
+ok(gruposMenu({ veFinanzas: true })[1].modulos.join() === 'punto-venta,salon,comandas-vivo,pedidos-carta,gastronomia,pedidos-online,caja-diaria,devoluciones', 'Vender: El salón, Comandas en vivo (58) y Pedidos de la carta (55), la Carta (54) y Pedidos online (52) van después del Punto de venta')
 const cajeroTurnos = MENU_SIMPLE.filter(m => ['agenda', 'punto-venta', 'clientes', 'caja-diaria'].includes(m))
 ok(cajeroTurnos.join() === 'agenda,punto-venta,clientes,caja-diaria', 'cajero con turnos y sin OT: como el diseño')
 ok(MODULES.find(m => m.id === 'inventario')!.label === 'Productos y precios' && MODULES.find(m => m.id === 'empleados')!.label === 'Equipo', 'nombres nuevos: Productos y precios y Equipo')

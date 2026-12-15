@@ -54,6 +54,8 @@ jobs:
           # Firma de las actualizaciones (ver plugins.updater.pubkey en tauri.conf.json).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Clave pública del proyecto, para el timbre del salón (Realtime; src/lib/gastronomia/timbre.ts).
+          VITE_SUPABASE_PUBLICABLE: ${{ secrets.VITE_SUPABASE_PUBLICABLE }}
         with:
           tagName: v__VERSION__
           releaseName: 'Velora v__VERSION__'

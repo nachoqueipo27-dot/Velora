@@ -145,15 +145,15 @@ export async function borrarGrupo(id: number): Promise<void> {
 
 // ── La ficha del producto: "Para gastronomía" ───────────────────────────────
 
-export type Sector = 'cocina' | 'barra'
 export interface Etiquetas { sin_tacc: boolean; veggie: boolean; sin_lactosa: boolean }
 export const ETIQUETAS: { id: keyof Etiquetas; nombre: string }[] = [
   { id: 'sin_tacc', nombre: 'Sin TACC' }, { id: 'veggie', nombre: 'Veggie' }, { id: 'sin_lactosa', nombre: 'Sin lactosa' },
 ]
 export const SIN_ETIQUETAS: Etiquetas = { sin_tacc: false, veggie: false, sin_lactosa: false }
 
-export interface DatosPlato { sector: Sector; etiquetas: Etiquetas; grupos: number[] }
-export const DATOS_PLATO_VACIOS: DatosPlato = { sector: 'cocina', etiquetas: SIN_ETIQUETAS, grupos: [] }
+/** 58: el sector ya no se elige en el plato: sale por la estación de su categoría (estaciones.ts). */
+export interface DatosPlato { etiquetas: Etiquetas; grupos: number[] }
+export const DATOS_PLATO_VACIOS: DatosPlato = { etiquetas: SIN_ETIQUETAS, grupos: [] }
 
 export function etiquetasDe(json: string | null): Etiquetas {
   try {
@@ -164,17 +164,17 @@ export function etiquetasDe(json: string | null): Etiquetas {
 
 export async function leerDatosPlato(productoId: number): Promise<DatosPlato> {
   const db = await getDb()
-  const [p] = await db.select<{ sector: string | null; etiquetas_online: string | null }[]>('SELECT sector, etiquetas_online FROM productos WHERE id = ?', [productoId])
+  const [p] = await db.select<{ etiquetas_online: string | null }[]>('SELECT etiquetas_online FROM productos WHERE id = ?', [productoId])
   const gs = await db.select<{ grupo_id: number }[]>('SELECT grupo_id FROM producto_opciones_grupos WHERE producto_id = ? ORDER BY orden, id', [productoId])
-  return { sector: p?.sector === 'barra' ? 'barra' : 'cocina', etiquetas: etiquetasDe(p?.etiquetas_online ?? null), grupos: [...new Set(gs.map(g => g.grupo_id))] }
+  return { etiquetas: etiquetasDe(p?.etiquetas_online ?? null), grupos: [...new Set(gs.map(g => g.grupo_id))] }
 }
 
-/** Guarda sector, etiquetas y los grupos del plato, en ese orden. */
+/** Guarda las etiquetas y los grupos del plato, en ese orden (58: el sector queda como estaba). */
 export async function guardarDatosPlato(productoId: number, d: DatosPlato): Promise<void> {
   const db = await getDb()
   const etiquetas = ETIQUETAS.some(e => d.etiquetas[e.id]) ? JSON.stringify(d.etiquetas) : null
-  await db.execute('UPDATE productos SET sector = ?, etiquetas_online = ?, actualizado_en = ? WHERE id = ?',
-    [d.sector === 'barra' ? 'barra' : null, etiquetas, new Date().toISOString(), productoId])
+  await db.execute('UPDATE productos SET etiquetas_online = ?, actualizado_en = ? WHERE id = ?',
+    [etiquetas, new Date().toISOString(), productoId])
   const ya = await db.select<{ id: number; grupo_id: number; orden: number }[]>('SELECT id, grupo_id, orden FROM producto_opciones_grupos WHERE producto_id = ?', [productoId])
   const grupos = [...new Set(d.grupos)]
   for (const f of ya) if (!grupos.includes(f.grupo_id)) await db.execute('DELETE FROM producto_opciones_grupos WHERE id = ?', [f.id])

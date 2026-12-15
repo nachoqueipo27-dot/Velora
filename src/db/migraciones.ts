@@ -61,7 +61,24 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_gastronomia', sql: sqlGastronomia },
   { id: '2026_12_carta_online', sql: sqlCartaOnline },
   { id: '2026_12_salon_carta', sql: sqlSalonCarta },
+  { id: '2026_12_carta_comandas', sql: sqlCartaComandas },
 ]
+
+// ─── 2026_12_carta_comandas ──────────────────────────────────────────────────
+// 58: comandas en vivo. La tabla carta_comandas la crea initSchema (nueva, sin datos; también acá,
+// por las dudas). Las comandas de Supabase se crearon antes de esta versión, con cambios que el
+// cursor del salón ya pasó: el cursor vuelve a 0 para traerlas (la primera vuelta no suena ni
+// imprime nada: es la "primera vez" de salon.ts; con `recargar`, las mesas por limpiar siguen así).
+// No cambia ningún otro dato.
+async function sqlCartaComandas(ahora: string): Promise<string> {
+  return [
+    'BEGIN;',
+    `CREATE TABLE IF NOT EXISTS carta_comandas (id TEXT PRIMARY KEY, sesion_id TEXT NOT NULL, ronda_id TEXT NOT NULL, estacion TEXT NOT NULL, estado TEXT NOT NULL, datos TEXT NOT NULL, pedida_en TEXT);`,
+    `UPDATE configuracion SET valor = json_set(valor, '$.cursor', 0, '$.recargar', json('true')) WHERE clave = 'carta_online' AND json_valid(valor);`,
+    `INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_carta_comandas', '${ahora}');`,
+    'COMMIT;',
+  ].join('\n')
+}
 
 // ─── 2026_12_salon_carta ─────────────────────────────────────────────────────
 // 55: el salón en vivo. Columnas nuevas (no cambia ningún dato):

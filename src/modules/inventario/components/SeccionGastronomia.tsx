@@ -1,20 +1,35 @@
 import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import { cn } from '../../../lib/utils'
-import { ETIQUETAS, listarGrupos, textoReglas, type DatosPlato, type GrupoListado, type Sector } from '../../../lib/gastronomia/opciones'
+import { ETIQUETAS, listarGrupos, textoReglas, type DatosPlato, type GrupoListado } from '../../../lib/gastronomia/opciones'
+import { estacionDeCategoria, leerCategoriasEstacion, leerEstaciones } from '../../../lib/gastronomia/estaciones'
+import type { EstacionCarta } from '../../../lib/gastronomia/cartaOnline'
+import { useNavigationStore } from '../../../store/navigationStore'
 import { ModalGrupo } from '../../configuracion/gastronomia/OpcionesPlatos'
-import { Segmentado, campo } from '../../../components/ui/kit'
+import { campo } from '../../../components/ui/kit'
 
-// Ficha del producto → "Para gastronomía" (53), solo con la función Gastronomía prendida: el sector
-// (cocina o barra), los grupos de opciones del plato (elegir, ordenar o crear uno ahí mismo) y las
-// etiquetas de dieta. Se guarda junto con el producto (ModalProducto → guardarDatosPlato).
+// Ficha del producto → "Para gastronomía" (53), solo con la función Gastronomía prendida: por qué
+// estación sale (58: la de su categoría, se cambia en Configuración → Gastronomía → Estaciones), los
+// grupos de opciones del plato (elegir, ordenar o crear uno ahí mismo) y las etiquetas de dieta. Se
+// guarda junto con el producto (ModalProducto → guardarDatosPlato).
 
-export const SeccionGastronomia = ({ valor, onCambiar, disabled }: { valor: DatosPlato; onCambiar: (d: DatosPlato) => void; disabled?: boolean }) => {
+export const SeccionGastronomia = ({ valor, onCambiar, disabled, categoriaId }: {
+  valor: DatosPlato; onCambiar: (d: DatosPlato) => void; disabled?: boolean; categoriaId: number | null
+}) => {
   const [grupos, setGrupos] = useState<GrupoListado[]>([])
   const [elegir, setElegir] = useState('')
   const [creando, setCreando] = useState(false)
+  const [estaciones, setEstaciones] = useState<{ lista: EstacionCarta[]; mapa: Record<string, string> } | null>(null)
   const recargar = () => listarGrupos().then(setGrupos).catch(e => console.error('opciones', e))
   useEffect(() => { void recargar() }, [])
+  useEffect(() => {
+    void (async () => {
+      const lista = await leerEstaciones()
+      setEstaciones({ lista, mapa: await leerCategoriasEstacion(lista.map(e => e.uid)) })
+    })().catch(e => console.error('estaciones', e))
+  }, [])
+  const uid = estaciones ? estacionDeCategoria(estaciones.mapa, categoriaId, estaciones.lista.map(e => e.uid)) : null
+  const salePor = estaciones?.lista.find(e => e.uid === uid)?.nombre ?? 'Cocina'
 
   const mover = (i: number, d: -1 | 1) => {
     const j = i + d
@@ -27,10 +42,13 @@ export const SeccionGastronomia = ({ valor, onCambiar, disabled }: { valor: Dato
   return (
     <div className="flex flex-col gap-3" data-ayuda="producto-gastronomia">
       <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="text-[12px] text-texto-2">Sector</span>
-        <Segmentado etiqueta="Sector" valor={valor.sector} onCambiar={(s: Sector) => onCambiar({ ...valor, sector: s })}
-          opciones={[{ id: 'cocina', label: 'Cocina' }, { id: 'barra', label: 'Barra' }]} />
-        <span className="text-[12px] leading-snug text-texto-3">Adónde va el pedido de este plato: a la cocina o a la barra (tragos, cafés).</span>
+        <span className="text-[12px] text-texto-2">Estación</span>
+        <span className="text-[13.5px] text-texto">Sale por: <b>{estaciones ? salePor : '…'}</b> {categoriaId == null ? '(no tiene categoría)' : '(por su categoría)'}</span>
+        <span className="text-[12px] leading-snug text-texto-3">
+          Cada categoría sale por una estación: ahí se imprime su comanda y corre su cronómetro. Se cambia en{' '}
+          <button type="button" onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}
+            className="font-medium text-texto underline underline-offset-2 hover:text-acento-texto">Configuración → Gastronomía → Estaciones</button>.
+        </span>
       </div>
 
       <div className="flex min-w-0 flex-col gap-1.5">

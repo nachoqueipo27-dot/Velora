@@ -133,6 +133,19 @@ export const tokens = {
     },
   },
 
+  // 58 (ComandasEnVivo.dc.html, Estaciones.dc.html): el cronómetro de cada etapa (a tiempo, amarillo
+  // y rojo) y el color de cada estación (de esta PC: Cocina, Barra y los que toman las que se suman).
+  cronometro: [
+    { fondo: '#EAF3EC', texto: '#1E5A36', borde: '#BFD9C6', barra: '#7FB892' },
+    { fondo: '#FFF3D6', texto: '#6B4600', borde: '#E0B04A', barra: '#E0B04A' },
+    { fondo: '#C8361E', texto: '#FFFFFF', borde: '#C8361E', barra: '#C8361E' },
+  ],
+  estaciones: {
+    cocina: '#D9572B',
+    barra: '#1F4E7A',
+    otras: ['#7A5A9C', '#2F7A6B', '#9C6A1F', '#3F6E9C', '#8A3F6B'],
+  },
+
   // Vista previa de un mensaje de WhatsApp (42b, Ayuda → Soporte): los colores de WhatsApp, fijos.
   whatsapp: { fondo: '#ECE5DD', burbuja: '#DCF8C6', texto: '#1A1915' },
 

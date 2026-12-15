@@ -71,7 +71,7 @@ export const PROBLEMAS: ProblemaAyuda[] = [
     chequeos: [
       { titulo: '¿La carta online está activa?', texto: 'En Configuración → Gastronomía → Carta online, «Publicar» tiene que estar prendido. Con la carta apagada, las mesas no pueden pedir.' },
       { titulo: '¿Está prendido «Salón con mesas»?', texto: 'En Configuración → Gastronomía → General. Sin ese modo, Velora no trae lo de las mesas.' },
-      { titulo: '¿Esta PC tiene internet?', texto: 'Velora trae lo de las mesas al instante y, por las dudas, cada minuto (cada 20 segundos con El salón abierto). Mirá el ícono de la nube, arriba a la derecha.' },
+      { titulo: '¿Esta PC tiene internet?', texto: 'Velora trae lo de las mesas al instante y, por las dudas, cada minuto (cada 20 segundos con El salón o Comandas en vivo abiertos). Mirá el ícono de la nube, arriba a la derecha.' },
       { titulo: '¿Se escucha la PC?', texto: 'Subí el volumen de Windows y de los parlantes, y fijate que no estén en silencio. Es el mismo sonido de los pedidos online.' },
       { titulo: 'Abrí El salón', texto: 'Al entrar a Vender → El salón, Velora busca lo nuevo en el momento. Si hay un problema para traerlo, lo dice arriba del plano.' },
     ],

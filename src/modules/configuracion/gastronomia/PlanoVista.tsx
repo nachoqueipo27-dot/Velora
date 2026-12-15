@@ -5,7 +5,8 @@ import { lugarDe, textoDeLugar, type MesaPlano, type SalonPlano } from '../../..
 
 // El plano de un salón para mirar (54: ventana QR de las mesas; 55: El salón): dibujado igual que en
 // el editor (PlanoSalon.tsx), pero sin poder mover nada. Cada mesa es un botón con el color de su
-// estado (tokens.salon.estados).
+// estado (tokens.salon.estados). 58 (El salón): con `reloj`, la mesa muestra el cronómetro de su
+// ronda más atrasada, con el color de su límite (tokens.cronometro).
 
 export type EstadoMesa = 'libre' | 'abierta' | 'cuenta' | 'llama' | 'pagada' | 'limpiar'
 export const NOMBRE_ESTADO: Record<EstadoMesa, string> = {
@@ -16,12 +17,14 @@ export const LEYENDA_ESTADO: Record<EstadoMesa, string> = {
   pagada: 'Pagada online · falta la venta', limpiar: 'Por limpiar',
 }
 
-export const PlanoVista = ({ salon, mesas, estado, sub, elegida, onElegir }: {
+export const PlanoVista = ({ salon, mesas, estado, sub, reloj, elegida, onElegir }: {
   salon: SalonPlano
   mesas: MesaPlano[]
   estado: (m: MesaPlano) => EstadoMesa
   /** 55: el texto de abajo del número ("4 · Juan", "Pidió la cuenta"…); sin esto, las personas. */
   sub?: (m: MesaPlano) => string
+  /** 58: el reloj de la mesa ("07:12" y su nivel: 0 verde, 1 amarillo, 2 rojo), o null. */
+  reloj?: (m: MesaPlano) => { texto: string; nivel: 0 | 1 | 2 } | null
   elegida: string | null
   onElegir: (uid: string) => void
 }) => {
@@ -56,13 +59,17 @@ export const PlanoVista = ({ salon, mesas, estado, sub, elegida, onElegir }: {
         const e = estado(m)
         const c = tokens.salon.estados[e]
         const sel = m.uid === elegida
+        const r = reloj?.(m) ?? null
+        const rc = r ? tokens.cronometro[r.nivel] : null
         return (
-          <button key={m.uid} type="button" onClick={() => onElegir(m.uid)} aria-pressed={sel} aria-label={`Mesa ${m.numero}, ${NOMBRE_ESTADO[e]}`}
+          <button key={m.uid} type="button" onClick={() => onElegir(m.uid)} aria-pressed={sel} aria-label={`Mesa ${m.numero}, ${NOMBRE_ESTADO[e]}${r ? `, ronda más atrasada ${r.texto}` : ''}`}
             className={cn('absolute flex flex-col items-center justify-center gap-0.5 border-2 p-0 transition-transform', e === 'llama' && 'animate-llama',
               m.forma === 'redonda' || m.forma === 'banqueta' ? 'rounded-pastilla' : 'rounded-[14px]', sel && 'z-[2] scale-105 ring-4 ring-texto ring-offset-2 ring-offset-fondo')}
             style={{ ...lugar(m), background: c.fondo, borderColor: c.borde, color: c.texto }}>
             <b className="font-mono font-bold leading-none" style={{ fontSize: Math.max(9, Math.min(20, px * (m.forma === 'banqueta' ? 1.4 : 2))) }}>{m.numero}</b>
-            {m.forma !== 'banqueta' && m.h * px >= 44 && <span className="max-w-full truncate px-1 text-[10.5px] font-semibold opacity-80">{sub ? sub(m) : `${m.personas}p`}</span>}
+            {r && rc && m.h * px >= 34
+              ? <span className="rounded-[6px] px-1.5 py-px font-mono text-[11.5px] font-bold" style={{ background: rc.fondo, color: rc.texto }}>{r.texto}</span>
+              : m.forma !== 'banqueta' && m.h * px >= 44 && <span className="max-w-full truncate px-1 text-[10.5px] font-semibold opacity-80">{sub ? sub(m) : `${m.personas}p`}</span>}
           </button>
         )
       })}

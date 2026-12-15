@@ -14,9 +14,15 @@ export type ModoGastronomia = 'salon' | 'mostrador' | 'llevar'
 
 export interface ConfigGastronomia {
   modos: ModoGastronomia[]
+  /**
+   * 58: por qué estación sale cada categoría (id de la categoría en esta PC → uid de la estación).
+   * Cada categoría sale por una sola. null = todavía no se armó (la primera vez se arma desde el
+   * sector que tenían los productos: lib/gastronomia/estaciones.ts).
+   */
+  categorias: Record<string, string> | null
 }
 
-export const GASTRONOMIA_FABRICA: ConfigGastronomia = { modos: ['salon'] }
+export const GASTRONOMIA_FABRICA: ConfigGastronomia = { modos: ['salon'], categorias: null }
 
 export const MODOS: { id: ModoGastronomia; titulo: string; ayuda: string }[] = [
   { id: 'salon', titulo: 'Salón con mesas', ayuda: 'La gente se sienta y el mozo la atiende. Prende el plano del salón y el QR de cada mesa.' },
@@ -26,7 +32,10 @@ export const MODOS: { id: ModoGastronomia; titulo: string; ayuda: string }[] = [
 
 const normalizar = (c: Partial<ConfigGastronomia> | null | undefined): ConfigGastronomia => {
   const modos = Array.isArray(c?.modos) ? c!.modos.filter((m): m is ModoGastronomia => MODOS.some(x => x.id === m)) : GASTRONOMIA_FABRICA.modos
-  return { modos: modos.length ? [...new Set(modos)] : GASTRONOMIA_FABRICA.modos }
+  const cats = c?.categorias && typeof c.categorias === 'object' && !Array.isArray(c.categorias)
+    ? Object.fromEntries(Object.entries(c.categorias).filter(([k, v]) => /^\d+$/.test(k) && typeof v === 'string' && !!v))
+    : null
+  return { modos: modos.length ? [...new Set(modos)] : GASTRONOMIA_FABRICA.modos, categorias: cats }
 }
 
 interface EstadoGastronomia { config: ConfigGastronomia; cargada: boolean }
@@ -41,9 +50,13 @@ export async function leerConfigGastronomia(): Promise<ConfigGastronomia> {
   return c
 }
 
-export async function guardarConfigGastronomia(c: ConfigGastronomia): Promise<void> {
-  const limpia = normalizar(c)
+/** Guarda lo que cambió (lo que no viene queda como estaba: los modos y las categorías se guardan por separado). */
+export async function guardarConfigGastronomia(c: Partial<ConfigGastronomia>): Promise<void> {
   const db = await getDb()
+  const f = await db.select<{ valor: string }[]>('SELECT valor FROM configuracion WHERE clave = ?', [CLAVE_GASTRONOMIA])
+  let actual: Partial<ConfigGastronomia> = {}
+  try { actual = f[0] ? JSON.parse(f[0].valor) : {} } catch { actual = {} }
+  const limpia = normalizar({ ...actual, ...c })
   await db.execute('INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor', [CLAVE_GASTRONOMIA, JSON.stringify(limpia)])
   useGastronomia.setState({ config: limpia, cargada: true })
 }

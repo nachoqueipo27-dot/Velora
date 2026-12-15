@@ -11,6 +11,7 @@ import { precioEnLista, useListasPrecio } from '../listasPrecio'
 import { esPublicador, mensajeError, ErrorReservas } from '../agenda/reservasOnline'
 import { useInventarioStore } from '../../store/inventarioStore'
 import { ETIQUETAS, etiquetasDe } from '../gastronomia/opciones'
+import { estacionesDeCategorias } from '../gastronomia/estaciones'
 import {
   SQL_EN_CARTA, diaCarta, horarioDeCategoria, leerGuardadoCarta, publicarAgotadosAhora, useCartaOnline, type Horario,
 } from '../gastronomia/cartaOnline'
@@ -27,7 +28,7 @@ import {
 // armarProductosOnline() es la ÚNICA que arma los productos para Supabase, para el catálogo y para
 // la Carta (54): con el catálogo activo van los de siempre (`en_catalogo`); con la carta activa,
 // los de las categorías que están en la carta (`en_carta`, con su nombre en inglés, etiquetas,
-// sector, grupos de opciones y `destacado` = sugerido hoy). Un producto puede estar en los dos.
+// sector —58: el uid de la estación de su categoría—, grupos de opciones y `destacado` = sugerido hoy). Un producto puede estar en los dos.
 // La carta no publica productos por su cuenta (porque `productos` reemplaza la lista entera).
 // Después de cada publicación de productos con la carta activa, se manda lo agotado (carta-pc
 // agotados): `publicar` vuelve a dejar todo sin agotar.
@@ -69,7 +70,8 @@ export interface ProductoOnline {
   descripcion_en?: string | null
   /** sin_tacc, veggie, sin_lactosa. */
   etiquetas?: string[]
-  sector?: 'cocina' | 'barra'
+  /** 58: el uid de la estación de su categoría (sin categoría, cocina). */
+  sector?: string
   /** Uids de sus grupos de opciones, en orden. */
   grupos?: string[]
 }
@@ -218,12 +220,12 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
     precio: number; stock: number | null; stock_seguridad_online: number | null; destacado_online: number | null; creado_en: string | null
     actualizado_en: string | null; unidad_medida: string | null; codigo_barras: string | null; img_len: number | null
     cat_ok: number; carta_ok: number; nombre_en: string | null; descripcion_en: string | null; etiquetas_online: string | null
-    sector: string | null; sugerido_hoy: number | null; sugerido_fecha: string | null
+    sugerido_hoy: number | null; sugerido_fecha: string | null
   }[]>(`SELECT p.id, p.nombre, p.tipo, p.descripcion, p.descripcion_online, p.categoria_id, p.precio, p.stock, p.stock_seguridad_online,
           p.destacado_online, p.creado_en, p.actualizado_en, p.unidad_medida, p.codigo_barras, LENGTH(p.imagen) AS img_len,
           CASE WHEN COALESCE(p.en_catalogo, 1) = 1 AND (c.id IS NULL OR COALESCE(c.en_catalogo, 1) = 1) THEN 1 ELSE 0 END AS cat_ok,
           CASE WHEN ${SQL_EN_CARTA} THEN 1 ELSE 0 END AS carta_ok,
-          p.nombre_en, p.descripcion_en, p.etiquetas_online, p.sector, p.sugerido_hoy, p.sugerido_fecha
+          p.nombre_en, p.descripcion_en, p.etiquetas_online, p.sugerido_hoy, p.sugerido_fecha
      FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id
     WHERE COALESCE(p.activo, 1) = 1 AND COALESCE(p.borrador, 0) = 0 AND p.tipo <> 'servicio'`)
   const enCatalogo = (f: { cat_ok: number }) => quien.catalogo && f.cat_ok === 1
@@ -286,6 +288,8 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
     }
   }
   const hoy = diaCarta()
+  // 58: cada plato sale por la estación de su categoría.
+  const estacionDe = deCarta.length ? await estacionesDeCategorias() : () => 'cocina'
 
   const productos: ProductoOnline[] = []
   const mapaIds = new Map<string, number>()
@@ -326,7 +330,7 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
         nombre_en: f.nombre_en?.trim().slice(0, 120) || null,
         descripcion_en: f.descripcion_en?.trim().slice(0, 1000) || null,
         etiquetas: ETIQUETAS.filter(e => etiquetas[e.id]).map(e => e.id),
-        sector: f.sector === 'barra' ? 'barra' as const : 'cocina' as const,
+        sector: estacionDe(f.categoria_id),
         grupos: gruposDe.get(f.id) ?? [],
       } : {}),
     })

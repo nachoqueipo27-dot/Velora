@@ -1717,6 +1717,20 @@ async function initSchema(database: Db) {
       datos     TEXT NOT NULL
     )
   `)
+  // 58: las comandas (una por ronda y estación, con su estado y sus horas: mesa_comandas de Supabase),
+  // con el mismo cursor y el mismo manejo que carta_rondas. datos, la fila completa (JSON). No viaja.
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS carta_comandas (
+      id        TEXT PRIMARY KEY,
+      sesion_id TEXT NOT NULL,
+      ronda_id  TEXT NOT NULL,
+      estacion  TEXT NOT NULL,
+      estado    TEXT NOT NULL,
+      datos     TEXT NOT NULL,
+      pedida_en TEXT
+    )
+  `)
+  await database.execute(`CREATE INDEX IF NOT EXISTS ix_carta_comandas_sesion ON carta_comandas(sesion_id)`)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_carta_rondas_sesion ON carta_rondas(sesion_id)`)
   await database.execute(`CREATE INDEX IF NOT EXISTS ix_carta_pagos_sesion ON carta_pagos(sesion_id)`)
   // Comprobantes por pago de la mesa (56): la venta de una mesa sigue siendo una sola (stock y caja

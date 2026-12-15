@@ -5,9 +5,11 @@ import { esMultilocal } from '../alcance'
 import { esPublicador, mensajeError } from '../agenda/reservasOnline'
 import { publicarCatalogoPronto } from '../catalogo/publicar'
 import {
-  armarMods, cambiarGuardadoCarta, diaCarta, estadoCarta, guardarCartaRemoto, leerGuardadoCarta, limpiarSugerencias,
-  publicarAgotadosAhora, publicarModsRemoto, useCartaOnline, type GuardadoCarta, type LocalCarta,
+  armarMods, cambiarGuardadoCarta, completarCarta, diaCarta, estadoCarta, guardarCartaRemoto, leerGuardadoCarta, limpiarSugerencias,
+  normalizarEstaciones, publicarAgotadosAhora, publicarModsRemoto, useCartaOnline, type ConfigCarta, type GuardadoCarta, type LocalCarta,
 } from './cartaOnline'
+import { guardarConfigGastronomia, leerConfigGastronomia } from './config'
+import { guardarEstacionesPC, type EstacionesPC } from './estaciones'
 
 // Carta online (54): cuándo se publica y quién.
 //  - Platos y categorías: con el catálogo (publicar.ts, catalogo-pc → publicar, una publicación a la
@@ -102,6 +104,38 @@ export async function guardarCarta(
   await registrarActividad({ modulo: 'Configuración', accion, detalle: l.url ?? undefined })
   if (l.carta_activa) publicarTodoCartaPronto(0)
   return l
+}
+
+/**
+ * 58: Configuración → Gastronomía → Estaciones. Guarda en esta PC las impresoras y colores y por qué
+ * estación sale cada categoría; después publica en carta_config las estaciones, los otros tiempos y
+ * lo que ve el cliente (sobre la configuración que tiene Supabase, para no pisar nada). Si cambió la
+ * estación de alguna categoría, vuelve a publicar los platos (su `sector` es el uid de la estación).
+ * Las categorías de una estación que se sacó pasan a Cocina.
+ */
+export async function guardarEstaciones(d: {
+  estaciones: ConfigCarta['estaciones']
+  tiempos: ConfigCarta['tiempos']
+  cliente: ConfigCarta['cliente']
+  categorias: Record<string, string>
+  pc: EstacionesPC
+}): Promise<LocalCarta> {
+  exigirEditar('configuracion')
+  const estaciones = normalizarEstaciones(d.estaciones)
+  const uids = estaciones.map(e => e.uid)
+  const categorias = Object.fromEntries(Object.entries(d.categorias).map(([k, u]) => [k, uids.includes(u) ? u : 'cocina']))
+  const antes = (await leerConfigGastronomia()).categorias ?? {}
+  const cambio = Object.keys({ ...antes, ...categorias }).some(k => (antes[k] ?? 'cocina') !== (categorias[k] ?? 'cocina'))
+  await guardarConfigGastronomia({ categorias })
+  // Si cambió alguna categoría, los platos se vuelven a publicar aunque falle lo de Supabase de abajo.
+  if (cambio && (await leerGuardadoCarta()).activa) publicarCatalogoPronto(['productos'], 0, true)
+  await guardarEstacionesPC({
+    impresoras: Object.fromEntries(uids.map(u => [u, d.pc.impresoras[u] ?? null])),
+    colores: Object.fromEntries(uids.filter(u => d.pc.colores[u]).map(u => [u, d.pc.colores[u]])),
+  })
+  const { local } = await estadoCarta()
+  // Con la carta activa, guardarCarta publica todo (también los platos con su estación).
+  return guardarCarta({ carta_config: { ...completarCarta(local.carta_config), estaciones, tiempos: d.tiempos, cliente: d.cliente } }, {}, 'Guardó las estaciones')
 }
 
 /** Mira en Supabase si la carta sigue activa (multi-local: la pudo activar otra PC). */

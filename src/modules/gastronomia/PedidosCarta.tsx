@@ -5,7 +5,7 @@ import { formatearPesos } from '../../lib/dinero'
 import { toast } from '../../store/toastStore'
 import { useEdicion } from '../../lib/permisos'
 import { leerPlano, type Plano } from '../../lib/gastronomia/plano'
-import { avisoComandas, textoOpcion, NOMBRE_SECTOR, type ResultadoComandas } from '../../lib/gastronomia/comandas'
+import { avisoComandas, estacionDePlato, nombreEstacion, textoOpcion, type ResultadoComandas } from '../../lib/gastronomia/comandas'
 import {
   FOTO_VACIA, cambiarRonda, confirmarRonda, contexto, cosasDe, cuentaDeSesion, demoradas, haceCuanto, horaCorta, leerFoto, mensajeSalon,
   mirarSalon, nombreComensal, rechazarRonda, reimprimirRonda, rondaServida, textoSectores, traerSalon, useSalon,
@@ -56,7 +56,7 @@ export const PedidosCarta = ({ abrir, onVolver }: { abrir: string | null; onVolv
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(null), 4_000); return () => clearTimeout(t) }, [ok])
 
   const ahora = Date.now()
-  const dem = useMemo(() => demoradas(foto.rondas, config.demoras, ahora), [foto.rondas, config.demoras, ahora])
+  const dem = useMemo(() => demoradas(foto.rondas, config, foto.comandas, ahora), [foto.rondas, foto.comandas, config, ahora])
   const deFiltro = (e: EstadoRonda) => foto.rondas.filter(r => r.estado === e)
     .sort((a, b) => (e === 'enviada' ? (a.enviada_en ?? '').localeCompare(b.enviada_en ?? '') : (b.enviada_en ?? '').localeCompare(a.enviada_en ?? '')))
   const lista = deFiltro(filtro)
@@ -64,7 +64,7 @@ export const PedidosCarta = ({ abrir, onVolver }: { abrir: string | null; onVolv
 
   const despues = (titulo: string, r: ResultadoComandas | null, texto: string) => {
     const aviso = r ? avisoComandas(r) : null
-    setOk(`${titulo} ${texto}${r?.impresas.length ? ` · salió la comanda en ${r.impresas.map(s => NOMBRE_SECTOR[s]).join(' y ')}` : ''}`)
+    setOk(`${titulo} ${texto}${r?.impresas.length ? ` · salió la comanda en ${r.impresas.map(s => s.nombre).join(' y ')}` : ''}`)
     if (aviso) toast.info(`${aviso}.`)
     // Sigue con la próxima por confirmar.
     const quedan = deFiltro(filtro).filter(x => x.id !== elegida?.id)
@@ -140,6 +140,7 @@ const DetalleRonda = ({ ronda: r, foto, plano, demora, ok, onHecho }: {
   onHecho: (titulo: string, res: ResultadoComandas | null, texto: string) => void
 }) => {
   const ed = useEdicion('gastronomia')
+  const estaciones = useSalon(s => s.config.estaciones)
   const { sesion, salon } = contexto(foto, plano, r.sesion_id)
   const [modo, setModo] = useState<'ver' | 'cambiar' | 'rechazar'>('ver')
   const [cant, setCant] = useState<Map<number, number>>(new Map())
@@ -177,7 +178,7 @@ const DetalleRonda = ({ ronda: r, foto, plano, demora, ok, onHecho }: {
     const res = await reimprimirRonda(r)
     const aviso = avisoComandas(res)
     if (aviso) toast.info(`${aviso}.`)
-    else if (res.impresas.length) toast.success(`Comanda reimpresa en ${res.impresas.map(s => NOMBRE_SECTOR[s]).join(' y ')}`)
+    else if (res.impresas.length) toast.success(`Comanda reimpresa en ${res.impresas.map(s => s.nombre).join(' y ')}`)
   })
 
   return (
@@ -230,7 +231,7 @@ const DetalleRonda = ({ ronda: r, foto, plano, demora, ok, onHecho }: {
                       {!!i.opciones?.length && <span className="text-[13px] text-texto-2">{i.opciones.map(textoOpcion).join(' · ')}</span>}
                       {i.observacion && <span className="self-start rounded-[6px] bg-alerta-suave px-2 py-0.5 text-[12.5px] font-semibold">«{i.observacion}»</span>}
                     </span>
-                    <span className={cn('shrink-0 rounded-[6px] px-2 py-0.5 text-[12px] font-bold', i.sector === 'barra' ? 'bg-superficie-suave text-info' : 'bg-acento-suave text-acento-texto')}>{i.sector === 'barra' ? 'Barra' : 'Cocina'}</span>
+                    <span className={cn('shrink-0 rounded-[6px] px-2 py-0.5 text-[12px] font-bold', estacionDePlato(i.sector, estaciones) === 'cocina' ? 'bg-acento-suave text-acento-texto' : 'bg-superficie-suave text-info')}>{nombreEstacion(estacionDePlato(i.sector, estaciones), estaciones)}</span>
                     <b className="w-[86px] shrink-0 text-right font-mono text-[14px]">{formatearPesos(Math.max(0, Number(i.precio) || 0) * Math.max(0, n))}</b>
                   </div>
                 )
@@ -244,7 +245,7 @@ const DetalleRonda = ({ ronda: r, foto, plano, demora, ok, onHecho }: {
         <>
           <div className="flex items-center gap-2.5 text-[13px] text-texto-2" data-ayuda="pedidos-carta-comanda">
             <Printer size={16} aria-hidden="true" />
-            <span>Al confirmar sale la comanda en: <b className="text-texto">{textoSectores(r, modo === 'cambiar' ? new Map([...(r.mesa_items ?? [])].map(i => [i.id, q(i)])) : undefined) || '—'}</b>. La mesa lo ve como «En la cocina».</span>
+            <span>Al confirmar sale la comanda en: <b className="text-texto">{textoSectores(r, modo === 'cambiar' ? new Map([...(r.mesa_items ?? [])].map(i => [i.id, q(i)])) : undefined, estaciones) || '—'}</b>. La mesa lo ve como «En la cocina».</span>
           </div>
 
           {modo === 'rechazar' && (

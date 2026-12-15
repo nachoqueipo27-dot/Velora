@@ -38,8 +38,6 @@ import type { MarcaLocal } from './QrSvg'
 
 type TurnoFila = Turno & { clave: string; original: string | null }
 const nuevaClave = () => Math.random().toString(36).slice(2, 9)
-const MINUTOS_RONDA = [3, 5, 10, 15, 20]
-const MINUTOS_COCINA = [15, 20, 25, 30, 40, 60]
 const MINUTOS_LLEVAR = [15, 20, 30, 45, 60, 90]
 const RESENA = /^https:\/\/[^\s]{5,300}$/
 
@@ -495,11 +493,11 @@ export const CartaOnline = () => {
 
           <div data-ayuda="carta-demoras">
             <Tarjeta titulo="Avisos de demora">
-              <Fila primera titulo="Marcar en rojo lo que se demora" ayuda="En El salón y en Pedidos de la carta, con un número rojo arriba de la lista."
+              <Fila primera titulo="Marcar en rojo lo que se demora" ayuda="En El salón, Comandas en vivo y Pedidos de la carta, con un cronómetro que pasa a amarillo y después a rojo."
                 debajo={avisosDemora && (
-                  <div className="flex flex-col gap-2 text-[13px] text-texto-2">
-                    <span className="flex items-center justify-between gap-2">Una ronda espera que la confirmen más de {selector(c.demoras.ronda_min, v => poner('demoras', { ...c.demoras, ronda_min: v }), MINUTOS_RONDA, 'Minutos de una ronda sin confirmar')}</span>
-                    <span className="flex items-center justify-between gap-2">Un plato está en la cocina más de {selector(c.demoras.cocina_min, v => poner('demoras', { ...c.demoras, cocina_min: v }), MINUTOS_COCINA, 'Minutos de un plato en la cocina')}</span>
+                  <div className="flex flex-col gap-2.5 border-t border-borde pt-3.5">
+                    <span className="text-[13px] leading-normal text-texto-2">Los minutos para amarillo y rojo se eligen por estación (Cocina, Barra y las que sumes), y también para la ronda sin confirmar y el plato listo sin llevar.</span>
+                    <Boton className="h-[38px] self-start px-3.5 text-[13px]" onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}>Gastronomía → Estaciones</Boton>
                   </div>
                 )}>
                 <Interruptor activo={avisosDemora} etiqueta="Marcar en rojo lo que se demora" onCambiar={setAvisosDemora} />

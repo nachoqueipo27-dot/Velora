@@ -328,7 +328,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
           </Seccion>
           {gastronomia && (
             <Seccion titulo="Para gastronomía">
-              <SeccionGastronomia valor={plato} onCambiar={setPlato} disabled={'disabled' in ed} />
+              <SeccionGastronomia valor={plato} onCambiar={setPlato} disabled={'disabled' in ed} categoriaId={categoriaId === '' ? null : Number(categoriaId)} />
             </Seccion>
           )}
           <Seccion titulo="Catálogo online">

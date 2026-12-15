@@ -70,6 +70,7 @@ export const ESQUEMA: Record<string, DefTabla> = {
   carta_rondas: { alcance: 'local_solo' },
   carta_avisos: { alcance: 'local_solo' },
   carta_pagos: { alcance: 'local_solo' },
+  carta_comandas: { alcance: 'local_solo' },
 
   // ── Catálogo y precios ─────────────────────────────────────────────────────
   categorias: { alcance: 'licencia', natural: ['nombre'] },

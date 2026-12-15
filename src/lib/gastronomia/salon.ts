@@ -13,7 +13,8 @@ import { leerPlano, type MesaPlano, type Plano } from './plano'
 import { conSalon, leerConfigGastronomia } from './config'
 import { useNegocioStore } from '../../store/negocioStore'
 import { cambiarGuardadoCarta, completarCarta, estadoCarta, leerGuardadoCarta, type ConfigCarta, type Turno } from './cartaOnline'
-import { avisoComandas, imprimirComandas, sectoresDe, type DatosComanda, type PlatoComanda, type ResultadoComandas, type Sector } from './comandas'
+import { avisoComandas, imprimirComandas, nombreEstacion, sectoresDe, estacionDePlato, type DatosComanda, type EstacionComanda, type PlatoComanda, type ResultadoComandas } from './comandas'
+import { desfaseDe, nivelDe, relojComanda, segundosDesde, type ComandaCarta } from './cronometro'
 
 // El salón en vivo (55): lo que pasa en las mesas durante el servicio.
 //  - Supabase (carta-pc) es el que sabe: sesiones (mesas abiertas), rondas (lo que pide cada mesa),
@@ -27,6 +28,9 @@ import { avisoComandas, imprimirComandas, sectoresDe, type DatosComanda, type Pl
 //  - Comandas: al confirmar una ronda (la PC que confirma). Con "va directo a la cocina", las rondas
 //    llegan ya confirmadas: las imprime una sola vez la PC que publica (esPublicador), solo las de
 //    los últimos 15 minutos.
+//  - 58: también trae las comandas (una por ronda y estación, con sus horas) a carta_comandas, con el
+//    mismo cursor, y la hora del servidor (`ahora`): el desfase con esta PC lo usan todos los
+//    cronómetros. Comandas en vivo cuenta como pantalla abierta (20 s) y al sonar el timbre trae igual.
 // Lo puro (estado de cada mesa, cuenta, demoras, comanda) está arriba: lo prueba probar-salon.ts.
 
 // ── Lo que manda Supabase ────────────────────────────────────────────────────
@@ -63,7 +67,8 @@ export interface ItemRonda {
   nombre: string
   opciones: OpcionItem[] | null
   observacion: string | null
-  sector: Sector | null
+  /** 58: el uid de la estación por la que sale (vacío = cocina). */
+  sector: string | null
   cantidad: number
   /** Lo que pidió la mesa, si el mozo lo cambió. */
   pedida: number | null
@@ -123,6 +128,10 @@ export interface RespuestaTraer {
   rondas?: RondaCarta[]
   avisos?: AvisoCarta[]
   pagos?: PagoCarta[]
+  /** 58: las comandas que cambiaron (una por ronda y estación). */
+  comandas?: ComandaCarta[]
+  /** 58: la hora del servidor. */
+  ahora?: string
   cursor_nuevo: number
   hay_mas: boolean
 }
@@ -145,6 +154,8 @@ const remoto = {
   servida: (id: string) => pedir('ronda_servida', { id }),
   aviso: (id: number, estado: 'avisado' | 'atendido' | 'mas_tarde', a_quien?: string | null) => pedir('aviso', { id, estado, a_quien: a_quien ?? null }),
   pago: (id: string, estado: 'pagado' | 'cancelado') => pedir('pago', { id, estado }),
+  comandaListo: (id: string) => pedir('comanda_listo', { id }),
+  comandaServida: (id: string) => pedir('comanda_servida', { id }),
 }
 
 /** El texto de un error de carta-pc para mostrar. */
@@ -191,13 +202,15 @@ export interface Foto {
   rondas: RondaCarta[]
   avisos: AvisoCarta[]
   pagos: PagoCarta[]
+  /** 58: las comandas de esas sesiones (una por ronda y estación). */
+  comandas: ComandaCarta[]
   /** Sesiones (id) que ya tienen venta en Velora (de esta PC o de otra caja). */
   conVenta: Set<string>
   /** Sesiones cerradas cuya mesa ya se limpió. */
   limpias: Set<string>
 }
 
-export const FOTO_VACIA: Foto = { sesiones: [], rondas: [], avisos: [], pagos: [], conVenta: new Set(), limpias: new Set() }
+export const FOTO_VACIA: Foto = { sesiones: [], rondas: [], avisos: [], pagos: [], comandas: [], conVenta: new Set(), limpias: new Set() }
 
 export interface InfoMesa {
   estado: EstadoMesaSalon
@@ -244,15 +257,25 @@ export function infoMesa(m: Pick<MesaPlano, 'uid' | 'personas'>, f: Foto, ahora 
   return { estado: 'libre', sesion: null, sub: `${m.personas}p`, llamado: null }
 }
 
-/** Rondas demoradas: `enviada` hace más de ronda_min o `en_cocina` hace más de cocina_min. */
-export function demoradas(rondas: RondaCarta[], d: ConfigCarta['demoras'], ahora = Date.now()): Map<string, number> {
+/**
+ * Rondas demoradas (58: en rojo, con los tiempos de Estaciones), con sus minutos: `enviada` desde que
+ * la mandaron (tiempos.confirmar); `en_cocina`, la comanda más atrasada en su estación o lista sin
+ * llevar (sin comandas todavía, cuenta como Cocina desde que se confirmó).
+ */
+export function demoradas(rondas: RondaCarta[], cfg: Pick<ConfigCarta, 'estaciones' | 'tiempos'>, comandas: ComandaCarta[] = [], ahora = Date.now()): Map<string, number> {
   const m = new Map<string, number>()
   for (const r of rondas) {
-    const desde = r.estado === 'enviada' ? r.enviada_en : r.estado === 'en_cocina' ? (r.confirmada_en ?? r.enviada_en) : null
-    if (!desde) continue
-    const min = Math.floor((ahora - Date.parse(desde)) / 60_000)
-    const tope = r.estado === 'enviada' ? d.ronda_min : d.cocina_min
-    if (min > tope) m.set(r.id, min)
+    if (r.estado === 'enviada') {
+      const seg = segundosDesde(r.enviada_en, ahora)
+      if (r.enviada_en && nivelDe(seg, cfg.tiempos.confirmar) === 2) m.set(r.id, Math.floor(seg / 60))
+    } else if (r.estado === 'en_cocina') {
+      const cs = comandas.filter(c => c.ronda_id === r.id)
+      const relojes = cs.length
+        ? cs.map(c => relojComanda(c, cfg, ahora)).filter(x => x !== null)
+        : [relojComanda({ id: r.id, sesion_id: r.sesion_id, ronda_id: r.id, estacion: 'cocina', estado: 'en_estacion', pedida_en: r.enviada_en, en_estacion_desde: r.confirmada_en ?? r.enviada_en, listo_en: null, servido_en: null }, cfg, ahora)!]
+      const rojos = relojes.filter(x => x.nivel === 2)
+      if (rojos.length) m.set(r.id, Math.floor(Math.max(...rojos.map(x => x.seg)) / 60))
+    }
   }
   return m
 }
@@ -302,7 +325,7 @@ export function datosComanda(r: RondaCarta, s: SesionCarta | undefined, salon: s
   const platos: PlatoComanda[] = (r.mesa_items ?? []).map(i => ({
     cantidad: Math.max(0, Number(i.cantidad) || 0), nombre: i.nombre,
     opciones: (i.opciones ?? []).map(o => ({ nombre: o.nombre, sacar: !!o.sacar })),
-    observacion: i.observacion, sector: i.sector === 'barra' ? 'barra' : 'cocina',
+    observacion: i.observacion, sector: i.sector || null,
   }))
   return {
     mesa: s?.mesas?.numero ?? '?', salon, ronda: r.numero, hora: horaCorta(r.confirmada_en ?? r.enviada_en ?? new Date().toISOString()),
@@ -332,9 +355,9 @@ const quienes = (r: RondaCarta, s: SesionCarta | undefined) => {
 }
 const cosas = (n: number) => `${n} ${n === 1 ? 'cosa' : 'cosas'}`
 
-/** Lo último que pasó en las mesas, lo más nuevo primero (las demoras según la configuración). */
-export function filasFeed(f: Foto, d: ConfigCarta['demoras'] | null, ahora = Date.now()): FilaFeed[] {
-  const dem = d ? demoradas(f.rondas, d, ahora) : new Map<string, number>()
+/** Lo último que pasó en las mesas, lo más nuevo primero (con `conDemoras`, las demoras en rojo). */
+export function filasFeed(f: Foto, cfg: Pick<ConfigCarta, 'estaciones' | 'tiempos'>, conDemoras = true, ahora = Date.now()): FilaFeed[] {
+  const dem = conDemoras ? demoradas(f.rondas, cfg, f.comandas, ahora) : new Map<string, number>()
   const sesion = (id: string | null) => f.sesiones.find(s => s.id === id)
   const filas: FilaFeed[] = []
   for (const r of f.rondas) {
@@ -342,7 +365,7 @@ export function filasFeed(f: Foto, d: ConfigCarta['demoras'] | null, ahora = Dat
     const base = { salonUid: s?.mesas?.salon_uid ?? null, mesa: s?.mesas?.numero ?? '?', ronda: r }
     const min = dem.get(r.id)
     if (r.estado === 'enviada') filas.push({ ...base, clave: `r${r.id}`, en: r.enviada_en ?? '', texto: `Envió la ronda ${r.numero} · ${cosas(cosasDe(r))}${quienes(r, s)}`, estado: min != null ? `Espera hace ${min} min` : 'Por confirmar', tono: min != null ? 'error' : 'acento', demora: min != null })
-    else if (r.estado === 'en_cocina') filas.push({ ...base, clave: `r${r.id}`, en: r.confirmada_en ?? r.enviada_en ?? '', texto: `Ronda ${r.numero} confirmada · salió en ${textoSectores(r)}${r.mensaje ? ' · lo cambió el mozo' : ''}`, estado: min != null ? `Demorada · ${min} min` : 'En la cocina', tono: min != null ? 'error' : 'info', demora: min != null })
+    else if (r.estado === 'en_cocina') filas.push({ ...base, clave: `r${r.id}`, en: r.confirmada_en ?? r.enviada_en ?? '', texto: min != null ? `Ronda ${r.numero} · lleva ${min} min sin llegar a la mesa` : `Ronda ${r.numero} confirmada · salió en ${textoSectores(r, undefined, cfg.estaciones)}${r.mensaje ? ' · lo cambió el mozo' : ''}`, estado: min != null ? 'Demorado' : 'En la cocina', tono: min != null ? 'error' : 'info', demora: min != null })
     else if (r.estado === 'servida') filas.push({ ...base, clave: `r${r.id}`, en: r.servida_en ?? r.enviada_en ?? '', texto: `Ronda ${r.numero} entregada en la mesa`, estado: 'Listo', tono: 'ok', demora: false })
     else filas.push({ ...base, clave: `r${r.id}`, en: r.enviada_en ?? '', texto: `Ronda ${r.numero} rechazada${r.motivo ? ` · ${r.motivo}` : ''}`, estado: 'Rechazada', tono: 'neutro', demora: false })
   }
@@ -397,12 +420,14 @@ export async function leerFoto(): Promise<Foto> {
     .flatMap(f => { const p = parsear<PagoCarta>(f.datos); return p ? [p] : [] }) : []
   const avisos = (await db.select<{ datos: string }[]>(`SELECT datos FROM carta_avisos WHERE estado <> 'atendido' OR creado_en >= ? ORDER BY creado_en`, [desde]))
     .flatMap(f => { const a = parsear<AvisoCarta>(f.datos); return a ? [a] : [] })
+  const comandas = ids.length ? (await db.select<{ datos: string }[]>(`SELECT datos FROM carta_comandas WHERE sesion_id IN (${marcas}) ORDER BY pedida_en`, ids))
+    .flatMap(f => { const c = parsear<ComandaCarta>(f.datos); return c ? [c] : [] }) : []
   const conVenta = new Set<string>()
   if (ids.length) {
     for (const v of await db.select<{ s: string }[]>(`SELECT carta_sesion_id AS s FROM ventas_pos WHERE carta_sesion_id IN (${marcas})`, ids)) conVenta.add(v.s)
   }
   const limpias = new Set(ss.flatMap(f => { const s = parsear<SesionCarta>(f.datos); return s && f.limpia ? [s.id] : [] }))
-  return { sesiones, rondas, avisos, pagos, conVenta, limpias }
+  return { sesiones, rondas, avisos, pagos, comandas, conVenta, limpias }
 }
 
 export interface Novedades {
@@ -446,7 +471,16 @@ export async function aplicarTraer(r: RespuestaTraer): Promise<Novedades> {
        ON CONFLICT(id) DO UPDATE SET sesion_id = excluded.sesion_id, estado = excluded.estado, medio = excluded.medio, datos = excluded.datos`,
       [p.id, p.sesion_id, p.estado, p.medio, JSON.stringify(p)])
   }
+  for (const c of r.comandas ?? []) await guardarCopiaComanda(c)
   return nov
+}
+
+async function guardarCopiaComanda(c: ComandaCarta): Promise<void> {
+  const db = await getDb()
+  await db.execute(
+    `INSERT INTO carta_comandas (id, sesion_id, ronda_id, estacion, estado, datos, pedida_en) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET sesion_id = excluded.sesion_id, ronda_id = excluded.ronda_id, estacion = excluded.estacion, estado = excluded.estado, datos = excluded.datos, pedida_en = excluded.pedida_en`,
+    [c.id, c.sesion_id, c.ronda_id, c.estacion, c.estado, JSON.stringify(c), c.pedida_en])
 }
 
 /** Borra la copia de las sesiones cerradas hace más de 30 días (como Supabase). */
@@ -458,6 +492,7 @@ export async function limpiarViejas(ahora = Date.now()): Promise<void> {
     await db.execute('DELETE FROM carta_rondas WHERE sesion_id = ?', [v.id])
     await db.execute('DELETE FROM carta_pagos WHERE sesion_id = ?', [v.id])
     await db.execute('DELETE FROM carta_avisos WHERE sesion_id = ?', [v.id])
+    await db.execute('DELETE FROM carta_comandas WHERE sesion_id = ?', [v.id])
     await db.execute('DELETE FROM carta_sesiones WHERE id = ?', [v.id])
   }
   await db.execute(`DELETE FROM carta_avisos WHERE sesion_id IS NULL AND creado_en < ?`, [tope])
@@ -484,7 +519,14 @@ export const useSalon = create<{
   masTarde: Record<number, number>
   /** Lo último que pasó (para el aviso "En Patio · no lo estás viendo"). */
   ultimo: (EventoSalon & { n: number }) | null
-}>(() => ({ version: 0, porConfirmar: 0, activa: false, config: completarCarta(null), mirando: 0, error: null, llamados: [], masTarde: {}, ultimo: null }))
+  /** 58: la hora del servidor menos la de esta PC (ms). Los cronómetros cuentan con Date.now() + desfase. */
+  desfase: number
+  /** 58: el timbre (Realtime) está conectado: "En vivo"; si no, el sondeo de 20 s. */
+  timbre: boolean
+}>(() => ({ version: 0, porConfirmar: 0, activa: false, config: completarCarta(null), mirando: 0, error: null, llamados: [], masTarde: {}, ultimo: null, desfase: 0, timbre: false }))
+
+/** La hora del servidor (ms), para los cronómetros: no depende del reloj de la PC. */
+export const ahoraServidor = () => Date.now() + useSalon.getState().desfase
 
 const cambio = () => useSalon.setState(s => ({ version: s.version + 1 }))
 
@@ -531,7 +573,10 @@ async function traer(): Promise<void> {
   const todas: Novedades = { rondas: [], directas: [], avisos: [] }
   try {
     for (let vuelta = 0; vuelta < 50; vuelta++) {
+      const antes = Date.now()
       const r = await remoto.traer(cursor)
+      const desfase = desfaseDe(r.ahora, antes, Date.now())
+      if (desfase !== null) useSalon.setState({ desfase })
       const n = await aplicarTraer(r)
       todas.rondas.push(...n.rondas); todas.directas.push(...n.directas); todas.avisos.push(...n.avisos)
       const nuevo = Number(r.cursor_nuevo)
@@ -548,9 +593,11 @@ async function traer(): Promise<void> {
   }
   const db = await getDb()
   if (inicial) {
-    // La primera vez: lo viejo no suena ni se imprime, y las mesas cerradas no quedan "por limpiar".
+    // La primera vez: lo viejo no suena ni se imprime, y las mesas cerradas no quedan "por limpiar"
+    // (58: si solo se volvió a traer todo para las comandas, las que estaban por limpiar siguen así).
     await db.execute(`UPDATE carta_rondas SET impresa = 1`)
-    await db.execute(`UPDATE carta_sesiones SET limpia = 1 WHERE estado = 'cerrada'`)
+    if (!g.recargar) await db.execute(`UPDATE carta_sesiones SET limpia = 1 WHERE estado = 'cerrada'`)
+    if (g.recargar && cursor > 0) await cambiarGuardadoCarta(c => ({ ...c, recargar: false }))
   } else {
     await despuesDeTraer(todas)
   }
@@ -660,7 +707,7 @@ export function iniciarSalon(): () => void {
   const refrescar = async () => {
     const funciones = useNegocioStore.getState().datos.funcionesHabilitadas
     habilitado = (!funciones || funciones.includes('gastronomia')) && conSalon(await leerConfigGastronomia())
-    if (!habilitado) { useSalon.setState({ activa: false }); pararTimbre?.(); pararTimbre = null; canal = null; return }
+    if (!habilitado) { useSalon.setState({ activa: false, timbre: false }); pararTimbre?.(); pararTimbre = null; canal = null; return }
     const g = await leerGuardadoCarta()
     // Con 1 PC solo se activa desde esta PC; con varias, otra PC la pudo prender.
     if (!g.activa && !esMultilocal(await leerInfoCajas())) { useSalon.setState({ activa: false }); return }
@@ -671,9 +718,10 @@ export function iniciarSalon(): () => void {
     const quiere = n.activa && timbre ? timbre.canal : null
     if (quiere !== canal) {
       pararTimbre?.(); pararTimbre = null; canal = quiere
+      useSalon.setState({ timbre: false })
       if (quiere && timbre) {
         const { conectarTimbre } = await import('./timbre')
-        if (vivo) pararTimbre = conectarTimbre(timbre.canal, timbre.evento, alSonar)
+        if (vivo) pararTimbre = conectarTimbre(timbre.canal, timbre.evento, alSonar, conectado => useSalon.setState({ timbre: conectado }))
       }
     }
   }
@@ -690,7 +738,7 @@ export function iniciarSalon(): () => void {
     void traerSalon()
   }, 5_000)
   const t2 = setInterval(() => { void refrescar().catch(() => {}) }, 5 * 60_000)
-  return () => { vivo = false; clearInterval(t); clearInterval(t2); if (junta) clearTimeout(junta); pararTimbre?.() }
+  return () => { vivo = false; clearInterval(t); clearInterval(t2); if (junta) clearTimeout(junta); pararTimbre?.(); useSalon.setState({ timbre: false }) }
 }
 
 // ── Acciones ────────────────────────────────────────────────────────────────
@@ -748,6 +796,7 @@ export async function confirmarRonda(r: RondaCarta): Promise<ResultadoComandas> 
   await guardarCopiaRonda(nueva, true)
   const res = await imprimirRonda(nueva)
   await recontar(); cambio()
+  void traerSalon() // 58: enseguida, para ver las comandas nuevas
   return res
 }
 
@@ -764,6 +813,7 @@ export async function cambiarRonda(r: RondaCarta, cantidades: Map<number, number
   await guardarCopiaRonda(nueva, true)
   const res = await imprimirRonda(nueva)
   await recontar(); cambio()
+  void traerSalon() // 58: enseguida, para ver las comandas nuevas
   return res
 }
 
@@ -773,22 +823,50 @@ export async function rechazarRonda(r: RondaCarta, motivo: string): Promise<void
   await remoto.rechazar(r.id, m)
   await guardarCopiaRonda({ ...r, estado: 'rechazada', motivo: m })
   await recontar(); cambio()
+  void traerSalon()
 }
 
 export async function rondaServida(r: RondaCarta): Promise<void> {
   await remoto.servida(r.id)
-  await guardarCopiaRonda({ ...r, estado: 'servida', servida_en: new Date().toISOString() })
+  await guardarCopiaRonda({ ...r, estado: 'servida', servida_en: new Date(ahoraServidor()).toISOString() })
   cambio()
+  void traerSalon()
+}
+
+/**
+ * 58: "Listo" (desde en_estacion) y "En la mesa" (desde en_estacion o listo) de una comanda. Responde
+ * al instante: la copia de esta PC cambia antes de llamar a Supabase; si falla, vuelve como estaba y
+ * lanza. Después trae (la ronda pasa sola a servida cuando todas sus comandas están en la mesa).
+ */
+export async function marcarComanda(c: ComandaCarta, que: 'listo' | 'servido'): Promise<void> {
+  const ahora = new Date(ahoraServidor()).toISOString()
+  const nueva: ComandaCarta = que === 'listo'
+    ? { ...c, estado: 'listo', listo_en: ahora }
+    : { ...c, estado: 'servido', servido_en: ahora, listo_en: c.listo_en ?? ahora }
+  await guardarCopiaComanda(nueva)
+  cambio()
+  try {
+    await (que === 'listo' ? remoto.comandaListo(c.id) : remoto.comandaServida(c.id))
+  } catch (e) {
+    await guardarCopiaComanda(c)
+    cambio()
+    void traerSalon()
+    throw e
+  }
+  void traerSalon()
 }
 
 export const reimprimirRonda = (r: RondaCarta) => imprimirRonda(r, true)
 
-/** Los sectores de una ronda, para "Al confirmar sale la comanda en: Cocina (2) y Barra (1)". */
-export function textoSectores(r: RondaCarta, cantidades?: Map<number, number>): string {
-  const n: Record<Sector, number> = { cocina: 0, barra: 0 }
-  for (const i of r.mesa_items ?? []) n[i.sector === 'barra' ? 'barra' : 'cocina'] += cantidades?.get(i.id) ?? Math.max(0, Number(i.cantidad) || 0)
-  const platos: PlatoComanda[] = (r.mesa_items ?? []).map(i => ({ cantidad: cantidades?.get(i.id) ?? i.cantidad, nombre: i.nombre, opciones: [], observacion: null, sector: i.sector === 'barra' ? 'barra' : 'cocina' }))
-  return listaNombres(sectoresDe(platos).map(s => `${s === 'cocina' ? 'Cocina' : 'Barra'} (${n[s]})`))
+/** Las estaciones de una ronda, para "Al confirmar sale la comanda en: Cocina (2) y Barra (1)". */
+export function textoSectores(r: RondaCarta, cantidades?: Map<number, number>, estaciones?: EstacionComanda[]): string {
+  const n = new Map<string, number>()
+  for (const i of r.mesa_items ?? []) {
+    const u = estacionDePlato(i.sector, estaciones)
+    n.set(u, (n.get(u) ?? 0) + (cantidades?.get(i.id) ?? Math.max(0, Number(i.cantidad) || 0)))
+  }
+  const platos: PlatoComanda[] = (r.mesa_items ?? []).map(i => ({ cantidad: cantidades?.get(i.id) ?? i.cantidad, nombre: i.nombre, opciones: [], observacion: null, sector: i.sector }))
+  return listaNombres(sectoresDe(platos, estaciones).map(u => `${nombreEstacion(u, estaciones)} (${n.get(u) ?? 0})`))
 }
 
 // ── Cobrar la mesa (lo llama el punto de venta) ─────────────────────────────

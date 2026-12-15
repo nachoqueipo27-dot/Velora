@@ -6,7 +6,9 @@ import { URL_SUPABASE } from '../funcionesNube'
 // oírlo, el salón llama a `traer` enseguida (salon.ts junta varios timbres en 1 s).
 //  - Se conecta con la clave PUBLICABLE del proyecto, que viene del build (VITE_SUPABASE_PUBLICABLE,
 //    en .env.local o en los secretos del build; no va en el repo). Nunca con la clave de servicio.
-//  - Sin la clave, no hay timbre: el sondeo de 60 s (20 s con el salón abierto) sigue igual.
+//  - Sin la clave, no hay timbre: el sondeo de 60 s (20 s con El salón, Pedidos de la carta o
+//    Comandas en vivo abiertos) sigue igual.
+//  - 58: `alCambiar` avisa si está conectado (Comandas en vivo muestra "En vivo" o "cada 20 s").
 //  - Si el canal se cae, el cliente se reconecta solo; además, cada minuto se revisa y, si no está
 //    suscripto, se arma de nuevo.
 
@@ -15,7 +17,7 @@ const CLAVE = (import.meta.env.VITE_SUPABASE_PUBLICABLE as string | undefined)?.
 /** ¿Hay timbre en este build? (sin la clave publicable, solo el sondeo). */
 export const hayTimbre = () => !!CLAVE
 
-export function conectarTimbre(canal: string, evento: string, alSonar: () => void): () => void {
+export function conectarTimbre(canal: string, evento: string, alSonar: () => void, alCambiar?: (conectado: boolean) => void): () => void {
   if (!CLAVE || !canal) return () => {}
   const cliente = new RealtimeClient(`${URL_SUPABASE}/realtime/v1`, { params: { apikey: CLAVE } })
   let ch: RealtimeChannel | null = null
@@ -24,9 +26,10 @@ export function conectarTimbre(canal: string, evento: string, alSonar: () => voi
   const armar = () => {
     if (!vivo) return
     suscripto = false
+    alCambiar?.(false)
     ch = cliente.channel(canal)
       .on('broadcast', { event: evento }, () => alSonar())
-      .subscribe(estado => { suscripto = estado === 'SUBSCRIBED' })
+      .subscribe(estado => { suscripto = estado === 'SUBSCRIBED'; if (vivo) alCambiar?.(suscripto) })
   }
   armar()
   const revisar = setInterval(() => {

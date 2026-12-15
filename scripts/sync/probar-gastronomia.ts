@@ -140,12 +140,14 @@ lista = await listarGrupos()
 const p1 = lista.find(x => x.id === punto)!
 ok(p1.opciones[0].id === p0.opciones[0].id && p1.opciones.map(o => o.nombre).join() === 'Jugoso,A punto,Vuelta y vuelta' && p1.platos === 1, 'editar: las opciones siguen siendo las mismas filas; "Cocido" sale y "Vuelta y vuelta" entra')
 ok((await platosDelGrupo(punto)).map(p => p.nombre).join() === 'Bife de chorizo', 'en qué platos se usa: se puede quitar uno')
-await guardarDatosPlato(bife, { sector: 'cocina', etiquetas: { sin_tacc: true, veggie: false, sin_lactosa: false }, grupos: [agregados, punto] })
+await guardarDatosPlato(bife, { etiquetas: { sin_tacc: true, veggie: false, sin_lactosa: false }, grupos: [agregados, punto] })
 const datos = await leerDatosPlato(bife)
 ok(datos.grupos.join() === `${agregados},${punto}` && datos.etiquetas.sin_tacc && !datos.etiquetas.veggie, 'la ficha guarda los grupos del plato en su orden y las etiquetas de dieta')
-await guardarDatosPlato(cafe, { sector: 'barra', etiquetas: { sin_tacc: false, veggie: false, sin_lactosa: false }, grupos: [] })
+// 58: la ficha ya no elige el sector (sale por la estación de su categoría) y no lo pisa.
+await db.execute(`UPDATE productos SET sector = 'barra' WHERE id = ?`, [cafe])
+await guardarDatosPlato(cafe, { etiquetas: { sin_tacc: false, veggie: false, sin_lactosa: false }, grupos: [] })
 const [c] = await db.select<any[]>('SELECT sector, etiquetas_online FROM productos WHERE id = ?', [cafe])
-ok(c.sector === 'barra' && c.etiquetas_online === null && (await leerDatosPlato(vacio)).sector === 'cocina', 'sector: el café va a la barra; sin sector es cocina')
+ok(c.sector === 'barra' && c.etiquetas_online === null && !('sector' in (await leerDatosPlato(vacio))), 'la ficha no toca el sector viejo (sirve para armar las estaciones) y ya no lo devuelve')
 
 console.log('\nGastronomía: todo bien.')
 process.exit(0)

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
-  Armchair, BarChart3, CalendarDays, CircleHelp, ClipboardList, ConciergeBell, FileStack, FileText, IdCard, Landmark, LayoutDashboard, LogOut, Package,
+  Armchair, AlarmClock, BarChart3, CalendarDays, CircleHelp, ClipboardList, ConciergeBell, FileStack, FileText, IdCard, Landmark, LayoutDashboard, LogOut, Package,
   PanelLeftClose, PanelLeftOpen, RotateCcw, ScanBarcode, Settings, ShoppingBag, Tags, TimerOff, Truck, Users, UtensilsCrossed, Wallet, WifiOff, Wrench, type LucideIcon,
 } from 'lucide-react'
 import { useNavigationStore, MODULES, MENU_SIMPLE, gruposMenu, type ItemMenu } from '../../store/navigationStore'
@@ -38,6 +38,7 @@ const ICONOS: Record<ItemMenu, LucideIcon> = {
   'punto-venta': ScanBarcode,
   'gastronomia': UtensilsCrossed,
   'salon': Armchair,
+  'comandas-vivo': AlarmClock,
   'pedidos-carta': ConciergeBell,
   'pedidos-online': ShoppingBag,
   'caja-diaria': Wallet,
@@ -117,7 +118,7 @@ export const Sidebar = () => {
   // 52: Pedidos online, con el catálogo prendido (o con pedidos sin abrir).
   const pedidosSinVer = usePedidosOnline(s => s.sinVer)
   const recibiendo = usePedidosOnline(s => s.recibiendo)
-  // 55: El salón y Pedidos de la carta, con Gastronomía y el modo "Salón con mesas".
+  // 55: El salón y Pedidos de la carta (58: y Comandas en vivo), con Gastronomía y el modo "Salón con mesas".
   const salon = useGastronomia(s => conSalon(s.config))
   const porConfirmar = useSalon(s => s.porConfirmar)
   // 45: punto terracota en Inicio con una versión nueva o novedades sin ver (se apaga al abrir el Inicio).
@@ -139,7 +140,7 @@ export const Sidebar = () => {
   // 42e: con permiso de Precios pero no de Productos y precios, el ítem igual aparece (abre en Precios).
   const soloPrecios = !modulosVisibles.includes('inventario') && modulosVisibles.includes('lista-precios')
   const visible = (id: ItemMenu) => id === 'pedidos-online' ? modulosVisibles.includes('punto-venta') && (recibiendo || pedidosSinVer > 0)
-    : id === 'salon' || id === 'pedidos-carta' ? modulosVisibles.includes('gastronomia') && salon
+    : id === 'salon' || id === 'comandas-vivo' || id === 'pedidos-carta' ? modulosVisibles.includes('gastronomia') && salon
     : modulosVisibles.includes(id === 'recepcion' ? 'proveedores' : id) || (id === 'inventario' && soloPrecios)
   const grupos = (simple
     ? [{ id: 'simple', label: null, modulos: MENU_SIMPLE }]
@@ -148,9 +149,9 @@ export const Sidebar = () => {
     .filter(g => g.modulos.length > 0)
   const enRecepcion = activeModule === 'proveedores' && SECCIONES_RECEPCION.includes(subseccion ?? '')
   const enPedidos = activeModule === 'punto-venta' && subseccion === 'pedidos'
-  // 55: Gastronomía tiene tres ítems: El salón, Pedidos de la carta y Carta (la sección del módulo).
-  const seccionGastro = activeModule === 'gastronomia' ? (subseccion === 'salon' || subseccion === 'pedidos' ? subseccion : 'carta') : null
-  const etiqueta = (id: ItemMenu) => (id === 'recepcion' ? 'Recepción' : id === 'pedidos-online' ? 'Pedidos online' : id === 'salon' ? 'El salón'
+  // 55: Gastronomía tiene cuatro ítems: El salón, Comandas en vivo (58), Pedidos de la carta y Carta (la sección del módulo).
+  const seccionGastro = activeModule === 'gastronomia' ? (subseccion === 'salon' || subseccion === 'comandas' || subseccion === 'pedidos' ? subseccion : 'carta') : null
+  const etiqueta = (id: ItemMenu) => (id === 'recepcion' ? 'Recepción' : id === 'pedidos-online' ? 'Pedidos online' : id === 'salon' ? 'El salón' : id === 'comandas-vivo' ? 'Comandas en vivo'
     : id === 'pedidos-carta' ? 'Pedidos de la carta' : id === 'gastronomia' && salon ? 'Carta' : simple && id === 'caja-diaria' ? 'Mi caja' : MODULES.find(m => m.id === id)?.label ?? id)
   // Números rojos (no en el menú simple, salvo los pedidos online: el mostrador los atiende).
   const badge = (id: ItemMenu) => (id === 'pedidos-online' ? pedidosSinVer : id === 'pedidos-carta' ? porConfirmar : simple ? 0 : id === 'recepcion' ? avisos.recepcion : id === 'ordenes-trabajo' ? avisos.ot : 0)
@@ -163,6 +164,7 @@ export const Sidebar = () => {
     if (id === 'recepcion') pedir({ modulo: 'proveedores', seccion: 'recepciones' })
     else if (id === 'pedidos-online') pedir({ modulo: 'punto-venta', seccion: 'pedidos' })
     else if (id === 'salon') pedir({ modulo: 'gastronomia', seccion: 'salon' })
+    else if (id === 'comandas-vivo') pedir({ modulo: 'gastronomia', seccion: 'comandas' })
     else if (id === 'pedidos-carta') pedir({ modulo: 'gastronomia', seccion: 'pedidos' })
     else if (id === 'gastronomia' && salon) pedir({ modulo: 'gastronomia', seccion: 'carta' })
     else if (id === 'punto-venta' && enPedidos) pedir({ modulo: 'punto-venta', seccion: 'venta' })
@@ -173,7 +175,7 @@ export const Sidebar = () => {
 
   const item = (id: ItemMenu, grande = false) => {
     const activo = id === 'recepcion' ? enRecepcion : id === 'pedidos-online' ? enPedidos
-      : id === 'salon' ? seccionGastro === 'salon' : id === 'pedidos-carta' ? seccionGastro === 'pedidos' : id === 'gastronomia' && salon ? seccionGastro === 'carta'
+      : id === 'salon' ? seccionGastro === 'salon' : id === 'comandas-vivo' ? seccionGastro === 'comandas' : id === 'pedidos-carta' ? seccionGastro === 'pedidos' : id === 'gastronomia' && salon ? seccionGastro === 'carta'
       : activeModule === id && !(id === 'proveedores' && enRecepcion) && !(id === 'punto-venta' && enPedidos)
     const Icono = ICONOS[id]
     const n = badge(id)

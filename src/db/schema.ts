@@ -557,6 +557,16 @@ export const cartaAvisos = sqliteTable('carta_avisos', {
   datos:    text('datos').notNull(),
   creadoEn: text('creado_en'),
 })
+// 58: las comandas (una por ronda y estación; copia de Supabase en esta PC, no viaja).
+export const cartaComandas = sqliteTable('carta_comandas', {
+  id:       text('id').primaryKey(), // el de Supabase
+  sesionId: text('sesion_id').notNull(),
+  rondaId:  text('ronda_id').notNull(),
+  estacion: text('estacion').notNull(), // el uid de la estación
+  estado:   text('estado').notNull(), // 'esperando' | 'en_estacion' | 'listo' | 'servido' | 'rechazada'
+  datos:    text('datos').notNull(),
+  pedidaEn: text('pedida_en'),
+})
 export const cartaPagos = sqliteTable('carta_pagos', {
   id:       text('id').primaryKey(),
   sesionId: text('sesion_id').notNull(),

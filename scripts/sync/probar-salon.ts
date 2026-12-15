@@ -131,12 +131,17 @@ const abiertas = await mesasAbiertas()
 ok(abiertas.has('mesa-2') && abiertas.has('mesa-3') && !abiertas.has('mesa-5') && !abiertas.has('mesa-1'), 'el plano no deja sacar las mesas con gente (abiertas o con la cuenta pedida)')
 
 // ── Demoras ─────────────────────────────────────────────────────────────────
-const dem = demoradas(foto.rondas, { ronda_min: 5, cocina_min: 25 }, ahora)
+// 58: los tiempos salen de Estaciones (confirmar, y el rojo de cada estación). Sin comandas, la ronda cuenta como Cocina.
+const tiempos = (confirmar: number, cocina: number) => ({
+  estaciones: [{ uid: 'cocina', nombre: 'Cocina', amarillo: cocina - 5, rojo: cocina }, { uid: 'barra', nombre: 'Barra', amarillo: 5, rojo: 10 }],
+  tiempos: { confirmar: { amarillo: confirmar - 2, rojo: confirmar }, llevar: { amarillo: 3, rojo: 5 } },
+})
+const dem = demoradas(foto.rondas, tiempos(5, 25), foto.comandas, ahora)
 ok(dem.get('r7b') === 9 && !dem.has('r2a'), 'por confirmar: la de hace 9 min está demorada (más de 5); la de hace 3, no')
 ok(dem.get('r7a') === 30 && !dem.has('r2b'), 'en la cocina: la de hace 30 min está demorada (más de 25); la de hace 10, no')
 ok(!dem.has('r7c'), 'una rechazada nunca está demorada')
-ok(demoradas(foto.rondas, { ronda_min: 10, cocina_min: 40 }, ahora).size === 0, 'con más minutos en la configuración, ninguna')
-const feed = filasFeed(foto, { ronda_min: 5, cocina_min: 25 }, ahora)
+ok(demoradas(foto.rondas, tiempos(10, 40), foto.comandas, ahora).size === 0, 'con más minutos en la configuración, ninguna')
+const feed = filasFeed(foto, tiempos(5, 25), true, ahora)
 ok(feed.filter(f => f.demora).length === 2 && feed[0].en >= feed[feed.length - 1].en, 'Lo último: 2 demoradas en rojo, lo más nuevo arriba')
 ok(feed.some(f => f.mesa === '7' && f.texto === 'Envió la ronda 2 · 2 cosas (Martín y Ignacio)' && f.estado === 'Espera hace 9 min'), 'Lo último: «Mesa 7 · Envió la ronda 2 · 2 cosas (Martín y Ignacio)», sin lo que quedó en 0, «Espera hace 9 min»')
 

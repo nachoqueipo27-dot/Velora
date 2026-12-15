@@ -4,11 +4,13 @@ import { conSalon, useGastronomia } from '../../lib/gastronomia/config'
 import { Carta } from './Carta'
 import { Salon } from './Salon'
 import { PedidosCarta } from './PedidosCarta'
+import { ComandasEnVivo } from './ComandasEnVivo'
 
-// Gastronomía: el módulo del menú (con la función Gastronomía prendida). Tres secciones, cada una con
-// su ítem en el menú: El salón y Pedidos de la carta (55, con el modo "Salón con mesas") y la Carta de
-// todos los días (54). El menú las abre con pedir { seccion: 'salon' | 'pedidos' | 'carta' }.
-type Vista = 'salon' | 'pedidos' | 'carta'
+// Gastronomía: el módulo del menú (con la función Gastronomía prendida). Cuatro secciones, cada una con
+// su ítem en el menú: El salón, Comandas en vivo (58) y Pedidos de la carta (55, con el modo "Salón con
+// mesas") y la Carta de todos los días (54). El menú las abre con
+// pedir { seccion: 'salon' | 'comandas' | 'pedidos' | 'carta' }.
+type Vista = 'salon' | 'comandas' | 'pedidos' | 'carta'
 
 const Gastronomia = () => {
   const salon = useGastronomia(s => conSalon(s.config))
@@ -19,19 +21,21 @@ const Gastronomia = () => {
   useEffect(() => {
     const p = useNavigationStore.getState().tomarPedido('gastronomia')
     if (!p) return
-    if (p.seccion === 'salon' || p.seccion === 'pedidos' || p.seccion === 'carta') setVista(p.seccion)
+    if (p.seccion === 'salon' || p.seccion === 'comandas' || p.seccion === 'pedidos' || p.seccion === 'carta') setVista(p.seccion)
     setAbrir(p.seccion === 'pedidos' ? p.nombre ?? null : null)
   }, [pedido])
   const actual: Vista = salon ? vista : 'carta'
   useEffect(() => { setSubseccion(actual) }, [actual, setSubseccion])
   useEffect(() => () => setSubseccion(null), [setSubseccion])
 
-  if (actual === 'salon' || actual === 'pedidos') {
+  if (actual === 'salon' || actual === 'pedidos' || actual === 'comandas') {
     return (
       <div className="h-full overflow-y-auto bg-fondo px-8 py-7 text-cuerpo text-texto">
         {actual === 'salon'
-          ? <Salon onVerRonda={id => { setAbrir(id); setVista('pedidos') }} onVerPedidos={() => { setAbrir(null); setVista('pedidos') }} />
-          : <PedidosCarta abrir={abrir} onVolver={() => setVista('salon')} />}
+          ? <Salon onVerRonda={id => { setAbrir(id); setVista('pedidos') }} onVerPedidos={() => { setAbrir(null); setVista('pedidos') }} onVerComandas={() => setVista('comandas')} />
+          : actual === 'comandas'
+            ? <ComandasEnVivo onVerRonda={id => { setAbrir(id); setVista('pedidos') }} onVerSalon={() => setVista('salon')} />
+            : <PedidosCarta abrir={abrir} onVolver={() => setVista('salon')} />}
       </div>
     )
   }

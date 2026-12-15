@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bell, Pencil, QrCode } from 'lucide-react'
+import { Bell, Clock, Pencil, QrCode } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
 import { toast } from '../../store/toastStore'
@@ -11,12 +11,13 @@ import { NEGRO } from '../../lib/gastronomia/qrCarta'
 import { leerGuardadoCarta, type GuardadoCarta } from '../../lib/gastronomia/cartaOnline'
 import {
   BOTON_AVISO, FOTO_VACIA, abrirMesa, cerrarSinCobrar, cuentaDeSesion, detalleAviso, faltaRegistrar, filasFeed, haceCuanto, horaCorta, importeItem,
-  infoMesa, leerFoto, marcarAviso, marcarLimpia, mensajeSalon, mirarSalon, mozosDisponibles, nombreComensal, tituloAviso, traerSalon, useSalon,
+  ahoraServidor, infoMesa, leerFoto, marcarAviso, marcarLimpia, mensajeSalon, mirarSalon, mozosDisponibles, nombreComensal, tituloAviso, traerSalon, useSalon,
   type AvisoCarta, type Foto, type InfoMesa, type RondaCarta, type SesionCarta,
 } from '../../lib/gastronomia/salon'
 import { Boton, Dialogo, Pastilla, campo, etiqueta } from '../../components/ui/kit'
 import { LeyendaEstados, NOMBRE_ESTADO, PlanoVista } from '../configuracion/gastronomia/PlanoVista'
 import { VentanaQrMesas } from '../configuracion/gastronomia/VentanaQrMesas'
+import { mmss, relojDeMesa } from '../../lib/gastronomia/cronometro'
 import { inicial, useCabecera, useCobrarMesa } from './comun'
 
 // Gastronomía → El salón (55, Salon.dc.html): las mesas en vivo. Pestañas por salón (con las ocupadas
@@ -25,13 +26,15 @@ import { inicial, useCabecera, useCobrarMesa } from './comun'
 // o marcarla limpia. Debajo, "Lo último de los pedidos" (con las demoras en rojo); a la derecha, los
 // avisos de la carta, los pedidos por confirmar y cómo se reparten los mozos. Los datos salen de la
 // copia local que trae salon.ts (cada 20 s con esta pantalla abierta y al sonar el timbre).
+// 58: cada mesa abierta muestra el reloj de su ronda más atrasada (esperando confirmar, en una
+// estación o lista para llevar), con el color de su límite; cuenta con la hora del servidor.
 
 type Mozo = { id: number; nombre: string; uid: string | null }
 const ESTADOS_LEYENDA = ['libre', 'abierta', 'cuenta', 'llama', 'pagada', 'limpiar'] as const
 const NOMBRE_RONDA: Record<RondaCarta['estado'], string> = { enviada: 'Por confirmar', en_cocina: 'En la cocina', servida: 'En la mesa', rechazada: 'Rechazada' }
 const TONO_RONDA: Record<RondaCarta['estado'], 'acento' | 'info' | 'ok' | 'neutro'> = { enviada: 'acento', en_cocina: 'info', servida: 'ok', rechazada: 'neutro' }
 
-export const Salon = ({ onVerRonda, onVerPedidos }: { onVerRonda: (id: string) => void; onVerPedidos: () => void }) => {
+export const Salon = ({ onVerRonda, onVerPedidos, onVerComandas }: { onVerRonda: (id: string) => void; onVerPedidos: () => void; onVerComandas: () => void }) => {
   const version = useSalon(s => s.version)
   const config = useSalon(s => s.config)
   const activa = useSalon(s => s.activa)
@@ -51,7 +54,8 @@ export const Salon = ({ onVerRonda, onVerPedidos }: { onVerRonda: (id: string) =
   const [, setTic] = useState(0)
 
   useEffect(() => mirarSalon(), [])
-  useEffect(() => { const t = setInterval(() => setTic(x => x + 1), 15_000); return () => clearInterval(t) }, [])
+  // Un solo reloj de 1 s para los cronómetros de las mesas.
+  useEffect(() => { const t = setInterval(() => setTic(x => x + 1), 1_000); return () => clearInterval(t) }, [])
   const leer = useCallback(async () => {
     const [p, f, g, m] = await Promise.all([leerPlano(), leerFoto(), leerGuardadoCarta(), mozosDisponibles()])
     setPlano(p); setFoto(f); setGuardado(g); setMozos(m)
@@ -61,7 +65,7 @@ export const Salon = ({ onVerRonda, onVerPedidos }: { onVerRonda: (id: string) =
   // El aviso de lo que pasó en el salón que no se está mirando.
   useEffect(() => { if (ultimo && ultimo.salonUid === salonUid) setVisto(ultimo.n) }, [ultimo, salonUid])
 
-  const ahora = Date.now()
+  const ahora = ahoraServidor()
   const info = useMemo(() => new Map((plano?.mesas ?? []).map(m => [m.uid, infoMesa(m, foto, ahora)])), [plano, foto, ahora])
   const salones = plano?.salones ?? []
   const mesasDe = (uid: string) => (plano?.mesas ?? []).filter(m => m.salonUid === uid)
@@ -79,9 +83,16 @@ export const Salon = ({ onVerRonda, onVerPedidos }: { onVerRonda: (id: string) =
     cuenta('pagada') ? `${cuenta('pagada')} pagada${cuenta('pagada') === 1 ? '' : 's'} online` : null,
     cuenta('limpiar') ? `${cuenta('limpiar')} por limpiar` : null,
     `${cuenta('libre')} libre${cuenta('libre') === 1 ? '' : 's'}`,
+    'el reloj es la ronda más atrasada',
   ].filter(Boolean).join(' · ')
+  const relojMesa = (m: MesaPlano) => {
+    const i = info.get(m.uid)
+    if (!i?.sesion || !['abierta', 'cuenta', 'llama'].includes(i.estado)) return null
+    const r = relojDeMesa(i.sesion.id, foto.rondas, foto.comandas, config, ahora)
+    return r ? { texto: mmss(r.seg), nivel: r.nivel } : null
+  }
 
-  const feed = filasFeed(foto, guardado?.avisosDemora === false ? null : config.demoras, ahora)
+  const feed = filasFeed(foto, config, guardado?.avisosDemora !== false, ahora)
   const feedVisible = feed.filter(r => todos || r.salonUid === salonUid).slice(0, 12)
   const demoras = feedVisible.filter(r => r.demora).length
   const avisos = foto.avisos.filter(a => a.estado !== 'atendido' && (a.tipo !== 'pagada' || foto.sesiones.some(s => s.id === a.sesion_id && faltaRegistrar(s, foto))))
@@ -118,12 +129,15 @@ export const Salon = ({ onVerRonda, onVerPedidos }: { onVerRonda: (id: string) =
           <span className="text-[13px] text-texto-2">{cabecera}</span>
           <h2 className="text-[34px] font-semibold leading-none tracking-[-0.03em]">El <span className="text-acento">salón</span></h2>
         </div>
-        {puedeConfig && (
-          <div className="flex items-center gap-2.5">
-            <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'plano' })}><Pencil size={15} aria-hidden="true" />Editar el plano</Boton>
-            <Boton onClick={() => setQr(true)} disabled={!plano?.mesas.length}><QrCode size={14} aria-hidden="true" />QR de las mesas</Boton>
-          </div>
-        )}
+        <div className="flex items-center gap-2.5">
+          <Boton principal onClick={onVerComandas}><Clock size={16} aria-hidden="true" />Comandas en vivo</Boton>
+          {puedeConfig && (
+            <>
+              <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'plano' })}><Pencil size={15} aria-hidden="true" />Editar el plano</Boton>
+              <Boton onClick={() => setQr(true)} disabled={!plano?.mesas.length}><QrCode size={14} aria-hidden="true" />QR de las mesas</Boton>
+            </>
+          )}
+        </div>
       </div>
 
       {!activa && (
@@ -161,7 +175,7 @@ export const Salon = ({ onVerRonda, onVerPedidos }: { onVerRonda: (id: string) =
               </div>
               {salon && (
                 <PlanoVista salon={salon} mesas={mesas} elegida={elegida} onElegir={uid => setElegida(e => (e === uid ? null : uid))}
-                  estado={m => info.get(m.uid)?.estado ?? 'libre'} sub={m => info.get(m.uid)?.sub ?? `${m.personas}p`} />
+                  estado={m => info.get(m.uid)?.estado ?? 'libre'} sub={m => info.get(m.uid)?.sub ?? `${m.personas}p`} reloj={relojMesa} />
               )}
               <LeyendaEstados estados={[...ESTADOS_LEYENDA]} />
             </section>

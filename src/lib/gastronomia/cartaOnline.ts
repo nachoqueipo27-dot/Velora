@@ -28,6 +28,49 @@ export interface Turno extends Horario { nombre: string }
 
 export type Division = 'todo' | 'iguales' | 'lo_suyo' | 'monto'
 
+/** 58: los minutos para que el cronómetro pase a amarillo y a rojo. */
+export interface Limites { amarillo: number; rojo: number }
+/**
+ * 58: una estación (cocina, barra o las que arme el dueño). `uid` no cambia aunque se renombre:
+ * es el `sector` de los platos publicados y la `estacion` de cada comanda en Supabase.
+ */
+export interface EstacionCarta extends Limites { uid: string; nombre: string }
+
+export const UID_ESTACION = /^[A-Za-z0-9_.:-]{1,40}$/
+/** Cocina y Barra vienen de fábrica: se les cambia el nombre y los tiempos, pero no se sacan. */
+export const ESTACIONES_FABRICA: EstacionCarta[] = [
+  { uid: 'cocina', nombre: 'Cocina', amarillo: 20, rojo: 30 },
+  { uid: 'barra', nombre: 'Barra', amarillo: 5, rojo: 10 },
+]
+export const esDeFabrica = (uid: string) => uid === 'cocina' || uid === 'barra'
+
+const minutos = (v: unknown, def: number, min: number, max: number) => {
+  const n = Math.round(Number(v))
+  return Number.isFinite(n) && v !== null && v !== '' ? Math.max(min, Math.min(max, n)) : def
+}
+/** Amarillo y rojo válidos (rojo nunca antes que amarillo), como los deja Supabase. */
+export function limitesDe(v: unknown, amarillo: number, rojo: number): Limites {
+  const o = (v ?? {}) as Partial<Limites>
+  const a = minutos(o.amarillo, amarillo, 1, 120)
+  return { amarillo: a, rojo: Math.max(a, minutos(o.rojo, rojo, 1, 180)) }
+}
+
+/** Las estaciones válidas (como configCarta de Supabase): Cocina y Barra siempre están. */
+export function normalizarEstaciones(v: unknown): EstacionCarta[] {
+  const lista: EstacionCarta[] = []
+  for (const x of Array.isArray(v) ? v.slice(0, 20) : []) {
+    const e = (x ?? {}) as Partial<EstacionCarta>
+    const uid = String(e.uid ?? '').trim().slice(0, 40)
+    if (!UID_ESTACION.test(uid) || lista.some(o => o.uid === uid)) continue
+    const fab = ESTACIONES_FABRICA.find(f => f.uid === uid)
+    const amarillo = minutos(e.amarillo, fab?.amarillo ?? 15, 1, 240)
+    lista.push({ uid, nombre: String(e.nombre ?? '').trim().slice(0, 30) || fab?.nombre || uid, amarillo, rojo: Math.max(amarillo, minutos(e.rojo, fab?.rojo ?? 25, 1, 240)) })
+  }
+  if (!lista.some(e => e.uid === 'cocina')) lista.unshift({ ...ESTACIONES_FABRICA[0] })
+  if (!lista.some(e => e.uid === 'barra')) lista.splice(1, 0, { ...ESTACIONES_FABRICA[1] })
+  return lista
+}
+
 export interface ConfigCarta {
   mesas: { cliente_abre: boolean; pedir_nombre: boolean }
   horarios: Horario[]
@@ -37,6 +80,12 @@ export interface ConfigCarta {
     agotados: 'mostrar' | 'ocultar'; otra_igual: boolean; dietas: boolean; ingles: boolean
   }
   demoras: { ronda_min: number; cocina_min: number }
+  /** 58: las estaciones con sus tiempos (Configuración → Gastronomía → Estaciones). */
+  estaciones: EstacionCarta[]
+  /** 58: la ronda que espera que el mozo la confirme y el plato listo que espera que lo lleven. */
+  tiempos: { confirmar: Limites; llevar: Limites }
+  /** 58: lo que ve el cliente en el celular. */
+  cliente: { cronometro: boolean; aviso_demora: boolean }
   mozo: { activo: boolean; a_quien: 'mesa' | 'cualquiera'; motivos: string[] }
   llevar: { activo: boolean; minutos: number }
   cuenta: {
@@ -57,6 +106,9 @@ export const CARTA_FABRICA: ConfigCarta = {
   ver_fuera_horario: true,
   pedidos: { activo: true, mozo_confirma: true, observaciones: true, sugerencias: true, agotados: 'mostrar', otra_igual: true, dietas: true, ingles: false },
   demoras: { ronda_min: 5, cocina_min: 25 },
+  estaciones: ESTACIONES_FABRICA.map(e => ({ ...e })),
+  tiempos: { confirmar: { amarillo: 3, rojo: 5 }, llevar: { amarillo: 3, rojo: 5 } },
+  cliente: { cronometro: true, aviso_demora: true },
   mozo: { activo: true, a_quien: 'mesa', motivos: ['Hielo', 'Servilletas', 'Cubiertos', 'Otra cosa'] },
   llevar: { activo: false, minutos: 30 },
   cuenta: {
@@ -87,6 +139,12 @@ export function completarCarta(c: Partial<ConfigCarta> | null | undefined): Conf
     ver_fuera_horario: x.ver_fuera_horario ?? f.ver_fuera_horario,
     pedidos: { ...f.pedidos, ...(x.pedidos ?? {}) },
     demoras: { ...f.demoras, ...(x.demoras ?? {}) },
+    estaciones: normalizarEstaciones(x.estaciones),
+    tiempos: {
+      confirmar: limitesDe(x.tiempos?.confirmar, f.tiempos.confirmar.amarillo, f.tiempos.confirmar.rojo),
+      llevar: limitesDe(x.tiempos?.llevar, f.tiempos.llevar.amarillo, f.tiempos.llevar.rojo),
+    },
+    cliente: { ...f.cliente, ...(x.cliente ?? {}) },
     mozo: { ...f.mozo, ...(x.mozo ?? {}), motivos: x.mozo?.motivos?.length ? x.mozo.motivos : f.mozo.motivos },
     llevar: { ...f.llevar, ...(x.llevar ?? {}) },
     cuenta: {
@@ -134,6 +192,8 @@ export interface GuardadoCarta {
   cursor: number
   /** 55: el canal del timbre (Realtime) que devolvió `estado`. */
   timbre: { canal: string; evento: string } | null
+  /** 58: el cursor volvió a 0 para traer las comandas (la migración): no es la primera vez de esta PC. */
+  recargar?: boolean
 }
 
 const GUARDADO_FABRICA: GuardadoCarta = {

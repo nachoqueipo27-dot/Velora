@@ -17,7 +17,7 @@ import { leerEstadoInicio } from '../../src/modules/configuracion/estadoInicio'
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 
 // ── Estructura ──────────────────────────────────────────────────────────────
-ok(AJUSTES.length === 30 && GRUPOS.length === 9, '30 ajustes en 8 grupos y la franja Sistema (53: Gastronomía; 54: Carta online)')
+ok(AJUSTES.length === 31 && GRUPOS.length === 9, '31 ajustes en 8 grupos y la franja Sistema (53: Gastronomía; 54: Carta online; 58: Estaciones)')
 ok(AJUSTES.filter(a => a.grupo === 'gastronomia').every(a => a.funcion === 'gastronomia'), 'Gastronomía: sus ajustes solo con la función prendida')
 ok(GRUPOS.every(g => AJUSTES.some(a => a.grupo === g.id)), 'ningún grupo vacío')
 

@@ -1,7 +1,7 @@
 import { puntaje, tokens } from '../ayuda/buscar'
 
-// Configuración ordenada (42d, ConfigNueva.dc.html): 30 ajustes (Reservas online, 48; Catálogo online, 51;
-// Gastronomía, 53; Carta online, 54) en 8 grupos y la franja Sistema. El grupo Gastronomía solo con esa función prendida.
+// Configuración ordenada (42d, ConfigNueva.dc.html): 31 ajustes (Reservas online, 48; Catálogo online, 51;
+// Gastronomía, 53; Carta online, 54; Estaciones, 58) en 8 grupos y la franja Sistema. El grupo Gastronomía solo con esa función prendida.
 // Este archivo es PURO (lo usan las pruebas): qué ajustes hay, en qué grupo, quién los ve por
 // defecto, las palabras para el buscador y cómo se traducen los ids de sección de antes.
 // Las pantallas de cada ajuste están en modules/configuracion/index.tsx.
@@ -14,7 +14,7 @@ export type AjusteId =
   | 'dolar' | 'cat-gastos'
   | 'usuarios' | 'fichaje' | 'historial'
   | 'ot'
-  | 'gastronomia' | 'plano' | 'opciones-platos' | 'carta-online'
+  | 'gastronomia' | 'estaciones' | 'plano' | 'opciones-platos' | 'carta-online'
   | 'backup' | 'actualizar' | 'licencia'
 
 export type GrupoId = 'negocio' | 'vender' | 'gastronomia' | 'clientes' | 'productos' | 'plata' | 'equipo' | 'ot' | 'sistema'
@@ -72,6 +72,8 @@ export const AJUSTES: Ajuste[] = [
 
   { id: 'gastronomia', grupo: 'gastronomia', titulo: 'General', descripcion: 'Cómo atendés y quiénes son los mozos', soloDueno: true, funcion: 'gastronomia',
     ayuda: 'Cómo atendés (salón con mesas, mostrador, para llevar y delivery) y qué empleados atienden mesas.', palabras: 'gastronomia restaurante bar cafeteria resto modos salon mesas mostrador llevar delivery mozos mozo moza camarero' },
+  { id: 'estaciones', grupo: 'gastronomia', titulo: 'Estaciones', descripcion: 'Cocina, barra, sus impresoras y sus tiempos', soloDueno: false, funcion: 'gastronomia',
+    ayuda: 'Por dónde sale cada categoría de la carta (Cocina, Barra y las que sumes), en qué impresora de esta PC sale su comanda y a los cuántos minutos el cronómetro se pone amarillo y rojo.', palabras: 'estaciones estacion cocina barra postres pizzeria parrilla comandas comanda impresora impresoras cronometro tiempos demora amarillo rojo categorias sector' },
   { id: 'plano', grupo: 'gastronomia', titulo: 'Plano del salón', descripcion: 'Los salones, las mesas y su QR', soloDueno: false, funcion: 'gastronomia',
     ayuda: 'Dibujá tus salones con sus mesas, la barra, la cocina y la entrada. Cada mesa tiene su QR, que no cambia aunque la muevas.', palabras: 'plano salon salones mesas mesa qr patio terraza barra cocina dibujar mapa ubicar' },
   { id: 'opciones-platos', grupo: 'gastronomia', titulo: 'Opciones de los platos', descripcion: 'Punto, guarnición, agregados y «Sacale»', soloDueno: false, funcion: 'gastronomia',
