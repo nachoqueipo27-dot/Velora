@@ -4,6 +4,7 @@
 //  3. Caja nueva de un local: comparte todo y tiene su propio cierre.
 //  4. De compartido a separado y vuelta: no se duplica ni se pierde nada.
 //  5. Quinto dispositivo: no deja vincular.
+//  6. El rubro y los módulos viajan solos a las otras cajas del mismo local, y a ninguna de otro (61).
 import { abrirBase } from './baseNode'
 import { prepararBase } from '../../src/db/index'
 import { ejecutar, instalarDisparadores } from '../../src/sync/disparadores'
@@ -191,5 +192,33 @@ const { traducirError } = await import('../../src/lib/licencia')
 ok(traducirError('limite_equipos', { multilocal: true, max_equipos: 4 }) === mensajeLimite(4), '5. el servidor dice «limite_equipos» → la activación muestra ese aviso')
 ok(motivoParaNoVincular([{ ultima_sync: null, alias: 'Caja 1', nombre_equipo: null }])!.includes('Caja 1') && motivoParaNoVincular([{ ultima_sync: ahora(), alias: null, nombre_equipo: null }]) === null,
   'si la otra PC todavía no subió sus datos, no se vincula (la PC vacía no puede ser la primera)')
+
+// ── 6. El rubro viaja solo (61) ───────────────────────────────────────────────
+{
+  const { useNegocioStore } = await import('../../src/store/negocioStore')
+  const { compartirRubro, tomarRubroDelLocal } = await import('../../src/lib/rubroCompartido')
+  const { prendidosDe } = await import('../../src/lib/rubros')
+  const negocio = async (b: Base) => { await usar(b, DUENO); await useNegocioStore.getState().cargar(); return useNegocioStore.getState().datos }
+  const elegir = async (b: Base, rubro: string, en?: string) => {
+    await negocio(b)
+    const n = { rubro, rubroSecundario: null, modulos: prendidosDe(rubro as any) } as any
+    await useNegocioStore.getState().guardar({ ...n, avisoRubroVisto: true })
+    if (en) await compartirRubro(n, en)
+  }
+  for (const [i, [b]] of pcs.entries()) await b.execute('UPDATE _sync_estado SET nro_caja = ? WHERE id = 1', [i + 1])
+  await elegir(C1, 'resto'); await elegir(C2, 'almacen'); await elegir(N, 'almacen')
+  await negocio(C2)
+  ok(!(await tomarRubroDelLocal()) && (await negocio(C2)).rubro === 'almacen', '6. si en el local nadie lo dejó, la Caja 2 no deja el suyo ni cambia')
+  await negocio(C1); await tomarRubroDelLocal(); await todas()
+  await negocio(C2)
+  const tomo = await tomarRubroDelLocal()
+  const d2 = await negocio(C2), d1 = await negocio(C1)
+  ok(tomo && d2.rubro === 'resto' && JSON.stringify(d2.modulos) === JSON.stringify(d1.modulos), '6. el rubro y los módulos de la Caja 1 llegan solos a la Caja 2')
+  await negocio(N)
+  ok(!(await tomarRubroDelLocal()) && (await negocio(N)).rubro === 'almacen', '6. el otro local no cambia de rubro')
+  await elegir(C2, 'belleza', new Date(Date.now() + 1000).toISOString()); await todas()
+  await negocio(C1)
+  ok(await tomarRubroDelLocal() && (await negocio(C1)).rubro === 'belleza' && !(await tomarRubroDelLocal()), '6. si lo cambia la Caja 2, la Caja 1 lo toma una sola vez')
+}
 
 console.log('\nCompartir entre locales: todo OK')

@@ -219,7 +219,9 @@ const Avanzado = ({ plato: p, onCambiar, onControlStock, onPorciones }: { plato:
             <Llave activo={p.controlaStock} etiqueta="Controlar stock" onCambiar={onControlStock} />
             <span className="flex flex-col gap-0.5">
               <b className="text-[13.5px] font-semibold">Controlar stock</b>
-              <span className="text-[12px] leading-snug text-texto-3">Apagado: el plato no descuenta stock. Prendelo para las porciones contadas: cuando llega a 0, se marca Agotado solo.</span>
+              <span className="text-[12px] leading-snug text-texto-3">{p.controlaStock
+                ? 'Prendido: cada venta descuenta una porción. Cuando llega a 0, el plato se marca Agotado solo.'
+                : 'Apagado: el plato no descuenta stock. Prendelo para las porciones contadas: cuando llega a 0, se marca Agotado solo.'}</span>
             </span>
           </div>
           {p.controlaStock && (

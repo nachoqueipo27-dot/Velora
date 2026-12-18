@@ -18,7 +18,7 @@ import { leerEstadoInicio } from '../../src/modules/configuracion/estadoInicio'
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 
 // ── Estructura ──────────────────────────────────────────────────────────────
-ok(AJUSTES.length === 34 && GRUPOS.length === 10, '34 ajustes en 9 grupos y la franja Sistema (59: Tu negocio, Más funciones, Online y Balanza)')
+ok(AJUSTES.length === 33 && GRUPOS.length === 10, '33 ajustes en 9 grupos y la franja Sistema (61: Opciones de los platos pasó a la carta; 59: Tu negocio, Más funciones, Online y Balanza)')
 const conModulo: Record<string, string[]> = { plano: ['salon'], 'carta-online': ['carta'], estaciones: ['comandas'], agenda: ['agenda'], fidelidad: ['fide'], catalogo: ['tienda'], mayorista: ['mayor'], reservas: ['reservas'], balanza: ['peso'], 'pantalla-cliente': ['doble'], ot: ['ot'], stock: ['stock'] }
 ok(Object.entries(conModulo).every(([id, ms]) => ajustePorId(id)!.modulos?.join() === ms.join()), 'cada ajuste de un módulo, solo con su módulo prendido')
 ok(AJUSTES.filter(a => a.grupo === 'gastronomia').every(a => a.modulos?.length) && !AJUSTES.filter(a => ['negocio', 'plata', 'equipo', 'sistema'].includes(a.grupo)).some(a => a.modulos), 'Gastronomía, solo con sus módulos; Mi negocio, Plata, Equipo y Sistema, siempre')

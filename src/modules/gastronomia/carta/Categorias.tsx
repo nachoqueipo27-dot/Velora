@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { GripVertical } from 'lucide-react'
 import { cn } from '../../../lib/utils'
 import { TODO_EL_DIA, textoHorario, type CategoriaEditor } from '../../../lib/gastronomia/editorCarta'
@@ -10,6 +11,9 @@ export const Categorias = ({ categorias, elegida, estaciones, soloVer, sinCrear,
   categorias: CategoriaEditor[]; elegida: number | null; estaciones: EstacionCarta[]; soloVer: boolean; sinCrear?: string
   onElegir: (id: number) => void; onOrden: (ids: number[]) => void; onEnCarta: (c: CategoriaEditor, v: boolean) => void; onNueva: () => void
 }) => {
+  // La elegida siempre a la vista (la nueva nace al final de la lista).
+  const caja = useRef<HTMLDivElement>(null)
+  useEffect(() => { caja.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }) }, [elegida])
   const orden = useOrdenar('cat', categorias.map(c => c.id), !soloVer, onOrden)
   return (
     <nav aria-label="Categorías de la carta" data-ayuda="carta-categorias" className="flex min-h-0 flex-col overflow-hidden rounded-[18px] border border-borde bg-superficie">
@@ -17,7 +21,7 @@ export const Categorias = ({ categorias, elegida, estaciones, soloVer, sinCrear,
         <b className="text-[15px]">Categorías</b>
         <span className="text-[12px] text-texto-3">Arrastrá para ordenar</span>
       </div>
-      <div data-orden-caja className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2">
+      <div ref={caja} data-orden-caja className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2">
         {categorias.map(c => {
           const actual = c.id === elegida
           const est = estaciones.find(e => e.uid === c.estacion)?.nombre ?? 'Cocina'
@@ -32,7 +36,7 @@ export const Categorias = ({ categorias, elegida, estaciones, soloVer, sinCrear,
                   <b className="truncate text-[14px] font-semibold">{c.nombre}</b>
                   <span className="font-mono text-[12px] text-texto-3">{c.platos.length}</span>
                 </span>
-                <span className="w-full truncate text-[12px] text-texto-3">{est}{!c.enCarta && ' · fuera de la carta'}</span>
+                <span className="w-full truncate text-[12px] text-texto-3">{c.enCarta ? est : 'Fuera de la carta'}</span>
                 {c.turnos.length > 0 && <span className="max-w-full self-start overflow-hidden text-ellipsis"><Marca tono="alerta">{textoHorario(c.turnos)}</Marca></span>}
               </button>
               <span data-fijo className="flex">
