@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Primer uso · ¿Qué negocio tenés?</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.rb-card:hover{border-color:#B5B0A6}
+.rb-pill:hover{background:#F7F5F1}
+</style>
+</helmet>
+<div style="min-height: 1500px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915; display: flex; flex-wrap: wrap; gap: 24px; padding: 40px; box-sizing: border-box; justify-content: center; align-items: flex-start">
+  <nav aria-label="Pasos" style="flex: 0 1 260px; display: flex; flex-direction: column; gap: 4px; padding-top: 8px">
+    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 24px">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#C24A22" stroke-width="2.4" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>
+      <span style="font-size: 18px; font-weight: 600">Velora</span>
+    </div>
+    <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: {{s.bg}}; border: 1px solid {{s.bd}}">
+        <span style="width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: {{s.cbg}}; color: {{s.cfg}}">{{s.mark}}</span>
+        <span style="font-size: 14px; font-weight: {{s.w}}; color: {{s.fg}}">{{s.t}}</span>
+      </div>
+    </sc-for>
+  </nav>
+
+  <section style="flex: 1 1 640px; max-width: 980px; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 20px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+    <div>
+      <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62">PASO 3 DE 4</div>
+      <h1 style="margin: 6px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">¿Qué negocio tenés?</h1>
+      <p style="margin: 6px 0 0; font-size: 14px; color: #55524B; line-height: 1.5">Elegí el que más se parece al tuyo. Velora trae las funciones de ese rubro y arma el menú con eso. Lo podés cambiar cuando quieras.</p>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 12px">
+      <sc-for list="{{familias}}" as="f" hint-placeholder-count="5">
+        <div style="{{f.wrap}}">
+          <div style="font-family: 'Geist Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: #6E6A62; padding: 0 2px">{{f.t}}</div>
+          <div style="{{f.grid}}">
+            <sc-for list="{{f.rubros}}" as="r" hint-placeholder-count="3">
+              <button type="button" class="rb-card" onClick="{{r.pick}}" aria-pressed="{{r.sel}}" style="{{r.style}}">
+                <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+                  <span style="width: 38px; height: 38px; border-radius: 11px; background: {{r.bg}}; color: {{r.c}}; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.icon}}"/></svg></span>
+                  <sc-if value="{{r.conChip}}" hint-placeholder-val="{{false}}"><span style="{{r.chip}}">{{r.chipTxt}}</span></sc-if>
+                </span>
+                <span style="display: block; font-size: 15px; font-weight: 600; margin-top: 10px">{{r.t}}</span>
+                <span style="display: block; font-size: 12.5px; color: #6B6860; line-height: 1.4; margin-top: 3px">{{r.n}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <!-- ¿TAMBIÉN TENÉS…? -->
+    <sc-if value="{{conPrincipal}}" hint-placeholder-val="{{true}}">
+      <div style="background: #F7F5F1; border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <sc-if value="{{sinSegundo}}" hint-placeholder-val="{{true}}">
+          <div>
+            <div style="font-size: 16px; font-weight: 600">¿También tenés…?</div>
+            <div style="font-size: 13px; color: #55524B; margin-top: 3px; line-height: 1.5">Si tu local hace dos cosas, sumá un segundo rubro, como máximo. Tocá uno de estos o cualquier tarjeta de arriba.</div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <sc-for list="{{combos}}" as="k" hint-placeholder-count="3">
+              <button type="button" class="rb-pill" onClick="{{k.pick}}" style="display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 10px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; color: #1A1915; cursor: pointer">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{k.c}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{k.icon}}"/></svg>+ {{k.t}}
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+        <sc-if value="{{conSegundo}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+            <span style="flex: 1 1 360px; font-size: 14.5px; line-height: 1.5"><strong style="font-weight: 600">{{pNombre}}</strong> <span style="color: #6B6860">+</span> <strong style="font-weight: 600">{{sNombre}}</strong><span style="display: block; font-size: 12.5px; color: #6B6860">El principal ordena el menú. El segundo suma sus funciones.</span></span>
+            <button type="button" onClick="{{invertir}}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Que {{sNombre}} sea el principal</button>
+            <button type="button" onClick="{{quitarSegundo}}" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13px; cursor: pointer">Quitar</button>
+          </div>
+        </sc-if>
+      </div>
+
+      <!-- RESUMEN -->
+      <div style="border: 1px solid #E3E0D9; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <div style="font-size: 16px; font-weight: 600">Velora va a traer:</div>
+          <div style="font-family: 'Geist Mono', monospace; font-size: 12px; color: #6E6A62">{{cuenta}}</div>
+        </div>
+        <sc-for list="{{resumen}}" as="g" hint-placeholder-count="2">
+          <div style="display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap">
+            <span style="flex: 0 0 180px; font-size: 13px; color: #55524B; padding-top: 7px">{{g.t}}</span>
+            <span style="flex: 1 1 400px; display: flex; gap: 6px; flex-wrap: wrap">
+              <sc-for list="{{g.mods}}" as="m" hint-placeholder-count="5">
+                <span style="display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 9px; border-radius: 999px; background: {{g.bg}}; border: 1px solid {{g.bd}}; font-size: 13px; color: #1A1915"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{g.ic}}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.icon}}"/></svg>{{m.t}}</span>
+              </sc-for>
+            </span>
+          </div>
+        </sc-for>
+        <div style="display: flex; gap: 8px; align-items: flex-start; border-top: 1px solid #F1EEE9; padding-top: 12px; font-size: 12.5px; color: #55524B; line-height: 1.5">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B6860" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 2px"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg>
+          <span>Además, siempre: vender y caja, cobros con Mercado Pago, facturación ARCA, clientes, devoluciones, equipo y reportes. Se pueden sumar más después, en Configuración → Más funciones.</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-top: 1px solid #ECE9E3; padding-top: 18px">
+      <button type="button" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; color: #1A1915">Atrás</button>
+      <span style="display: flex; align-items: center; gap: 14px">
+        <sc-if value="{{sinPrincipal}}" hint-placeholder-val="{{false}}"><span style="font-size: 13px; color: #6B6860">Elegí un rubro para seguir</span></sc-if>
+        <button type="button" disabled="{{sinPrincipal}}" style="{{seguirStyle}}">Seguir</button>
+      </span>
+    </div>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"principal":{"editor":"enum","options":["","almacen","frescos","panaderia","resto","bar","roti","ropa","muchos","distri","belleza","consult","taller"],"default":""},"segundo":{"editor":"enum","options":["","almacen","frescos","panaderia","resto","bar","roti","ropa","muchos","distri","belleza","consult","taller"],"default":""},"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { p: props.principal || '', s: props.segundo || '' }; }
+  renderVals() {
+    const M = {
+      stock: ['Stock', 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10'],
+      prov: ['Proveedores y compras', 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6'],
+      cod: ['Códigos de barras', 'M4 5v14M8 5v14M11 5v14M15 5v14M18 5v14M21 5v14'],
+      peso: ['Venta por peso', 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 21h8'],
+      listas: ['Listas de precios', 'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01'],
+      var: ['Variantes', 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'],
+      pres: ['Presupuestos', 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM9 13h6M9 17h4'],
+      ot: ['Órdenes de trabajo', 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-.4-.4-2.8z'],
+      agenda: ['Agenda y turnos', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4'],
+      reservas: ['Reservas online', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+      salon: ['Salón y mesas', 'M3 10h18M6 10v9M18 10v9M8 6h8'],
+      carta: ['Carta QR', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z'],
+      comandas: ['Comandas', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
+      pdvg: ['Punto de venta gastronómico', 'M3 4h18v12H3zM8 20h8M12 16v4'],
+      delivery: ['Delivery online', 'M3 7h11v8H3zM14 10h4l3 3v2h-7M5 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+      tienda: ['Tienda online', 'M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0'],
+      mayor: ['Mayorista', 'M3 7h13v10H3zM16 10h4l1 3v4h-5M5 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+      fide: ['Fidelización', 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z'],
+      doble: ['Doble pantalla', 'M2 5h9v7H2zM13 5h9v7h-9zM6 16h4M16 16h4']
+    };
+    const F = {
+      ali: ['ALIMENTOS', '#F8F0E0', '#7A5A14'], gas: ['GASTRONOMÍA', '#FBEAE3', '#A8401C'], com: ['COMERCIO', '#EAF0F8', '#2D5590'],
+      ser: ['SERVICIOS CON TURNOS', '#F1EAF7', '#6B4497'], tal: ['TALLERES', '#F2EFEA', '#55524B']
+    };
+    // id: [nombre, nichos, familia, icono, prendidos, combos de "¿También tenés…?"]
+    const R = {
+      almacen: ['Almacén y autoservicio', 'Almacén, kiosco, minimercado, dietética, vinoteca…', 'ali', 'M4 9h16l-1.5 10h-13zM8 9l4-5 4 5M9 13v3M15 13v3', ['stock','prov','cod','listas','tienda','doble'], ['frescos','roti','panaderia']],
+      frescos: ['Frescos por peso', 'Carnicería, verdulería, fiambrería, pollería…', 'ali', 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 21h8', ['stock','prov','peso','cod','listas','tienda'], ['almacen','roti']],
+      panaderia: ['Panadería y heladería', 'Panadería, confitería, pastelería, heladería, pastas…', 'ali', 'M4 15a8 6 0 0 1 16 0v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 10l1 5M15 10l-1 5M12 9v6', ['stock','prov','peso','listas','pres','tienda'], ['bar','almacen','roti']],
+      resto: ['Restaurante con mesas', 'Restaurante, parrilla, bodegón, cantina…', 'gas', 'M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-3 5-3 8h3v10', ['salon','carta','comandas','pdvg','stock','prov'], ['bar','roti']],
+      bar: ['Bar y cafetería', 'Bar, cervecería, cafetería, café de especialidad, food truck…', 'gas', 'M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2', ['pdvg','comandas','stock','prov','fide'], ['panaderia','resto','roti']],
+      roti: ['Rotisería y delivery', 'Rotisería, pizzería, empanadas, hamburguesería, sushi…', 'gas', 'M3 7h11v8H3zM14 10h4l3 3v2h-7M5 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0', ['pdvg','delivery','comandas','stock','prov'], ['resto','bar','almacen']],
+      ropa: ['Ropa y accesorios', 'Indumentaria, calzado, lencería, deportes, joyería…', 'com', 'M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z', ['stock','var','cod','listas','fide','tienda'], ['belleza','muchos']],
+      muchos: ['Comercio de muchos artículos', 'Ferretería, librería, bazar, pet shop, repuestos…', 'com', 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10', ['stock','prov','cod','listas','pres','tienda'], ['taller','distri','almacen']],
+      distri: ['Distribuidora y mayorista', 'Bebidas, alimentos, limpieza, mayorista con venta al público…', 'com', 'M3 7h13v10H3zM16 10h4l1 3v4h-5M5 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0', ['stock','prov','cod','listas','tienda','mayor','pres'], ['almacen','muchos']],
+      belleza: ['Belleza y bienestar', 'Peluquería, barbería, estética, uñas, spa, tatuajes…', 'ser', 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 7.9L20 20M8.1 16.1L20 4', ['agenda','reservas','fide','stock'], ['ropa','consult']],
+      consult: ['Consultorios y clases', 'Kinesiología, nutrición, veterinaria, gimnasio, yoga…', 'ser', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4M9 15h6', ['agenda','reservas','fide'], ['belleza']],
+      taller: ['Servicio técnico y taller', 'Celulares y PC, electrodomésticos, taller mecánico, bicicletería…', 'tal', 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-.4-.4-2.8z', ['ot','pres','stock','prov','cod'], ['muchos']]
+    };
+    const FAM = [['ali', ['almacen','frescos','panaderia'], 3], ['gas', ['resto','bar','roti'], 3], ['com', ['ropa','muchos','distri'], 3], ['ser', ['belleza','consult'], 2], ['tal', ['taller'], 1]];
+    const p = R[this.state.p] ? this.state.p : '', s = (R[this.state.s] && this.state.s !== p) ? this.state.s : '';
+    const set = (o) => () => this.setState(o);
+    const pick = (k) => () => {
+      if (k === p) this.setState({ p: s, s: '' });
+      else if (k === s) this.setState({ s: '' });
+      else if (!p) this.setState({ p: k });
+      else this.setState({ s: k });
+    };
+    const chip = (bg, c) => 'font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: ' + bg + '; color: ' + c;
+    const card = (sel, seg) => 'width: 100%; display: flex; flex-direction: column; align-items: stretch; text-align: left; min-height: 128px; padding: 14px; border-radius: 14px; font: inherit; color: #1A1915; cursor: pointer; box-sizing: border-box; ' +
+      (sel ? 'background: #FFF8F5; border: 2px solid #D9572B; padding: 13px' : seg ? 'background: #FFFFFF; border: 2px solid #1A1915; padding: 13px' : 'background: #FFFFFF; border: 1px solid #E3E0D9');
+    const familias = FAM.map(([fk, ids, n]) => ({
+      t: F[fk][0],
+      wrap: 'grid-column: span ' + n + '; display: flex; flex-direction: column; gap: 8px; min-width: 0',
+      grid: 'display: grid; grid-template-columns: repeat(' + n + ', minmax(0, 1fr)); gap: 12px',
+      rubros: ids.map(id => {
+        const r = R[id], esP = id === p, esS = id === s;
+        return { t: r[0], n: r[1], icon: r[3], bg: F[fk][1], c: F[fk][2], pick: pick(id), sel: esP || esS ? 'true' : 'false',
+          style: card(esP, esS), conChip: esP || esS, chipTxt: esP ? 'Principal' : 'También', chip: esP ? chip('#D9572B', '#FFFFFF') : chip('#1A1915', '#FFFFFF') };
+      })
+    }));
+    const steps = [['Tu negocio', 'done'], ['Usuario administrador', 'done'], ['¿Qué negocio tenés?', 'cur'], ['Ticket e impresora', 'next'], ['Listo', 'next']].map(([t, st], i) => {
+      const done = st === 'done', cur = st === 'cur';
+      return { t, mark: done ? '✓' : String(i + 1), w: cur ? '600' : '400', fg: st === 'next' ? '#6E6A62' : '#1A1915',
+        bg: cur ? '#FFFFFF' : 'transparent', bd: cur ? '#E3E0D9' : 'transparent',
+        cbg: done ? '#1A1915' : (cur ? '#D9572B' : '#E3E0D9'), cfg: done || cur ? '#FFFFFF' : '#55524B' };
+    });
+    const combos = p ? R[p][5].map(id => ({ t: R[id][0], icon: R[id][3], c: F[R[id][2]][2], pick: set({ s: id }) })) : [];
+    const mods = (ids) => ids.map(id => ({ t: M[id][0], icon: M[id][1] }));
+    const deP = p ? R[p][4] : [], deS = s ? R[s][4].filter(id => !deP.includes(id)) : [];
+    const resumen = [];
+    if (p) resumen.push({ t: 'De ' + R[p][0], mods: mods(deP), bg: '#FFF8F5', bd: '#F1C9B8', ic: '#A8401C' });
+    if (s && deS.length) resumen.push({ t: 'Suma ' + R[s][0], mods: mods(deS), bg: '#F7F5F1', bd: '#E3E0D9', ic: '#1A1915' });
+    const total = deP.length + deS.length;
+    return {
+      steps, familias, combos, resumen,
+      conPrincipal: !!p, sinPrincipal: !p, conSegundo: !!s, sinSegundo: !!p && !s,
+      pNombre: p ? R[p][0] : '', sNombre: s ? R[s][0] : '',
+      invertir: set({ p: s, s: p }), quitarSegundo: set({ s: '' }),
+      cuenta: total + (total === 1 ? ' función' : ' funciones') + ' de tu rubro',
+      seguirStyle: 'height: 44px; padding: 0 22px; border-radius: 999px; border: 0; font: inherit; font-size: 14px; font-weight: 500; ' + (p ? 'background: #1A1915; color: #FFFFFF; cursor: pointer' : 'background: #E3E0D9; color: #6B6860; cursor: not-allowed')
+    };
+  }
+}
+</script>
+</body>
+</html>

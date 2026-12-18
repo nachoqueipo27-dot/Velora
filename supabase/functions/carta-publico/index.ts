@@ -79,7 +79,7 @@ async function vistaMesa(db: DB, local: LocalCarta, sesion: Sesion, yo: string |
   const estaciones = new Map(configCarta(local.carta_config).estaciones.map(e => [e.uid, e.nombre]))
   const [{ data: cs }, { data: rs }, { data: av }, cuenta, { data: pagos }, { data: cms }] = await Promise.all([
     db.from('mesa_comensales').select('id, nombre, creado_en').eq('sesion_id', sesion.id).order('creado_en'),
-    db.from('mesa_rondas').select('id, numero, estado, observaciones, mensaje, motivo, enviada_en, confirmada_en, servida_en, mesa_items(id, comensal_id, producto_uid, nombre, opciones, observacion, cantidad, pedida, precio, total)')
+    db.from('mesa_rondas').select('id, numero, estado, observaciones, mensaje, motivo, enviada_en, confirmada_en, servida_en, mesa_items(id, comensal_id, producto_uid, nombre, opciones, observacion, sector, cantidad, pedida, precio, total)')
       .eq('sesion_id', sesion.id).order('numero'),
     db.from('mesa_avisos').select('tipo, estado, creado_en').eq('sesion_id', sesion.id).in('tipo', ['mozo', 'cuenta', 'pagar_en_mesa']).order('creado_en', { ascending: false }).limit(5),
     cuentaMesa(db, sesion.id),
@@ -101,6 +101,7 @@ async function vistaMesa(db: DB, local: LocalCarta, sesion: Sesion, yo: string |
       comandas: (cms ?? []).filter(c => c.ronda_id === r.id).map(({ ronda_id: _r, ...c }) => ({ ...c, nombre: estaciones.get(c.estacion) ?? c.estacion })),
       items: ((r.mesa_items ?? []) as Record<string, unknown>[]).sort((a, b) => Number(a.id) - Number(b.id)).map(i => ({
         id: Number(i.id), plato: i.producto_uid, nombre: i.nombre, opciones: i.opciones, observacion: i.observacion,
+        estacion: (i.sector as string | null) || 'cocina',
         cantidad: Number(i.cantidad), pedida: i.pedida == null ? null : Number(i.pedida), precio: Number(i.precio), total: Number(i.total),
         de: i.comensal_id ? nombres.get(i.comensal_id as string) ?? 'Alguien' : 'La mesa', mio: !!yo && i.comensal_id === yo,
       })),

@@ -46,7 +46,7 @@
   </div>
 </nav>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"rol":{"editor":"enum","options":["cajero","encargado","dueno"],"default":"dueno"},"rubro":{"editor":"enum","options":["turnos","comercio"],"default":"turnos"},"active":{"editor":"text","default":"Agenda"},"$preview":{"width":240,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"rol":{"editor":"enum","options":["cajero","encargado","dueno"],"default":"dueno"},"rubro":{"editor":"enum","options":["turnos","comercio"],"default":"turnos"},"active":{"editor":"text","default":"Agenda"},"mods":{"editor":"text","default":""},"fam":{"editor":"enum","options":["","ali","gas","com","ser","tal"],"default":""},"$preview":{"width":240,"height":1000}}'>
 class Component extends DCLogic {
   renderVals() {
     const rol = this.props.rol || 'dueno', rubro = this.props.rubro || 'turnos', active = this.props.active || 'Agenda';
@@ -68,6 +68,10 @@ class Component extends DCLogic {
       'Equipo': 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
       'Documentos': 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5',
       'Ayuda': 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
+      'Salón': 'M3 10h18M6 10v9M18 10v9M8 6h8',
+      'Comandas en vivo': 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+      'Pedidos online': 'M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0',
+      'Tienda online': 'M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0',
       'Configuración': 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9.9 4V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'
     };
     const BADGE = { 'Recepción': '2', 'Órdenes de trabajo': '3' };
@@ -81,6 +85,26 @@ class Component extends DCLogic {
     };
     const turnosPrimero = rubro === 'turnos';
     let grupos;
+    // Modo por funciones: el menú se arma con los módulos prendidos (mods = ids separados por coma)
+    const mods = String(this.props.mods || '').split(',').map(x => x.trim()).filter(Boolean);
+    if (mods.length) {
+      const on = (id) => mods.includes(id), fam = this.props.fam || '';
+      const gastro = on('salon') || on('comandas') || on('delivery');
+      const salon = [on('salon') && 'Salón', on('comandas') && 'Comandas en vivo', gastro && (on('delivery') || on('tienda') || on('carta')) && 'Pedidos online'].filter(Boolean);
+      const vender = ['Punto de venta', 'Caja', 'Devoluciones'].concat(!gastro && on('tienda') ? ['Tienda online'] : []);
+      const atender = [on('agenda') && 'Agenda', 'Clientes', on('ot') && 'Órdenes de trabajo', on('pres') && 'Presupuestos'].filter(Boolean);
+      const merca = [on('stock') && 'Productos y precios', on('prov') && 'Recepción', on('prov') && 'Proveedores'].filter(Boolean);
+      if (rol === 'cajero') {
+        const items = (fam === 'ser' ? ['Agenda'] : []).concat(salon.slice(0, 1), ['Punto de venta', 'Clientes', 'Mi caja']).filter((x, i, a) => x && a.indexOf(x) === i && (x !== 'Agenda' || on('agenda')));
+        grupos = [{ label: '', conTitulo: false, items: items.map(mk) }];
+      } else {
+        const G = { salon: { label: 'SALÓN Y PEDIDOS', conTitulo: true, items: salon.map(mk) }, vender: { label: 'VENDER', conTitulo: true, items: vender.map(mk) },
+          atender: { label: 'ATENDER', conTitulo: true, items: atender.map(mk) }, merca: { label: 'MERCADERÍA', conTitulo: true, items: merca.map(mk) },
+          negocio: { label: rol === 'dueno' ? 'MI NEGOCIO' : 'CONTROL', conTitulo: true, items: (rol === 'dueno' ? ['Reportes', 'Finanzas', 'Equipo', 'Documentos'] : ['Reportes', 'Equipo', 'Documentos']).map(mk) } };
+        const orden = fam === 'gas' ? ['salon', 'vender', 'atender', 'merca'] : fam === 'ser' ? ['atender', 'vender', 'merca', 'salon'] : ['vender', 'salon', 'atender', 'merca'];
+        grupos = [{ label: '', conTitulo: false, items: ['Inicio'].map(mk) }].concat(orden.map(k => G[k]).filter(g => g.items.length), [G.negocio]);
+      }
+    } else
     if (rol === 'cajero') {
       const items = turnosPrimero ? ['Agenda', 'Punto de venta', 'Clientes', 'Mi caja'] : ['Punto de venta', 'Clientes', 'Órdenes de trabajo', 'Mi caja'];
       grupos = [{ label: '', conTitulo: false, items: items.map(mk) }];

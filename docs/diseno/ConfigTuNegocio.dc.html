@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Configuración · Tu negocio</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#EFEDE8}
+.tn-op:hover{border-color:#B5B0A6}
+</style>
+</helmet>
+<div style="position: relative; display: flex; min-height: 1250px; background: #EFEDE8; font-family: 'Geist', system-ui, sans-serif; color: #1A1915">
+  <dc-import name="MenuRol" rol="dueno" mods="{{menuMods}}" fam="ali" active="Configuración" hint-size="240px,1250px"></dc-import>
+  <main style="flex: 1; min-width: 0; padding: 20px 20px 28px 4px; box-sizing: border-box; display: flex; gap: 14px; align-items: flex-start">
+    <nav aria-label="Secciones de configuración" style="width: 250px; flex-shrink: 0; background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 14px 10px; display: flex; flex-direction: column; gap: 2px">
+      <a href="#" style="display: block; font-size: 13px; color: #6B6860; text-decoration: none; padding: 4px 8px 10px">← Toda la configuración</a>
+      <sc-for list="{{navGrupos}}" as="g" hint-placeholder-count="6">
+        <div style="display: flex; flex-direction: column; gap: 1px; margin-bottom: 8px">
+          <div style="font-family: 'Geist Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em; color: #6E6A62; padding: 4px 8px">{{g.t}}</div>
+          <sc-for list="{{g.items}}" as="i" hint-placeholder-count="4"><a href="#" style="{{i.style}}">{{i.t}}</a></sc-for>
+        </div>
+      </sc-for>
+    </nav>
+
+    <section style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+      <div>
+        <div style="font-size: 13px; color: #6B6860">Mi negocio</div>
+        <h1 style="margin: 2px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Tu negocio</h1>
+        <p style="margin: 4px 0 0; font-size: 14px; color: #55524B">Tu rubro decide qué funciones trae Velora y qué ves en el menú, en las búsquedas y en la ayuda.</p>
+      </div>
+
+      <!-- RUBROS -->
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 6px 22px">
+        <div style="display: flex; gap: 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid #F1EEE9; flex-wrap: wrap">
+          <span style="width: 46px; height: 46px; border-radius: 13px; background: {{pr.bg}}; color: {{pr.c}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pr.icon}}"/></svg></span>
+          <div style="flex: 1 1 320px">
+            <div style="font-family: 'Geist Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em; color: #A8401C">RUBRO PRINCIPAL</div>
+            <div style="font-size: 17px; font-weight: 600; margin-top: 2px">{{pr.t}}</div>
+            <div style="font-size: 13px; color: #6B6860; margin-top: 2px">{{pr.n}}</div>
+          </div>
+          <button type="button" onClick="{{abrirCambiar}}" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; cursor: pointer">Cambiar</button>
+          <div style="flex-basis: 100%; font-size: 12.5px; color: #6B6860; padding-left: 62px; margin-top: -4px">Ordena el menú: lo primero que ves al entrar es lo de este rubro.</div>
+        </div>
+        <sc-if value="{{conSegundo}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; gap: 16px; align-items: center; padding: 16px 0; flex-wrap: wrap">
+            <span style="width: 46px; height: 46px; border-radius: 13px; background: {{se.bg}}; color: {{se.c}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{se.icon}}"/></svg></span>
+            <div style="flex: 1 1 320px">
+              <div style="font-family: 'Geist Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em; color: #6E6A62">TAMBIÉN TENÉS</div>
+              <div style="font-size: 17px; font-weight: 600; margin-top: 2px">{{se.t}}</div>
+              <div style="font-size: 13px; color: #6B6860; margin-top: 2px">{{se.n}}</div>
+            </div>
+            <button type="button" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; cursor: pointer">Cambiar</button>
+            <button type="button" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; cursor: pointer">Quitar</button>
+            <div style="flex-basis: 100%; font-size: 12.5px; color: #6B6860; padding-left: 62px; margin-top: -4px">Suma sus funciones a las de tu rubro principal. Si lo quitás, sus funciones quedan prendidas hasta que las saques.</div>
+          </div>
+        </sc-if>
+        <sc-if value="{{sinSegundo}}" hint-placeholder-val="{{true}}">
+          <div style="display: flex; gap: 16px; align-items: center; padding: 16px 0; flex-wrap: wrap">
+            <span style="width: 46px; height: 46px; border-radius: 13px; border: 1.5px dashed #C9C4BA; color: #6B6860; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-sizing: border-box"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+            <div style="flex: 1 1 320px">
+              <div style="font-size: 15px; font-weight: 500">¿También tenés otro rubro?</div>
+              <div style="font-size: 12.5px; color: #6B6860; margin-top: 2px">Por ejemplo, una cafetería dentro de la panadería. Podés sumar uno, como máximo.</div>
+            </div>
+            <button type="button" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 13.5px; cursor: pointer">Sumar un segundo rubro</button>
+          </div>
+        </sc-if>
+      </div>
+
+      <!-- MÓDULOS PRENDIDOS -->
+      <div style="background: #FFFFFF; border: 1px solid #E3E0D9; border-radius: 18px; padding: 18px 22px 8px">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Funciones prendidas <span style="font-family: 'Geist Mono', monospace; font-size: 13px; color: #6E6A62; font-weight: 400">· {{cuenta}}</span></h2>
+          <a href="#" style="font-size: 13.5px; color: #A8401C; font-weight: 500; text-decoration: none">Sumar o sacar en Más funciones →</a>
+        </div>
+        <div style="display: flex; flex-direction: column; margin-top: 8px">
+          <sc-for list="{{prendidos}}" as="m" hint-placeholder-count="6">
+            <div style="display: flex; gap: 14px; align-items: center; padding: 13px 0; border-top: 1px solid #F1EEE9">
+              <span style="width: 34px; height: 34px; border-radius: 10px; background: #F2EFEA; color: #33312C; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.icon}}"/></svg></span>
+              <div style="flex: 1; min-width: 0"><div style="font-size: 14.5px; font-weight: 500">{{m.t}}</div><div style="font-size: 12.5px; color: #6B6860; margin-top: 1px">{{m.d}}</div></div>
+              <span style="{{m.tagStyle}}">{{m.tag}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 10px; align-items: flex-start; background: #F7F5F1; border: 1px solid #E3E0D9; border-radius: 16px; padding: 14px 18px">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#55524B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 2px"><path d="M20 6L9 17l-5-5"/></svg>
+        <div style="font-size: 13px; color: #33312C; line-height: 1.5"><strong style="font-weight: 600">Siempre incluido, en todos los rubros:</strong> vender y caja, cobros con Mercado Pago y transferencias, facturación ARCA, clientes, devoluciones y notas de crédito, equipo y reportes. No se pueden sacar.</div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL CAMBIAR -->
+  <sc-if value="{{conModal}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(26, 25, 21, 0.45); display: flex; align-items: flex-start; justify-content: center; padding: 70px 24px; box-sizing: border-box">
+      <sc-if value="{{enElegir}}" hint-placeholder-val="{{true}}">
+      <div role="dialog" aria-modal="true" aria-label="Cambiar el rubro principal" style="width: 100%; max-width: 880px; background: #FFFFFF; border-radius: 20px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 24px 60px rgba(26, 25, 21, 0.25)">
+        <div style="display: flex; justify-content: space-between; gap: 12px">
+          <div>
+            <h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Cambiar el rubro principal</h2>
+            <p style="margin: 4px 0 0; font-size: 13.5px; color: #55524B">Hoy: {{pr.t}}. Elegí el nuevo.</p>
+          </div>
+          <button type="button" onClick="{{cerrar}}" aria-label="Cerrar" style="width: 40px; height: 40px; border-radius: 50%; border: 1px solid #E3E0D9; background: #FFFFFF; font: inherit; font-size: 16px; color: #55524B; cursor: pointer">✕</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px">
+          <sc-for list="{{opFam}}" as="f" hint-placeholder-count="5">
+            <div style="{{f.wrap}}">
+              <div style="font-family: 'Geist Mono', monospace; font-size: 10.5px; letter-spacing: 0.08em; color: #6E6A62">{{f.t}}</div>
+              <div style="{{f.grid}}">
+                <sc-for list="{{f.ops}}" as="o" hint-placeholder-count="3">
+                  <button type="button" class="tn-op" onClick="{{o.pick}}" aria-pressed="{{o.sel}}" style="{{o.style}}">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{o.c}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0"><path d="{{o.icon}}"/></svg>
+                    <span style="flex: 1; min-width: 0">{{o.t}}</span>
+                    <sc-if value="{{o.hoy}}" hint-placeholder-val="{{false}}"><span style="font-size: 11px; color: #6B6860">hoy</span></sc-if>
+                  </button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="background: #F7F5F1; border: 1px solid #E3E0D9; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="font-size: 14px; font-weight: 600">Qué cambia</div>
+          <div style="display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap">
+            <span style="flex: 0 0 110px; font-size: 13px; color: #55524B; padding-top: 6px">Se suman</span>
+            <span style="flex: 1 1 400px; display: flex; gap: 6px; flex-wrap: wrap">
+              <sc-for list="{{seSuman}}" as="m" hint-placeholder-count="3"><span style="height: 30px; display: flex; align-items: center; padding: 0 11px; border-radius: 999px; background: #FFF8F5; border: 1px solid #F1C9B8; font-size: 13px">+&#160;{{m}}</span></sc-for>
+              <sc-if value="{{nadaSuma}}" hint-placeholder-val="{{false}}"><span style="font-size: 13px; color: #6B6860; padding-top: 6px">Nada nuevo: ya tenés todo lo de ese rubro.</span></sc-if>
+            </span>
+          </div>
+          <div style="display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap">
+            <span style="flex: 0 0 110px; font-size: 13px; color: #55524B; padding-top: 6px">Siguen igual</span>
+            <span style="flex: 1 1 400px; display: flex; gap: 6px; flex-wrap: wrap">
+              <sc-for list="{{siguen}}" as="m" hint-placeholder-count="5"><span style="height: 30px; display: flex; align-items: center; padding: 0 11px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E0D9; font-size: 13px">{{m}}</span></sc-for>
+            </span>
+          </div>
+          <div style="font-size: 12.5px; color: #55524B; line-height: 1.5; border-top: 1px solid #E3E0D9; padding-top: 10px">No se apaga ni se borra nada. Lo que no uses, sacalo después desde Más funciones.</div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" onClick="{{cerrar}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Cancelar</button>
+          <button type="button" onClick="{{confirmarCambio}}" style="height: 44px; padding: 0 22px; border-radius: 999px; border: 0; background: #1A1915; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Cambiar a {{destino}}</button>
+        </div>
+      </div>
+      </sc-if>
+
+      <!-- PASO 2: LO QUE EL RUBRO NUEVO NO USA -->
+      <sc-if value="{{enNoUsa}}" hint-placeholder-val="{{false}}">
+      <div role="dialog" aria-modal="true" aria-labelledby="tn-nu" style="width: 100%; max-width: 600px; background: #FFFFFF; border-radius: 20px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 24px 60px rgba(26, 25, 21, 0.25)">
+        <div style="display: flex; align-items: center; gap: 10px; background: #E5F2EA; border-radius: 12px; padding: 10px 14px; font-size: 13.5px; color: #1F5E39; font-weight: 500">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1F5E39" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
+          <span>Tu rubro ahora es {{destino}}. Ya se sumaron sus funciones.</span>
+        </div>
+        <div>
+          <h2 id="tn-nu" style="margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3">Tu rubro nuevo no usa: {{noUsaTxt}}. ¿Las sacamos?</h2>
+          <p style="margin: 6px 0 0; font-size: 13.5px; color: #55524B; line-height: 1.5">Siguen prendidas hasta que decidas. Marcá las que ya no vas a usar.</p>
+        </div>
+        <div style="border: 1px solid #E3E0D9; border-radius: 14px; padding: 2px 16px">
+          <sc-for list="{{noUsa}}" as="m" hint-placeholder-count="3">
+            <label style="display: flex; gap: 12px; align-items: flex-start; padding: 13px 0; border-bottom: 1px solid #F1EEE9; cursor: pointer">
+              <input type="checkbox" checked="{{m.marcada}}" onChange="{{m.toggle}}" style="accent-color: #1A1915; width: 18px; height: 18px; margin: 2px 0 0; flex-shrink: 0">
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-size: 14.5px; font-weight: 500">{{m.t}}</span><span style="display: block; font-size: 12.5px; color: #6B6860; margin-top: 1px">{{m.d}}</span>
+                <sc-if value="{{m.conDatos}}" hint-placeholder-val="{{false}}"><span style="display: block; font-size: 12.5px; color: #A8401C; margin-top: 3px">{{m.datos}}</span></sc-if>
+              </span>
+            </label>
+          </sc-for>
+        </div>
+        <div style="font-size: 12.5px; color: #55524B; line-height: 1.5">No se borra nada. Si las volvés a sumar, está todo como lo dejaste.</div>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" onClick="{{cerrar}}" style="height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D8D4CC; background: #FFFFFF; font: inherit; font-size: 14px; cursor: pointer">Dejar todo</button>
+          <button type="button" onClick="{{cerrar}}" disabled="{{ningunaMarcada}}" style="{{sacarStyle}}">Sacar las marcadas{{cuentaMarcadas}}</button>
+        </div>
+      </div>
+      </sc-if>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dos":{"editor":"boolean","default":false},"cambiar":{"editor":"boolean","default":false},"paso":{"editor":"enum","options":["elegir","nousa"],"default":"elegir"},"$preview":{"width":1440,"height":1250}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { modal: !!props.cambiar, paso: props.paso || 'elegir', dest: 'resto', marcadas: [] }; }
+  renderVals() {
+    const M = {
+      stock: ['Stock', 'Sabés cuánto te queda de cada producto y te avisa antes de que se termine.', 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10'],
+      prov: ['Proveedores y compras', 'Le pedís a tus proveedores y controlás lo que llega contra lo que pediste.', 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6'],
+      cod: ['Códigos de barras y etiquetas', 'Vendés y cargás con el lector, e imprimís etiquetas con precio.', 'M4 5v14M8 5v14M11 5v14M15 5v14M18 5v14M21 5v14'],
+      peso: ['Venta por peso', 'Vendés por kilo y leés las etiquetas que imprime la balanza.', 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 21h8'],
+      listas: ['Listas de precios y promos', 'Precios para público y mayoristas, aumentos por porcentaje y promos.', 'M20 12l-8 8-9-9V3h8zM7.5 7.5h.01'],
+      var: ['Variantes', 'Un producto en varios talles, colores o sabores, cada uno con su stock.', 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'],
+      pres: ['Presupuestos', 'Presupuestos y pedidos por encargo que pasan a venta, remito o recibo.', 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM9 13h6M9 17h4'],
+      ot: ['Órdenes de trabajo', 'Seguís cada trabajo desde que entra hasta que lo entregás, con su garantía.', 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-.4-.4-2.8z'],
+      agenda: ['Agenda y turnos', 'Turnos por profesional, servicios, señas, paquetes y comisiones.', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4'],
+      reservas: ['Reservas online', 'Tus clientes reservan solos desde tu página, a cualquier hora.', 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'],
+      salon: ['Salón y mesas', 'El plano de tu salón con las mesas, los mozos y la cuenta dividida.', 'M3 10h18M6 10v9M18 10v9M8 6h8'],
+      carta: ['Carta QR', 'Tu carta en el celular: piden desde la mesa escaneando el QR.', 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3z'],
+      comandas: ['Comandas y estaciones', 'Cada pedido sale por cocina o barra, con su cronómetro.', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6'],
+      pdvg: ['Punto de venta gastronómico', 'Pantalla táctil para pedidos de mesa, de mostrador o por teléfono.', 'M3 4h18v12H3zM8 20h8M12 16v4'],
+      delivery: ['Delivery online', 'Te piden por la web con envío o retiro, y seguís cada pedido.', 'M3 7h11v8H3zM14 10h4l3 3v2h-7M5 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+      tienda: ['Tienda online', 'Tu catálogo en internet con el stock real: te compran y pagan online.', 'M5 8h14l-1 13H6zM9 8a3 3 0 0 1 6 0'],
+      mayor: ['Mayorista', 'Catálogo con clave para mayoristas, con mínimo de compra e IVA.', 'M3 7h13v10H3zM16 10h4l1 3v4h-5M5 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0'],
+      fide: ['Fidelización', 'Sellos y puntos para que vuelvan, y avisos por WhatsApp a los que no vienen.', 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z'],
+      doble: ['Doble pantalla', 'Un segundo monitor para que el cliente vea lo que compra, o para tus promos.', 'M2 5h9v7H2zM13 5h9v7h-9zM6 16h4M16 16h4']
+    };
+    const F = { ali: ['ALIMENTOS', '#F8F0E0', '#7A5A14'], gas: ['GASTRONOMÍA', '#FBEAE3', '#A8401C'], com: ['COMERCIO', '#EAF0F8', '#2D5590'], ser: ['SERVICIOS CON TURNOS', '#F1EAF7', '#6B4497'], tal: ['TALLERES', '#F2EFEA', '#55524B'] };
+    const R = {
+      almacen: ['Almacén y autoservicio', 'Almacén, kiosco, minimercado, dietética, vinoteca…', 'ali', 'M4 9h16l-1.5 10h-13zM8 9l4-5 4 5M9 13v3M15 13v3', ['stock','prov','cod','listas','tienda','doble']],
+      frescos: ['Frescos por peso', 'Carnicería, verdulería, fiambrería, pollería…', 'ali', 'M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 21h8', ['stock','prov','peso','cod','listas','tienda']],
+      panaderia: ['Panadería y heladería', 'Panadería, confitería, pastelería, heladería, pastas…', 'ali', 'M4 15a8 6 0 0 1 16 0v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 10l1 5M15 10l-1 5M12 9v6', ['stock','prov','peso','listas','pres','tienda']],
+      resto: ['Restaurante con mesas', 'Restaurante, parrilla, bodegón, cantina…', 'gas', 'M7 3v8a2 2 0 0 0 4 0V3M9 11v10M17 3c-2 2-3 5-3 8h3v10', ['salon','carta','comandas','pdvg','stock','prov']],
+      bar: ['Bar y cafetería', 'Bar, cervecería, cafetería, café de especialidad, food truck…', 'gas', 'M4 8h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v2M12 3v2', ['pdvg','comandas','stock','prov','fide']],
+      roti: ['Rotisería y delivery', 'Rotisería, pizzería, empanadas, hamburguesería, sushi…', 'gas', 'M3 7h11v8H3zM14 10h4l3 3v2h-7M5 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0', ['pdvg','delivery','comandas','stock','prov']],
+      ropa: ['Ropa y accesorios', 'Indumentaria, calzado, lencería, deportes, joyería…', 'com', 'M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z', ['stock','var','cod','listas','fide','tienda']],
+      muchos: ['Comercio de muchos artículos', 'Ferretería, librería, bazar, pet shop, repuestos…', 'com', 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10', ['stock','prov','cod','listas','pres','tienda']],
+      distri: ['Distribuidora y mayorista', 'Bebidas, alimentos, limpieza, mayorista con venta al público…', 'com', 'M3 7h13v10H3zM16 10h4l1 3v4h-5M5 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0M15 19a2 2 0 1 0 4 0 2 2 0 1 0-4 0', ['stock','prov','cod','listas','tienda','mayor','pres']],
+      belleza: ['Belleza y bienestar', 'Peluquería, barbería, estética, uñas, spa, tatuajes…', 'ser', 'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.1 7.9L20 20M8.1 16.1L20 4', ['agenda','reservas','fide','stock']],
+      consult: ['Consultorios y clases', 'Kinesiología, nutrición, veterinaria, gimnasio, yoga…', 'ser', 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4M9 15h6', ['agenda','reservas','fide']],
+      taller: ['Servicio técnico y taller', 'Celulares y PC, electrodomésticos, taller mecánico, bicicletería…', 'tal', 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.8-.4-.4-2.8z', ['ot','pres','stock','prov','cod']]
+    };
+    const FAM = [['ali', ['almacen','frescos','panaderia'], 3], ['gas', ['resto','bar','roti'], 3], ['com', ['ropa','muchos','distri'], 3], ['ser', ['belleza','consult'], 2], ['tal', ['taller'], 1]];
+    const dos = !!this.props.dos;
+    const p = 'panaderia', s = dos ? 'bar' : '';
+    const sumadas = dos ? ['salon', 'carta'] : ['fide'];
+    const info = (id) => ({ t: R[id][0], n: R[id][1], icon: R[id][3], bg: F[R[id][2]][1], c: F[R[id][2]][2] });
+    const tag = (bg, c) => 'flex-shrink: 0; font-size: 11.5px; font-weight: 500; padding: 3px 10px; border-radius: 999px; white-space: nowrap; background: ' + bg + '; color: ' + c;
+    const orden = [];
+    const origen = {};
+    R[p][4].forEach(id => { if (!orden.includes(id)) { orden.push(id); origen[id] = 'p'; } });
+    if (s) R[s][4].forEach(id => { if (!orden.includes(id)) { orden.push(id); origen[id] = 's'; } });
+    sumadas.forEach(id => { if (!orden.includes(id)) { orden.push(id); origen[id] = 'u'; } });
+    const prendidos = orden.map(id => {
+      const o = origen[id];
+      return { t: M[id][0], d: M[id][1], icon: M[id][2],
+        tag: o === 'p' ? R[p][0] : o === 's' ? R[s][0] : 'Lo sumaste vos',
+        tagStyle: o === 'p' ? tag('#FBEAE3', '#A8401C') : o === 's' ? tag('#F2EFEA', '#33312C') : tag('#EAF0F8', '#2D5590') };
+    });
+    // menú de configuración: solo muestra secciones de lo que está prendido
+    const on = (id) => orden.includes(id);
+    const NAV = [
+      ['MI NEGOCIO', ['Datos del negocio', 'Tu negocio', 'Más funciones', 'Locales y computadoras', 'Pantalla y sonido']],
+      ['VENDER Y COBRAR', ['Punto de venta', 'Formas de cobro', 'Facturación ARCA', 'Ticket e impresora']],
+      ['GASTRONOMÍA', [on('salon') && 'Salón y mesas', on('carta') && 'Carta QR', on('comandas') && 'Comandas y estaciones'].filter(Boolean)],
+      ['CLIENTES Y TURNOS', [on('agenda') && 'Agenda', on('fide') && 'Fidelidad', 'Avisos por WhatsApp'].filter(Boolean)],
+      ['ONLINE', [on('tienda') && 'Tienda online', on('mayor') && 'Catálogo mayorista', on('delivery') && 'Delivery online', on('reservas') && 'Reservas online'].filter(Boolean)],
+      ['PRODUCTOS Y STOCK', ['Categorías', 'Stock y vencimientos', on('peso') && 'Balanza y venta por peso'].filter(Boolean)],
+      ['EQUIPO', ['Usuarios y permisos', 'Fichaje', 'Historial de actividad']]
+    ];
+    const navGrupos = NAV.filter(g => g[1].length).map(([t, items]) => ({ t, items: items.map(i => ({ t: i, style: 'display: block; padding: 7px 10px; border-radius: 8px; font-size: 13.5px; text-decoration: none; ' + (i === 'Tu negocio' ? 'background: #FBEAE3; color: #A8401C; font-weight: 600' : 'color: #33312C') })) }));
+    // modal
+    const dest = this.state.dest;
+    const opFam = FAM.map(([fk, ids, n]) => ({
+      t: F[fk][0],
+      wrap: 'grid-column: span ' + n + '; display: flex; flex-direction: column; gap: 6px; min-width: 0',
+      grid: 'display: grid; grid-template-columns: repeat(' + n + ', minmax(0, 1fr)); gap: 8px',
+      ops: ids.map(id => ({ t: R[id][0], icon: R[id][3], c: F[fk][2], hoy: id === p, sel: id === dest ? 'true' : 'false', pick: () => this.setState({ dest: id }),
+        style: 'display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: 12px; font: inherit; font-size: 13.5px; text-align: left; color: #1A1915; cursor: pointer; box-sizing: border-box; ' + (id === dest ? 'background: #FFF8F5; border: 2px solid #D9572B; padding: 0 11px; font-weight: 600' : 'background: #FFFFFF; border: 1px solid #E3E0D9') }))
+    }));
+    const nuevos = R[dest][4].filter(id => !orden.includes(id));
+    const DATOS = { pres: 'Tenés 3 pedidos por encargo sin entregar.', agenda: 'Tenés 8 turnos de hoy en adelante.', ot: 'Tenés 5 trabajos sin entregar.', salon: 'Tenés 2 salones y 14 mesas.' };
+    const quedan = R[dest][4].concat(s ? R[s][4] : []);
+    const noUsaIds = R[p][4].filter(id => !quedan.includes(id));
+    const marc = this.state.marcadas;
+    const toggle = (id) => () => this.setState({ marcadas: marc.includes(id) ? marc.filter(x => x !== id) : marc.concat([id]) });
+    return {
+      pr: info(p), se: s ? info(s) : info(p), conSegundo: dos, sinSegundo: !dos,
+      cuenta: orden.length + ' funciones', prendidos, navGrupos,
+      conModal: this.state.modal, abrirCambiar: () => this.setState({ modal: true, paso: 'elegir' }), cerrar: () => this.setState({ modal: false, marcadas: [] }),
+      enElegir: this.state.paso === 'elegir', enNoUsa: this.state.paso === 'nousa',
+      confirmarCambio: () => noUsaIds.length ? this.setState({ paso: 'nousa', marcadas: [] }) : this.setState({ modal: false }),
+      noUsaTxt: noUsaIds.map(id => M[id][0]).join(', '),
+      noUsa: noUsaIds.map(id => ({ t: M[id][0], d: M[id][1], marcada: marc.includes(id), toggle: toggle(id), conDatos: !!DATOS[id], datos: DATOS[id] || '' })),
+      ningunaMarcada: marc.length === 0, cuentaMarcadas: marc.length ? ' (' + marc.length + ')' : '',
+      sacarStyle: 'height: 44px; padding: 0 22px; border-radius: 999px; border: 0; font: inherit; font-size: 14px; font-weight: 500; ' + (marc.length ? 'background: #1A1915; color: #FFFFFF; cursor: pointer' : 'background: #E3E0D9; color: #6B6860; cursor: not-allowed'),
+      menuMods: orden.join(','),
+      opFam, destino: R[dest][0], seSuman: nuevos.map(id => M[id][0]), nadaSuma: nuevos.length === 0,
+      siguen: orden.map(id => M[id][0])
+    };
+  }
+}
+</script>
+</body>
+</html>
