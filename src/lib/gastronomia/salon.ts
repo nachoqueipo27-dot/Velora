@@ -825,9 +825,15 @@ export async function rechazarRonda(r: RondaCarta, motivo: string): Promise<void
   void traerSalon()
 }
 
-export async function rondaServida(r: RondaCarta): Promise<void> {
+/** Las estaciones de la ronda que todavía no tocaron Listo (uid). */
+export const sinListo = (r: RondaCarta, comandas: ComandaCarta[]): string[] =>
+  comandas.filter(c => c.ronda_id === r.id && (c.estado === 'esperando' || c.estado === 'en_estacion')).map(c => c.estacion)
+
+/** "Ya está en la mesa": la ronda entera, con todas sus estaciones. Queda en el historial quién lo tocó. */
+export async function rondaServida(r: RondaCarta, mesa: string, faltaban: string[] = []): Promise<void> {
   await remoto.servida(r.id)
   await guardarCopiaRonda({ ...r, estado: 'servida', servida_en: new Date(ahoraServidor()).toISOString() })
+  await registrarActividad({ modulo: 'Gastronomía', accion: 'Marcó una ronda en la mesa', detalle: `Mesa ${mesa} · Ronda ${r.numero}${faltaban.length ? ` · sin Listo en ${listaNombres(faltaban)}` : ''}` })
   cambio()
   void traerSalon()
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Printer } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { formatearPesos } from '../../lib/dinero'
@@ -7,8 +7,8 @@ import { useEdicion } from '../../lib/permisos'
 import { leerPlano, type Plano } from '../../lib/gastronomia/plano'
 import { avisoComandas, estacionDePlato, nombreEstacion, textoOpcion, type ResultadoComandas } from '../../lib/gastronomia/comandas'
 import {
-  FOTO_VACIA, cambiarRonda, confirmarRonda, contexto, cosasDe, cuentaDeSesion, demoradas, haceCuanto, horaCorta, leerFoto, mensajeSalon,
-  mirarSalon, nombreComensal, rechazarRonda, reimprimirRonda, rondaServida, textoSectores, traerSalon, useSalon,
+  FOTO_VACIA, cambiarRonda, confirmarRonda, contexto, cosasDe, cuentaDeSesion, demoradas, haceCuanto, horaCorta, leerFoto, listaNombres, mensajeSalon,
+  mirarSalon, nombreComensal, rechazarRonda, reimprimirRonda, rondaServida, sinListo, textoSectores, traerSalon, useSalon,
   type EstadoRonda, type Foto, type ItemRonda, type RondaCarta,
 } from '../../lib/gastronomia/salon'
 import { Boton, campo, etiqueta } from '../../components/ui/kit'
@@ -17,7 +17,8 @@ import { inicial, useCabecera } from './comun'
 // Gastronomía → Pedidos de la carta (55, PedidosCarta.dc.html): las rondas que mandan las mesas.
 // A la izquierda, los filtros (Por confirmar, En la cocina, Servidas, Rechazadas) y las rondas; a la
 // derecha, el detalle por persona con los botones: confirmar (sale la comanda), cambiar cantidades,
-// rechazar con un motivo, o —en la cocina— marcarla servida y reimprimir la comanda.
+// rechazar con un motivo, o —en la cocina— marcarla servida (pregunta si falta algún Listo) y reimprimir
+// la comanda.
 
 const FILTROS: { id: EstadoRonda; nombre: string; vacio: string }[] = [
   { id: 'enviada', nombre: 'Por confirmar', vacio: 'No hay nada por confirmar. Cuando una mesa envíe una ronda, aparece acá con un sonido.' },
@@ -46,12 +47,16 @@ export const PedidosCarta = ({ abrir, onVolver }: { abrir: string | null; onVolv
     setFoto(f); setPlano(p)
   }, [])
   useEffect(() => { void leer().catch(e => console.error('pedidos de la carta', e)) }, [leer, version])
-  // "Ver" desde El salón: abre esa ronda en su filtro.
+  // "Ver" desde El salón o Comandas en vivo: abre esa ronda en su filtro, una sola vez. Si la siguiera,
+  // al confirmar pasaría a «En la cocina» y «Ya está en la mesa» quedaría donde estaba «Confirmar».
+  const abierta = useRef<string | null>(null)
   useEffect(() => {
-    if (!abrir) return
-    setSel(abrir)
+    if (!abrir || abierta.current === abrir) return
     const r = foto.rondas.find(x => x.id === abrir)
-    if (r) setFiltro(r.estado)
+    if (!r) return
+    abierta.current = abrir
+    setSel(abrir)
+    setFiltro(r.estado)
   }, [abrir, foto.rondas])
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(null), 4_000); return () => clearTimeout(t) }, [ok])
 
@@ -142,7 +147,7 @@ const DetalleRonda = ({ ronda: r, foto, plano, demora, ok, onHecho }: {
   const ed = useEdicion('gastronomia')
   const estaciones = useSalon(s => s.config.estaciones)
   const { sesion, salon } = contexto(foto, plano, r.sesion_id)
-  const [modo, setModo] = useState<'ver' | 'cambiar' | 'rechazar'>('ver')
+  const [modo, setModo] = useState<'ver' | 'cambiar' | 'rechazar' | 'servir'>('ver')
   const [cant, setCant] = useState<Map<number, number>>(new Map())
   const [mensaje, setMensaje] = useState('')
   const [motivo, setMotivo] = useState(MOTIVOS[0])
@@ -173,7 +178,8 @@ const DetalleRonda = ({ ronda: r, foto, plano, demora, ok, onHecho }: {
     await rechazarRonda(r, m)
     onHecho(titulo, null, 'rechazada · le avisamos a la mesa')
   })
-  const servida = () => correr(async () => { await rondaServida(r); onHecho(titulo, null, 'en la mesa') })
+  const faltan = sinListo(r, foto.comandas).map(u => nombreEstacion(u, estaciones))
+  const servida = () => correr(async () => { await rondaServida(r, sesion?.mesas?.numero ?? '?', faltan); onHecho(titulo, null, 'en la mesa') })
   const reimprimir = () => correr(async () => {
     const res = await reimprimirRonda(r)
     const aviso = avisoComandas(res)
@@ -289,10 +295,20 @@ const DetalleRonda = ({ ronda: r, foto, plano, demora, ok, onHecho }: {
         </>
       )}
 
-      {r.estado === 'en_cocina' && (
+      {r.estado === 'en_cocina' && modo === 'servir' && faltan.length > 0 && (
+        <div className="flex flex-col gap-2.5 rounded-[14px] bg-alerta-suave p-4">
+          <b className="text-[14px]">Todavía no tocaron Listo en {listaNombres(faltan)}. ¿Ya está todo en la mesa?</b>
+          <span className="text-[12.5px] leading-snug text-texto-2">Marca la ronda entera y la mesa lo ve como entregado. Si llegó solo una parte, tocá «En la mesa» en esa comanda, en Comandas en vivo.</span>
+          <div className="flex gap-2">
+            <Boton principal {...ed} disabled={ocupado || ed.disabled} onClick={() => void servida()}>Sí, ya está todo</Boton>
+            <Boton onClick={() => setModo('ver')}>Volver</Boton>
+          </div>
+        </div>
+      )}
+      {r.estado === 'en_cocina' && !(modo === 'servir' && faltan.length > 0) && (
         <div className="grid grid-cols-[1fr_2fr] gap-2.5">
           <Boton className="min-h-[52px]" disabled={ocupado} onClick={() => void reimprimir()}><Printer size={15} aria-hidden="true" />Reimprimir comanda</Boton>
-          <Boton principal className="min-h-[52px] text-[16px]" {...ed} disabled={ocupado || ed.disabled} onClick={() => void servida()}>Ya está en la mesa</Boton>
+          <Boton principal className="min-h-[52px] text-[16px]" {...ed} disabled={ocupado || ed.disabled} onClick={() => { if (faltan.length) setModo('servir'); else void servida() }}>Ya está en la mesa</Boton>
         </div>
       )}
     </div>
