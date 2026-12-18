@@ -51,7 +51,6 @@ import { ActualizarSistema } from './ActualizarSistema'
 import { GastroGeneral } from './gastronomia/GastroGeneral'
 import { Estaciones } from './gastronomia/Estaciones'
 import { PlanoSalon } from './gastronomia/PlanoSalon'
-import { OpcionesPlatos } from './gastronomia/OpcionesPlatos'
 import { CartaOnline } from './gastronomia/CartaOnline'
 import { puedeSalir } from '../../lib/salida'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
@@ -113,7 +112,6 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   gastronomia: () => [<GastroGeneral />],
   estaciones: () => [<Estaciones />],
   plano: () => [<PlanoSalon />],
-  'opciones-platos': () => [<OpcionesPlatos />],
   'carta-online': () => [<CartaOnline />],
   fidelidad: () => [<ConfigFidelidad />],
   avisos: () => [<ConfigAvisos />],
@@ -207,6 +205,7 @@ const Configuracion = () => {
     if (!p) return
     const destino = resolverSeccion(p.seccion)
     if (destino === 'documentos/diseno') useNavigationStore.getState().pedir({ modulo: 'documentos', seccion: 'diseno' })
+    else if (destino === 'gastronomia/carta') useNavigationStore.getState().pedir({ modulo: 'gastronomia', seccion: 'carta' })
     else if (destino) abrir(destino)
   }, [pedido])
 

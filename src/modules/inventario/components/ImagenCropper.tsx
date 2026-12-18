@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../../lib/utils'
 import { Boton } from '../../../components/ui/kit'
 import { ImagePlus, ZoomIn, ZoomOut, Check, Trash2 } from 'lucide-react'
@@ -6,6 +6,9 @@ import { ImagePlus, ZoomIn, ZoomOut, Check, Trash2 } from 'lucide-react'
 interface ImagenCropperProps {
   value: string | null
   onChange: (base64: string | null) => void
+  /** 61: ya viene una foto elegida (el editor de la carta): se abre directo en el recorte. */
+  archivo?: File
+  onCancelar?: () => void
 }
 
 const ASPECT = 1080 / 720 // 3:2
@@ -14,7 +17,7 @@ const MAX_BYTES = 10 * 1024 * 1024
 
 interface CropBox { x: number; y: number; w: number; h: number }
 
-export const ImagenCropper = ({ value, onChange }: ImagenCropperProps) => {
+export const ImagenCropper = ({ value, onChange, archivo, onCancelar }: ImagenCropperProps) => {
   const fileRef = useRef<HTMLInputElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const [src, setSrc] = useState<string | null>(null)
@@ -30,6 +33,9 @@ export const ImagenCropper = ({ value, onChange }: ImagenCropperProps) => {
     reader.onload = () => { setSrc(reader.result as string); setCrop(null) }
     reader.readAsDataURL(file)
   }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (archivo) cargarArchivo(archivo) }, [archivo])
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault()
@@ -123,7 +129,7 @@ export const ImagenCropper = ({ value, onChange }: ImagenCropperProps) => {
           <Boton className="h-8 px-3" onClick={() => zoom(0.85)} aria-label="Acercar"><ZoomIn size={14} /></Boton>
           <Boton className="h-8 px-3" onClick={() => zoom(1 / 0.85)} aria-label="Alejar"><ZoomOut size={14} /></Boton>
           <div className="flex-1" />
-          <Boton className="h-8 px-3" onClick={() => { setSrc(null); setCrop(null) }}>Cancelar</Boton>
+          <Boton className="h-8 px-3" onClick={() => { setSrc(null); setCrop(null); onCancelar?.() }}>Cancelar</Boton>
           <Boton principal className="h-8 px-3" onClick={confirmar}><Check size={14} /> Recortar</Boton>
         </div>
         <span className="text-[11px] text-texto-3">Salida: 1080 × 720 px · arrastrá el recuadro y usá el zoom</span>

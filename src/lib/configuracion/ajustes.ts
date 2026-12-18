@@ -16,7 +16,7 @@ export type AjusteId =
   | 'dolar' | 'cat-gastos'
   | 'usuarios' | 'fichaje' | 'historial'
   | 'ot'
-  | 'gastronomia' | 'estaciones' | 'plano' | 'opciones-platos' | 'carta-online'
+  | 'gastronomia' | 'estaciones' | 'plano' | 'carta-online'
   | 'backup' | 'actualizar' | 'licencia'
 
 export type GrupoId = 'negocio' | 'vender' | 'gastronomia' | 'clientes' | 'online' | 'productos' | 'plata' | 'equipo' | 'ot' | 'sistema'
@@ -79,8 +79,6 @@ export const AJUSTES: Ajuste[] = [
     ayuda: 'Por dónde sale cada categoría de la carta (Cocina, Barra y las que sumes), en qué impresora de esta PC sale su comanda y a los cuántos minutos el cronómetro se pone amarillo y rojo.', palabras: 'estaciones estacion cocina barra postres pizzeria parrilla comandas comanda impresora impresoras cronometro tiempos demora amarillo rojo categorias sector' },
   { id: 'plano', grupo: 'gastronomia', titulo: 'Salón y mesas', descripcion: 'El plano: los salones, las mesas y su QR', soloDueno: false, modulos: ['salon'],
     ayuda: 'Dibujá tus salones con sus mesas, la barra, la cocina y la entrada. Cada mesa tiene su QR, que no cambia aunque la muevas.', palabras: 'plano salon salones mesas mesa qr patio terraza barra cocina dibujar mapa ubicar' },
-  { id: 'opciones-platos', grupo: 'gastronomia', titulo: 'Opciones de los platos', descripcion: 'Punto, guarnición, agregados y «Sacale»', soloDueno: false, modulos: ['carta', 'comandas'],
-    ayuda: 'Lo que el cliente elige de cada plato: el punto de la carne, la guarnición, los agregados con precio y lo que se le saca. Un grupo se usa en muchos platos.', palabras: 'opciones modificadores punto coccion guarnicion agregados extras sacale sin cebolla platos carta menu adicionales' },
   { id: 'carta-online', grupo: 'gastronomia', titulo: 'Carta QR', descripcion: 'La carta en el celular, los QR y la cuenta', soloDueno: false, modulos: ['carta'],
     ayuda: 'Tu carta en internet: el QR general para mirar y pedir para llevar, el QR de cada mesa para pedir, llamar al mozo y pagar, los horarios y cómo se divide la cuenta.', palabras: 'carta online menu qr mesas pedir celular llevar mozo cuenta propina dividir horarios turnos ingles sugerencias agotados imprimir cartel sticker' },
 
@@ -141,17 +139,20 @@ export const SOLO_DUENO_ANTES = new Set<AjusteId>(['licencia', 'locales'])
 /** Ajustes que se separaron de otro (59): el rol que veía el de antes ve también el nuevo. */
 export const HEREDA: Partial<Record<AjusteId, string>> = { 'tu-negocio': 'funciones', 'mas-funciones': 'funciones', mayorista: 'catalogo', balanza: 'stock' }
 
+/** Lo que antes se configuraba acá y ahora se hace en otra pantalla ("modulo/seccion"). */
+export type FueraDeAca = 'documentos/diseno' | 'gastronomia/carta'
 /**
- * Ids de sección de antes (y pedidos de otras pantallas) → ajuste nuevo. `pdf` no es un ajuste:
- * va a Documentos → Diseño.
+ * Ids de sección de antes (y pedidos de otras pantallas) → ajuste nuevo. `pdf` va a Documentos → Diseño y,
+ * desde 61, las opciones de los platos van al editor de la carta.
  */
-export const VIEJOS: Record<string, AjusteId | 'documentos/diseno'> = {
+export const VIEJOS: Record<string, AjusteId | FueraDeAca> = {
   dispositivos: 'locales', general: 'pantalla-sonido', apariencia: 'pantalla-sonido', motivos: 'punto-venta',
   conectores: 'online', mercadopago: 'cobro', pantalla: 'pantalla-cliente', inventario: 'stock', alertas: 'stock',
   funciones: 'mas-funciones', finanzas: 'dolar', multimoneda: 'dolar', empleados: 'fichaje', etiquetas: 'ot', plantillas: 'ot', pdf: 'documentos/diseno',
+  'opciones-platos': 'gastronomia/carta',
 }
 /** El ajuste que corresponde a un id de sección (nuevo o viejo), o null. */
-export function resolverSeccion(id: string): AjusteId | 'documentos/diseno' | null {
+export function resolverSeccion(id: string): AjusteId | FueraDeAca | null {
   if (ajustePorId(id)) return id as AjusteId
   return VIEJOS[id] ?? null
 }
@@ -165,6 +166,7 @@ export const OTRAS_PANTALLAS: OtraPantalla[] = [
   { titulo: 'Imprimir etiquetas de productos', donde: 'Productos y precios → Etiquetas', palabras: 'etiquetas codigo barras precio impresora hoja', ruta: 'inventario/etiquetas' },
   { titulo: 'Aumentar o cambiar los precios', donde: 'Productos y precios → Precios', palabras: 'lista precios aumento porcentaje promociones dolar', ruta: 'inventario/precios' },
   { titulo: 'Numeración de los documentos', donde: 'Documentos → Numeración', palabras: 'numero numeracion factura recibo remito caja', ruta: 'documentos/numeracion' },
+  { titulo: 'La carta: platos, categorías y opciones', donde: 'Gastronomía → Carta', palabras: 'opciones de los platos modificadores punto coccion guarnicion agregados extras sacale sin cebolla carta menu adicionales foto categorias publicar agotado sugerido ingles dieta', ruta: 'gastronomia/carta' },
   { titulo: 'Servicios y su seña', donde: 'Productos y precios → Servicios', palabras: 'servicios seña duracion profesionales turnos', ruta: 'inventario/servicios' },
   { titulo: 'Paquetes de sesiones', donde: 'Productos y precios → Paquetes', palabras: 'paquetes sesiones', ruta: 'inventario/paquetes' },
 ]

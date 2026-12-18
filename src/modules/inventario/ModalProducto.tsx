@@ -16,8 +16,8 @@ import { aCentavos, aPesos } from '../../lib/dinero'
 import { useEdicion } from '../../lib/permisos'
 import { Boton, Dialogo, Segmentado, campo } from '../../components/ui/kit'
 import { useModulo } from '../../lib/modulos'
-import { DATOS_PLATO_VACIOS, guardarDatosPlato, leerDatosPlato, type DatosPlato } from '../../lib/gastronomia/opciones'
 import { SeccionGastronomia } from './components/SeccionGastronomia'
+import { useNavigationStore } from '../../store/navigationStore'
 
 interface ModalProductoProps {
   open: boolean
@@ -87,7 +87,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
   const conCarta = useModulo('carta'), conComandas = useModulo('comandas')
   const conPeso = useModulo('peso'), conTienda = useModulo('tienda'), conMayorista = useModulo('mayor')
   const gastronomia = conCarta || conComandas
-  const [plato, setPlato] = useState<DatosPlato>(DATOS_PLATO_VACIOS)
+  const sinStock = tipo === 'simple' && producto?.controlaStock === false
 
   useEffect(() => {
     if (!open) return
@@ -124,8 +124,6 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       setEnCatalogo(true); setDescripcionOnline('')
     }
     setNuevaCat(''); setMostrarNuevaCat(false); setTouched(false)
-    setPlato(DATOS_PLATO_VACIOS)
-    if (producto && gastronomia) leerDatosPlato(producto.id).then(setPlato).catch(e => console.error('datos del plato', e))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, producto])
 
@@ -156,8 +154,9 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
     setNuevaCat(''); setMostrarNuevaCat(false)
   }
 
-  const handleGuardar = async () => {
-    if (invalido) { setTouched(true); return }
+  /** Devuelve si se guardó. */
+  const handleGuardar = async (): Promise<boolean> => {
+    if (invalido) { setTouched(true); return false }
     setGuardando(true)
     try {
       const payload: NuevoProducto = {
@@ -182,18 +181,23 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
         activo: producto?.activo ?? true,
         codigos,
       }
-      let id: number | null = producto?.id ?? null
       if (esEdicion && producto) await actualizarProducto(producto.id, payload, componentes)
-      else id = await crearProducto(payload, componentes)
-      if (gastronomia && id) await guardarDatosPlato(id, plato)
+      else await crearProducto(payload, componentes)
       onClose()
+      return true
     } catch (e) {
       // Ej.: un código que ya usa otro producto (el store dice cuál).
       console.error('guardar producto', e)
       toast.error(e instanceof Error ? e.message : 'No se pudo guardar el producto')
+      return false
     } finally {
       setGuardando(false)
     }
+  }
+  // 61: el plato se edita en Gastronomía → Carta. Lo que se cambió acá se guarda antes.
+  const editarEnLaCarta = async () => {
+    if (!producto || (!('disabled' in ed) && !(await handleGuardar()))) return
+    useNavigationStore.getState().pedir({ modulo: 'gastronomia', seccion: 'carta', id: producto.id })
   }
 
   // Margen que queda con lo cargado (solo con costo en pesos).
@@ -205,7 +209,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
       titulo={esEdicion ? 'Editar producto' : tipo === 'conjunto' ? 'Nuevo conjunto' : 'Nuevo producto'}
       acciones={<>
         <Boton onClick={onClose} disabled={guardando}>Cancelar</Boton>
-        <Boton principal onClick={handleGuardar} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+        <Boton principal onClick={() => void handleGuardar()} disabled={guardando} {...ed}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
       </>}>
       <div className="grid gap-6 pb-1 md:grid-cols-[260px_minmax(0,1fr)]">
         {/* Imagen */}
@@ -276,7 +280,9 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
                     {UNIDADES_MEDIDA.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                 </Campo>
-                {tipo === 'simple' && <>
+                {/* 61: un plato con «Controlar stock» apagado en la carta no tiene stock que cargar. */}
+                {sinStock && <p className="self-center text-[12px] leading-snug text-texto-3 sm:col-span-2">No controla stock: al venderlo no descuenta. Se prende en Gastronomía → Carta, en el plato, en «Avanzado».</p>}
+                {tipo === 'simple' && !sinStock && <>
                 <Campo label="Stock actual" error={touched && stockConDecimalInvalido ? 'Esta unidad no admite decimales' : undefined}
                   ayuda={esEdicion ? 'Para corregirlo con motivo, mejor "Ajustar stock" en la ficha.' : 'Lo que tenés hoy.'}>
                   <input type="number" step={stockAceptaDecimales ? '0.01' : '1'} value={stock} onChange={e => setStock(e.target.value)}
@@ -329,7 +335,7 @@ export const ModalProducto = ({ open, onClose, producto, tipoInicial = 'simple' 
           </Seccion>
           {gastronomia && (
             <Seccion titulo="Para gastronomía">
-              <SeccionGastronomia valor={plato} onCambiar={setPlato} disabled={'disabled' in ed} categoriaId={categoriaId === '' ? null : Number(categoriaId)} />
+              <SeccionGastronomia productoId={producto?.id ?? null} guardando={guardando} onEditar={() => void editarEnLaCarta()} />
             </Seccion>
           )}
           {(conTienda || conMayorista) && <Seccion titulo="Tienda online">

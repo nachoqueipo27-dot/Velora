@@ -124,6 +124,27 @@ export async function leerFotosPlatos(ids: number[]): Promise<Map<number, string
   return m
 }
 
+/** Cómo está un producto en la carta, para su ficha en Inventario. */
+export interface ResumenPlato { categoria: string | null; categoriaEnCarta: boolean; enCarta: boolean; agotado: boolean; estacion: string; grupos: string[]; etiquetas: string[] }
+
+export async function resumenPlato(id: number): Promise<ResumenPlato | null> {
+  const db = await getDb()
+  const [p] = await db.select<{ categoria_id: number | null; categoria: string | null; cat_en_carta: number | null; en_carta: number | null; agotado_carta: number | null; etiquetas_online: string | null }[]>(
+    `SELECT p.categoria_id, c.nombre AS categoria, c.en_carta AS cat_en_carta, p.en_carta, p.agotado_carta, p.etiquetas_online
+       FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id WHERE p.id = ?`, [id])
+  if (!p) return null
+  const estaciones = await leerEstaciones()
+  const uids = estaciones.map(e => e.uid)
+  const uid = estacionDeCategoria(await leerCategoriasEstacion(uids), p.categoria_id, uids)
+  const gs = await db.select<{ nombre: string }[]>(
+    'SELECT g.nombre FROM producto_opciones_grupos pg JOIN opciones_grupos g ON g.id = pg.grupo_id WHERE pg.producto_id = ? GROUP BY g.id ORDER BY MIN(pg.orden), MIN(pg.id)', [id])
+  const et = etiquetasDe(p.etiquetas_online)
+  return {
+    categoria: p.categoria, categoriaEnCarta: p.cat_en_carta === 1, enCarta: p.en_carta !== 0, agotado: p.agotado_carta === 1,
+    estacion: estaciones.find(e => e.uid === uid)?.nombre ?? 'Cocina', grupos: gs.map(g => g.nombre), etiquetas: ETIQUETAS.filter(e => et[e.id]).map(e => e.nombre),
+  }
+}
+
 // ── Platos ──────────────────────────────────────────────────────────────────
 
 /** Cambiar un plato como producto (crearlo, su nombre, precio, costo, stock…) pide además permiso de Inventario. */

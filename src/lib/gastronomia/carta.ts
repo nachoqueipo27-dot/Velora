@@ -26,7 +26,6 @@ export interface PlatoCarta {
   descripcionEn: string
 }
 export interface CategoriaCarta { id: number; nombre: string; enCarta: boolean; turnos: string[]; platos: PlatoCarta[] }
-export interface OpcionCarta { id: number; nombre: string; grupo: string; agotado: boolean }
 
 const turnosDe = (json: string | null): string[] => {
   try { const v = json ? JSON.parse(json) : []; return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [] } catch { return [] }
@@ -55,18 +54,6 @@ export async function listarCarta(): Promise<CategoriaCarta[]> {
     }])
   }
   return cats.map(c => ({ id: c.id, nombre: c.nombre, enCarta: c.en_carta === 1, turnos: turnosDe(c.turnos_carta), platos: porCat.get(c.id) ?? [] }))
-}
-
-/** Las opciones de los grupos que usa algún plato de la carta (para "Opciones agotadas hoy"). */
-export async function listarOpcionesCarta(): Promise<OpcionCarta[]> {
-  const db = await getDb()
-  const f = await db.select<{ id: number; nombre: string; grupo: string; agotado: number | null }[]>(
-    `SELECT o.id, o.nombre, g.nombre AS grupo, o.agotado FROM opciones o JOIN opciones_grupos g ON g.id = o.grupo_id
-      WHERE g.tipo <> 'sacar' AND g.id IN (SELECT pg.grupo_id FROM producto_opciones_grupos pg JOIN productos p ON p.id = pg.producto_id
-                        JOIN categorias c ON c.id = p.categoria_id
-                       WHERE COALESCE(p.activo, 1) = 1 AND COALESCE(c.en_carta, 0) = 1 AND COALESCE(p.en_carta, 1) = 1)
-      ORDER BY g.orden, g.nombre COLLATE NOCASE, o.orden, o.id`)
-  return f.map(o => ({ id: o.id, nombre: o.nombre, grupo: o.grupo, agotado: o.agotado === 1 }))
 }
 
 // ── Varias juntas (las usa la demo: npm run demo:gastro) ─────────────────────
@@ -143,14 +130,11 @@ export async function marcarSugerido(id: number, sugerido: boolean): Promise<voi
   await ponerSugeridos(sugerido ? [...actuales, id] : actuales)
 }
 
-/** Sube (-1) o baja (+1) un plato en las sugerencias de hoy. */
-export async function moverSugerido(id: number, paso: -1 | 1): Promise<void> {
+/** El orden de las sugerencias de hoy, como quedaron al arrastrarlas. Las que no vienen (agotadas) van al final. */
+export async function ordenarSugeridos(ids: number[]): Promise<void> {
   exigirEditar('gastronomia')
   const l = await sugeridosDeHoy()
-  const i = l.indexOf(id), j = i + paso
-  if (i < 0 || j < 0 || j >= l.length) return
-  ;[l[i], l[j]] = [l[j], l[i]]
-  await ponerSugeridos(l)
+  await ponerSugeridos([...ids.filter(x => l.includes(x)), ...l.filter(x => !ids.includes(x))])
 }
 
 /** Un turno cambió de nombre (Configuración → Carta online): las categorías que lo usaban lo siguen usando. */

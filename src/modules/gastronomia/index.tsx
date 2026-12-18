@@ -4,14 +4,14 @@ import { conSalon, useGastronomia } from '../../lib/gastronomia/config'
 import { useModulo } from '../../lib/modulos'
 import { FuncionApagada } from '../../components/ui/FuncionApagada'
 import { PestanasPedidos } from './PestanasPedidos'
-import { Carta } from './Carta'
+import { EditorCarta } from './carta/EditorCarta'
 import { Salon } from './Salon'
 import { PedidosCarta } from './PedidosCarta'
 import { ComandasEnVivo } from './ComandasEnVivo'
 
 // Gastronomía: lo que el menú llama "Salón y pedidos" (59). Cuatro secciones: El salón (módulo Salón y
-// mesas, con el modo "Salón con mesas"), Comandas en vivo (58), y Pedidos de la carta (55) y la Carta de
-// todos los días (54), que son de la Carta QR y se abren desde Pedidos online con las pestañas de arriba.
+// mesas, con el modo "Salón con mesas"), Comandas en vivo (58), y Pedidos de la carta (55) y la Carta
+// (61: el editor, en carta/), que son de la Carta QR y se abren desde Pedidos online con las pestañas de arriba.
 // El menú las abre con pedir { seccion: 'salon' | 'comandas' | 'pedidos' | 'carta' }.
 type Vista = 'salon' | 'comandas' | 'pedidos' | 'carta'
 
@@ -21,6 +21,8 @@ const Gastronomia = () => {
   const seVeVista: Record<Vista, boolean> = { salon: conSalonPrendido && conMesas, comandas: conComandas, pedidos: conCarta && conMesas, carta: conCarta }
   const [vista, setVista] = useState<Vista>('salon')
   const [abrir, setAbrir] = useState<string | null>(null)
+  // 61: «Editar en la carta» (ficha del producto) entra con ese plato abierto.
+  const [plato, setPlato] = useState<number | null>(null)
   const pedido = useNavigationStore(s => s.pedido)
   const setSubseccion = useNavigationStore(s => s.setSubseccion)
   useEffect(() => {
@@ -28,6 +30,7 @@ const Gastronomia = () => {
     if (!p) return
     if (p.seccion === 'salon' || p.seccion === 'comandas' || p.seccion === 'pedidos' || p.seccion === 'carta') setVista(p.seccion)
     setAbrir(p.seccion === 'pedidos' ? p.nombre ?? null : null)
+    setPlato(p.seccion === 'carta' ? p.id ?? null : null)
   }, [pedido])
   const primera = (['salon', 'pedidos', 'carta', 'comandas'] as const).find(v => seVeVista[v]) ?? 'carta'
   const actual: Vista = seVeVista[vista] ? vista : vista === 'pedidos' && conCarta ? 'carta' : primera
@@ -48,15 +51,9 @@ const Gastronomia = () => {
     )
   }
   return (
-    <div className="flex h-full flex-col gap-4 overflow-hidden bg-fondo p-5 text-cuerpo text-texto">
-      <div className="px-1"><PestanasPedidos activa="carta" /></div>
-      <header className="flex shrink-0 flex-col gap-1 px-1">
-        <span className="text-[13px] text-texto-2">Gastronomía</span>
-        <h1 className="text-[26px] font-semibold leading-none tracking-[-0.02em]">Carta</h1>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-1 pb-4">
-        <Carta />
-      </div>
+    <div className="flex h-full flex-col gap-3.5 overflow-hidden bg-fondo px-5 py-[18px] text-cuerpo text-texto">
+      <PestanasPedidos activa="carta" />
+      <EditorCarta abrir={plato} onAbierto={() => setPlato(null)} />
     </div>
   )
 }
