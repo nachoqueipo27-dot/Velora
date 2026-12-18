@@ -25,13 +25,13 @@ const stubTauri = {
   },
 }
 
-/** Compila un archivo .ts de prueba a un .mjs que se puede importar. Devuelve la ruta. */
-export async function compilar(entrada, salidaNombre) {
+/** Compila un archivo .ts de prueba a un .mjs que se puede importar. Devuelve la ruta. `tauri`: otro reemplazo de @tauri-apps (60). */
+export async function compilar(entrada, salidaNombre, tauri = stubTauri) {
   const salida = join(RAIZ, 'scripts', 'sync', '.salida', salidaNombre)
   mkdirSync(dirname(salida), { recursive: true })
   await build({
     entryPoints: [entrada], bundle: true, platform: 'node', format: 'esm', outfile: salida, banner: { js: "import { createRequire } from 'node:module'; const require = createRequire(import.meta.url); globalThis.localStorage ??= { getItem: () => null, setItem: () => {}, removeItem: () => {} };" },
-    plugins: [stubTauri], logLevel: 'error', define: { 'import.meta.env.DEV': 'true' },
+    plugins: [tauri], logLevel: 'error', define: { 'import.meta.env.DEV': 'true' },
   })
   return salida
 }
