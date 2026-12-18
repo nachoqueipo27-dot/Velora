@@ -831,6 +831,9 @@ export async function rechazarRonda(r: RondaCarta, motivo: string): Promise<void
 export const sinListo = (r: RondaCarta, comandas: ComandaCarta[]): string[] =>
   comandas.filter(c => c.ronda_id === r.id && (c.estado === 'esperando' || c.estado === 'en_estacion')).map(c => c.estacion)
 
+/** 61: lo que se pregunta siempre antes de «Ya está en la mesa» (Pedidos de la carta → Más). */
+export const confirmarServida = (ronda: number) => `¿La ronda ${ronda} ya está en la mesa? Se marcan como servidas todas sus estaciones.`
+
 /** "Ya está en la mesa": la ronda entera, con todas sus estaciones. Queda en el historial quién lo tocó. */
 export async function rondaServida(r: RondaCarta, mesa: string, faltaban: string[] = []): Promise<void> {
   await remoto.servida(r.id)
