@@ -3,7 +3,8 @@ import type { ModuloId } from './rubros'
 
 // Qué tiene cargado cada módulo (59). Antes de sacar una función con datos se pregunta y se muestra qué
 // hay; sin datos (ni otra función que dependa), se saca directo. Sacar nunca borra nada: solo oculta.
-// Lo publicado en internet sigue publicado al sacar la función: el texto dice dónde apagarlo antes.
+// Lo publicado en internet sigue publicado al sacar la función, salvo que se apague ahí mismo (61: la casilla
+// «Apagar también la página online» de Más funciones, con lo que hace su interruptor de Configuración).
 
 const enNumero = (n: number) => n.toLocaleString('es-AR')
 const cosas = (n: number, uno: string, muchos: string) => `${enNumero(n)} ${n === 1 ? uno : muchos}`
@@ -21,6 +22,35 @@ async function config(clave: string): Promise<Record<string, unknown>> {
 const hoyLocal = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 const SIN_ENTREGAR = "estado NOT IN ('entregado', 'cancelado')"
+
+interface Pagina { prendida: () => Promise<boolean>; texto: string; donde: string; apagar: () => Promise<unknown> }
+const PAGINAS: Partial<Record<ModuloId, Pagina>> = {
+  reservas: {
+    prendida: async () => !!(await config('reservas_online')).activas, texto: 'Tu página de reservas está activa y sigue recibiendo turnos.', donde: 'Configuración → Online → Reservas online',
+    apagar: async () => { const r = await import('./agenda/reservasOnline'); await r.guardarReservas({ reservas_activas: false }, (await r.leerConfigReservas()).reglas) },
+  },
+  carta: {
+    prendida: async () => !!(await config('carta_online')).activa, texto: 'La carta está publicada en internet.', donde: 'Configuración → Gastronomía → Carta QR',
+    apagar: async () => (await import('./gastronomia/cartaPublicar')).guardarCarta({ carta_activa: false }, {}, 'Apagó la carta online'),
+  },
+  tienda: {
+    prendida: async () => !!(await config('catalogo_online')).activo, texto: 'Tu catálogo está publicado en internet.', donde: 'Configuración → Online → Tienda online',
+    apagar: async () => (await import('./catalogo/publicar')).guardarCatalogo({ catalogo_activo: false }, 'Desactivó el catálogo online'),
+  },
+  mayor: {
+    prendida: async () => !!(await config('catalogo_online')).mayorista, texto: 'Tus mayoristas pueden entrar al catálogo con su clave.', donde: 'Configuración → Online → Catálogo mayorista',
+    apagar: async () => (await import('./catalogo/publicar')).guardarCatalogo({ mayorista_activo: false }, 'Desactivó el catálogo mayorista'),
+  },
+}
+
+/** De estos módulos, los que tienen su página prendida en internet (con dónde se apaga). */
+export async function paginasPrendidas(ids: ModuloId[]): Promise<{ id: ModuloId; donde: string }[]> {
+  const l: { id: ModuloId; donde: string }[] = []
+  for (const id of ids) { const p = PAGINAS[id]; if (p && await p.prendida()) l.push({ id, donde: p.donde }) }
+  return l
+}
+/** Apaga la página del módulo en internet. Lanza si no se pudo (por ejemplo, sin internet). */
+export async function apagarPagina(id: ModuloId): Promise<void> { await PAGINAS[id]?.apagar() }
 
 const DATOS: Partial<Record<ModuloId, () => Promise<(string | false)[]>>> = {
   stock: async () => {
@@ -61,7 +91,6 @@ const DATOS: Partial<Record<ModuloId, () => Promise<(string | false)[]>>> = {
     const n = await contar("SELECT COUNT(*) AS n FROM citas WHERE fecha_inicio >= ? AND COALESCE(estado, 'reservado') NOT IN ('cancelado', 'no_vino', 'cobrado')", [hoyLocal()])
     return [n > 0 && `Tenés ${cosas(n, 'turno', 'turnos')} de hoy en adelante. ${n === 1 ? 'Avisale a ese cliente' : 'Avisales a esos clientes'} antes de sacarla.`]
   },
-  reservas: async () => [!!(await config('reservas_online')).activas && 'Tu página de reservas está activa y va a seguir recibiendo turnos: si no querés más, apagala antes en Configuración → Online → Reservas online.'],
   salon: async () => {
     const [s, m, abiertas] = await Promise.all([
       contar('SELECT COUNT(DISTINCT salon_id) AS n FROM mesas WHERE activa = 1'), contar('SELECT COUNT(*) AS n FROM mesas WHERE activa = 1'),
@@ -70,26 +99,27 @@ const DATOS: Partial<Record<ModuloId, () => Promise<(string | false)[]>>> = {
   },
   carta: async () => {
     const n = await contar("SELECT COUNT(*) AS n FROM productos p JOIN categorias c ON c.id = p.categoria_id WHERE c.en_carta = 1 AND COALESCE(p.en_carta, 1) <> 0 AND COALESCE(p.activo, 1) = 1 AND COALESCE(p.borrador, 0) = 0 AND p.tipo <> 'servicio'")
-    return [n > 0 && `Tenés la carta con ${cosas(n, 'plato', 'platos')} y los QR de las mesas.`,
-      !!(await config('carta_online')).activa && 'La carta está publicada y va a seguir en internet: si no la querés más, apagala antes en Configuración → Gastronomía → Carta QR.']
+    return [n > 0 && `Tenés la carta con ${cosas(n, 'plato', 'platos')} y los QR de las mesas.`]
   },
   tienda: async () => {
     const n = await contar(`SELECT COUNT(*) AS n FROM pedidos_online WHERE canal IN ('catalogo', 'whatsapp') AND ${SIN_ENTREGAR}`)
-    return [n > 0 && `Tenés ${cosas(n, 'pedido sin entregar', 'pedidos sin entregar')}.`,
-      !!(await config('catalogo_online')).activo && 'Tu catálogo está publicado y va a seguir en internet: si no lo querés más, apagalo antes en Configuración → Online → Tienda online.']
+    return [n > 0 && `Tenés ${cosas(n, 'pedido sin entregar', 'pedidos sin entregar')}.`]
   },
   mayor: async () => {
     const n = await contar(`SELECT COUNT(*) AS n FROM pedidos_online WHERE canal = 'mayorista' AND ${SIN_ENTREGAR}`)
-    return [n > 0 && `Tenés ${cosas(n, 'pedido mayorista sin entregar', 'pedidos mayoristas sin entregar')}.`,
-      !!(await config('catalogo_online')).mayorista && 'Tus mayoristas van a poder seguir entrando con su clave: si no querés más, apagalo antes en Configuración → Online → Catálogo mayorista.']
+    return [n > 0 && `Tenés ${cosas(n, 'pedido mayorista sin entregar', 'pedidos mayoristas sin entregar')}.`]
   },
 }
 
-/** Lo que hay cargado en un módulo, para mostrar antes de sacarlo ('' si no hay nada). */
-export async function datosDe(id: ModuloId): Promise<string> {
-  const f = DATOS[id]
-  if (!f) return ''
-  try { return (await f()).filter(Boolean).join(' ') } catch (e) { console.error('funciones: datos de', id, e); return '' }
+/**
+ * Lo que hay cargado en un módulo, para mostrar antes de sacarlo ('' si no hay nada). `conCasilla`: la
+ * pantalla ofrece apagar la página online ahí mismo; si no, el texto dice dónde apagarla antes.
+ */
+export async function datosDe(id: ModuloId, conCasilla = false): Promise<string> {
+  try {
+    const pagina = PAGINAS[id], prendida = !!pagina && await pagina.prendida()
+    return [...await DATOS[id]?.() ?? [], prendida && pagina.texto + (conCasilla ? '' : ` Si no la querés más, apagala antes en ${pagina.donde}.`)].filter(Boolean).join(' ')
+  } catch (e) { console.error('funciones: datos de', id, e); return '' }
 }
 
 export async function datosDeVarios(ids: ModuloId[]): Promise<Partial<Record<ModuloId, string>>> {

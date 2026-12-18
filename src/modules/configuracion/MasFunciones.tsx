@@ -3,7 +3,7 @@ import { Check, Search } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { exigirEditar, useEdicion } from '../../lib/permisos'
 import { modulosVisiblesDe, guardarRubros, rubrosDelNegocio, useRubros } from '../../lib/modulos'
-import { datosDe } from '../../lib/modulosDatos'
+import { apagarPagina, datosDe, paginasPrendidas } from '../../lib/modulosDatos'
 import { normalizar } from '../../lib/ayuda/buscar'
 import {
   GRUPOS_MODULOS, MODULOS, NECESITA, dependenDe, faltanPara, moduloPorId, nombresDe, prendido, rubroPorId, sacar, sugeridosDe, sumar, textoArrastra,
@@ -16,6 +16,7 @@ import { Trazo } from '../../components/rubros/piezas'
 // Configuración → Más funciones (59, ConfigMasFunciones.dc.html): las 19 funciones en 5 grupos, con Sumar
 // o Sacar. Se aplica al instante, con aviso y Deshacer. Al sumar se suma también lo que necesita; al sacar,
 // lo que depende de ella. Sacar algo con datos (o que arrastra a otra) pregunta antes y muestra qué hay.
+// 61: si tiene su página prendida en internet (Tienda, Mayorista, Carta QR, Reservas), ofrece apagarla ahí.
 
 type Etiqueta = { texto: string; clase: string }
 
@@ -40,7 +41,8 @@ export const MasFunciones = () => {
   const ed = useEdicion('configuracion')
   const [q, setQ] = useState('')
   const [aviso, setAviso] = useState<{ texto: string; antes: RubrosDelNegocio } | null>(null)
-  const [sacando, setSacando] = useState<{ id: ModuloId; datos: string } | null>(null)
+  const [sacando, setSacando] = useState<{ id: ModuloId; datos: string; paginas: { id: ModuloId; donde: string }[] } | null>(null)
+  const [apagar, setApagar] = useState(true)
   const [ocupado, setOcupado] = useState(false)
   const sugeridas = useMemo(() => sugeridosDe(n), [n])
   const busca = q.trim().length >= 2
@@ -58,15 +60,28 @@ export const MasFunciones = () => {
     const { negocio, tambien } = sumar(n, id)
     return aplicar(negocio, textoSumaste(id, tambien), 'Sumó funciones', [id, ...tambien].map(x => moduloPorId(x).nombre).join(', '))
   }
-  const quitar = (id: ModuloId) => {
+  const quitar = async (id: ModuloId, paginas: { id: ModuloId; donde: string }[] = []) => {
+    let sobrePagina = ''
+    if (paginas.length && apagar) {
+      // Primero la página: si no se puede (sin internet), la función queda como estaba.
+      setOcupado(true)
+      try { exigirEditar('configuracion'); for (const p of paginas) await apagarPagina(p.id) }
+      catch (e) { toast.error(`No se pudo apagar la página online, así que no sacamos nada. ${e instanceof Error ? e.message : ''}`.trim()); return } finally { setOcupado(false) }
+      sobrePagina = paginas.length === 1 ? ' También apagamos su página online.' : ' También apagamos sus páginas online.'
+    } else if (paginas.length) {
+      sobrePagina = ` ${paginas.length === 1 ? 'Su página sigue en internet. Para apagarla' : 'Sus páginas siguen en internet. Para apagarlas'}, volvé a sumar la función y entrá en ${paginas.map(p => p.donde).join(' y en ')}.`
+    }
     setSacando(null)
     const { negocio, tambien } = sacar(n, id)
-    return aplicar(negocio, textoSacaste([id, ...tambien]), 'Sacó funciones', [id, ...tambien].map(x => moduloPorId(x).nombre).join(', '))
+    return aplicar(negocio, textoSacaste([id, ...tambien]) + sobrePagina, 'Sacó funciones', [id, ...tambien].map(x => moduloPorId(x).nombre).join(', '))
   }
   const alSacar = async (id: ModuloId) => {
     const depende = dependenDe(id, n.modulos)
-    const datos = [await datosDe(id), ...await Promise.all(depende.map(datosDe))].filter(Boolean).join(' ')
-    if (datos || depende.length) setSacando({ id, datos }); else await quitar(id)
+    const todos = [id, ...depende]
+    const [datos, paginas] = await Promise.all([Promise.all(todos.map(x => datosDe(x, true))), paginasPrendidas(todos)])
+    const texto = datos.filter(Boolean).join(' ')
+    setApagar(true)
+    if (texto || depende.length) setSacando({ id, datos: texto, paginas }); else await quitar(id)
   }
   const deshacer = async () => {
     if (!aviso) return
@@ -158,13 +173,22 @@ export const MasFunciones = () => {
         <Dialogo abierto titulo={`¿Sacar ${moduloPorId(sacando.id).nombre}?`} onCerrar={() => setSacando(null)} ancho="w-[520px]"
           acciones={<>
             <Boton onClick={() => setSacando(null)}>Dejarla</Boton>
-            <Boton principal disabled={bloqueado} onClick={() => void quitar(sacando.id)}>Sacar {arrastra.length === 0 ? 'la función' : arrastra.length === 1 ? 'las dos' : `las ${arrastra.length + 1}`}</Boton>
+            <Boton principal disabled={bloqueado} onClick={() => void quitar(sacando.id, sacando.paginas)}>Sacar {arrastra.length === 0 ? 'la función' : arrastra.length === 1 ? 'las dos' : `las ${arrastra.length + 1}`}</Boton>
           </>}>
           <div className="flex flex-col gap-3.5">
             <div className="flex flex-col gap-1.5 text-[14px] leading-normal">
               <p>{sacando.datos || 'No tiene datos cargados.'}</p>
               {arrastra.length > 0 && <p>{textoArrastra(sacando.id, arrastra)}</p>}
             </div>
+            {sacando.paginas.length > 0 && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-[12px] border border-borde px-3.5 py-3 text-[13.5px]" data-ayuda="funciones-apagar-pagina">
+                <input type="checkbox" checked={apagar} disabled={ocupado} onChange={e => setApagar(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-acento" />
+                <span className="flex flex-col gap-0.5">
+                  <b className="font-semibold">Apagar también {sacando.paginas.length === 1 ? 'la página online' : 'las páginas online'}</b>
+                  <span className="text-[12.5px] leading-normal text-texto-2">{apagar ? 'Tus clientes dejan de verla en internet. Se vuelve a prender cuando quieras.' : `Sigue en internet aunque saques la función. Para apagarla después hay que volver a sumarla y entrar en ${sacando.paginas.map(p => p.donde).join(' y en ')}.`}</span>
+                </span>
+              </label>
+            )}
             <div className="flex items-start gap-2.5 rounded-[12px] bg-ok-suave px-3.5 py-3 text-[13.5px] font-medium leading-normal text-ok">
               <Check size={16} className="mt-0.5 shrink-0" aria-hidden="true" /><span>No se borra nada. Si lo volvés a sumar, está todo como lo dejaste.</span>
             </div>
