@@ -7,6 +7,7 @@ minutos: 1
 nueva: si
 pantalla: punto-venta
 ruta: punto-venta
+modulos: fide
 resumen: El corte gratis, el regalo de cumpleaños o los puntos, como descuento de la línea.
 ojo: El premio se usa solo al cobrar. Si se anula la venta, el premio vuelve a la tarjeta de la clienta.
 relacionadas: crear-premio, hacer-venta

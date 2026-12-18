@@ -162,7 +162,7 @@ export const VentanaQrMesas = ({ marca, onCerrar }: { marca: MarcaLocal; onCerra
     <div role="dialog" aria-modal="true" aria-label="QR de las mesas" className="fixed inset-0 z-[90] flex flex-col overflow-hidden bg-fondo text-cuerpo text-texto animate-overlay-in">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-4 border-b border-borde px-8 pb-4 pt-6">
         <span className="flex flex-col gap-1">
-          <span className="text-[13px] text-texto-2">Configuración · Carta online</span>
+          <span className="text-[13px] text-texto-2">Configuración · Carta QR</span>
           <h1 className="text-[30px] font-semibold leading-none tracking-[-0.02em]">QR de las mesas</h1>
         </span>
         <span className="flex flex-wrap items-center gap-2.5">

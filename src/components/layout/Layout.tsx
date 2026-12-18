@@ -15,6 +15,7 @@ import { useEscaneoStore } from '../../store/escaneoStore'
 import { PantallaErrorBase } from './PantallaErrorBase'
 import { useNavigationStore } from '../../store/navigationStore'
 import { useNegocioStore } from '../../store/negocioStore'
+import { modulosVisiblesDe, useRubros } from '../../lib/modulos'
 import { useDisenoDocs } from '../../lib/documentos/diseno'
 import { useInitDb } from '../../hooks/useInitDb'
 import { usePermisosStore } from '../../lib/permisos'
@@ -31,7 +32,8 @@ import { Logo } from '../marca/Logo'
 import { usePantallasExternas } from '../../lib/pantalla/monitores'
 import { usePantallaCliente } from '../../lib/pantalla/cliente'
 import { AvisoPantallaNueva } from '../pantalla/AvisoPantallaNueva'
-import { TODOS_LOS_IDS } from '../../modules/onboarding/types'
+import { FuncionApagada } from '../ui/FuncionApagada'
+import { AvisoRubro } from '../../modules/dashboard/AvisoRubro'
 import { ServicioActualizaciones } from '../actualizacion/ServicioActualizaciones'
 import { SoloPrecios } from '../../modules/inventario/SoloPrecios'
 import { limpiarSoporte } from '../../lib/ayuda/soporteArchivos'
@@ -81,8 +83,8 @@ const MODULE_COMPONENTS = {
 }
 
 export const Layout = () => {
-  const { activeModule, actualizarModulosVisibles } = useNavigationStore()
-  const funcionesHabilitadas = useNegocioStore(s => s.datos.funcionesHabilitadas)
+  const { activeModule, actualizarModulosVisibles, apagada } = useNavigationStore()
+  const rubros = useRubros()
   const { cargado: negocioCargado, cargar: cargarNegocio } = useNegocioStore()
   const ActiveComponent = MODULE_COMPONENTS[activeModule]
   const { ready, error } = useInitDb()
@@ -116,11 +118,10 @@ export const Layout = () => {
   const cargarEtiquetas = useEtiquetasStore(s => s.cargar)
   useEffect(() => { if (ready) cargarEtiquetas().catch(e => console.error('cargarEtiquetas', e)) }, [ready, cargarEtiquetas])
 
-  // Filtrar módulos visibles según funciones habilitadas en el onboarding/config y permisos del rol.
+  // 59: las pantallas que se ven, según los módulos prendidos (Configuración → Más funciones) y los permisos del rol.
   useEffect(() => {
-    // Sin configurar (p. ej. se borraron los datos locales): todas, igual que en Funciones.
-    if (permisosListos && negocioCargado) actualizarModulosVisibles(funcionesHabilitadas ?? TODOS_LOS_IDS)
-  }, [funcionesHabilitadas, niveles, permisosListos, negocioCargado, actualizarModulosVisibles])
+    if (permisosListos && negocioCargado) actualizarModulosVisibles(modulosVisiblesDe(rubros))
+  }, [rubros, niveles, permisosListos, negocioCargado, actualizarModulosVisibles])
 
   // Primero el error: si la base no abrió, `ready` nunca llega a true.
   if (error) return <PantallaErrorBase error={error} />
@@ -143,8 +144,10 @@ export const Layout = () => {
         <BarraSuperior onRemontar={() => setRemontes(n => n + 1)} />
         <main className="min-h-0 flex-1 overflow-hidden">
           {/* 42e: con permiso de Precios pero no de Productos y precios, solo la pestaña Precios. */}
-          {activeModule === 'inventario' && niveles.inventario === 'sin_acceso' && niveles['lista-precios'] !== 'sin_acceso' ? <SoloPrecios />
+          {activeModule === 'inventario' && niveles.inventario === 'sin_acceso' && niveles['lista-precios'] !== 'sin_acceso' && apagada !== 'listas' ? <SoloPrecios />
             : niveles[activeModule] === 'sin_acceso' ? <AccesoRestringido />
+            // 59: se llegó por un link a una pantalla de un módulo apagado.
+            : apagada ? <FuncionApagada modulo={apagada} />
             // Doble llave: Finanzas y Reportes vuelven a pedir la contraseña (Configuración → General).
             : activeModule === 'finanzas' || activeModule === 'reportes'
               ? <DobleLlave key={activeModule} modulo={activeModule} titulo={activeModule === 'finanzas' ? 'Finanzas' : 'Reportes'}><ActiveComponent key={remontes} /></DobleLlave>
@@ -176,6 +179,8 @@ export const Layout = () => {
       {/* Ayuda (42b): el ? de cada pantalla (F1) y el tour "Mostrarme cómo". */}
       <PanelAyudaPantalla />
       <TourAyuda />
+      {/* 59: una sola vez, al dueño de un comercio que ya usaba Velora: qué rubro le elegimos. */}
+      <AvisoRubro />
       <ToastContainer />
     </div>
   )

@@ -9,7 +9,7 @@ import type { Producto } from '../types/inventario'
 // Códigos de balanza (desde 3.5.0). Las balanzas que imprimen etiquetas arman un EAN-13 así:
 //   PP CCCCC VVVVV D  →  prefijo (20–28), producto (PLU), valor (peso o precio) y verificador.
 // El 29 queda para los códigos internos de Velora (codigosInternos.ts): no se puede elegir.
-// Viene apagado; se configura en Configuración → Inventario → Códigos de balanza.
+// Viene apagado; se configura en Configuración → Productos y stock → Balanza y venta por peso.
 
 export interface ConfigBalanza {
   activo: boolean

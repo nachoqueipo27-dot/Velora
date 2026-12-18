@@ -1,6 +1,7 @@
 import { useEtiquetasStore } from '../../store/etiquetasStore'
 import { useNavigationStore } from '../../store/navigationStore'
 import { usePermiso } from '../../lib/permisos'
+import { useModulo } from '../../lib/modulos'
 import { toast } from '../../store/toastStore'
 import { BotonAviso, ChipAviso } from './ChipAviso'
 
@@ -13,8 +14,8 @@ export const AvisoReimprimir = () => {
   const { reimprimir, prefs, pedirEtiquetas, quitarDeReimprimir } = useEtiquetasStore()
   const setModule = useNavigationStore(s => s.setModule)
   const puedeEditar = usePermiso('inventario') === 'editar'
-
-  if (!prefs.incluirPrecio || reimprimir.length === 0 || !puedeEditar) return null
+  const conCodigos = useModulo('cod')
+  if (!conCodigos || !prefs.incluirPrecio || reimprimir.length === 0 || !puedeEditar) return null
   const n = reimprimir.length
 
   return (

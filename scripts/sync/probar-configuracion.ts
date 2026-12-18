@@ -6,7 +6,8 @@ import { join } from 'node:path'
 import { abrirBase } from './baseNode'
 import { prepararBase } from '../../src/db/index'
 import { prepararMaster } from '../../src/db/master'
-import { AJUSTES, GRUPOS, SOLO_DUENO_FABRICA, buscarAjustes, cosasParaCompletar, resolverSeccion, ajustePorId, type AjusteId } from '../../src/lib/configuracion/ajustes'
+import { AJUSTES, GRUPOS, SOLO_DUENO_FABRICA, buscarAjustes, cosasParaCompletar, resolverSeccion, ajustePorId, ajusteSeVe, type AjusteId } from '../../src/lib/configuracion/ajustes'
+import { MODULOS } from '../../src/lib/rubros'
 import { ajustesDeRol, guardarAjustesRol, nivelesDeRol } from '../../src/lib/permisos'
 import { useAuthGlobalStore } from '../../src/store/authGlobalStore'
 import { usePermisosStore } from '../../src/lib/permisos'
@@ -17,15 +18,18 @@ import { leerEstadoInicio } from '../../src/modules/configuracion/estadoInicio'
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 
 // ── Estructura ──────────────────────────────────────────────────────────────
-ok(AJUSTES.length === 31 && GRUPOS.length === 9, '31 ajustes en 8 grupos y la franja Sistema (53: Gastronomía; 54: Carta online; 58: Estaciones)')
-ok(AJUSTES.filter(a => a.grupo === 'gastronomia').every(a => a.funcion === 'gastronomia'), 'Gastronomía: sus ajustes solo con la función prendida')
+ok(AJUSTES.length === 34 && GRUPOS.length === 10, '34 ajustes en 9 grupos y la franja Sistema (59: Tu negocio, Más funciones, Online y Balanza)')
+const conModulo: Record<string, string[]> = { plano: ['salon'], 'carta-online': ['carta'], estaciones: ['comandas'], agenda: ['agenda'], fidelidad: ['fide'], catalogo: ['tienda'], mayorista: ['mayor'], reservas: ['reservas'], balanza: ['peso'], 'pantalla-cliente': ['doble'], ot: ['ot'], stock: ['stock'] }
+ok(Object.entries(conModulo).every(([id, ms]) => ajustePorId(id)!.modulos?.join() === ms.join()), 'cada ajuste de un módulo, solo con su módulo prendido')
+ok(AJUSTES.filter(a => a.grupo === 'gastronomia').every(a => a.modulos?.length) && !AJUSTES.filter(a => ['negocio', 'plata', 'equipo', 'sistema'].includes(a.grupo)).some(a => a.modulos), 'Gastronomía, solo con sus módulos; Mi negocio, Plata, Equipo y Sistema, siempre')
+ok(AJUSTES.filter(a => ajusteSeVe(a, [])).every(a => !a.modulos) && AJUSTES.every(a => ajusteSeVe(a, MODULOS.map(m => m.id))), 'sin módulos quedan los de siempre; con todos, todos')
 ok(GRUPOS.every(g => AJUSTES.some(a => a.grupo === g.id)), 'ningún grupo vacío')
 
 // ── Nada se pierde: cada sección de antes → su lugar nuevo, con la misma pantalla ──
 const fuente = readFileSync(join(process.cwd(), 'src', 'modules', 'configuracion', 'index.tsx'), 'utf8')
 const pantallasDe = (id: AjusteId) => (new RegExp(`^  '?${id}'?: \\(\\) => \\[(.*)\\],$`, 'm').exec(fuente)?.[1] ?? '')
 const ANTES: [string, string, string][] = [ // [id de antes, título de antes, componente]
-  ['negocio', 'Datos del negocio', 'DatosNegocio'], ['funciones', 'Funciones', 'Funciones'], ['general', 'General', 'ConfigGeneral'],
+  ['negocio', 'Datos del negocio', 'DatosNegocio'], ['funciones', 'Funciones', 'MasFunciones'], ['general', 'General', 'ConfigGeneral'],
   ['apariencia', 'Apariencia', 'ConfigApariencia'], ['avisos', 'Avisos por WhatsApp', 'ConfigAvisos'], ['agenda', 'Agenda', 'ConfigAgenda'],
   ['fidelidad', 'Fidelidad', 'ConfigFidelidad'], ['punto-venta', 'Punto de venta', 'ConfigPuntoVenta'], ['facturacion', 'Facturación', 'ConfigFacturacion'],
   ['motivos', 'Motivos de cancelación', 'MotivosCancelacion'], ['pantalla', 'Pantalla externa', 'ConfigPantallaExterna'],
@@ -61,7 +65,11 @@ ok(buscarAjustes('impresora', todos).some(r => r.tipo === 'pantalla' && r.pantal
 ok(primero('dolar') === 'dolar', '"dolar" (sin acento) → Dólar y precios')
 ok(primero('seña') === 'agenda', '"seña" → Agenda')
 ok(primero('cancelacion') === 'punto-venta', '"cancelacion" → Punto de venta (los motivos de cancelación)')
-ok(primero('cajon') === 'ticket' && primero('qr') === 'cobro' && primero('cuit') === 'facturacion', '"cajón", "QR" y "CUIT" también')
+ok(primero('cajon') === 'ticket' && primero('cuit') === 'facturacion' && primero('qr') === 'carta-online', '"cajón", "CUIT" y "QR" (con la Carta QR prendida, es lo primero) también')
+const sinCarta = buscarAjustes('qr', todos.filter(id => id !== 'carta-online'))[0]
+ok(sinCarta?.tipo === 'ajuste' && sinCarta.ajuste.id === 'cobro', '"QR" sin la Carta QR → Formas de cobro')
+ok(primero('rubro') === 'tu-negocio' && primero('balanza') === 'balanza' && primero('mayorista') === 'mayorista' && primero('tienda') === 'catalogo', '"rubro", "balanza", "mayorista" y "tienda" también')
+ok(!buscarAjustes('etiquetas', todos, ['stock']).some(r => r.tipo === 'pantalla' && r.pantalla.ruta === 'inventario/etiquetas'), 'las otras pantallas, solo con su módulo prendido')
 ok(!buscarAjustes('dolar', todos.filter(id => !SOLO_DUENO_FABRICA.has(id))).some(r => r.tipo === 'ajuste' && r.ajuste.id === 'dolar'), 'el buscador no muestra lo que el rol no ve')
 
 // ── Base de prueba ──────────────────────────────────────────────────────────
@@ -124,7 +132,7 @@ ok(cajero.configuracion === 'sin_acceso', 'el Cajero no entra a Configuración')
 const tecnico = await rol('Técnico')
 await db.execute(`INSERT INTO permisos (rol_id, modulo, nivel) VALUES (?, 'configuracion', 'editar'), (?, 'punto-venta', 'editar')`, [tecnico, tecnico])
 const legado = await ajustesDeRol(tecnico)
-ok(['negocio', 'funciones', 'cobro', 'facturacion', 'online', 'dolar', 'usuarios', 'actualizar'].every(id => legado.has(id as AjusteId)),
+ok(['negocio', 'tu-negocio', 'mas-funciones', 'cobro', 'facturacion', 'online', 'dolar', 'usuarios', 'actualizar'].every(id => legado.has(id as AjusteId)),
   'un rol que el comercio ya había configurado sigue viendo lo que veía (datos del negocio, ARCA, usuarios…)')
 ok(!legado.has('licencia') && !legado.has('locales'), '…menos Licencia y Dispositivos, que ya eran solo del dueño')
 // Se puede cambiar por rol.

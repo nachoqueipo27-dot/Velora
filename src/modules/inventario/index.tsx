@@ -32,6 +32,7 @@ import { Paquetes } from './paquetes/Paquetes'
 import { leerInfoCajas } from '../../lib/miCaja'
 import { useRecarga } from '../../lib/refrescar'
 import ListaPrecios from '../lista-precios'
+import { useModulo } from '../../lib/modulos'
 
 // Excel (desde 3.4.0): se carga recién al usarlo (SheetJS pesa).
 const AsistenteImportar = lazy(() => import('../importar/AsistenteImportar'))
@@ -58,7 +59,7 @@ const PESTANAS: { id: Seccion; label: string }[] = [
 
 const Inventario = () => {
   const { cargarProductos, cargarCategorias, productoSeleccionado, seleccionarProducto, productos } = useInventarioStore()
-  const [seccion, setSeccion] = useState<Seccion>('productos')
+  const [pedida, setSeccion] = useState<Seccion>('productos')
   // Multi-local con el stock saliendo de los movimientos y más de un local: "Todos los locales".
   const [variosLocales, setVariosLocales] = useState(false)
   useEffect(() => {
@@ -78,6 +79,11 @@ const Inventario = () => {
   const [claveListado, setClaveListado] = useState(0)
   const pedido = useNavigationStore(s => s.pedido)
   const verPrecios = useNavigationStore(s => s.modulosVisibles.includes('lista-precios'))
+  // 59: cada pestaña, con su módulo prendido. Los servicios y paquetes que ya hay se ven aunque la Agenda esté sacada.
+  const conStock = useModulo('stock'), conCodigos = useModulo('cod'), conAgenda = useModulo('agenda')
+  const seVePestana = (id: Seccion) => id === 'precios' ? verPrecios : id === 'etiquetas' || id === 'mostrador' ? conCodigos
+    : id === 'servicios' || id === 'paquetes' ? conAgenda || productos.some(p => p.tipo === (id === 'servicios' ? 'servicio' : 'paquete')) : conStock
+  const seccion = seVePestana(pedida) ? pedida : PESTANAS.find(t => seVePestana(t.id))?.id ?? 'productos'
   useEffect(() => {
     const p = useNavigationStore.getState().tomarPedido('inventario')
     if (p?.seccion === 'por-completar') { seleccionarProducto(null); setSeccion('productos'); setFiltroInicial('completar'); setClaveListado(k => k + 1) }
@@ -185,11 +191,11 @@ const Inventario = () => {
   const renderContenido = () => {
     if ((seccion === 'productos' || seccion === 'conjuntos') && productoSeleccionado) {
       return <FichaProducto onVolver={() => seleccionarProducto(null)} onIrIngresos={() => irA('ingresos')}
-        onImprimirEtiqueta={(productoId, codigo) => irAImprimir([codigo ? { productoId, codigo } : { productoId }])} />
+        onImprimirEtiqueta={conCodigos ? (productoId, codigo) => irAImprimir([codigo ? { productoId, codigo } : { productoId }]) : undefined} />
     }
     switch (seccion) {
       case 'productos':    return <ListadoProductos key={claveListado} tipo="simple" onVer={verFicha} verCostos={verCostos} filtroInicial={filtroInicial}
-        onImprimirEtiquetas={ids => irAImprimir(ids.map(productoId => ({ productoId })))} />
+        onImprimirEtiquetas={conCodigos ? ids => irAImprimir(ids.map(productoId => ({ productoId }))) : undefined} />
       case 'conjuntos':    return <ListadoProductos tipo="conjunto" onVer={verFicha} verCostos={verCostos} />
       case 'servicios':    return <Servicios nuevo={nuevoServicio} onNuevoAbierto={() => setNuevoServicio(false)} />
       case 'paquetes':     return <Paquetes nuevo={nuevoPaquete} onNuevoAbierto={() => setNuevoPaquete(false)} />
@@ -230,19 +236,19 @@ const Inventario = () => {
               </>}
             </p>
             <div className="flex flex-wrap gap-2">
-              {puedeDarAlta && <Boton onClick={() => void iniciarIngreso()}><PackagePlus size={14} />Agregar stock</Boton>}
-              <Boton onClick={() => irA('etiquetas')}><Tags size={14} />Imprimir etiquetas</Boton>
-              <Boton onClick={() => irA('mostrador')}><ClipboardList size={14} />Hoja de mostrador</Boton>
-              {puedeDarAlta && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
-              <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>
+              {conStock && puedeDarAlta && <Boton onClick={() => void iniciarIngreso()}><PackagePlus size={14} />Agregar stock</Boton>}
+              {conCodigos && <Boton onClick={() => irA('etiquetas')}><Tags size={14} />Imprimir etiquetas</Boton>}
+              {conCodigos && <Boton onClick={() => irA('mostrador')}><ClipboardList size={14} />Hoja de mostrador</Boton>}
+              {conStock && puedeDarAlta && <Boton onClick={() => setImportar(true)}><FileUp size={14} />Importar</Boton>}
+              {conStock && <Boton onClick={() => void exportar()}><FileDown size={14} />Exportar</Boton>}
               {seccion === 'servicios'
                 ? <Boton principal onClick={() => setNuevoServicio(true)} {...ed}><Plus size={14} />Nuevo servicio</Boton>
                 : seccion === 'paquetes' ? <Boton principal onClick={() => setNuevoPaquete(true)} {...ed}><Plus size={14} />Nuevo paquete</Boton>
-                : <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>}
+                : conStock && <Boton principal onClick={() => setNuevo(true)} {...ed}><Plus size={14} />{seccion === 'conjuntos' ? 'Nuevo conjunto' : 'Nuevo producto'}</Boton>}
             </div>
           </header>
           <Segmentado etiqueta="Secciones de Inventario" valor={seccion} onCambiar={irA}
-            opciones={[...PESTANAS.filter(t => (verGanancia || t.id !== 'rentabilidad') && (verPrecios || t.id !== 'precios')), ...(variosLocales ? [{ id: 'locales' as const, label: 'Todos los locales' }] : [])]} />
+            opciones={[...PESTANAS.filter(t => (verGanancia || t.id !== 'rentabilidad') && seVePestana(t.id)), ...(variosLocales && conStock ? [{ id: 'locales' as const, label: 'Todos los locales' }] : [])]} />
         </>
       )}
       <section className="flex min-h-0 flex-1 flex-col">

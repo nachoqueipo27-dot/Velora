@@ -28,7 +28,7 @@ const FILTROS: { id: EstadoRonda; nombre: string; vacio: string }[] = [
 const MOTIVOS = ['Se terminó', 'La cocina está cerrada', 'Otro']
 const caraEstilo = 'inline-flex shrink-0 items-center justify-center rounded-pastilla bg-superficie-suave font-bold text-texto'
 
-export const PedidosCarta = ({ abrir, onVolver }: { abrir: string | null; onVolver: () => void }) => {
+export const PedidosCarta = ({ abrir, onVolver }: { abrir: string | null; onVolver?: () => void }) => {
   const version = useSalon(s => s.version)
   const config = useSalon(s => s.config)
   const cabecera = useCabecera()
@@ -78,12 +78,12 @@ export const PedidosCarta = ({ abrir, onVolver }: { abrir: string | null; onVolv
           <span className="text-[13px] text-texto-2">{cabecera}</span>
           <h2 className="text-[34px] font-semibold leading-none tracking-[-0.03em]">Pedidos de la <span className="text-acento">carta</span></h2>
         </div>
-        <Boton onClick={onVolver}>Volver al salón</Boton>
+        {onVolver && <Boton onClick={onVolver}>Volver al salón</Boton>}
       </div>
 
       {!config.pedidos.mozo_confirma && (
         <div className="rounded-tarjeta border border-borde bg-superficie-suave px-4 py-2.5 text-[13px] text-texto-2">
-          Las rondas van directo a la cocina: llegan «En la cocina» y la comanda sale sola, una vez, en la caja que publica la carta. Se cambia en Configuración → Carta online.
+          Las rondas van directo a la cocina: llegan «En la cocina» y la comanda sale sola, una vez, en la caja que publica la carta. Se cambia en Configuración → Carta QR.
         </div>
       )}
 

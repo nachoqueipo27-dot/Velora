@@ -43,7 +43,7 @@ export const DatosNegocio = () => {
   const dueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ? s.usuario : null)
   const { cerrarSesion } = useSessionStore()
   const [form, setForm] = useState({
-    nombreNegocio: datos.nombreNegocio, rubro: datos.rubro, direccion: datos.direccion,
+    nombreNegocio: datos.nombreNegocio, direccion: datos.direccion,
     telefono: datos.telefono, email: datos.email,
   })
   const [logo, setLogo] = useState<string | null>(datos.logo)
@@ -81,7 +81,8 @@ export const DatosNegocio = () => {
     if (!dueno || !(await claveCorrecta())) return
     await registrarActividad({ modulo: 'Configuración', accion: 'Volvió a correr la configuración inicial' })
     // El onboarding arranca con los datos actuales de la base (al terminar se vuelven a guardar ahí).
-    updateData({ ...datos, funcionesHabilitadas: datos.funcionesHabilitadas ?? undefined })
+    const { modulos: _m, avisoRubroVisto: _a, ...delNegocio } = datos
+    updateData(delNegocio)
     relanzarOnboarding(dueno)
   }
 
@@ -116,12 +117,11 @@ export const DatosNegocio = () => {
     <div className="flex max-w-2xl flex-col gap-5 text-cuerpo text-texto">
       <header>
         <h2 className="text-titulo font-semibold">Datos del negocio</h2>
-        <p className="text-[12px] text-texto-3">Aparecen en PDFs, tickets y documentos.</p>
+        <p className="text-[12px] text-texto-3">Aparecen en PDFs, tickets y documentos. El rubro se elige en Configuración → Mi negocio → Tu negocio.</p>
       </header>
 
       <div className="grid gap-3.5 sm:grid-cols-2">
         {dato('nombreNegocio', 'Nombre del negocio', 'Encabeza los tickets, presupuestos y PDFs.')}
-        {dato('rubro', 'Rubro', 'A qué se dedica el comercio.')}
         {dato('direccion', 'Dirección', 'Sale en los documentos que se imprimen.')}
         {dato('telefono', 'Teléfono', 'Para que los clientes te contacten desde un PDF.')}
         {dato('email', 'Email', 'Opcional. Sale en los documentos.', 'sm:col-span-2')}
@@ -185,7 +185,7 @@ export const DatosNegocio = () => {
         {/* Volver a correr el onboarding, sin borrar nada */}
         <section className={cn(panel, 'mt-2 flex flex-col gap-3 p-4')}>
           <span className="text-seccion font-semibold">Configuración inicial</span>
-          <p className="text-[13px] text-texto-2">Vuelve a mostrar los pasos del primer uso (negocio, tu cuenta, preferencias y funciones). No borra ningún dato.</p>
+          <p className="text-[13px] text-texto-2">Vuelve a mostrar los pasos del primer uso (negocio, tu cuenta, rubro y preferencias). No borra ningún dato.</p>
           <Boton className="self-start" onClick={() => { setClave(''); setErrorClave(undefined); setRelanzarOpen(true) }}><RotateCcw size={15} />Volver a correrla</Boton>
         </section>
 

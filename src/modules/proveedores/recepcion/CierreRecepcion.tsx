@@ -3,6 +3,7 @@ import { format } from 'date-fns'
 import { cn } from '../../../lib/utils'
 import { useRecepcionStore, numeroOrden, numeroRecepcion, cantidadOk, type ResultadoRecepcion } from '../../../store/recepcionStore'
 import { useProveedoresStore } from '../../../store/proveedoresStore'
+import { useModulo } from '../../../lib/modulos'
 import { useEtiquetasStore } from '../../../store/etiquetasStore'
 import { useNavigationStore } from '../../../store/navigationStore'
 import { usePermiso } from '../../../lib/permisos'
@@ -68,6 +69,7 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
   }
 
   // ─── Etiquetas: productos sin código o recién dados de alta con código interno ───
+  const conCodigos = useModulo('cod')
   const paraEtiquetar = filas.filter(f => cantidadOk(f) > 0 && (f.codigo === null || (f.nuevo && f.codigo.startsWith(PREFIJO_INTERNO))))
   const imprimirEtiquetas = () => {
     pedirEtiquetas(paraEtiquetar.map(f => ({
@@ -161,7 +163,7 @@ export const CierreRecepcion = ({ resultado, onSalir }: { resultado: ResultadoRe
           </section>
         )}
 
-        {paraEtiquetar.length > 0 && (
+        {conCodigos && paraEtiquetar.length > 0 && (
           <section className={bloque}>
             <h2 className="text-titulo font-semibold">¿Imprimir etiquetas de {paraEtiquetar.length} producto{paraEtiquetar.length === 1 ? '' : 's'}?</h2>
             <p className="-mt-2 text-[13px] text-texto-2">Entraron productos sin código o con un código interno nuevo. Las copias salen de la cantidad recibida.</p>

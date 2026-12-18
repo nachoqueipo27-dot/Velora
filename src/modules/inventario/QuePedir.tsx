@@ -79,7 +79,7 @@ export const QuePedir = () => {
           <span>
             Con las ventas de las últimas 8 semanas (más peso a las 2 últimas, solo los días que abre el local). Se recomienda pedir cuando los días que
             quedan no alcanzan para la demora del proveedor (si no hay datos, 3 días) más {config.seguridad} de seguridad. La cantidad cubre {config.diasCubrir} días.
-            Se cambia en Configuración → Inventario.
+            Se cambia en Configuración → Productos y stock → Stock y vencimientos.
           </span>
         </div>
       )}

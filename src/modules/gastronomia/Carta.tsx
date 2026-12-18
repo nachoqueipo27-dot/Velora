@@ -172,12 +172,12 @@ export const Carta = () => {
             {platosEnCarta} plato{platosEnCarta === 1 ? '' : 's'} en la carta · {agotados} agotado{agotados === 1 ? '' : 's'} · {sugeridos.length} sugerido{sugeridos.length === 1 ? '' : 's'} hoy
           </span>
           <span className={cn('text-[12.5px]', activa ? 'text-texto-2' : 'text-alerta')}>
-            {activa ? `${publicadaHace(publicadoEn)}. Agotado y Sugerido hoy se publican solos en unos segundos.` : 'La carta online está apagada: se prende en Configuración → Gastronomía → Carta online.'}
+            {activa ? `${publicadaHace(publicadoEn)}. Agotado y Sugerido hoy se publican solos en unos segundos.` : 'La carta online está apagada: se prende en Configuración → Gastronomía → Carta QR.'}
           </span>
           {activa && error && <span role="alert" className="text-[12.5px] text-error">{error}</span>}
         </span>
         <span className="flex items-center gap-2.5">
-          {!activa && <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'carta-online' })}>Ir a Carta online</Boton>}
+          {!activa && <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'carta-online' })}>Ir a Carta QR</Boton>}
           <Boton principal={hayCambios} disabled={!hayCambios || guardando || soloVer} onClick={() => void guardar()}
             className={cn(!hayCambios && !guardando && 'border-ok/30 bg-ok-suave text-ok disabled:cursor-default disabled:opacity-100')} {...ed}>
             {guardando ? 'Guardando…' : hayCambios ? 'Guardar cambios' : 'Guardado'}

@@ -1,6 +1,6 @@
 # En palabras simples
 
-Cada palabra: "## Palabra", después "tema:" (caja, cobros, arca, turnos, stock, locales, documentos, general), "donde:" (dónde se ve en Velora) y el texto.
+Cada palabra: "## Palabra", después "tema:" (caja, cobros, arca, turnos, stock, locales, documentos, general), "donde:" (dónde se ve en Velora), "modulos:" (opcional: solo se ve con alguno prendido) y el texto.
 
 ## CAE
 tema: arca
@@ -100,31 +100,37 @@ El cuadradito que el cliente escanea con el celular para pagar. Velora confirma 
 ## Seña
 tema: turnos
 donde: Agenda → Nuevo turno
+modulos: agenda
 Una parte del precio que el cliente paga antes para reservar el turno.
 
 ## Comisión
 tema: turnos
 donde: Reportes → Turnos
+modulos: agenda
 Lo que gana cada profesional por los servicios que hizo.
 
 ## Paquete de sesiones
 tema: turnos
 donde: Productos y precios → Paquetes
+modulos: agenda
 Varias sesiones de un servicio que el cliente compra juntas, más baratas. Se descuentan una por turno.
 
 ## Hueco libre
 tema: turnos
 donde: Agenda
+modulos: agenda
 Un horario sin turnos en el que el profesional trabaja. Tocalo para cargar un turno.
 
 ## Stock mínimo
 tema: stock
 donde: ficha del producto
+modulos: stock
 La cantidad debajo de la cual el producto aparece como crítico y Velora te avisa que hay que pedir.
 
 ## Conjunto
 tema: stock
 donde: Productos y precios → Conjuntos
+modulos: stock
 Un producto armado con otros (por ejemplo, un combo). No tiene stock propio: se descuentan sus partes.
 
 ## Remito
@@ -135,6 +141,7 @@ El papel que acompaña la mercadería: dice qué se entregó, sin precios de fac
 ## Orden de compra
 tema: stock
 donde: Proveedores
+modulos: prov
 El pedido que le hacés a un proveedor. Cuando llega la mercadería, se recibe contra esa orden.
 
 ## Sincronizar
@@ -145,16 +152,19 @@ Que todas las PC tengan los mismos datos. Velora lo hace sola cada pocos segundo
 ## Transferencia entre locales
 tema: locales
 donde: Productos y precios → Todos los locales
+modulos: stock
 Mandar mercadería de un local a otro sin venderla.
 
 ## Orden de trabajo
 tema: general
 donde: Órdenes de trabajo
+modulos: ot
 Un trabajo para un cliente (un arreglo, un pedido especial) que avanza por estados hasta que se entrega.
 
 ## Presupuesto
 tema: general
 donde: Presupuestos, Documentos
+modulos: pres
 Lo que le cotizás a un cliente antes de hacer el trabajo. Cuando lo aprueba, pasa a orden.
 
 ## PIN
@@ -170,14 +180,17 @@ Un código propio del comercio para cada producto, para encontrarlo rápido aunq
 ## Ritmo
 tema: turnos
 donde: Clientes, la ficha de la clienta (Fidelidad)
+modulos: fide
 Cada cuánto viene una clienta: lo que suele tardar entre una visita y otra (mirando sus últimas 12). Con eso Velora sabe si viene a su ritmo, si se está atrasando (en riesgo) o si no volvió (perdida).
 
 ## Tarjeta de sellos
 tema: turnos
 donde: Configuración → Clientes y turnos → Fidelidad, el cobro
+modulos: fide
 Cada vez que la clienta se hace ese servicio suma un sello; al completar la tarjeta, el siguiente tiene premio (por ejemplo, el corte gratis).
 
 ## Lista de precios
 tema: stock
 donde: Productos y precios → Precios → Listas, y la venta
+modulos: listas
 Otros precios para el mismo producto (por ejemplo Mayorista, 15 % menos). Minorista es el precio de siempre.

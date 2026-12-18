@@ -4,7 +4,8 @@ import { abrirBase } from './baseNode'
 import { prepararBase } from '../../src/db/index'
 import { instalarDisparadores } from '../../src/sync/disparadores'
 import { aplicarLote, serializar } from '../../src/sync/filas'
-import { MENU_SIMPLE, MODULES, gruposMenu, useNavigationStore } from '../../src/store/navigationStore'
+import { MODULES, gruposMenu, menuSimple, useNavigationStore } from '../../src/store/navigationStore'
+import { MODULOS, esDisponible } from '../../src/lib/rubros'
 import { guardarMenuSimpleRol, menuSimpleRol, nivelesDeRol, usePermisosStore } from '../../src/lib/permisos'
 import { contarAvisosMenu } from '../../src/lib/avisosMenu'
 
@@ -12,26 +13,26 @@ const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); pro
 type Base = ReturnType<typeof abrirBase>
 const usar = (b: Base) => { ;(globalThis as any).__baseVelora = b }
 
-// ── Grupos según el negocio y el rol (MenuRol.dc.html) ──────────────────────
+// ── Grupos según lo prendido, la familia del rubro y el rol (59; los de cada rubro, en probar-rubros) ──
+const TODO = MODULOS.map(m => m.id).filter(esDisponible)
+const SIN_SALON = TODO.filter(id => !['salon', 'carta', 'comandas'].includes(id))
 const plano = (g: ReturnType<typeof gruposMenu>) => g.map(x => `${x.label ?? '-'}: ${x.modulos.join(', ')}`).join(' | ')
-const grupos = gruposMenu({ veFinanzas: true })
-ok(grupos.map(g => g.id).join() === 'inicio,vender,mercaderia,atender,negocio', 'siempre: Inicio, Vender, Mercadería, Atender y Mi negocio')
-ok(grupos[3].modulos[0] === 'agenda', 'Agenda es lo primero de Atender')
-// El menú filtra lo que no se ve: sin Agenda, Atender queda con Clientes, OT y Presupuestos.
-const visibles = (ids: string[]) => (g: ReturnType<typeof gruposMenu>) => g.map(x => ({ ...x, modulos: x.modulos.filter(m => ids.includes(m === 'recepcion' ? 'proveedores' : m)) })).filter(x => x.modulos.length)
+// Lo que el rol no puede ver lo saca el menú: acá, como Sidebar.
+const visibles = (ids: string[]) => (g: ReturnType<typeof gruposMenu>) => g.map(x => ({ ...x, modulos: x.modulos.filter(m => ids.includes(m === 'recepcion' ? 'proveedores' : m === 'tienda-online' ? 'punto-venta' : m)) })).filter(x => x.modulos.length)
 const encargado = ['dashboard', 'punto-venta', 'caja-diaria', 'devoluciones', 'clientes', 'presupuestos', 'ordenes-trabajo', 'agenda', 'inventario', 'proveedores', 'reportes', 'empleados', 'documentos']
-ok(plano(visibles(encargado)(gruposMenu({ veFinanzas: false }))) ===
-  '-: dashboard | Vender: punto-venta, caja-diaria, devoluciones | Mercadería: inventario, recepcion, proveedores | Atender: agenda, clientes, ordenes-trabajo, presupuestos | Control: reportes, empleados, documentos',
-  'encargado con turnos: Vender, Mercadería, Atender y "Control" sin Finanzas')
-ok(gruposMenu({ veFinanzas: true })[4].label === 'Mi negocio', 'dueño: "Mi negocio" con Finanzas')
-const comercio = visibles([...encargado.filter(m => m !== 'agenda'), 'finanzas'])(gruposMenu({ veFinanzas: true }))
-ok(plano(comercio).includes('Mercadería: inventario, recepcion, proveedores | Atender: clientes, ordenes-trabajo, presupuestos'), 'comercio sin turnos: Atender sin Agenda, después de Mercadería')
-ok(!gruposMenu({ veFinanzas: true }).some(g => g.modulos.includes('lista-precios' as never)), 'Lista de precios sale del menú')
-ok(MENU_SIMPLE.join() === 'agenda,punto-venta,pedidos-online,clientes,ordenes-trabajo,caja-diaria', 'menú simple: Agenda, Punto de venta, Pedidos online (52, con el catálogo prendido), Clientes, OT y Mi caja')
-ok(gruposMenu({ veFinanzas: true })[1].modulos.join() === 'punto-venta,salon,comandas-vivo,pedidos-carta,gastronomia,pedidos-online,caja-diaria,devoluciones', 'Vender: El salón, Comandas en vivo (58) y Pedidos de la carta (55), la Carta (54) y Pedidos online (52) van después del Punto de venta')
-const cajeroTurnos = MENU_SIMPLE.filter(m => ['agenda', 'punto-venta', 'clientes', 'caja-diaria'].includes(m))
-ok(cajeroTurnos.join() === 'agenda,punto-venta,clientes,caja-diaria', 'cajero con turnos y sin OT: como el diseño')
-ok(MODULES.find(m => m.id === 'inventario')!.label === 'Productos y precios' && MODULES.find(m => m.id === 'empleados')!.label === 'Equipo', 'nombres nuevos: Productos y precios y Equipo')
+ok(plano(visibles(encargado)(gruposMenu({ veFinanzas: false, modulos: SIN_SALON, familia: 'ali' }))) ===
+  '-: dashboard | Vender: punto-venta, caja-diaria, devoluciones, tienda-online | Atender: agenda, clientes, ordenes-trabajo, presupuestos | Mercadería: inventario, recepcion, proveedores | Control: reportes, empleados, documentos',
+  'encargado de un comercio: Vender primero y "Control" sin Finanzas')
+ok(gruposMenu({ veFinanzas: true, modulos: SIN_SALON, familia: 'ser' }).map(g => g.id).join() === 'inicio,atender,vender,mercaderia,negocio', 'servicios: Atender primero')
+ok(gruposMenu({ veFinanzas: true, modulos: TODO, familia: 'gas' }).map(g => g.id).join() === 'inicio,salon,vender,atender,mercaderia,negocio', 'gastronomía: Salón y pedidos primero')
+ok(gruposMenu({ veFinanzas: true, modulos: SIN_SALON, familia: 'com' }).at(-1)!.label === 'Mi negocio', 'dueño: "Mi negocio" con Finanzas')
+ok(plano(gruposMenu({ veFinanzas: true, modulos: [], familia: 'com' })) === '-: dashboard | Vender: punto-venta, caja-diaria, devoluciones | Atender: clientes | Mi negocio: reportes, finanzas, empleados, documentos', 'sin nada prendido queda lo que viene siempre')
+ok(!gruposMenu({ veFinanzas: true, modulos: TODO, familia: 'com' }).some(g => g.modulos.includes('lista-precios' as never)), 'Lista de precios no está en el menú')
+ok(!plano(gruposMenu({ veFinanzas: true, modulos: TODO, familia: 'gas' })).includes('tienda-online'), 'en gastronomía, la tienda está adentro de Pedidos online')
+ok(menuSimple({ modulos: ['agenda', 'stock'], familia: 'ser' }).join() === 'agenda,punto-venta,clientes,caja-diaria', 'cajero con turnos y sin OT: como el diseño')
+ok(menuSimple({ modulos: ['ot', 'stock'], familia: 'tal' }).join() === 'punto-venta,clientes,ordenes-trabajo,caja-diaria', 'cajero de un taller: Punto de venta, Clientes, OT y Mi caja')
+ok(menuSimple({ modulos: ['salon', 'comandas', 'carta'], familia: 'gas' }).join() === 'salon,punto-venta,pedidos-online,clientes,caja-diaria', 'cajero de un restaurante: arranca por el Salón')
+ok(MODULES.find(m => m.id === 'inventario')!.label === 'Productos y precios' && MODULES.find(m => m.id === 'empleados')!.label === 'Equipo', 'nombres: Productos y precios y Equipo')
 
 // ── Lista de precios redirige a la pestaña Precios ──────────────────────────
 useNavigationStore.setState({ activeModule: 'dashboard', pedido: null })
@@ -48,7 +49,7 @@ const niveles = Object.fromEntries(Object.keys(usePermisosStore.getState().nivel
 usePermisosStore.setState({ niveles: { ...niveles, dashboard: 'editar', 'lista-precios': 'editar' }, listo: true })
 useNavigationStore.setState({ activeModule: 'dashboard', pedido: null })
 useNavigationStore.getState().pedir({ modulo: 'inventario', seccion: 'precios' })
-useNavigationStore.getState().actualizarModulosVisibles(['inventario', 'lista-precios'])
+useNavigationStore.getState().actualizarModulosVisibles(['stock', 'listas'])
 nav = useNavigationStore.getState()
 ok(!nav.modulosVisibles.includes('inventario') && nav.modulosVisibles.includes('lista-precios') && nav.activeModule === 'inventario',
   'solo Precios: Productos y precios no se cierra (la pantalla muestra solo la pestaña Precios)')

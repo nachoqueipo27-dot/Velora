@@ -16,6 +16,7 @@ import { usePermisosStore } from '../../src/lib/permisos'
 import { useAuthGlobalStore } from '../../src/store/authGlobalStore'
 import { useSessionStore } from '../../src/store/sessionStore'
 import { useNegocioStore } from '../../src/store/negocioStore'
+import { conOrigenes, convertirFunciones } from '../../src/lib/rubros'
 import { useInventarioStore } from '../../src/store/inventarioStore'
 import { usePosStore } from '../../src/store/posStore'
 import { useCajaStore } from '../../src/store/cajaStore'
@@ -114,7 +115,8 @@ quien({ id: 1, nombre: DUENA.nombre })
 reloj(-75, 9)
 // ── El negocio ──────────────────────────────────────────────────────────────
 await useNegocioStore.getState().guardar({
-  nombreNegocio: 'Almacén y Peluquería La Esquina', rubro: 'Almacén y peluquería', direccion: 'Av. San Martín 1450, Rosario',
+  nombreNegocio: 'Almacén y Peluquería La Esquina', // 59: almacén con peluquería, y además OT y Presupuestos (todo menos lo de salón).
+  ...conOrigenes({ ...convertirFunciones(null), rubroSecundario: 'belleza' }), avisoRubroVisto: true, direccion: 'Av. San Martín 1450, Rosario',
   telefono: '11 5555-0100', email: 'hola@laesquina.example.com', horario: { dias: [1, 2, 3, 4, 5, 6], desde: '09:00', hasta: '20:00' },
 })
 

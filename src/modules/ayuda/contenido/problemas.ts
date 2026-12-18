@@ -56,24 +56,24 @@ export const PROBLEMAS: ProblemaAyuda[] = [
     ],
   },
   {
-    id: 'pedidos-catalogo', titulo: 'No me llegan los pedidos del catálogo', opcion: 'No me llegan los pedidos del catálogo',
+    id: 'pedidos-catalogo', modulos: ['tienda', 'mayor'], titulo: 'No me llegan los pedidos del catálogo', opcion: 'No me llegan los pedidos del catálogo',
     resumen: 'Un cliente dice que pidió y el pedido no aparece en Velora.', palabras: 'pedido online catálogo carrito mayorista whatsapp no llega aviso',
     chequeos: [
-      { titulo: '¿El catálogo está activo?', texto: 'En Configuración → Catálogo online, el interruptor de arriba tiene que estar prendido (o el acceso mayorista, si el pedido es de un comercio).' },
+      { titulo: '¿El catálogo está activo?', texto: 'En Configuración → Online → Tienda online, el interruptor de arriba tiene que estar prendido (o el de Catálogo mayorista, si el pedido es de un comercio).' },
       { titulo: '¿Esta PC tiene internet?', texto: 'Velora trae los pedidos cada minuto mientras está abierta. Mirá el ícono de la nube, arriba a la derecha.' },
-      { titulo: 'Abrí Pedidos online', texto: 'Al entrar a Vender → Pedidos online, Velora los busca en el momento. Si hay un problema, lo ves en una franja arriba de la lista.' },
+      { titulo: 'Abrí los pedidos', texto: 'Al entrar a Tienda online (o Pedidos online, en gastronomía) desde el menú, Velora los busca en el momento. Si hay un problema, lo ves en una franja arriba de la lista.' },
       { titulo: '¿El cliente terminó de pagar?', texto: 'Los pedidos con Mercado Pago llegan cuando el pago se aprueba. Si el cliente cerró la página antes de pagar, el pedido no entra.' },
     ],
   },
   {
-    id: 'sonido-mesas', titulo: 'No suenan los pedidos de las mesas', opcion: 'No suenan los pedidos de las mesas',
+    id: 'sonido-mesas', modulos: ['carta'], titulo: 'No suenan los pedidos de las mesas', opcion: 'No suenan los pedidos de las mesas',
     resumen: 'Una mesa pidió o llamó al mozo desde el QR y Velora no sonó.', palabras: 'mesa qr carta ronda mozo llamar sonido timbre salón cocina comanda',
     chequeos: [
-      { titulo: '¿La carta online está activa?', texto: 'En Configuración → Gastronomía → Carta online, «Publicar» tiene que estar prendido. Con la carta apagada, las mesas no pueden pedir.' },
+      { titulo: '¿La carta online está activa?', texto: 'En Configuración → Gastronomía → Carta QR, «Publicar» tiene que estar prendido. Con la carta apagada, las mesas no pueden pedir.' },
       { titulo: '¿Está prendido «Salón con mesas»?', texto: 'En Configuración → Gastronomía → General. Sin ese modo, Velora no trae lo de las mesas.' },
       { titulo: '¿Esta PC tiene internet?', texto: 'Velora trae lo de las mesas al instante y, por las dudas, cada minuto (cada 20 segundos con El salón o Comandas en vivo abiertos). Mirá el ícono de la nube, arriba a la derecha.' },
       { titulo: '¿Se escucha la PC?', texto: 'Subí el volumen de Windows y de los parlantes, y fijate que no estén en silencio. Es el mismo sonido de los pedidos online.' },
-      { titulo: 'Abrí El salón', texto: 'Al entrar a Vender → El salón, Velora busca lo nuevo en el momento. Si hay un problema para traerlo, lo dice arriba del plano.' },
+      { titulo: 'Abrí El salón', texto: 'Al entrar a Salón desde el menú, Velora busca lo nuevo en el momento. Si hay un problema para traerlo, lo dice arriba del plano.' },
     ],
   },
 ]

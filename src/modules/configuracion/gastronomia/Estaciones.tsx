@@ -15,7 +15,7 @@ import { probarImpresoraComandas } from '../../../lib/gastronomia/comandas'
 import { Boton, Dialogo } from '../../../components/ui/kit'
 import { Interruptor, Tarjeta } from '../catalogo/comunes'
 
-// Configuración → Gastronomía → Estaciones (58, Estaciones.dc.html): por dónde sale cada plato.
+// Configuración → Gastronomía → Comandas y estaciones (58, Estaciones.dc.html): por dónde sale cada plato.
 // Una fila por estación: el nombre, las categorías de la carta que salen por ahí (cada una en una
 // sola: si se elige en otra, se mueve y avisa), la impresora de comandas de ESTA PC (o sin impresora:
 // solo se ve en Comandas en vivo) con su prueba, y los minutos para amarillo y rojo. Cocina y Barra
@@ -192,7 +192,7 @@ export const Estaciones = () => {
                   {esDeFabrica(f.uid) && <span className="ml-[18px] self-start rounded-pastilla bg-superficie-suave px-2 py-0.5 text-[11.5px] font-bold text-texto-3">De fábrica</span>}
                 </div>
                 <div className="col-span-2 flex flex-wrap gap-1.5 xl:col-span-1">
-                  {!categorias.length && <span className="text-[12.5px] text-texto-2">Todavía no hay categorías en la carta: se prenden en Gastronomía → Carta.</span>}
+                  {!categorias.length && <span className="text-[12.5px] text-texto-2">Todavía no hay categorías en la carta: se prenden en la Carta (en el menú, Pedidos online).</span>}
                   {categorias.map(k => {
                     const on = deEstacion(k.id) === f.uid
                     return (

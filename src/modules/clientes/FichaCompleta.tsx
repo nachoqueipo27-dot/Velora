@@ -36,6 +36,7 @@ import { Boton, Dialogo, Pastilla, campo, etiqueta, panel } from '../../componen
 import { PaquetesDelCliente } from '../inventario/paquetes/PaquetesDelCliente'
 import { iniciales } from './ListadoClientes'
 import { FidelidadClienta } from './FidelidadClienta'
+import { useModulo } from '../../lib/modulos'
 
 // Ficha del cliente (39c, FichaCliente.dc.html): cabecera con etiquetas automáticas y lo que
 // prefiere, los 6 números, el próximo turno, el historial unificado de turnos y compras, la ficha
@@ -84,7 +85,9 @@ export const FichaCompleta = ({ cliente: c, onVolver, onEditar, onEliminado, onI
   const [otros, setOtros] = useState<EntradaFicha[]>([])
   const [filtro, setFiltro] = useState<Filtro>('todo')
   // 42c: pestañas Historial y Fidelidad (Fidelidad.dc.html).
-  const [pestana, setPestana] = useState<'historial' | 'fidelidad'>('historial')
+  const [elegida, setPestana] = useState<'historial' | 'fidelidad'>('historial')
+  const conFidelidad = useModulo('fide'), conAgenda = useModulo('agenda') // 59
+  const pestana = conFidelidad ? elegida : 'historial'
   const [abierta, setAbierta] = useState<string | null>(null)
   const [verFichas, setVerFichas] = useState(false)
   const [saldo, setSaldo] = useState(0)
@@ -151,17 +154,17 @@ export const FichaCompleta = ({ cliente: c, onVolver, onEditar, onEliminado, onI
         <div className="flex flex-wrap gap-2">
           {wa && <Boton onClick={() => { abrirWhatsApp(wa).catch(() => toast.error('No se pudo abrir WhatsApp')) }}><MessageCircle size={14} />Escribir por WhatsApp</Boton>}
           <Boton onClick={onEditar} {...ed}><Pencil size={14} />Editar</Boton>
-          <Boton principal onClick={darTurno}><CalendarPlus size={14} />Darle un turno</Boton>
+          {conAgenda && <Boton principal onClick={darTurno}><CalendarPlus size={14} />Darle un turno</Boton>}
         </div>
       </header>
       {c.telefono.trim() && !wa && <TelefonoInvalido chico nombre={c.nombre} telefono={c.telefono} texto="" onCorregir={onEditar} />}
 
-      <nav aria-label="Secciones de la ficha" className="flex gap-1 border-b border-borde px-1">
+      {conFidelidad && <nav aria-label="Secciones de la ficha" className="flex gap-1 border-b border-borde px-1">
         {([['historial', 'Historial'], ['fidelidad', 'Fidelidad']] as const).map(([id, t]) => (
           <button key={id} type="button" aria-current={pestana === id ? 'page' : undefined} onClick={() => setPestana(id)} data-ayuda={id === 'fidelidad' ? 'pestana-fidelidad' : undefined}
             className={cn('-mb-px border-b-2 px-3 py-2 text-[14px]', pestana === id ? 'border-acento font-semibold text-texto' : 'border-transparent text-texto-2 hover:text-texto')}>{t}</button>
         ))}
-      </nav>
+      </nav>}
 
       {pestana === 'fidelidad' ? <FidelidadClienta key={`${c.id}-${recargar}`} cliente={c} /> : <>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

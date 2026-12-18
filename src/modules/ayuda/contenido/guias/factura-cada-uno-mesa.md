@@ -7,6 +7,7 @@ minutos: 3
 nueva: si
 pantalla: punto-venta
 ruta: punto-venta
+modulos: carta
 resumen: La mesa se cobra como una sola venta, pero cada uno se lleva su ticket y, si la pide, su factura de ARCA por lo que pagó.
 ojo: Entre todas las facturas de la mesa nunca se factura más que el total de la venta. Si la mesa ya tiene una factura por el total, las partes solo imprimen tickets. La propina nunca va en la factura.
 relacionadas: cobrar-mesa-pagada, atender-mesas-qr, conectar-arca, nota-credito

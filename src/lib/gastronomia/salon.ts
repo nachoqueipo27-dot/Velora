@@ -11,7 +11,7 @@ import { fichajeActivo, fechaLocal } from '../empleados/fichaje'
 import { ErrorReservas, esPublicador, mensajeError } from '../agenda/reservasOnline'
 import { leerPlano, type MesaPlano, type Plano } from './plano'
 import { conSalon, leerConfigGastronomia } from './config'
-import { useNegocioStore } from '../../store/negocioStore'
+import { moduloPrendido } from '../modulos'
 import { cambiarGuardadoCarta, completarCarta, estadoCarta, leerGuardadoCarta, type ConfigCarta, type Turno } from './cartaOnline'
 import { avisoComandas, imprimirComandas, nombreEstacion, sectoresDe, estacionDePlato, type DatosComanda, type EstacionComanda, type PlatoComanda, type ResultadoComandas } from './comandas'
 import { desfaseDe, nivelDe, relojComanda, segundosDesde, type ComandaCarta } from './cronometro'
@@ -705,8 +705,7 @@ export function iniciarSalon(): () => void {
     junta = setTimeout(() => { junta = null; void traerSalon() }, 1_000)
   }
   const refrescar = async () => {
-    const funciones = useNegocioStore.getState().datos.funcionesHabilitadas
-    habilitado = (!funciones || funciones.includes('gastronomia')) && conSalon(await leerConfigGastronomia())
+    habilitado = (moduloPrendido('salon') || moduloPrendido('carta')) && conSalon(await leerConfigGastronomia())
     if (!habilitado) { useSalon.setState({ activa: false, timbre: false }); pararTimbre?.(); pararTimbre = null; canal = null; return }
     const g = await leerGuardadoCarta()
     // Con 1 PC solo se activa desde esta PC; con varias, otra PC la pudo prender.

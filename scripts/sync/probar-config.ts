@@ -8,6 +8,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { abrirBase } from './baseNode'
+import { prendidosDe } from '../../src/lib/rubros'
 import { prepararBase } from '../../src/db/index'
 import { AJUSTES, CATALOGO, enCatalogo } from '../../src/lib/configuracion/catalogo'
 import { aplicarCopia, cambiosDe, copiaParaDeshacer, deshacerCopia, leerFoto, prepararCopia, valoresActuales, type ContextoPC, type FotoConfig } from '../../src/lib/configuracion/copiar'
@@ -93,6 +94,7 @@ async function pc(estado: { equipo: string; local: string; nro: number }) {
 }
 const pon = (db: Awaited<ReturnType<typeof pc>>, clave: string, valor: unknown) =>
   db.execute('INSERT INTO configuracion (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor', [clave, typeof valor === 'string' ? valor : JSON.stringify(valor)])
+const prepararDe = (rubro: unknown) => ({ ...JSON.parse(JSON.stringify(fotoA)), valores: { 'datos_negocio.rubro': rubro } }) as FotoConfig
 const tabla = async (db: Awaited<ReturnType<typeof pc>>) => JSON.stringify(await db.select('SELECT clave, valor FROM configuracion ORDER BY clave'))
 const tablaPdf = async (db: Awaited<ReturnType<typeof pc>>) => JSON.stringify(await db.select('SELECT tipo, bloques, actualizado_en FROM configuracion_pdf ORDER BY tipo'))
 const sync = async (db: Awaited<ReturnType<typeof pc>>) => JSON.stringify(await db.select('SELECT dispositivo_uid, local_id, nro_caja, cursor FROM _sync_estado'))
@@ -102,7 +104,7 @@ const A = await pc({ equipo: 'caja-a', local: 'centro', nro: 1 })
 await pon(A, 'ticket_config', { impresora: 'EPSON TM-T20', ancho: 58, pagina: 'pc850', qrNativo: false, modo: 'directa', cajon: true, alConfirmar: 'preguntar', mensajeDia: 'Gracias por venir', regalo: 'preguntar', garantia: true, garantiaMeses: 12, cupon: true, cuponPct: 15, cuponDias: 20, resena: true, resenaCada: 3, cierre: true, sistemaVelora: false })
 await pon(A, 'escaneo', { sonido: false, accionDesconocido: 'alta', balanza: { activo: true, prefijo: '21', digitosProducto: 4, trae: 'peso', decimales: 3 } })
 await pon(A, 'cierre_umbral_diferencia', '250000')
-await pon(A, 'datos_negocio', { nombreNegocio: 'Almacén Sol', rubro: 'Almacén', direccion: 'San Martín 100', telefono: '351 111 1111', email: 'sol@ejemplo.com', logo: null, funcionesHabilitadas: null, horario: { dias: [1, 2, 3, 4, 5], desde: '08:00', hasta: '20:00' }, linkResenas: 'https://g.page/sol' })
+await pon(A, 'datos_negocio', { nombreNegocio: 'Almacén Sol', rubro: 'almacen', rubroSecundario: 'frescos', modulos: prendidosDe('almacen', 'frescos'), avisoRubroVisto: true, direccion: 'San Martín 100', telefono: '351 111 1111', email: 'sol@ejemplo.com', logo: null, horario: { dias: [1, 2, 3, 4, 5], desde: '08:00', hasta: '20:00' }, linkResenas: 'https://g.page/sol' })
 await pon(A, 'pantalla_externa', { monitores: { 'DELL P2219H|1920x1080': { uso: 'pagos', duplicar: true, orientacion: 'horizontal', letraGrande: true, qrGrande: true, cuponResena: false, pasarAPagos: true, bucle: true, sinSonido: true } }, volumen: 30, silencio: false, segundosImagen: 10, archivos: [{ archivo: 'promo.mp4', nombre: 'promo.mp4', tipo: 'video', duracion: 12, error: null }] })
 await pon(A, 'backup', { frecuencia: 'horas', cadaHoras: 4, horaDiaria: '23:00', destinos: ['D:\\Backups Velora'], limite: 10, umbralEspacioMB: 500 })
 await pon(A, 'licencia_token', 'token-de-A')
@@ -136,6 +138,7 @@ const antesB = { cfg: await tabla(B), pdf: await tablaPdf(B), sync: await sync(B
 
 const prepB = await prepararCopia(B, fotoA, ctxB)
 const cambiosB = cambiosDe(prepB)
+ok(!cambiosDe(await prepararCopia(B, prepararDe('Kiosco de barrio'), ctxB)).some(c => c.ajuste.id === 'datos_negocio.rubro'), '59: el rubro de texto libre de una PC con una versión de antes no se copia')
 ok(prepB.desconocidos.length === 3, `"3 ajustes no se pueden copiar a esta versión" → ${prepB.desconocidos.length}`)
 ok(prepB.elecciones.length === 0, 'B: nada para elegir (misma impresora, una segunda pantalla)')
 ok(prepB.resueltas.some(r => r.includes('EPSON TM-T20')) && prepB.resueltas.some(r => r.includes('misma posición')), 'B: la impresora por nombre y la pantalla por posición se resuelven solas')
@@ -154,6 +157,8 @@ const vB = await valoresActuales(B)
 const distintos = AJUSTES.filter(a => a.id !== 'pantalla_externa.monitores' && a.id !== 'tema' && JSON.stringify(vA[a.id]) !== JSON.stringify(vB[a.id])).map(a => a.id)
 ok(distintos.length === 0, `prueba 1: todo igual en B${distintos.length ? ' (distintos: ' + distintos.join(', ') + ')' : ''}`)
 ok(useThemeStore.getState().theme === 'dark', 'prueba 1: tema oscuro en B')
+const negocioB = JSON.parse((await B.select<{ valor: string }[]>(`SELECT valor FROM configuracion WHERE clave = 'datos_negocio'`))[0].valor)
+ok(negocioB.rubro === 'almacen' && negocioB.rubroSecundario === 'frescos' && negocioB.modulos.peso?.origen === 'secundario', '59: el rubro, el segundo rubro y los módulos viajan con la configuración copiada')
 const pantallaB = JSON.parse((await B.select<{ valor: string }[]>(`SELECT valor FROM configuracion WHERE clave = 'pantalla_externa'`))[0].valor)
 ok(pantallaB.monitores['SAMSUNG S22|1920x1080']?.uso === 'pagos' && pantallaB.monitores['SAMSUNG S22|1920x1080']?.letraGrande === true && !pantallaB.archivos,
   'prueba 1: la pantalla de Pagos va al monitor de B en la misma posición (sin los videos de A)')

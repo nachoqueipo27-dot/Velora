@@ -7,6 +7,7 @@ import { calcularMetricas, diasEntre, fechaLocal } from './metricas'
 import { listarProgramas, textoPremio, type Programa } from './programas'
 import { enPeriodoCumple } from './cobro'
 import { filtroModulo } from '../compartir'
+import { moduloPrendido } from '../modulos'
 
 // Avisos de fidelidad por WhatsApp (42c): "Volvé cuando te toca", "Te falta 1", "Ganaste un
 // premio", "Te extrañamos", "Feliz cumpleaños" (con el regalo) y "Subiste de nivel". Aparecen en
@@ -46,6 +47,7 @@ const premioEnAviso = (p: Programa) => {
  * estas N" (ese aviso para esas clientas, si corresponde por las reglas de arriba).
  */
 export async function avisosFidelidad(o: { ahora?: Date; cfg: ConfigAvisos; negocio: Valores; soloClientas?: number[]; tipo?: TipoAviso }): Promise<{ mensajes: Mensaje[]; sinPermiso: number; recientes: number }> {
+  if (!moduloPrendido('fide')) return { mensajes: [], sinPermiso: 0, recientes: 0 }
   const ahora = o.ahora ?? new Date()
   const hoy = fechaLocal(ahora)
   const db = await getDb()

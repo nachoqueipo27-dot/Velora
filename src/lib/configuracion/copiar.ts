@@ -260,7 +260,7 @@ export function cambiosDe(p: Preparacion, elegidas: Record<string, string> = {})
   const out: Cambio[] = []
   const poner = (id: string, despues: unknown, nota?: string) => {
     const a = ajuste(id)
-    if (a && !iguales(p.actual[id], despues)) out.push({ ajuste: a, antes: p.actual[id] ?? null, despues, nota })
+    if (a && (a.valido?.(despues) ?? true) && !iguales(p.actual[id], despues)) out.push({ ajuste: a, antes: p.actual[id] ?? null, despues, nota })
   }
   for (const a of AJUSTES) if (a.destino === 'copiar' && a.id in v) poner(a.id, v[a.id])
 

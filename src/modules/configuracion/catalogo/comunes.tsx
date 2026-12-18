@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { cn } from '../../../lib/utils'
 import { aCentavos, formatearPesos } from '../../../lib/dinero'
 
-// Piezas de Configuración → Catálogo online (51), con el estilo de los diseños CatalogoOnline y
+// Piezas de Configuración → Online (51), con el estilo de los diseños CatalogoOnline y
 // CatalogoMayorista (iguales a las de Reservas online).
 
 export const Interruptor = ({ activo, onCambiar, etiqueta, disabled }: { activo: boolean; onCambiar: (v: boolean) => void; etiqueta: string; disabled?: boolean }) => (

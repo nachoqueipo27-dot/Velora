@@ -4,6 +4,7 @@ import { toast } from '../../../store/toastStore'
 import { useNavigationStore } from '../../../store/navigationStore'
 import { Boton } from '../../../components/ui/kit'
 import { useEdicion } from '../../../lib/permisos'
+import { useModulo } from '../../../lib/modulos'
 import {
   MODOS, guardarConfigGastronomia, leerConfigGastronomia, listarMozos, marcarMozo,
   type ConfigGastronomia, type EmpleadoMozo, type ModoGastronomia,
@@ -18,6 +19,7 @@ import { Fila, Interruptor, Tarjeta } from '../catalogo/comunes'
 export const GastroGeneral = () => {
   const ed = useEdicion('configuracion')
   const soloVer = 'disabled' in ed
+  const conComandas = useModulo('comandas')
   const [config, setConfig] = useState<ConfigGastronomia | null>(null)
   const [mozos, setMozos] = useState<EmpleadoMozo[] | null>(null)
   useEffect(() => {
@@ -65,16 +67,16 @@ export const GastroGeneral = () => {
           ))}
         </Tarjeta>
       </div>
-      <div data-ayuda="gastro-comandas">
+      {conComandas && <div data-ayuda="gastro-comandas">
         <Tarjeta titulo="Comandas e impresoras" ayuda="Las impresoras de las comandas ahora se eligen por estación (Cocina, Barra y las que sumes), junto con los minutos de su cronómetro.">
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}>
-              <Printer size={14} aria-hidden="true" />Ir a Estaciones
+              <Printer size={14} aria-hidden="true" />Ir a Comandas y estaciones
             </Boton>
-            <span className="text-[12.5px] text-texto-2">Configuración → Gastronomía → Estaciones</span>
+            <span className="text-[12.5px] text-texto-2">Configuración → Gastronomía → Comandas y estaciones</span>
           </div>
         </Tarjeta>
-      </div>
+      </div>}
     </div>
   )
 }

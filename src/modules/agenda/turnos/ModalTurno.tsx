@@ -23,6 +23,7 @@ import { CobroSena, type PedidoSena } from './CobroSena'
 import { hora, nombreCorto } from './comun'
 import { resumenClienta, type ResumenClienta } from '../../../lib/fidelidad/clienta'
 import { premioParaTurno } from '../../../lib/fidelidad/cobro'
+import { useModulo } from '../../../lib/modulos'
 import { useAlcanceStore } from '../../../lib/alcance'
 import { Chip, ChipEstado } from '../../../components/fidelidad/ChipEstado'
 
@@ -65,6 +66,7 @@ const REPETIR: { id: string; t: string; r: Repetir | null }[] = [
 
 export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; inicial: InicialTurno | null; onCerrar: () => void }) => {
   const { pros, servicios, config, recargar } = useAgendaTurnos()
+  const conFidelidad = useModulo('fide')
   const cuentaMP = useMPStore(s => (s.cuenta.conectada ? s.cuenta : null))
   const [cliente, setCliente] = useState<ClienteElegido | null>(null)
   const [telefono, setTelefono] = useState('')
@@ -309,7 +311,7 @@ export const ModalTurno = ({ abierto, inicial, onCerrar }: { abierto: boolean; i
                     <input value={telefono} onChange={e => setTelefono(e.target.value)} inputMode="tel" placeholder="Teléfono (para avisarle por WhatsApp)" className={cn(campo, 'h-8 w-60')} />
                     {ultima && <span>Última visita: {ultima}</span>}
                   </span>)}
-              {cliente && fid && (fid.estado || fid.nivel || fid.ritmo) && (
+              {conFidelidad && cliente && fid && (fid.estado || fid.nivel || fid.ritmo) && (
                 <span className="flex flex-wrap gap-1.5" data-ayuda="fidelidad-turno">
                   <ChipEstado estado={fid.estado} />
                   {fid.nivel && <Chip className="bg-alerta-suave text-alerta">{fid.nivel.nombre}</Chip>}

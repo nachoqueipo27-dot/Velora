@@ -4,7 +4,7 @@ import { cn } from '../../lib/utils'
 import { campo } from '../../components/ui/kit'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { NOMBRE_ROL, type Rol } from '../../lib/ayuda/contenido'
-import { PASOS_INICIALES, marcarManual, pasosHechos, pasosManuales, rolDeUsuario } from '../../lib/ayuda/primerosPasos'
+import { marcarManual, pasosDelRol, pasosHechos, pasosManuales, rolDeUsuario } from '../../lib/ayuda/primerosPasos'
 import { irARuta } from './store'
 import type { VistaAyuda } from './index'
 
@@ -23,7 +23,7 @@ export const PrimerosPasos = ({ ir }: { ir: (v: VistaAyuda) => void }) => {
     return () => { vivo = false }
   }, [rol, vuelta])
 
-  const pasos = PASOS_INICIALES[rol]
+  const pasos = pasosDelRol(rol)
   const n = hechos ? pasos.filter(p => hechos.has(p.id)).length : 0
   const actual = hechos ? pasos.find(p => !hechos.has(p.id))?.id : undefined
   const manual = pasosManuales()

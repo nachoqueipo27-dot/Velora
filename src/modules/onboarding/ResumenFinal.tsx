@@ -8,8 +8,8 @@ import { hashPassword } from '../../lib/crypto'
 import { labelPreguntaSeguridad } from '../../lib/preguntasSeguridad'
 import { Button } from '../../components/ui/Button'
 import { cn } from '../../lib/utils'
-import { FUNCIONES_DISPONIBLES } from './types'
-import { useNegocioStore, datosDesdeOnboarding } from '../../store/negocioStore'
+import { useNegocioStore, datosDesdeOnboarding, rubrosDe } from '../../store/negocioStore'
+import { esRubro, listaPrendidos, nombresDe, prendido, rubroPorId } from '../../lib/rubros'
 import { useNavigationStore } from '../../store/navigationStore'
 
 // Guarda el Admin General nacido del onboarding: empleado en la DB del negocio
@@ -97,8 +97,10 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
   const [conExcel, setConExcel] = useState(false)
   const { setUsuario } = useSessionStore()
 
-  const habilitadas = data.funcionesHabilitadas ?? []
-  const modulosActivos = FUNCIONES_DISPONIBLES.filter(f => habilitadas.includes(f.id)).length
+  // El rubro y lo que trae. Al volver a correrlo, lo que ya estaba prendido sigue prendido.
+  const datosNegocio = useNegocioStore(s => s.datos)
+  const rubros = rubrosDe(datosDesdeOnboarding(data, relanzado ? rubrosDe(datosNegocio) : null))
+  const conStock = !!rubros && prendido(rubros.modulos, 'stock')
 
   const handleConfirm = async () => {
     // La contraseña y la respuesta no se guardan en la PC: si se reabrió la app a mitad
@@ -150,12 +152,14 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
     })
     // Datos del negocio a la base (desde la 1.3.5 se leen solo de ahí).
     try {
-      await useNegocioStore.getState().guardar(datosDesdeOnboarding(data))
+      const negocio = useNegocioStore.getState()
+      if (relanzado && !negocio.cargado) await negocio.cargar()
+      await negocio.guardar(datosDesdeOnboarding(data, relanzado ? rubrosDe(useNegocioStore.getState().datos) : null))
     } catch (e) {
       console.error('[onboarding] No se pudieron guardar los datos del negocio:', e)
     }
     completarOnboarding()
-    if (conExcel) useNavigationStore.getState().pedir({ modulo: 'inventario', seccion: 'importar' })
+    if (conExcel && conStock) useNavigationStore.getState().pedir({ modulo: 'inventario', seccion: 'importar' })
   }
 
   return (
@@ -170,7 +174,6 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
       <div className="flex flex-col gap-3 max-h-[340px] overflow-y-auto pr-1">
         <Section title="Negocio">
           <Row label="Nombre" value={data.nombreNegocio ?? ''} />
-          <Row label="Rubro" value={data.rubro ?? ''} />
           <Row label="Dirección" value={data.direccion ?? ''} />
           <Row label="Teléfono" value={data.telefono ?? ''} />
           <Row label="Email" value={data.email ?? ''} />
@@ -184,18 +187,22 @@ export const ResumenFinal = ({ onBack }: ResumenFinalProps) => {
           <Row label="Pregunta de seguridad" value={labelPreguntaSeguridad(data.adminPreguntaId ?? '')} />
         </Section>
 
+        {rubros && (
+          <Section title="Tu rubro">
+            <Row label="Principal" value={rubroPorId(rubros.rubro).nombre} />
+            {esRubro(rubros.rubroSecundario) && <Row label="También" value={rubroPorId(rubros.rubroSecundario).nombre} />}
+            <p className="pt-1 text-[12.5px] leading-normal text-texto-2">Velora trae: {nombresDe(listaPrendidos(rubros))}.</p>
+          </Section>
+        )}
+
         <Section title="Preferencias">
           <Row label="Moneda" value={data.moneda ?? ''} />
           <Row label="Tema" value={data.tema === 'light' ? 'Claro' : data.tema === 'dark' ? 'Oscuro' : ''} />
         </Section>
 
-        <Section title="Funciones">
-          <Row label="Módulos habilitados" value={`${modulosActivos} de ${FUNCIONES_DISPONIBLES.length}`} />
-          <Row label="Funciones totales" value={`${habilitadas.length} activas`} />
-        </Section>
       </div>
 
-      {!relanzado && (
+      {!relanzado && conStock && (
         <label className="flex cursor-pointer items-start gap-3 rounded-tarjeta border border-borde bg-superficie p-4">
           <input type="checkbox" checked={conExcel} onChange={e => setConExcel(e.target.checked)} className="mt-1 accent-acento" />
           <span>

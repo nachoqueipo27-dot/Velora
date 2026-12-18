@@ -5,19 +5,21 @@ import { tokens } from '../../lib/tokens'
 import { useConfigStore } from '../../store/configStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { useNavigationStore, type ModuleId } from '../../store/navigationStore'
-import { useNegocioStore } from '../../store/negocioStore'
 import { usePermisosStore } from '../../lib/permisos'
+import { modulosVisiblesDe, useRubros } from '../../lib/modulos'
 import { alternarPantallaCompleta } from '../../lib/pantallaCompleta'
 import {
-  AJUSTES, GRUPOS, ajustePorId, buscarAjustes, cosasParaCompletar, resolverSeccion,
+  AJUSTES, GRUPOS, ajustePorId, ajusteSeVe, buscarAjustes, cosasParaCompletar, resolverSeccion,
   type AjusteId, type GrupoId, type OtraPantalla,
 } from '../../lib/configuracion/ajustes'
+import type { ModuloId } from '../../lib/rubros'
 import { buscarAyuda } from '../ayuda/contenido'
 import { abrirAyuda } from '../ayuda/store'
 import { leerEstadoInicio, type Chip, type EstadoInicio } from './estadoInicio'
 import { DatosNegocio } from './DatosNegocio'
 import { UsuariosRoles } from './UsuariosRoles'
-import { Funciones } from './Funciones'
+import { TuNegocio } from './TuNegocio'
+import { MasFunciones } from './MasFunciones'
 import { Categorias } from './Categorias'
 import { CategoriasGastos } from './CategoriasGastos'
 import { EtiquetasOT } from './EtiquetasOT'
@@ -31,6 +33,7 @@ import { ConfigGeneral } from './ConfigGeneral'
 import { ConfigApariencia } from './ConfigApariencia'
 import { ConfigPuntoVenta } from './ConfigPuntoVenta'
 import { ConfigInventario } from './ConfigInventario'
+import { ConfigBalanza } from './ConfigBalanza'
 import { ConfigFinanzas } from './ConfigFinanzas'
 import { Licencia } from './Licencia'
 import { ConfigEmpleados } from './ConfigEmpleados'
@@ -50,12 +53,12 @@ import { Estaciones } from './gastronomia/Estaciones'
 import { PlanoSalon } from './gastronomia/PlanoSalon'
 import { OpcionesPlatos } from './gastronomia/OpcionesPlatos'
 import { CartaOnline } from './gastronomia/CartaOnline'
-import { funcionPrendida } from '../onboarding/types'
 import { puedeSalir } from '../../lib/salida'
 import { AccesoRestringido } from '../../components/ui/AccesoRestringido'
+import { FuncionApagada } from '../../components/ui/FuncionApagada'
 
-// Configuración (42d, ConfigNueva.dc.html): los ajustes en grupos y la franja Sistema (53: Gastronomía,
-// solo con esa función prendida).
+// Configuración (42d, ConfigNueva.dc.html): los ajustes en grupos y la franja Sistema. Los de un
+// módulo se ven solo con ese módulo prendido (59, Más funciones).
 //  - Inicio: los grupos en columnas, cada ajuste con su línea y su estado; "Cosas para completar"
 //    (solo el dueño, calculado) y el buscador.
 //  - Una sección: la lista de todos los ajustes a la izquierda (fija al scrollear) y sus pantallas.
@@ -94,7 +97,8 @@ const LinkDiseno = () => (
 /** Las pantallas de cada ajuste. Las que se juntaron van en orden, cada una en su panel. */
 const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   negocio: () => [<DatosNegocio />],
-  funciones: () => [<Funciones />],
+  'tu-negocio': () => [<TuNegocio />],
+  'mas-funciones': () => [<MasFunciones />],
   locales: () => [<Dispositivos />],
   'pantalla-sonido': () => [<ConfigGeneral />, <ConfigApariencia />, <PantallaCompletaF12 />],
   'punto-venta': () => [<ConfigPuntoVenta />, <MotivosCancelacion />],
@@ -104,7 +108,8 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   'pantalla-cliente': () => [<ConfigPantallaExterna />],
   agenda: () => [<ConfigAgenda />],
   reservas: () => [<ReservasOnline />],
-  catalogo: () => [<CatalogoOnline />],
+  catalogo: () => [<CatalogoOnline cual="catalogo" />],
+  mayorista: () => [<CatalogoOnline cual="mayorista" />],
   gastronomia: () => [<GastroGeneral />],
   estaciones: () => [<Estaciones />],
   plano: () => [<PlanoSalon />],
@@ -114,6 +119,7 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
   avisos: () => [<ConfigAvisos />],
   categorias: () => [<Categorias />],
   stock: () => [<ConfigInventario />, <AlertasGlobales />],
+  balanza: () => [<ConfigBalanza />],
   online: () => [<VentasOnline />],
   dolar: () => [<ConfigFinanzas />, <Multimoneda />],
   'cat-gastos': () => [<CategoriasGastos />],
@@ -129,11 +135,15 @@ const PANTALLAS: Record<AjusteId, () => ReactNode[]> = {
 /** Licencia y Locales y computadoras: siempre solo del dueño (como antes de 42d). */
 const SIEMPRE_DUENO = new Set<AjusteId>(['licencia', 'locales'])
 
+/** Estos ya traen sus propias tarjetas: van sin el panel blanco. */
+const SIN_PANEL = new Set<AjusteId>(['tu-negocio', 'mas-funciones'])
+
 const ICONO: Record<GrupoId, string> = {
   negocio: 'M3 21h18M5 21V8l7-5 7 5v13M10 21v-6h4v6',
   vender: 'M3 5h18v10H3zM7 19h10M12 15v4',
   gastronomia: 'M7 3v8a2 2 0 0 0 2 2v8M11 3v8M7 7h4M17 3c-1.7 0-3 2-3 5s1.3 4 3 4v9',
   clientes: 'M4 6h16v14H4zM4 10h16M9 3v4M15 3v4',
+  online: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3.5 9h17M3.5 15h17M12 3c2.5 2.6 3.6 5.6 3.6 9s-1.1 6.4-3.6 9c-2.5-2.6-3.6-5.6-3.6-9S9.5 5.6 12 3z',
   productos: 'M20 7l-8-4-8 4 8 4zM4 7v10l8 4 8-4V7M12 11v10',
   plata: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
   equipo: 'M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
@@ -146,6 +156,7 @@ const COLOR: Record<GrupoId, { className?: string; style?: React.CSSProperties }
   vender: { className: 'bg-acento-suave text-acento-texto' },
   gastronomia: { className: 'bg-alerta-suave text-alerta' },
   clientes: { className: 'bg-info/10 text-info' },
+  online: { className: 'bg-acento-suave text-acento-texto' },
   productos: { className: 'bg-alerta-suave text-alerta' },
   plata: { className: 'bg-ok-suave text-ok' },
   equipo: { style: { background: violeta.fondo, color: violeta.texto } },
@@ -161,17 +172,18 @@ const Configuracion = () => {
   const cargarTodo = useConfigStore(s => s.cargarTodo)
   const soyDueno = useAuthGlobalStore(s => s.usuario?.esAdminGeneral ?? false)
   const permitidos = usePermisosStore(s => s.ajustes)
-  const funciones = useNegocioStore(s => s.datos.funcionesHabilitadas)
+  const rubros = useRubros()
+  const prendidos = useMemo(() => modulosVisiblesDe(rubros), [rubros])
   const [vista, setVista] = useState<Vista>({ v: 'inicio' })
   const caja = useRef<HTMLDivElement>(null)
 
   useEffect(() => { void cargarTodo() }, [cargarTodo])
 
-  // Los ajustes que ve este rol (y los de OT solo con OT prendida).
+  // Los ajustes que ve este rol, y los de cada módulo solo si está prendido.
   const visibles = useMemo(() => AJUSTES.filter(a =>
     (soyDueno || !SIEMPRE_DUENO.has(a.id)) &&
     (permitidos === null || permitidos.includes(a.id)) &&
-    (!a.funcion || (a.funcion === 'gastronomia' ? funcionPrendida(funciones, a.funcion) : !funciones || funciones.includes(a.funcion)))).map(a => a.id), [soyDueno, permitidos, funciones])
+    ajusteSeVe(a, prendidos)).map(a => a.id), [soyDueno, permitidos, prendidos])
 
   // 53: con cambios sin guardar (el plano del salón), pregunta antes de cambiar de ajuste.
   const abrir = (id: AjusteId) => { if ((vista.v !== 'seccion' || vista.id !== id) && puedeSalir()) setVista({ v: 'seccion', id }) }
@@ -201,8 +213,8 @@ const Configuracion = () => {
   return (
     <div ref={caja} className="flex h-full flex-col gap-3.5 overflow-y-auto bg-fondo p-5 text-cuerpo text-texto">
       {vista.v === 'inicio' && <Inicio visibles={visibles} soyDueno={soyDueno} abrir={abrir} buscar={() => setVista({ v: 'buscar' })} />}
-      {vista.v === 'buscar' && <Buscar visibles={visibles} abrir={abrir} volver={() => setVista({ v: 'inicio' })} />}
-      {vista.v === 'seccion' && <Seccion id={vista.id} visibles={visibles} abrir={abrir} volver={alInicio} altoLista={alto - 40} />}
+      {vista.v === 'buscar' && <Buscar visibles={visibles} prendidos={prendidos} abrir={abrir} volver={() => setVista({ v: 'inicio' })} />}
+      {vista.v === 'seccion' && <Seccion id={vista.id} visibles={visibles} prendidos={prendidos} abrir={abrir} volver={alInicio} altoLista={alto - 40} />}
     </div>
   )
 }
@@ -299,7 +311,7 @@ const Inicio = ({ visibles, soyDueno, abrir, buscar }: { visibles: AjusteId[]; s
 
 // ─── Una sección abierta ─────────────────────────────────────────────────────
 
-const Seccion = ({ id, visibles, abrir, volver, altoLista }: { id: AjusteId; visibles: AjusteId[]; abrir: (id: AjusteId) => void; volver: () => void; altoLista: number }) => {
+const Seccion = ({ id, visibles, prendidos, abrir, volver, altoLista }: { id: AjusteId; visibles: AjusteId[]; prendidos: ModuloId[]; abrir: (id: AjusteId) => void; volver: () => void; altoLista: number }) => {
   const a = ajustePorId(id)!
   // Si el ajuste abierto no se ve en la lista (se entró desde el inicio o el buscador), la lista lo muestra.
   const lista = useRef<HTMLElement>(null)
@@ -338,7 +350,8 @@ const Seccion = ({ id, visibles, abrir, volver, altoLista }: { id: AjusteId; vis
           <p className="mt-1 text-[14px] text-texto-2">{a.ayuda}</p>
         </div>
         {permitido
-          ? PANTALLAS[id]().map((p, i) => <div key={i} className="rounded-[18px] border border-borde bg-superficie p-6">{p}</div>)
+          ? PANTALLAS[id]().map((p, i) => <div key={i} className={SIN_PANEL.has(id) ? 'flex flex-col gap-3.5' : 'rounded-[18px] border border-borde bg-superficie p-6'}>{p}</div>)
+          : !ajusteSeVe(a, prendidos) ? <FuncionApagada modulo={a.modulos![0]} />
           : <div className="rounded-[18px] border border-borde bg-superficie p-6"><AccesoRestringido /></div>}
       </section>
     </div>
@@ -354,11 +367,11 @@ const irAPantalla = (p: OtraPantalla) => {
   useNavigationStore.getState().pedir({ modulo: modulo as ModuleId, seccion: seccion ?? '' })
 }
 
-const Buscar = ({ visibles, abrir, volver }: { visibles: AjusteId[]; abrir: (id: AjusteId) => void; volver: () => void }) => {
+const Buscar = ({ visibles, prendidos, abrir, volver }: { visibles: AjusteId[]; prendidos: ModuloId[]; abrir: (id: AjusteId) => void; volver: () => void }) => {
   const [q, setQ] = useState('')
   const resultados = useMemo<Resultado[]>(() => {
     if (q.trim().length < 2) return []
-    const propios: Resultado[] = buscarAjustes(q, visibles).map(r => r.tipo === 'ajuste'
+    const propios: Resultado[] = buscarAjustes(q, visibles, prendidos).map(r => r.tipo === 'ajuste'
       ? { clave: r.ajuste.id, titulo: r.ajuste.titulo, donde: GRUPOS.find(g => g.id === r.ajuste.grupo)!.titulo, tipo: 'Ajuste', ir: () => abrir(r.ajuste.id) }
       : { clave: r.pantalla.ruta, titulo: r.pantalla.titulo, donde: r.pantalla.donde, tipo: 'Otra pantalla', ir: () => irAPantalla(r.pantalla) })
     const ayuda = buscarAyuda(q)
@@ -367,7 +380,7 @@ const Buscar = ({ visibles, abrir, volver }: { visibles: AjusteId[]; abrir: (id:
       ...ayuda.problemas.slice(0, 2).map(({ problema: p }) => ({ clave: `p-${p.id}`, titulo: p.titulo, donde: 'Ayuda → Algo no anda', tipo: 'Ayuda' as const, ir: () => abrirAyuda('problemas', p.id) })),
       ...ayuda.guias.slice(0, 3).map(({ guia: g }) => ({ clave: `g-${g.id}`, titulo: g.titulo, donde: 'Ayuda → Guías', tipo: 'Ayuda' as const, ir: () => abrirAyuda('guia', g.id) })),
     ]
-  }, [q, visibles, abrir])
+  }, [q, visibles, prendidos, abrir])
   return (
     <>
       <header className="flex flex-col gap-3 px-1 pt-2">

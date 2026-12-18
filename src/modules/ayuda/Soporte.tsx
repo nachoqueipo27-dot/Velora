@@ -12,7 +12,7 @@ import { datosLicencia, linkWhatsAppSoporte, useLicenciaStore } from '../../lib/
 import { capturarVentana, carpetaVelora, copiarArchivos, mostrarEnCarpeta } from '../../lib/documentos/archivos'
 import { armarDiagnostico, licenciaEnmascarada } from '../../lib/ayuda/diagnostico'
 import { dondeEstaLaPC, juntarDiagnostico, versionWindows } from './diagnosticoPC'
-import { PROBLEMAS } from './contenido'
+import { problemasVisibles } from './contenido'
 import { useAyudaStore } from './store'
 import { borrarSiExiste } from '../../lib/ayuda/soporteArchivos'
 
@@ -22,8 +22,8 @@ import { borrarSiExiste } from '../../lib/ayuda/soporteArchivos'
 // 42d: se guardan recién al tocar «Abrir WhatsApp» o «Copiar el mensaje». La captura de la pantalla
 // de antes espera en una carpeta temporal de la app; si se sale sin mandar, se borra.
 
-const MOTIVOS = [
-  ...PROBLEMAS.map(p => ({ valor: p.opcion, label: `Algo no anda: ${p.titulo.charAt(0).toLowerCase()}${p.titulo.slice(1)}` })),
+const motivos = () => [
+  ...problemasVisibles().map(p => ({ valor: p.opcion, label: `Algo no anda: ${p.titulo.charAt(0).toLowerCase()}${p.titulo.slice(1)}` })),
   { valor: 'Facturación ARCA', label: 'Facturación ARCA' },
   { valor: 'Cobros y Mercado Pago', label: 'Cobros y Mercado Pago' },
   { valor: 'Una consulta', label: 'Tengo una consulta' },
@@ -39,7 +39,7 @@ export const Soporte = ({ motivoInicial, detalleInicial }: { motivoInicial?: str
   const negocio = useNegocioStore(s => s.datos.nombreNegocio)
   const numero = useLicenciaStore(s => s.config.whatsapp_soporte)
   const captura = useAyudaStore(s => s.captura)
-  const [motivo, setMotivo] = useState(MOTIVOS.some(m => m.valor === motivoInicial) ? motivoInicial! : MOTIVOS[0].valor)
+  const [motivo, setMotivo] = useState(() => { const l = motivos(); return l.some(m => m.valor === motivoInicial) ? motivoInicial! : l[0].valor })
   const [texto, setTexto] = useState(detalleInicial ?? '')
   const [conCaptura, setConCaptura] = useState(true)
   const [conDiag, setConDiag] = useState(true)
@@ -133,7 +133,7 @@ export const Soporte = ({ motivoInicial, detalleInicial }: { motivoInicial?: str
         </div>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium">¿Sobre qué es?
           <select value={motivo} onChange={e => setMotivo(e.target.value)} className={cn(campo, 'h-11 text-[14.5px] font-normal')}>
-            {MOTIVOS.map(m => <option key={m.valor} value={m.valor}>{m.label}</option>)}
+            {motivos().map(m => <option key={m.valor} value={m.valor}>{m.label}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1.5 text-[13px] font-medium">Contanos qué pasó

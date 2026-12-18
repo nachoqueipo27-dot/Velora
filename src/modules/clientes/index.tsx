@@ -15,6 +15,7 @@ import { useRecarga } from '../../lib/refrescar'
 import { fidelidadDeLista, type FilaFidelidad } from '../../lib/fidelidad/clienta'
 import { ESTADOS, type EstadoClienta } from '../../lib/fidelidad/metricas'
 import { PUNTO_ESTADO } from '../../components/fidelidad/ChipEstado'
+import { moduloPrendido } from '../../lib/modulos'
 import { AvisarClientas } from './AvisarClientas'
 import { cn } from '../../lib/utils'
 import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
@@ -45,7 +46,7 @@ const Clientes = () => {
 
   const recargarDatos = useCallback(() => {
     datosListaClientes().then(setDatos).catch(e => { console.error('datos de clientes', e); toast.error('No se pudieron cargar los totales de los clientes') })
-    fidelidadDeLista().then(setFid).catch(e => { console.error('fidelidad de clientes', e); setFid(null) })
+    if (moduloPrendido('fide')) fidelidadDeLista().then(setFid).catch(e => { console.error('fidelidad de clientes', e); setFid(null) })
   }, [])
   // 46: con los clientes separados entre locales, el dueño elige de qué local los ve (o todos).
   const alcance = useAlcance('clientes')

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { X } from 'lucide-react'
 import { MODULES, useNavigationStore } from '../../store/navigationStore'
-import { GLOSARIO, guiasDePantalla, pantallaDe } from './contenido'
+import { glosarioVisible, guiaPorId, guiasDePantalla, pantallaDe } from './contenido'
 import { abrirAyuda, useAyudaStore } from './store'
 
 // El ? de cada pantalla (42b, Ayuda.dc.html vista "pantalla"): un panel a la derecha con qué se hace
@@ -34,7 +34,7 @@ export const PanelAyudaPantalla = () => {
   const p = pantallaDe(modulo)
   const titulo = p?.titulo ?? MODULES.find(m => m.id === modulo)?.label ?? 'Esta pantalla'
   const guias = guiasDePantalla(modulo)
-  const palabra = p?.palabra ? GLOSARIO.find(g => g.palabra === p.palabra) : null
+  const palabra = p?.palabra ? glosarioVisible().find(g => g.palabra === p.palabra) : null
 
   return (
     <div className="fixed inset-0 z-[970]">
@@ -50,7 +50,7 @@ export const PanelAyudaPantalla = () => {
         </div>
 
         {p?.texto && <p className="text-[14px] leading-relaxed text-texto">{p.texto}</p>}
-        {p?.tour && (
+        {p?.tour && guiaPorId(p.tour) && (
           <button type="button" onClick={() => useAyudaStore.getState().empezarTour(p.tour!)}
             className="h-11 rounded-pastilla bg-acento text-[14px] font-medium text-white hover:bg-acento-hover">
             Mostrarme cómo funciona esta pantalla

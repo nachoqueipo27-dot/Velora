@@ -9,7 +9,7 @@ import { ModalGrupo } from '../../configuracion/gastronomia/OpcionesPlatos'
 import { campo } from '../../../components/ui/kit'
 
 // Ficha del producto → "Para gastronomía" (53), solo con la función Gastronomía prendida: por qué
-// estación sale (58: la de su categoría, se cambia en Configuración → Gastronomía → Estaciones), los
+// estación sale (58: la de su categoría, se cambia en Configuración → Gastronomía → Comandas y estaciones), los
 // grupos de opciones del plato (elegir, ordenar o crear uno ahí mismo) y las etiquetas de dieta. Se
 // guarda junto con el producto (ModalProducto → guardarDatosPlato).
 
@@ -47,7 +47,7 @@ export const SeccionGastronomia = ({ valor, onCambiar, disabled, categoriaId }: 
         <span className="text-[12px] leading-snug text-texto-3">
           Cada categoría sale por una estación: ahí se imprime su comanda y corre su cronómetro. Se cambia en{' '}
           <button type="button" onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}
-            className="font-medium text-texto underline underline-offset-2 hover:text-acento-texto">Configuración → Gastronomía → Estaciones</button>.
+            className="font-medium text-texto underline underline-offset-2 hover:text-acento-texto">Configuración → Gastronomía → Comandas y estaciones</button>.
         </span>
       </div>
 

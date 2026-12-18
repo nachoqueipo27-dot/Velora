@@ -16,7 +16,7 @@ import {
 import { nuevoUid } from '../../../sync/uid'
 import { Boton } from '../../../components/ui/kit'
 
-// Configuración → Gastronomía → Plano del salón (53, PlanoSalon.dc.html).
+// Configuración → Gastronomía → Salón y mesas (53, PlanoSalon.dc.html).
 // El lienzo son divs posicionados (en unidades de la cuadrícula × px por unidad, según el ancho que
 // haya). Arrastrar: pointer capture en la pieza; cada movimiento cambia x/y (o w/h si se tira de la
 // esquina) con la cuadrícula opcional. Deshacer guarda una foto del plano antes de cada cambio.
@@ -78,7 +78,7 @@ export const PlanoSalon = () => {
     return (
       <div className="flex flex-col items-start gap-3">
         <b className="text-[16px]">El plano es para «Salón con mesas»</b>
-        <p className="text-[13.5px] text-texto-2">Prendelo en Gastronomía → General para dibujar tus salones y tener el QR de cada mesa.</p>
+        <p className="text-[13.5px] text-texto-2">Prendelo en Configuración → Gastronomía → General para dibujar tus salones y tener el QR de cada mesa.</p>
         <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'gastronomia' })}>Ir a General</Boton>
       </div>
     )
@@ -408,7 +408,7 @@ export const PlanoSalon = () => {
               <span className="text-[13px] leading-normal text-texto-2">Para cambiarle el número, las personas, la forma o el nombre. Todo se mueve arrastrando.</span>
               <div className="flex flex-col gap-2 rounded-[12px] bg-fondo p-3.5 text-[13px] leading-normal text-texto-2">
                 <b className="text-texto">Así lo usan después</b>
-                <span>El mozo y la caja ven este mismo plano en Gastronomía → Salón, con el estado de cada mesa. Cada mesa tiene su QR: si la movés o le cambiás la forma, el QR sigue siendo el mismo.</span>
+                <span>El mozo y la caja ven este mismo plano en Salón, en el menú, con el estado de cada mesa. Cada mesa tiene su QR: si la movés o le cambiás la forma, el QR sigue siendo el mismo.</span>
               </div>
             </div>
           )}

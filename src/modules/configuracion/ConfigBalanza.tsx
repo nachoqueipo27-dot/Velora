@@ -12,7 +12,7 @@ import {
 } from '../../lib/balanza'
 import type { Producto } from '../../types/inventario'
 
-// Configuración → Inventario → Códigos de balanza (Codigos.dc.html, desde 3.5.0). Apagado por defecto.
+// Configuración → Productos y stock → Balanza y venta por peso (Codigos.dc.html, desde 3.5.0). Apagado por defecto.
 
 const campoMono = 'h-10 rounded-control border border-borde-fuerte bg-superficie px-3 font-mono text-[14px] text-texto outline-none focus:border-texto disabled:opacity-50'
 const etiqueta = 'flex flex-col gap-1.5 text-[13px] text-texto-2'

@@ -7,7 +7,9 @@ import { ErrorValidacion } from '../../db/acceso'
 import { useSessionStore } from '../../store/sessionStore'
 import { MODULES, type ModuleId } from '../../store/navigationStore'
 import { ajustesDeRol, guardarAjustesRol, guardarMenuSimpleRol, menuSimpleRol, nivelesDeRol } from '../../lib/permisos'
-import { AJUSTES, GRUPOS, type AjusteId } from '../../lib/configuracion/ajustes'
+import { AJUSTES, GRUPOS, ajusteSeVe, type AjusteId } from '../../lib/configuracion/ajustes'
+import { modulosVisiblesDe, useRubros } from '../../lib/modulos'
+import { seVe } from '../../lib/rubros'
 import { toast } from '../../store/toastStore'
 import { Boton, BotonIcono, Dialogo, Pastilla, Segmentado, campo, etiqueta, panel } from '../../components/ui/kit'
 import type { Empleado } from '../../types/empleados'
@@ -30,7 +32,7 @@ const AYUDA: Partial<Record<ModuleId, string>> = {
   'dashboard': 'La pantalla de inicio con el resumen del día. Con "Solo ver" ve los números pero no toca nada.',
   'punto-venta': 'Escanear, armar ventas y cobrar. "Editar" es lo mínimo para atender el mostrador.',
   'caja-diaria': 'Cobros y gastos del día y el cierre de caja. Con "Solo ver" consulta pero no carga ni cierra.',
-  'gastronomia': 'La carta de todos los días: qué platos están, lo agotado y las sugerencias del día.',
+  'gastronomia': 'El salón, las comandas en vivo, los pedidos de las mesas y la carta de todos los días.',
   'devoluciones': 'Devolver plata o productos mueve la caja y el stock. Conviene darlo solo a quien autoriza.',
   'clientes': 'Datos, deudas y saldo a favor de los clientes.',
   'presupuestos': 'Armar, enviar y aprobar presupuestos.',
@@ -64,6 +66,11 @@ export const UsuariosRoles = () => {
   const [activo, setActivo] = useState(true)
   const [guardando, setGuardando] = useState(false)
   const [aEliminar, setAEliminar] = useState<Empleado | null>(null)
+
+  // 59: se muestran solo los de lo que está prendido. Lo de un módulo apagado se guarda como estaba.
+  const prendidos = modulosVisiblesDe(useRubros())
+  const filas = MODULOS.filter(m => seVe(m.id, id => prendidos.includes(id)))
+  const ajustesQueHay = AJUSTES.filter(a => ajusteSeVe(a, prendidos))
 
   // Permisos del rol elegido
   const [rolSel, setRolSel] = useState<number | null>(null)
@@ -217,7 +224,7 @@ export const UsuariosRoles = () => {
               ) : (
                 <>
                   {!soyDueno && <p className="py-2 text-[12px] text-alerta">Solo el dueño puede cambiar los permisos.</p>}
-                  {MODULOS.map(m => (
+                  {filas.map(m => (
                     <div key={m.id} className="flex flex-col gap-2 border-t border-borde py-3.5 first:border-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-seccion font-medium">{m.label}</span>
@@ -280,7 +287,7 @@ export const UsuariosRoles = () => {
                       </div>
                     </div>
                     <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">
-                      Para el mostrador: el menú muestra solo Agenda, Punto de venta, Clientes, Órdenes de trabajo (si el rol las ve) y «Mi caja», más grandes y sin títulos,
+                      Para el mostrador: el menú muestra solo Punto de venta, Clientes, «Mi caja» y, si están prendidos y el rol los ve, Salón, pedidos, Agenda y Órdenes de trabajo, más grandes y sin títulos,
                       y abajo solo Ayuda. «Mi caja» es la caja de esta PC: abrir, cerrar y cargar gastos, sin el cierre del mes del local. Por defecto: sí para Cajero.
                     </p>
                   </div>
@@ -289,14 +296,14 @@ export const UsuariosRoles = () => {
                       <span className="text-seccion font-medium">Qué ajustes de Configuración ve</span>
                       <p className="rounded-control bg-superficie-suave px-3 py-2 text-[12.5px] leading-relaxed text-texto-2">
                         Los ajustes tildados aparecen en su Configuración; con «Solo ver» en Configuración los ve sin poder cambiarlos. Licencia y Locales y computadoras
-                        son siempre solo del dueño. De fábrica, el encargado no ve los ajustes del dueño (datos del negocio, funciones, cobros, ARCA, ventas online, dólar,
+                        son siempre solo del dueño. De fábrica, el encargado no ve los ajustes del dueño (datos del negocio, rubro y funciones, cobros, ARCA, ventas online, dólar,
                         usuarios y actualizaciones); a los roles que ya habías configurado no se les sacó nada.
                       </p>
                       <div className={cn('grid gap-x-4 gap-y-1 sm:grid-cols-2', !editable && 'pointer-events-none opacity-60')} aria-disabled={!editable}>
-                        {GRUPOS.map(g => (
+                        {GRUPOS.filter(g => ajustesQueHay.some(a => a.grupo === g.id)).map(g => (
                           <div key={g.id} className="flex flex-col gap-0.5 py-1">
                             <span className="font-mono text-etiqueta uppercase text-texto-3">{g.titulo}</span>
-                            {AJUSTES.filter(a => a.grupo === g.id).map(a => {
+                            {ajustesQueHay.filter(a => a.grupo === g.id).map(a => {
                               const fijo = a.id === 'licencia' || a.id === 'locales'
                               return (
                                 <label key={a.id} className={cn('flex items-center gap-2 text-[13px]', fijo && 'opacity-50')}>

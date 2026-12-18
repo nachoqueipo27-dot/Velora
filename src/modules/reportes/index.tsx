@@ -19,6 +19,8 @@ import { getDb } from '../../db'
 import { factura, useArca } from '../../lib/arca/config'
 import { GraficoBarras, RANGOS, usePeriodo, type RangoId } from './comun'
 import { SelectorAlcance, useAlcance } from '../../components/ui/SelectorAlcance'
+import { modulosVisiblesDe, useRubros } from '../../lib/modulos'
+import type { ModuloId } from '../../lib/rubros'
 import { DobleLlave } from '../../components/autorizacion/DobleLlave'
 
 type Reporte = 'ventas' | 'caja-finanzas' | 'inventario-stock' | 'ot-presupuestos' | 'clientes' | 'turnos' | 'recursos-humanos' | 'facturacion-arca' | 'fidelidad' | 'salud'
@@ -33,6 +35,9 @@ const TARJETAS: { id: Reporte; titulo: string; numero: keyof NumerosIndice; desc
   { id: 'recursos-humanos', titulo: 'Recursos humanos', numero: 'rrhh', descripcion: 'Horas trabajadas, horas extra por tipo y ausencias del equipo.' },
 ]
 
+/** Reportes que son de un módulo (59): se ven con alguno prendido. El resto, siempre. */
+const DE_MODULO: Partial<Record<Reporte, ModuloId[]>> = { 'inventario-stock': ['stock'], 'ot-presupuestos': ['ot', 'pres'], 'turnos': ['agenda'], 'fidelidad': ['fide'] }
+
 const COMPONENTE: Record<Reporte, () => React.ReactElement> = {
   'ventas': Ventas, 'caja-finanzas': CajaFinanzas, 'inventario-stock': InventarioStock,
   'ot-presupuestos': OTPresupuestos, 'clientes': ClientesReporte, 'turnos': TurnosReporte, 'recursos-humanos': RecursosHumanos,
@@ -46,6 +51,8 @@ const Reportes = () => {
   const periodo = usePeriodo()
   // Caja y finanzas muestra la ganancia: solo con Finanzas (el Encargado no lo ve).
   const verFinanzas = usePermiso('finanzas') !== 'sin_acceso'
+  const prendidos = modulosVisiblesDe(useRubros())
+  const seVeReporte = (id: Reporte) => !DE_MODULO[id] || DE_MODULO[id]!.some(m => prendidos.includes(m))
   const [abierto, setAbierto] = useState<Reporte | null>(null)
   const [numeros, setNumeros] = useState<NumerosIndice | null>(null)
   const [doce, setDoce] = useState<{ meses: MesVentas[]; leyenda: string } | null>(null)
@@ -120,15 +127,17 @@ const Reportes = () => {
             <div className="mt-1.5 flex gap-2"><Boton className="h-[34px] px-3.5" onClick={() => setAbierto('facturacion-arca')}>Ver</Boton></div>
           </article>
         )}
-        <article className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
-          <div className="font-mono text-etiqueta uppercase text-texto-3">Fidelidad</div>
-          <div className="text-[20px] font-semibold tracking-[-0.01em]">{frecuentes === null ? '…' : `${frecuentes} frecuentes`}</div>
-          <div className="flex-grow text-[13px] leading-snug text-texto-2">Clientas activas, las nuevas que vuelven, cada cuánto vienen, quién retiene mejor y lo entregado en premios.</div>
-          <div className="mt-1.5 flex gap-2">
-            <Boton className="h-[34px] px-3.5" onClick={() => setAbierto('fidelidad')}>Ver</Boton>
-            <Boton className="h-[34px] px-3.5" onClick={() => setAbierto('fidelidad')} title="Se abre el reporte con su botón Exportar PDF">Exportar PDF</Boton>
-          </div>
-        </article>
+        {seVeReporte('fidelidad') && (
+          <article className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
+            <div className="font-mono text-etiqueta uppercase text-texto-3">Fidelidad</div>
+            <div className="text-[20px] font-semibold tracking-[-0.01em]">{frecuentes === null ? '…' : `${frecuentes} frecuentes`}</div>
+            <div className="flex-grow text-[13px] leading-snug text-texto-2">Clientas activas, las nuevas que vuelven, cada cuánto vienen, quién retiene mejor y lo entregado en premios.</div>
+            <div className="mt-1.5 flex gap-2">
+              <Boton className="h-[34px] px-3.5" onClick={() => setAbierto('fidelidad')}>Ver</Boton>
+              <Boton className="h-[34px] px-3.5" onClick={() => setAbierto('fidelidad')} title="Se abre el reporte con su botón Exportar PDF">Exportar PDF</Boton>
+            </div>
+          </article>
+        )}
         {verFinanzas && (
           <article className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
             <div className="font-mono text-etiqueta uppercase text-texto-3">Estado de salud</div>
@@ -137,7 +146,7 @@ const Reportes = () => {
             <div className="mt-1.5 flex gap-2"><Boton className="h-[34px] px-3.5" onClick={() => setAbierto('salud')}>Ver</Boton></div>
           </article>
         )}
-        {TARJETAS.filter(t => verFinanzas || t.id !== 'caja-finanzas').map(t => (
+        {TARJETAS.filter(t => (verFinanzas || t.id !== 'caja-finanzas') && seVeReporte(t.id)).map(t => (
           <article key={t.id} className={cn(panel, 'flex flex-col gap-2 p-[18px]')}>
             <div className="font-mono text-etiqueta uppercase text-texto-3">{t.titulo}</div>
             <div className="text-[20px] font-semibold tracking-[-0.01em]">{numeros ? numeros[t.numero] : '…'}</div>

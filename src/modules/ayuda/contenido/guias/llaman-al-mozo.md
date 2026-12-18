@@ -7,6 +7,7 @@ minutos: 2
 nueva: si
 pantalla: gastronomia
 ruta: gastronomia/salon
+modulos: carta
 resumen: Cuando una mesa toca «Llamar al mozo», aparece un cartel grande en cualquier pantalla de Velora: elegís quién va.
 ojo: El cartel no se va solo y vuelve a sonar cada 30 segundos hasta que alguien lo atiende. Por ahora el aviso suena en la PC; el aviso en el celular del mozo llega más adelante.
 relacionadas: atender-mesas-qr, carta-online

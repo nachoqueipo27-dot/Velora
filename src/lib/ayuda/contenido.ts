@@ -23,11 +23,13 @@ export interface PasoGuia { titulo: string; texto: string; captura: string | nul
 export interface Guia {
   id: string; titulo: string; tema: Tema; roles: Rol[]; minutos: number; nueva: boolean
   pantalla: string | null; ruta: string | null
+  /** 59: los módulos de la guía (con uno prendido alcanza). Sin esto, salen de la ruta (lib/ayuda/visibles.ts). */
+  modulos: string[]
   resumen: string; ojo: string | null; relacionadas: string[]
   pasos: PasoGuia[]; tour: PasoTour[]
 }
 
-export interface Palabra { palabra: string; tema: Tema; donde: string; texto: string }
+export interface Palabra { palabra: string; tema: Tema; donde: string; texto: string; modulos: string[] }
 export interface TextoPantalla { modulo: string; titulo: string; tour: string | null; palabra: string | null; texto: string }
 export interface Novedad { version: string; items: { texto: string; guia: string | null }[] }
 
@@ -75,21 +77,21 @@ export function parsearGuia(texto: string): Guia | null {
   if (!id || !titulo) return null
   return {
     id, titulo, tema: (uno(d, 'tema') ?? 'general') as Tema, roles: lista(d, 'roles') as Rol[], minutos: Number(uno(d, 'minutos')) || 1,
-    nueva: /^(si|sí|true)$/i.test(uno(d, 'nueva') ?? ''), pantalla: uno(d, 'pantalla'), ruta: uno(d, 'ruta'),
+    nueva: /^(si|sí|true)$/i.test(uno(d, 'nueva') ?? ''), pantalla: uno(d, 'pantalla'), ruta: uno(d, 'ruta'), modulos: lista(d, 'modulos'),
     resumen: uno(d, 'resumen') ?? '', ojo: uno(d, 'ojo'), relacionadas: lista(d, 'relacionadas'),
     pasos: pasosDe(cuerpo), tour: (d.tour ?? []).map(pasoTour).filter((x): x is PasoTour => !!x),
   }
 }
 
-/** glosario.md: "## Palabra" y debajo "tema: …", "donde: …" y el texto. */
+/** glosario.md: "## Palabra" y debajo "tema: …", "donde: …", "modulos: …" (opcional) y el texto. */
 export function parsearGlosario(texto: string): Palabra[] {
   return texto.replace(/\r\n/g, '\n').split(/\n(?=## )/).map(b => {
     const m = /^## (.+)\n([\s\S]*)$/.exec(b.trim())
     if (!m) return null
     const lineas = m[2].split('\n')
     const valor = (k: string) => lineas.find(l => l.startsWith(`${k}:`))?.slice(k.length + 1).trim() ?? ''
-    const resto = lineas.filter(l => !/^(tema|donde):/.test(l)).join(' ').replace(/\s+/g, ' ').trim()
-    return { palabra: m[1].trim(), tema: (valor('tema') || 'general') as Tema, donde: valor('donde'), texto: resto }
+    const resto = lineas.filter(l => !/^(tema|donde|modulos):/.test(l)).join(' ').replace(/\s+/g, ' ').trim()
+    return { palabra: m[1].trim(), tema: (valor('tema') || 'general') as Tema, donde: valor('donde'), texto: resto, modulos: valor('modulos').split(',').map(x => x.trim()).filter(Boolean) }
   }).filter((x): x is Palabra => !!x && !!x.texto)
 }
 

@@ -26,7 +26,7 @@ import { ModalQrMesas } from './ModalQrMesas'
 import { VentanaQrMesas } from './VentanaQrMesas'
 import type { MarcaLocal } from './QrSvg'
 
-// Configuración → Gastronomía → Carta online (54, CartaOnline.dc.html). La ficha (dirección, logo,
+// Configuración → Gastronomía → Carta QR (54, CartaOnline.dc.html). La ficha (dirección, logo,
 // portada, color) es la de Reservas online. Publicar y la portada se guardan en el momento; lo
 // demás, con Guardar (carta-pc guardar → carta_config). Lo que vive solo en esta PC: los turnos con
 // nombre (a Supabase va la unión de sus horarios), "Marcar en rojo lo que se demora", todos los
@@ -308,7 +308,7 @@ export const CartaOnline = () => {
       </div>
 
       <div className="rounded-[14px] bg-acento-suave px-[18px] py-3.5 text-[13.5px] leading-normal text-texto">
-        Se publican los platos, precios, fotos y opciones de Gastronomía → Carta. Tus costos, recetas y números siguen solo en esta PC.
+        Se publican los platos, precios, fotos y opciones de la Carta (en el menú, Pedidos online). Tus costos, recetas y números siguen solo en esta PC.
       </div>
       {lineaError && <p role="alert" className="text-[13px] text-error">{lineaError}</p>}
 
@@ -322,7 +322,7 @@ export const CartaOnline = () => {
                 {tieneSlug ? (
                   <>
                     <span className="break-all text-[14px] text-texto-2">{SITIO_CARTA}/<b className="text-texto">{slugActual}</b></span>
-                    <span className="text-[12.5px] text-texto-2">Es la misma que usás en Reservas. Se cambia en Configuración → Reservas online.</span>
+                    <span className="text-[12.5px] text-texto-2">Es la misma que usás en Reservas. Si tenés Reservas online, se cambia ahí.</span>
                   </>
                 ) : (
                   <>
@@ -420,7 +420,7 @@ export const CartaOnline = () => {
 
           <div data-ayuda="carta-horarios">
             <Tarjeta titulo="Horarios">
-              <Fila primera titulo="Carta por horario" ayuda="Mostrás una carta al mediodía y otra a la noche: cada categoría elige sus turnos en Gastronomía → Carta. Fuera de los turnos no se puede pedir."
+              <Fila primera titulo="Carta por horario" ayuda="Mostrás una carta al mediodía y otra a la noche: cada categoría elige sus turnos en la Carta (en el menú, Pedidos online). Fuera de los turnos no se puede pedir."
                 debajo={porHorario && (
                   <div className="flex flex-col gap-2">
                     {turnos.map(t => (
@@ -475,7 +475,7 @@ export const CartaOnline = () => {
                 <Fila titulo="Observaciones" ayuda="Por plato («Sin sal», «cortado en tiras»: le llega a la cocina) y para toda la mesa («Traigan todo junto»: le llega al mozo).">
                   <Interruptor activo={c.pedidos.observaciones} etiqueta="Observaciones" onCambiar={v => poner('pedidos', { ...c.pedidos, observaciones: v })} />
                 </Fila>
-                <Fila titulo="Sugerencias del día" ayuda="Arriba de la carta. Las elegís cada día desde Gastronomía → Carta.">
+                <Fila titulo="Sugerencias del día" ayuda="Arriba de la carta. Las elegís cada día desde la Carta (en el menú, Pedidos online).">
                   <Interruptor activo={c.pedidos.sugerencias} etiqueta="Sugerencias del día" onCambiar={v => poner('pedidos', { ...c.pedidos, sugerencias: v })} />
                 </Fila>
                 <Fila titulo="Botón «Otra igual para mí»" ayuda="En el pedido de la mesa, para repetir algo que ya se pidió con un toque.">
@@ -484,7 +484,7 @@ export const CartaOnline = () => {
                 <Fila titulo="Filtros por dieta" ayuda="Sin TACC, veggie y sin lactosa. Usa las etiquetas que le ponés a cada plato en su ficha.">
                   <Interruptor activo={c.pedidos.dietas} etiqueta="Filtros por dieta" onCambiar={v => poner('pedidos', { ...c.pedidos, dietas: v })} />
                 </Fila>
-                <Fila titulo="Carta en inglés" ayuda="Aparece el botón ES / EN. Los nombres en inglés los cargás vos en Gastronomía → Carta; los platos sin traducir se ven en castellano.">
+                <Fila titulo="Carta en inglés" ayuda="Aparece el botón ES / EN. Los nombres en inglés los cargás vos en la Carta (en el menú, Pedidos online); los platos sin traducir se ven en castellano.">
                   <Interruptor activo={c.pedidos.ingles} etiqueta="Carta en inglés" onCambiar={v => poner('pedidos', { ...c.pedidos, ingles: v })} />
                 </Fila>
               </div>
@@ -497,7 +497,7 @@ export const CartaOnline = () => {
                 debajo={avisosDemora && (
                   <div className="flex flex-col gap-2.5 border-t border-borde pt-3.5">
                     <span className="text-[13px] leading-normal text-texto-2">Los minutos para amarillo y rojo se eligen por estación (Cocina, Barra y las que sumes), y también para la ronda sin confirmar y el plato listo sin llevar.</span>
-                    <Boton className="h-[38px] self-start px-3.5 text-[13px]" onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}>Gastronomía → Estaciones</Boton>
+                    <Boton className="h-[38px] self-start px-3.5 text-[13px]" onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}>Gastronomía → Comandas y estaciones</Boton>
                   </div>
                 )}>
                 <Interruptor activo={avisosDemora} etiqueta="Marcar en rojo lo que se demora" onCambiar={setAvisosDemora} />

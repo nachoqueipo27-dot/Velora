@@ -5,6 +5,8 @@ import { useMPStore } from '../mercadopago'
 import { useArca } from '../arca/config'
 import { CLAVE_AVISOS_WHATSAPP } from '../whatsapp/plantillas'
 import { rolDeFabrica } from '../roles'
+import { moduloPrendido } from '../modulos'
+import { rutaSeVe } from './visibles'
 import type { Rol } from './contenido'
 
 // Primeros pasos de la Ayuda (42b): lo que hay que dejar listo, por rol. Cada paso se tilda solo
@@ -76,6 +78,9 @@ export const PASOS_INICIALES: Record<Rol, PasoInicial[]> = {
   ],
 }
 
+/** Los pasos del rol que se pueden hacer con lo prendido en este negocio (59). */
+export const pasosDelRol = (rol: Rol): PasoInicial[] => PASOS_INICIALES[rol].filter(p => !p.ruta || rutaSeVe(p.ruta, moduloPrendido))
+
 /** El rol de Primeros pasos de quien está usando Velora. */
 export function rolDeUsuario(u: { rol: string; esAdminGeneral: boolean } | null | undefined): Rol {
   if (!u || u.esAdminGeneral || u.rol === 'admin_master') return 'dueno'
@@ -97,7 +102,7 @@ export function marcarManual(id: string, hecho: boolean): void {
 export async function pasosHechos(rol: Rol): Promise<Set<string>> {
   const manual = pasosManuales()
   const hechos = new Set<string>()
-  await Promise.all(PASOS_INICIALES[rol].map(async p => {
+  await Promise.all(pasosDelRol(rol).map(async p => {
     if (manual.has(p.id)) { hechos.add(p.id); return }
     if (!p.detectar) return
     try { if (await p.detectar()) hechos.add(p.id) } catch (e) { console.error('primeros pasos', p.id, e) }

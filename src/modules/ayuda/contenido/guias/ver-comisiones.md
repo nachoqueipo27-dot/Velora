@@ -7,6 +7,7 @@ minutos: 1
 nueva: no
 pantalla: reportes
 ruta: reportes
+modulos: agenda
 resumen: Cuánto ganó cada profesional, por mes.
 ojo: El porcentaje de cada profesional se carga en su ficha, en Equipo.
 relacionadas: turno-con-sena, ver-reportes

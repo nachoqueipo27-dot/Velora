@@ -8,6 +8,7 @@ import { open } from '@tauri-apps/plugin-dialog'
 import { copyFile, exists, mkdir, remove } from '@tauri-apps/plugin-fs'
 import { getDb } from '../../db'
 import { exigirEditar } from '../permisos'
+import { moduloPrendido } from '../modulos'
 import {
   CARPETA_PANTALLA, CONFIG_POR_DEFECTO, EV_AUDIO, EV_CONFIG, EV_DEMO, EV_DESCONECTADA, EV_ERROR_ARCHIVO, EV_PEDIR, EV_PEDIR_AUDIO, EV_PROBAR_SONIDO,
   OPCIONES_POR_DEFECTO, etiquetaVentana, type ArchivoPantalla, type ConfigPantalla, type EstadoAudio, type MonitorInfo, type OpcionesMonitor,
@@ -75,7 +76,7 @@ async function sincronizar(monitores: MonitorInfo[], c: ConfigPantalla) {
   const abiertas = new Set(await invoke<string[]>('pantallas_abiertas'))
   for (const m of monitores) {
     const etiqueta = etiquetaVentana(m.clave)
-    const quiere = !m.principal && (c.monitores[m.clave]?.uso ?? 'off') !== 'off'
+    const quiere = moduloPrendido('doble') && !m.principal && (c.monitores[m.clave]?.uso ?? 'off') !== 'off'
     if (quiere && !abiertas.has(etiqueta)) {
       await invoke('abrir_pantalla', { etiqueta, monitor: m.clave, ruta: `/pantalla/externa?monitor=${encodeURIComponent(m.clave)}` })
     } else if (!quiere && abiertas.has(etiqueta)) {
@@ -122,7 +123,8 @@ export const usePantallaStore = create<PantallaStore>((set, get) => ({
       if (actual) { const c = claveDe(actual); if (lista.some(m => m.clave === c)) lista = lista.map(m => ({ ...m, principal: m.clave === c })) }
     } catch { /* queda la principal de Windows */ }
     const { config, descartadas, nueva } = get()
-    const sinConfigurar = lista.find(m => !m.principal && !config.monitores[m.clave] && !descartadas.includes(m.clave))
+    // 59: con Doble pantalla sacada no se abre ninguna ventana ni se avisa de un monitor nuevo.
+    const sinConfigurar = !moduloPrendido('doble') ? undefined : lista.find(m => !m.principal && !config.monitores[m.clave] && !descartadas.includes(m.clave))
     set({ monitores: lista, nueva: nueva && lista.some(m => m.clave === nueva.clave) ? nueva : sinConfigurar ?? null })
     await sincronizar(lista, config)
   },

@@ -17,8 +17,8 @@ tour: configuracion/plano | plano-panel | La pieza elegida | El número de la me
 tour: configuracion/plano | plano-guardar | Guardar | Con internet, el plano se publica y cada mesa nueva recibe su QR.
 ---
 
-1. **Prendé Gastronomía.** En Configuración → Qué funciones uso, tildá «Gastronomía». Después, en Gastronomía → General, dejá prendido «Salón con mesas».
-2. **Abrí el plano.** En Configuración → Gastronomía → Plano del salón. La primera vez hay un salón «Salón» vacío. Para cambiarle el nombre, hacé doble clic en la pestaña. «Agregar salón» suma otro (el patio, la terraza); la X de la pestaña lo borra.
+1. **Sumá Salón y mesas.** En un restaurante, bar o pizzería ya viene prendido. Si no lo ves, sumalo en Configuración → Más funciones. Después, en Configuración → Gastronomía → General, dejá prendido «Salón con mesas».
+2. **Abrí el plano.** En Configuración → Gastronomía → Salón y mesas. La primera vez hay un salón «Salón» vacío. Para cambiarle el nombre, hacé doble clic en la pestaña. «Agregar salón» suma otro (el patio, la terraza); la X de la pestaña lo borra.
 3. **Agregá las mesas.** Tocá «Cuadrada», «Redonda», «Larga», «Para 2» o «Banqueta»: la mesa aparece en el centro con el número siguiente. Arrastrala a donde va y tirá de la esquina para agrandarla. Con una mesa elegida, las flechas la mueven (con Shift, más rápido).
 4. **Completá cada mesa.** A la derecha cambiás el número, cuántas personas entran, la forma y un nombre opcional («Ventana»). Si el número ya lo tiene otra mesa del mismo salón, te avisa y no deja guardar.
 5. **Sumá los lugares.** Barra, cocina, entrada, salida, baños, caja, paredes, plantas o un texto, para que el mozo se ubique. «Girar» los pone parados o acostados y «Duplicar» hace otro igual.

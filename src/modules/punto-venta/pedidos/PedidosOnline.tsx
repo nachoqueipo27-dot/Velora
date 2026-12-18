@@ -24,6 +24,7 @@ import {
 import { Boton, Dialogo, campo } from '../../../components/ui/kit'
 import { cuitConGuiones } from '../../configuracion/catalogo/comunes'
 import { ModalComprobante } from './ModalComprobante'
+import { PestanasPedidos } from '../../gastronomia/PestanasPedidos'
 
 // Ventas → Pedidos online (52, PedidosOnline.dc.html): los pedidos del catálogo, el mayorista,
 // WhatsApp y la carta para llevar. Filtros por estado, la lista y el detalle: los pasos, el cliente,
@@ -87,6 +88,7 @@ export const PedidosOnline = ({ abrir, onVenta }: { abrir: string | null; onVent
 
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto bg-fondo px-8 py-7 text-texto" data-ayuda="pedidos-pantalla">
+      <PestanasPedidos activa="internet" />
       <div className="flex items-end justify-between gap-5">
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] text-texto-2">Ventas</span>

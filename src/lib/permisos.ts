@@ -5,7 +5,7 @@ import { toast } from '../store/toastStore'
 import type { ModuleId } from '../store/navigationStore'
 import type { NivelPermiso } from '../types/empleados'
 import { rolDeFabrica } from './roles'
-import { AJUSTES, SOLO_DUENO_ANTES, SOLO_DUENO_FABRICA, type AjusteId } from './configuracion/ajustes'
+import { AJUSTES, HEREDA, SOLO_DUENO_ANTES, SOLO_DUENO_FABRICA, type AjusteId } from './configuracion/ajustes'
 
 // Permisos por rol. La tabla `permisos` usa los ids de MODULES (los que ya guardaba la
 // pantalla de roles). 'devoluciones' es un módulo del menú desde 2.1.0 (antes solo se
@@ -108,7 +108,7 @@ export async function ajustesDeRol(rolId: number): Promise<Set<AjusteId>> {
   const configurado = (await db.select<{ n: number }[]>('SELECT COUNT(*) AS n FROM permisos WHERE rol_id = ?', [rolId]))[0]?.n > 0
   const guardados = new Map(filas.map(f => [f.accion.slice(ACCION_AJUSTE.length), f.nivel === 'puede']))
   const porDefecto = (id: AjusteId) => !(filas.length === 0 && configurado ? SOLO_DUENO_ANTES : SOLO_DUENO_FABRICA).has(id)
-  return new Set(AJUSTES.map(a => a.id).filter(id => guardados.get(id) ?? porDefecto(id)))
+  return new Set(AJUSTES.map(a => a.id).filter(id => guardados.get(id) ?? (HEREDA[id] ? guardados.get(HEREDA[id]!) : undefined) ?? porDefecto(id)))
 }
 
 export async function guardarAjustesRol(rolId: number, visibles: Set<AjusteId>): Promise<void> {

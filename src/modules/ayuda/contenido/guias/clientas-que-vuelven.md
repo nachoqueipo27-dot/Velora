@@ -7,6 +7,7 @@ minutos: 2
 nueva: si
 pantalla: clientes
 ruta: clientes
+modulos: fide
 resumen: Nuevas, frecuentes, en riesgo y perdidas, y el aviso por WhatsApp a varias juntas.
 ojo: Los avisos van solo a quienes aceptan avisos por WhatsApp, y como mucho uno de fidelidad por semana (o lo que elijas en Configuración → Clientes y turnos → Fidelidad).
 relacionadas: crear-premio, avisos-whatsapp

@@ -17,14 +17,15 @@ import { guardarConfigGastronomia, leerConfigGastronomia, listarMozos, marcarMoz
 import {
   guardarDatosPlato, guardarGrupo, leerDatosPlato, limpiarGrupo, listarGrupos, platosDelGrupo, validarGrupo, type GrupoOpciones,
 } from '../../src/lib/gastronomia/opciones'
-import { TODOS_LOS_IDS, activarTodas, funcionPrendida } from '../../src/modules/onboarding/types'
+import { convertirFunciones, prendido } from '../../src/lib/rubros'
 
 const ok = (c: boolean, m: string) => { if (!c) { console.error('✗ ' + m); process.exit(1) } console.log('✓ ' + m) }
 
 // ── La función ──────────────────────────────────────────────────────────────
-ok(!TODOS_LOS_IDS.includes('gastronomia') && !funcionPrendida(null, 'gastronomia') && funcionPrendida(null, 'agenda'), 'Gastronomía viene apagada (también con "todas las funciones")')
-ok(funcionPrendida(['agenda', 'gastronomia'], 'gastronomia') && activarTodas(['gastronomia']).includes('gastronomia') && !activarTodas(['agenda']).includes('gastronomia'),
-  '"Activar todas" no la prende, pero tampoco la apaga si estaba prendida')
+// 59: la función es tres módulos (Salón y mesas, Carta QR y Comandas).
+const DE_SALON = ['salon', 'carta', 'comandas'] as const
+ok(DE_SALON.every(id => !prendido(convertirFunciones(null).modulos, id)), 'un comercio de antes que nunca eligió no tenía Gastronomía: sigue apagada')
+ok(DE_SALON.every(id => prendido(convertirFunciones(['agenda', 'gastronomia']).modulos, id)), 'con Gastronomía prendida: Salón y mesas, Carta QR y Comandas')
 
 // ── Plano: puro ─────────────────────────────────────────────────────────────
 const mesa = (uid: string, salonUid: string, numero: string, extra: Partial<MesaPlano> = {}): MesaPlano =>

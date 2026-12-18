@@ -7,6 +7,7 @@ minutos: 4
 nueva: si
 pantalla: punto-venta
 ruta: punto-venta/pedidos
+modulos: tienda, mayor
 resumen: Los pedidos del catálogo, del mayorista y por WhatsApp llegan solos: los preparás, los cobrás y los pasás a venta.
 ojo: Velora no crea clientes nuevos sola. Al pasar el pedido a venta te ofrece crear al cliente si no lo encuentra por su WhatsApp.
 relacionadas: catalogo-online, mayorista-acceso, conectar-mercado-pago
@@ -16,7 +17,7 @@ tour: punto-venta/pedidos | pedidos-pasos | En qué paso está | Avanzalo con el
 tour: punto-venta/pedidos | pedidos-botones | Pasar a venta | Lo carga en el Punto de venta con los mismos precios. Si ya está pagado, solo confirmás la venta.
 ---
 
-1. **Te llega el aviso.** Cada minuto Velora trae los pedidos nuevos. Cuando entra uno, suena y aparece «Pedido nuevo · #N» arriba a la derecha. Tocá «Ver pedido» o «Más tarde». En el menú, Vender → Pedidos online muestra cuántos no abriste.
+1. **Te llega el aviso.** Cada minuto Velora trae los pedidos nuevos. Cuando entra uno, suena y aparece «Pedido nuevo · #N» arriba a la derecha. Tocá «Ver pedido» o «Más tarde». En el menú, Tienda online muestra cuántos no abriste (en gastronomía, Pedidos online → Por internet).
 2. **Mirá el pedido.** Ves quién lo pidió (con «Escribirle» para mandarle un WhatsApp), si retira o se lo mandás, los productos con lo que te queda en stock («Quedan N» o «Sin stock»), los totales y las observaciones. «Imprimir» saca la hoja para armarlo.
 3. **Si pagó por transferencia.** Cuando el cliente sube el comprobante, te avisa «Comprobante de transferencia». Abrilo: si el dinero llegó a tu cuenta, tocá «Ya me llegó, confirmar pago»; si no, «Todavía no llegó, escribirle» le manda un WhatsApp. Velora guarda una copia del comprobante.
 4. **Preparalo y avisá.** Tocá «Empezar a preparar», después «Listo para retirar» (o «Salió el envío») y, cuando se lo lleva, «Entregado». El cliente ve cada paso en su link.

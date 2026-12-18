@@ -1,6 +1,6 @@
 import { Moon, Search, Sun } from 'lucide-react'
 import { useAtajosStore } from '../../store/atajosStore'
-import { useNavigationStore, MODULES } from '../../store/navigationStore'
+import { useNavigationStore, MODULES, conGastronomia } from '../../store/navigationStore'
 import { useThemeStore } from '../../store/themeStore'
 import { BotonRefrescar } from './BotonRefrescar'
 import { AvisoVersionLista, BotonBackup } from './BotonesBarra'
@@ -8,6 +8,7 @@ import { AvisoLicencia } from './AvisoLicencia'
 import { AvisoReimprimir } from './AvisoReimprimir'
 import { IndicadorSync } from '../sync/IndicadorSync'
 import { useMenuSimple } from '../../lib/permisos'
+import { modulosVisiblesDe, useRubros } from '../../lib/modulos'
 import { BotonAyudaPantalla } from '../../modules/ayuda/PanelPantalla'
 
 /**
@@ -21,9 +22,11 @@ export const BarraSuperior = ({ onRemontar }: { onRemontar: () => void }) => {
   const { theme, toggleTheme } = useThemeStore()
   const simple = useMenuSimple()
   // 42d: con el menú simple, la Caja es "Mi caja".
-  // 52: Pedidos online es una sección del Punto de venta.
+  // 52 y 59: los pedidos por internet son una sección del Punto de venta: "Pedidos online" en gastronomía, "Tienda online" en el resto.
+  const modulos = modulosVisiblesDe(useRubros())
   const enPedidos = useNavigationStore(s => s.activeModule === 'punto-venta' && s.subseccion === 'pedidos')
-  const titulo = simple && activeModule === 'caja-diaria' ? 'Mi caja' : enPedidos ? 'Pedidos online' : MODULES.find(m => m.id === activeModule)?.label
+  const titulo = simple && activeModule === 'caja-diaria' ? 'Mi caja' : enPedidos ? (conGastronomia(modulos) ? 'Pedidos online' : 'Tienda online')
+    : activeModule === 'inventario' && !modulos.includes('stock') && modulos.includes('agenda') ? 'Servicios' : MODULES.find(m => m.id === activeModule)?.label
   const abrirBuscador = useAtajosStore(s => s.abrirBuscador)
 
   return (

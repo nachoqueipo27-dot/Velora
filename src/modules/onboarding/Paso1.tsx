@@ -80,13 +80,6 @@ export const Paso1 = ({ onNext }: PasoProps) => {
           onChange={e => updateData({ nombreNegocio: e.target.value })}
         />
         <Input
-          label="Rubro"
-          placeholder="Ej. Reparación de electrodomésticos"
-          hint="A qué se dedica el comercio."
-          value={data.rubro ?? ''}
-          onChange={e => updateData({ rubro: e.target.value })}
-        />
-        <Input
           label="Dirección"
           placeholder="Ej. Av. Siempre Viva 742"
           hint="Sale en los documentos que se imprimen."

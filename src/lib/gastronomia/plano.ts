@@ -251,7 +251,7 @@ export function mensajePlano(r: Respuesta, numeros: Map<string, string>): { text
   }
   if (r.error === 'datos_invalidos' && r.campo === 'numero_repetido') return { texto: `Ya hay otra mesa ${String(r.numero ?? '')}. Usá otro número.`, bloquea: true }
   if (r.error === 'sin_conexion') return { texto: 'Sin internet: el plano quedó guardado en esta PC y se publica solo cuando vuelva la conexión. El QR de las mesas nuevas se crea al conectarse.', bloquea: false }
-  if (r.error === 'sin_direccion') return { texto: 'El plano quedó guardado. Para que los QR lleven a tu carta, elegí la dirección de tu página (Configuración → Reservas online).', bloquea: false }
+  if (r.error === 'sin_direccion') return { texto: 'El plano quedó guardado. Para que los QR lleven a tu carta, elegí la dirección de tu página (Configuración → Gastronomía → Carta QR).', bloquea: false }
   if (r.error && /^licencia|equipo/.test(r.error)) return { texto: 'El plano quedó guardado en esta PC. Se publica cuando la licencia vuelva a estar al día.', bloquea: false }
   return { texto: 'El plano quedó guardado en esta PC. No se pudo publicar ahora: Velora lo vuelve a intentar sola.', bloquea: false }
 }

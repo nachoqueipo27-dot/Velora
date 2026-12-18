@@ -4,6 +4,7 @@ import { cn } from '../../lib/utils'
 import { Boton, Dialogo } from '../../components/ui/kit'
 import { useNavigationStore } from '../../store/navigationStore'
 import { usePermiso } from '../../lib/permisos'
+import { useModulo } from '../../lib/modulos'
 import { useRecarga } from '../../lib/refrescar'
 import { useSyncStore } from '../../sync/motor'
 import { useBandejaStore } from '../../lib/whatsapp/bandeja'
@@ -31,13 +32,14 @@ const tarjeta = 'flex min-h-[44px] flex-col gap-1.5 rounded-tarjeta border borde
 /** Qué módulos ve el usuario (para no avisar de lo que no puede resolver). */
 export function useVeModulos(): VeModulos {
   const vis = useNavigationStore(s => s.modulosVisibles)
+  const conStock = useModulo('stock') // 59: sin Stock, Productos y precios puede seguir (servicios, precios), pero sin avisos de stock
   const finanzas = usePermiso('finanzas') !== 'sin_acceso'
   const usuario = useAuthGlobalStore(s => s.usuario)
   // 47: el aviso de la licencia mensual, al dueño y al encargado.
   const licencia = !usuario ? null : usuario.esAdminGeneral ? 'dueno' as const : rolDeFabrica(usuario.rol ?? '') === 'encargado' ? 'encargado' as const : null
   return {
     licencia,
-    caja: vis.includes('caja-diaria'), agenda: vis.includes('agenda'), inventario: vis.includes('inventario'),
+    caja: vis.includes('caja-diaria'), agenda: vis.includes('agenda'), inventario: conStock && vis.includes('inventario'),
     proveedores: vis.includes('proveedores'), ot: vis.includes('ordenes-trabajo'), presupuestos: vis.includes('presupuestos'),
     finanzas, configuracion: vis.includes('configuracion'),
   }

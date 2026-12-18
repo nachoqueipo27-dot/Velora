@@ -7,6 +7,7 @@ minutos: 2
 nueva: no
 pantalla: inventario
 ruta: inventario
+modulos: stock
 resumen: Nombre, precio, costo, código y stock.
 ojo: Los conjuntos (un combo, por ejemplo) no tienen stock propio: se descuentan sus componentes.
 relacionadas: importar-excel, imprimir-etiquetas, aumentar-precios

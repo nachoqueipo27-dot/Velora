@@ -1,6 +1,7 @@
 import { getDb } from '../../db'
 import { ejecutarScript, entero, enteroONull, textoSql } from '../finanzas/sql'
 import { formatearPesos } from '../dinero'
+import { moduloPrendido } from '../modulos'
 
 // Premios de fidelidad (42c): tarjeta de sellos, puntos, niveles y cumpleaños; pueden estar varios
 // activos a la vez. Los crean y editan el encargado y el dueño (acción "configurar_fidelidad").
@@ -92,6 +93,8 @@ function deFila(f: FilaPrograma): Programa {
 
 /** Los premios (todos, o solo los activos). */
 export async function listarProgramas(soloActivos = false): Promise<Programa[]> {
+  // 59: con Fidelidad sacada no corre ningún programa: ni suma, ni vence, ni sale en el ticket.
+  if (soloActivos && !moduloPrendido('fide')) return []
   const db = await getDb()
   const f = await db.select<FilaPrograma[]>(
     `SELECT f.*, s.nombre AS servicio_nombre, p.nombre AS premio_nombre FROM fidelidad_programas f

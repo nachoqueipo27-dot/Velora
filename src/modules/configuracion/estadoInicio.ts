@@ -8,6 +8,8 @@ import { CLAVE_AVISOS_WHATSAPP } from '../../lib/whatsapp/plantillas'
 import { CLAVE_BACKUP_ERROR } from '../../lib/backup'
 import { useLicenciaStore } from '../../lib/licencia'
 import { useActualizacion } from '../../lib/actualizador'
+import { rubrosDelNegocio } from '../../lib/modulos'
+import { rubroPorId } from '../../lib/rubros'
 import type { AjusteId, EstadoParaCompletar } from '../../lib/configuracion/ajustes'
 
 // Estados de la pantalla de inicio de Configuración (42d, ConfigNueva.dc.html): el chip de cada
@@ -28,6 +30,7 @@ const plural = (n: number, s: string, p = `${s}s`) => `${n} ${n === 1 ? s : p}`
 
 export async function leerEstadoInicio(): Promise<EstadoInicio> {
   const chips: Partial<Record<AjusteId, Chip>> = {}
+  chips['tu-negocio'] = { texto: rubroPorId(rubrosDelNegocio().rubro).nombre, tono: 'neutro' }
 
   const mp = await intentar(async () => { const s = useMPStore.getState(); if (!s.cargada) await s.cargar(); return useMPStore.getState().cuenta.conectada }, false)
   chips.cobro = mp ? { texto: 'Conectado', tono: 'ok' } : { texto: 'Sin conectar', tono: 'neutro' }

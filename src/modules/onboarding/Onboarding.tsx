@@ -5,11 +5,11 @@ import { Logo } from '../../components/marca/Logo'
 import { Paso1 } from './Paso1'
 import { Paso2 } from './Paso2'
 import { Paso3 } from './Paso3'
-import { Paso4 } from './Paso4'
+import { RubroElegir } from './RubroElegir'
 import { ResumenFinal } from './ResumenFinal'
 
 const TOTAL_PASOS = 4
-const PASOS = ['Tu negocio', 'Tu usuario', 'Preferencias', 'Funciones', 'Revisión']
+const PASOS = ['Tu negocio', 'Tu usuario', '¿Qué negocio tenés?', 'Preferencias', 'Revisión']
 
 // Onboarding.dc.html: a la izquierda los pasos, a la derecha el paso actual.
 export const Onboarding = () => {
@@ -22,8 +22,8 @@ export const Onboarding = () => {
     switch (paso) {
       case 1: return <Paso1 onNext={goNext} />
       case 2: return <Paso2 onNext={goNext} onBack={goBack} />
-      case 3: return <Paso3 onNext={goNext} onBack={goBack} />
-      case 4: return <Paso4 onNext={goNext} onBack={goBack} />
+      case 3: return <RubroElegir onNext={goNext} onBack={goBack} />
+      case 4: return <Paso3 onNext={goNext} onBack={goBack} />
       default: return <ResumenFinal onBack={() => setPaso(TOTAL_PASOS)} />
     }
   }
@@ -59,7 +59,7 @@ export const Onboarding = () => {
       </nav>
 
       <main className="flex min-w-0 flex-1 justify-center overflow-y-auto px-6 py-10">
-        <div className="flex w-full max-w-[620px] flex-col gap-4">
+        <div className={cn('flex w-full flex-col gap-4', paso === 3 ? 'max-w-[980px]' : 'max-w-[620px]')}>
           <div className="font-mono text-etiqueta uppercase text-texto-3">{enResumen ? 'Revisión final' : `Paso ${actual} de ${TOTAL_PASOS}`}</div>
           <div key={paso} className="rounded-panel border border-borde bg-superficie p-7 animate-fade-slide-down">
             {renderPaso()}

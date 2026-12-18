@@ -46,7 +46,7 @@ export function puntaje(consulta: string[], campos: { texto: string; peso: numbe
   return total
 }
 
-export interface Problema { id: string; titulo: string; resumen: string; palabras: string }
+export interface Problema { id: string; titulo: string; resumen: string; palabras: string; /** 59: solo con alguno de estos módulos prendido. */ modulos?: string[] }
 
 export interface ResultadoAyuda {
   guias: { guia: Guia; puntos: number }[]

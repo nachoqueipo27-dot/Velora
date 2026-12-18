@@ -4,6 +4,7 @@ import { ESCANEO_DEFAULT } from '../../store/escaneoStore'
 import { PREFERENCIAS_DEFAULT } from '../../store/etiquetasStore'
 import { ALERTAS_DEFAULT, BACKUP_DEFAULT } from '../../store/configStore'
 import { DATOS_NEGOCIO_VACIOS } from '../../store/negocioStore'
+import { esRubro, rubroPorId, type Modulos } from '../rubros'
 import { QUE_PEDIR_POR_DEFECTO } from '../quePedir'
 import { CONFIG_POR_DEFECTO as PANTALLA_POR_DEFECTO } from '../pantalla/tipos'
 import { PLANTILLAS, type FormatoEtiqueta } from '../etiquetas/plantillas'
@@ -78,6 +79,8 @@ export interface Ajuste {
   campo?: string
   /** El valor para mostrar ("Sí", "$ 1.000,00", "PC858"…). */
   mostrar?: (v: unknown) => string
+  /** Si el valor de la otra PC sirve acá (59: una versión de antes manda el rubro como texto libre). */
+  valido?: (v: unknown) => boolean
 }
 
 export interface EntradaCatalogo {
@@ -144,6 +147,11 @@ const aj = (grupo: GrupoConfig, id: string, nombre: string, extra: Partial<Ajust
 const campos = (clave: string, grupo: GrupoConfig, defs: [campo: string, nombre: string, mostrar?: Ajuste['mostrar'], destino?: 'adaptar', grupoPropio?: GrupoConfig][]): Ajuste[] =>
   defs.map(([campo, nombre, mostrar, destino, grupoPropio]) => aj(grupoPropio ?? grupo, `${clave}.${campo}`, nombre, { campo, mostrar, destino: destino ?? 'copiar' }))
 
+/** 59: datos_negocio que una PC con una versión de antes manda distinto (no se copian). */
+const VALIDOS: Record<string, (v: unknown) => boolean> = {
+  rubro: esRubro, rubroSecundario: v => v === null || esRubro(v), modulos: v => !!v && typeof v === 'object',
+}
+
 const NUNCA = (fuente: Fuente, clave: string, nota: string): EntradaCatalogo => ({ fuente, clave, destino: 'nunca', nota })
 
 export const CATALOGO: EntradaCatalogo[] = [
@@ -163,15 +171,19 @@ export const CATALOGO: EntradaCatalogo[] = [
     nota: 'Datos del negocio. Con PCs de locales distintos, la dirección es la del local de esta PC y el teléfono queda el de esta PC.',
     ajustes: campos('datos_negocio', 'ticket_pdf', [
       ['nombreNegocio', 'Nombre del negocio', textoLibre],
-      ['rubro', 'Rubro', textoLibre],
+      // 59: el rubro y los módulos viajan juntos (al leerlos se acomodan los orígenes).
+      ['rubro', 'Rubro principal', v => (esRubro(v) ? rubroPorId(v).nombre : 'Sin elegir')],
+      ['rubroSecundario', 'Segundo rubro', v => (esRubro(v) ? rubroPorId(v).nombre : 'Ninguno')],
+      ['modulos', 'Funciones prendidas', v => `${Object.values((v ?? {}) as Modulos).filter(e => e?.prendido).length} funciones`],
+      ['avisoRubroVisto', 'Aviso del rubro elegido', v => (v ? 'Ya contestado' : 'Sin contestar')],
       ['direccion', 'Dirección (ticket y PDF)', textoLibre, 'adaptar'],
       ['telefono', 'Teléfono (ticket y PDF)', textoLibre, 'adaptar'],
       ['email', 'Email', textoLibre],
       ['logo', 'Logo', v => (v ? 'Con logo' : 'Sin logo')],
       ['linkResenas', 'Link de reseñas de Google (QR del ticket)', textoLibre],
       ['horario', 'Horario del local', horario],
-      ['funcionesHabilitadas', 'Funciones activas del menú', v => (Array.isArray(v) ? `${v.length} funciones` : 'Todas')],
-    ]),
+    ]).map(a => (VALIDOS[a.campo!] ? { ...a, valido: VALIDOS[a.campo!] } : a)),
+    camposNunca: ['funcionesHabilitadas', 'rubroAnterior'], // de antes de 59: ya no se usan
   },
 
   // ── Ticket ─────────────────────────────────────────────────────────────────

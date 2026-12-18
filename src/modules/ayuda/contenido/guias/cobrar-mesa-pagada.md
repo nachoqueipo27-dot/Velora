@@ -7,6 +7,7 @@ minutos: 3
 nueva: si
 pantalla: gastronomia
 ruta: gastronomia/salon
+modulos: carta
 resumen: Lo que la mesa pagó con Mercado Pago se descuenta solo en el punto de venta; vos cobrás lo que falta y la mesa queda por limpiar.
 ojo: Velora nunca crea una venta sola. Aunque la mesa haya pagado todo, la venta se registra desde el punto de venta. Las propinas entran a la caja aparte: no son de la venta.
 relacionadas: atender-mesas-qr, factura-cada-uno-mesa, conectar-mercado-pago, abrir-cerrar-caja

@@ -17,7 +17,7 @@ import { Chip, Fila, Interruptor, Opcion, Subtitulo, Tarjeta, centavosAPesos, cu
 import { ModalClienteComercial, type ClaveNueva } from './ModalClienteComercial'
 import { ModalNuevaLista, ModalPreciosLista } from './ModalListas'
 
-// Configuración → Catálogo online → pestaña Catálogo mayorista (51, CatalogoMayorista.dc.html).
+// Configuración → Online → Catálogo mayorista (51, CatalogoMayorista.dc.html).
 // Los clientes comerciales viven en Supabase (con su clave, que se ve una sola vez) y en Clientes.
 // Las claves y los clientes solo los ve quien tiene el permiso de Clientes. Las reglas se guardan
 // con Guardar; las listas de precios son las de Precios → Listas.
@@ -78,7 +78,7 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
 
   const guardar = async (cambio: { mayorista_activo?: boolean } = {}) => {
     if (!cfg) return
-    if (cambio.mayorista_activo && !local?.slug) { setAviso('Primero elegí la dirección de tu página en la pestaña Catálogo.'); return }
+    if (cambio.mayorista_activo && !local?.slug) { setAviso('Primero elegí la dirección de tu página en Configuración → Online → Tienda online.'); return }
     if (cfg.precios === 'lista' && !cfg.lista_uid) { setAviso('Elegí la lista propia o pasá a "Descuento sobre el precio de venta".'); return }
     setGuardando(true); setAviso(null)
     try {
@@ -123,7 +123,7 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
         Usa los mismos productos y fotos del catálogo, con tus precios por mayor. Nadie sin clave puede ver esos precios.
       </div>
       {(aviso ?? sinConexion) && <p role="alert" className="text-[13px] text-error">{aviso ?? sinConexion}</p>}
-      {activo && !local?.catalogo_activo && <p className="text-[13px] text-alerta">El catálogo común está apagado: los productos se publican recién cuando lo actives en la pestaña Catálogo.</p>}
+      {activo && !local?.catalogo_activo && <p className="text-[13px] text-alerta">El catálogo común está apagado: los productos se publican recién cuando lo actives en Tienda online.</p>}
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-[18px] xl:grid-cols-[1.5fr_1fr]">
         <div className="flex min-w-0 flex-col gap-[18px]">
@@ -190,7 +190,7 @@ export const PestanaMayorista = ({ local, sinConexion, onLocal }: { local: Local
           <div data-ayuda="mayorista-link" className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-borde bg-superficie p-[22px]">
             <span className="flex min-w-0 flex-col gap-1">
               <b className="text-[16px]">Link del mayorista</b>
-              <span className="break-all text-[14px] text-texto-2">{local?.slug ? <>{SITIO_CATALOGO}/{local.slug}/<b className="text-texto">mayorista</b></> : 'Primero elegí la dirección en la pestaña Catálogo.'}</span>
+              <span className="break-all text-[14px] text-texto-2">{local?.slug ? <>{SITIO_CATALOGO}/{local.slug}/<b className="text-texto">mayorista</b></> : 'Primero elegí la dirección en Tienda online.'}</span>
               <span className="text-[12.5px] text-texto-2">No aparece en el catálogo común: se lo pasás solo a tus clientes comerciales.</span>
             </span>
             <Boton disabled={!urlMayorista} onClick={() => urlMayorista && void copiar(urlMayorista, 'Link copiado')}>Copiar link</Boton>

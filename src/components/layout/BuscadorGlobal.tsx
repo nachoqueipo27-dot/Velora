@@ -5,6 +5,7 @@ import { BotonCamara } from '../escaneo/BotonCamara'
 import { getDb } from '../../db'
 import { cn } from '../../lib/utils'
 import { puede } from '../../lib/permisos'
+import { pantallaPrendida } from '../../lib/modulos'
 import { formatearPesos } from '../../lib/dinero'
 import { buscarPorCodigo, normalizarCodigo } from '../../lib/codigos'
 import { useCapturaEscaneo } from '../../lib/escaneo'
@@ -81,7 +82,7 @@ async function buscar(q: string): Promise<Resultado[]> {
       extra: formatearPesos(v.total_final),
     })
   }
-  if (puede('proveedores', 'ver')) {
+  if (puede('proveedores', 'ver') && pantallaPrendida('proveedores')) {
     const filas = await db.select<any[]>(
       `SELECT id, nombre, rubro, telefono FROM proveedores WHERE nombre LIKE ? OR rubro LIKE ? ORDER BY nombre LIMIT 5`, [texto, texto])
     for (const p of filas) res.push({ tipo: 'proveedor', id: p.id, titulo: p.nombre, detalle: [p.rubro, p.telefono].filter(Boolean).join(' · ') })
@@ -102,7 +103,7 @@ async function buscar(q: string): Promise<Resultado[]> {
 /** Abre un producto: su ficha en Inventario o, sin acceso a Inventario, lo suma a la venta. */
 async function abrirProducto(id: number, tipo: 'simple' | 'conjunto') {
   const nav = useNavigationStore.getState()
-  if (puede('inventario', 'ver')) {
+  if (puede('inventario', 'ver') && pantallaPrendida('inventario/productos')) {
     const inv = useInventarioStore.getState()
     if (inv.productos.length === 0) await inv.cargarProductos()
     const p = useInventarioStore.getState().productos.find(x => x.id === id)

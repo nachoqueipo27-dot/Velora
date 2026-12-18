@@ -4,14 +4,13 @@ import { useEdicion } from '../../lib/permisos'
 import { toast } from '../../store/toastStore'
 import { useCodigosStore } from '../../lib/codigosCompartidos'
 import { soporteVigente } from '../../lib/licencia'
-import { ConfigBalanza } from './ConfigBalanza'
 import { ConfigQuePedir } from './ConfigQuePedir'
 import { getDb } from '../../db'
 import { leerInfoCajas } from '../../lib/miCaja'
 import { rehacerStock } from '../../sync/stock'
 import { useInventarioStore } from '../../store/inventarioStore'
 
-/** Configuración → Inventario. */
+/** Configuración → Productos y stock → Stock y vencimientos. */
 export const ConfigInventario = () => {
   const ed = useEdicion('configuracion')
   const bloqueado = 'disabled' in ed
@@ -43,8 +42,8 @@ export const ConfigInventario = () => {
   return (
     <div className="max-w-2xl flex flex-col gap-5 text-cuerpo text-texto">
       <header>
-        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Vencimientos y balanza</h2>
-        <p className="text-[12px] text-texto-3">Lotes y vencimientos, qué pedir, códigos de balanza y la base compartida de códigos.</p>
+        <h2 className="font-mono text-etiqueta uppercase text-texto-3">Vencimientos y qué pedir</h2>
+        <p className="text-[12px] text-texto-3">Lotes y vencimientos, qué pedir y la base compartida de códigos.</p>
       </header>
 
       <fieldset className="m-0 flex flex-col gap-1 rounded-panel border border-borde bg-superficie px-5 py-4" disabled={bloqueado} title={ed.title}>
@@ -63,8 +62,6 @@ export const ConfigInventario = () => {
       </fieldset>
 
       <ConfigQuePedir />
-
-      <ConfigBalanza />
 
       <fieldset className="m-0 flex flex-col gap-3 rounded-panel border border-borde bg-superficie px-5 py-4" disabled={bloqueado} title={ed.title}>
         <legend className="sr-only">Base compartida de códigos</legend>

@@ -34,7 +34,7 @@ const ESTADOS_LEYENDA = ['libre', 'abierta', 'cuenta', 'llama', 'pagada', 'limpi
 const NOMBRE_RONDA: Record<RondaCarta['estado'], string> = { enviada: 'Por confirmar', en_cocina: 'En la cocina', servida: 'En la mesa', rechazada: 'Rechazada' }
 const TONO_RONDA: Record<RondaCarta['estado'], 'acento' | 'info' | 'ok' | 'neutro'> = { enviada: 'acento', en_cocina: 'info', servida: 'ok', rechazada: 'neutro' }
 
-export const Salon = ({ onVerRonda, onVerPedidos, onVerComandas }: { onVerRonda: (id: string) => void; onVerPedidos: () => void; onVerComandas: () => void }) => {
+export const Salon = ({ onVerRonda, onVerPedidos, onVerComandas }: { onVerRonda: (id: string) => void; onVerPedidos: () => void; onVerComandas?: () => void }) => {
   const version = useSalon(s => s.version)
   const config = useSalon(s => s.config)
   const activa = useSalon(s => s.activa)
@@ -130,7 +130,7 @@ export const Salon = ({ onVerRonda, onVerPedidos, onVerComandas }: { onVerRonda:
           <h2 className="text-[34px] font-semibold leading-none tracking-[-0.03em]">El <span className="text-acento">salón</span></h2>
         </div>
         <div className="flex items-center gap-2.5">
-          <Boton principal onClick={onVerComandas}><Clock size={16} aria-hidden="true" />Comandas en vivo</Boton>
+          {onVerComandas && <Boton principal onClick={onVerComandas}><Clock size={16} aria-hidden="true" />Comandas en vivo</Boton>}
           {puedeConfig && (
             <>
               <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'plano' })}><Pencil size={15} aria-hidden="true" />Editar el plano</Boton>
@@ -142,14 +142,14 @@ export const Salon = ({ onVerRonda, onVerPedidos, onVerComandas }: { onVerRonda:
 
       {!activa && (
         <div className="rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-3 text-[13px]">
-          <b>La carta online está apagada.</b> <span className="text-texto-2">Podés abrir y cobrar mesas, pero desde el QR no pueden pedir ni llamar al mozo. Se prende en Configuración → Carta online.</span>
+          <b>La carta online está apagada.</b> <span className="text-texto-2">Podés abrir y cobrar mesas, pero desde el QR no pueden pedir ni llamar al mozo. Se prende en Configuración → Gastronomía → Carta QR.</span>
         </div>
       )}
       {error && activa && <div role="status" className="rounded-tarjeta border border-borde bg-superficie-suave px-4 py-2.5 text-[13px] text-texto-2">{error}</div>}
 
       {!plano ? null : !salones.length || !plano.mesas.length ? (
         <div className="rounded-[18px] border border-dashed border-borde-fuerte bg-superficie p-8 text-center text-[14px] text-texto-2">
-          Todavía no hay mesas en el plano. Dibujalo en Configuración → Gastronomía → Plano del salón y las mesas aparecen acá.
+          Todavía no hay mesas en el plano. Dibujalo en Configuración → Gastronomía → Salón y mesas y las mesas aparecen acá.
         </div>
       ) : (
         <div className="grid items-start gap-[18px] xl:grid-cols-[minmax(0,1fr)_380px]">
@@ -259,14 +259,14 @@ export const Salon = ({ onVerRonda, onVerPedidos, onVerComandas }: { onVerRonda:
                   <Boton principal onClick={onVerPedidos}>Ver y confirmar</Boton>
                 </>
               ) : (
-                <span className="text-[13px] leading-normal text-texto-2">Las rondas van directo a la cocina: no hace falta confirmarlas y la comanda sale sola. Se cambia en Configuración → Carta online.</span>
+                <span className="text-[13px] leading-normal text-texto-2">Las rondas van directo a la cocina: no hace falta confirmarlas y la comanda sale sola. Se cambia en Configuración → Gastronomía → Carta QR.</span>
               )}
             </section>
 
             <div className="flex flex-col gap-1 rounded-[16px] bg-superficie-suave px-[18px] py-4">
               <b className="text-[13px]">{config.mozo.a_quien === 'mesa' ? 'Cada mesa tiene su mozo' : 'Va cualquier mozo disponible'}</b>
               <span className="text-[12.5px] leading-snug text-texto-2">
-                {config.mozo.a_quien === 'mesa' ? 'Al llamar, la caja elige si va el mozo de la mesa o cualquiera disponible.' : 'Los avisos le llegan a todos los mozos del turno y va el primero que lo toma.'} Se cambia en Configuración → Carta online.
+                {config.mozo.a_quien === 'mesa' ? 'Al llamar, la caja elige si va el mozo de la mesa o cualquiera disponible.' : 'Los avisos le llegan a todos los mozos del turno y va el primero que lo toma.'} Se cambia en Configuración → Gastronomía → Carta QR.
               </span>
             </div>
           </div>

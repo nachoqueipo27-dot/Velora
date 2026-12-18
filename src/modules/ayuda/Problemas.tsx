@@ -13,7 +13,7 @@ import { useEscaneoStore } from '../../store/escaneoStore'
 import { toast } from '../../store/toastStore'
 import { sincronizarPronto, useSyncStore } from '../../sync/motor'
 import { useNavigationStore } from '../../store/navigationStore'
-import { PROBLEMAS } from './contenido'
+import { problemasVisibles } from './contenido'
 import type { IdPrueba } from './contenido/problemas'
 import type { VistaAyuda } from './index'
 
@@ -114,13 +114,14 @@ const PruebaLector = ({ onLeido }: { onLeido: (codigo: string) => void }) => {
 }
 
 export const AlgoNoAnda = ({ inicial, ir }: { inicial?: string; ir: (v: VistaAyuda) => void }) => {
-  const [id, setId] = useState(inicial && PROBLEMAS.some(p => p.id === inicial) ? inicial : PROBLEMAS[0].id)
+  const problemas = problemasVisibles()
+  const [id, setId] = useState(inicial && problemas.some(p => p.id === inicial) ? inicial : problemas[0].id)
   const [actual, setActual] = useState(0)
   const [resuelto, setResuelto] = useState(false)
   const [probando, setProbando] = useState(false)
   const [resultados, setResultados] = useState<Record<number, Resultado>>({})
   const [lector, setLector] = useState(false)
-  const problema = PROBLEMAS.find(p => p.id === id)!
+  const problema = problemas.find(p => p.id === id) ?? problemas[0]
   useEffect(() => { setActual(0); setResuelto(false); setResultados({}); setLector(false) }, [id])
   const terminado = actual >= problema.chequeos.length
 
@@ -148,7 +149,7 @@ export const AlgoNoAnda = ({ inicial, ir }: { inicial?: string; ir: (v: VistaAyu
       </div>
       <label className="flex max-w-[460px] flex-col gap-1.5 text-[13px] font-medium">¿Qué está pasando?
         <select value={id} onChange={e => setId(e.target.value)} className={cn(campo, 'h-11 text-[15px] font-normal')}>
-          {PROBLEMAS.map(p => <option key={p.id} value={p.id}>{p.titulo}</option>)}
+          {problemas.map(p => <option key={p.id} value={p.id}>{p.titulo}</option>)}
         </select>
       </label>
 

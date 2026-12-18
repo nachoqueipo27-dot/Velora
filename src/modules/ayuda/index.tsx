@@ -6,8 +6,8 @@ import { useNavigationStore } from '../../store/navigationStore'
 import { useAuthGlobalStore } from '../../store/authGlobalStore'
 import { NOMBRE_ROL, TEMAS, type Rol, type Tema } from '../../lib/ayuda/contenido'
 import { normalizar } from '../../lib/ayuda/buscar'
-import { PASOS_INICIALES, pasosHechos, rolDeUsuario } from '../../lib/ayuda/primerosPasos'
-import { ATAJOS, GLOSARIO, GUIAS, MAS_BUSCADO, NOVEDADES, buscarAyuda, guiaPorId } from './contenido'
+import { pasosDelRol, pasosHechos, rolDeUsuario } from '../../lib/ayuda/primerosPasos'
+import { ATAJOS, NOVEDADES, buscarAyuda, glosarioVisible, guiaPorId, guiasVisibles, masBuscado } from './contenido'
 import { GuiaAbierta } from './GuiaAbierta'
 import { PrimerosPasos } from './PrimerosPasos'
 import { AlgoNoAnda } from './Problemas'
@@ -91,13 +91,14 @@ const Inicio = ({ ir }: { ir: (v: VistaAyuda) => void }) => {
   useEffect(() => { void getVersion().then(setVersion).catch(() => setVersion(null)) }, [])
   // Las novedades de la versión instalada (si no hay, las últimas escritas).
   const nov = NOVEDADES.find(n => n.version === version) ?? NOVEDADES[0]
-  const nuevas = GUIAS.filter(g => g.nueva).length
-  const totalPasos = PASOS_INICIALES[rol].length
+  const guias = guiasVisibles()
+  const nuevas = guias.filter(g => g.nueva).length
+  const totalPasos = pasosDelRol(rol).length
   const tiles: { v: VistaAyuda; t: string; d: string; extra: string; icono: string; c: string }[] = [
     { v: { v: 'pasos' }, t: 'Primeros pasos', d: 'Lo que hay que dejar listo para empezar a usar Velora.', extra: hechos === null ? `${totalPasos} pasos` : `${hechos} de ${totalPasos} hechos`, icono: 'M5 12l5 5L20 7', c: 'bg-ok-suave text-ok' },
-    { v: { v: 'guias' }, t: 'Guías', d: 'Paso a paso para cada tarea, ordenadas por tema.', extra: `${GUIAS.length} guías${nuevas ? ` · ${nuevas} nuevas` : ''}`, icono: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z', c: 'bg-info/10 text-info' },
+    { v: { v: 'guias' }, t: 'Guías', d: 'Paso a paso para cada tarea, ordenadas por tema.', extra: `${guias.length} guías${nuevas ? ` · ${nuevas} nuevas` : ''}`, icono: 'M4 5h7a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-7a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h7z', c: 'bg-info/10 text-info' },
     { v: { v: 'problemas' }, t: 'Algo no anda', d: 'Te ayudamos a resolverlo probando de a una cosa.', extra: 'Impresora, cobros, ARCA y más', icono: 'M12 9v4M12 17h.01M10.3 3.9L2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z', c: 'bg-acento-suave text-acento-texto' },
-    { v: { v: 'glosario' }, t: 'En palabras simples', d: 'Qué quiere decir CAE, arqueo, seña y otras palabras.', extra: `${GLOSARIO.length} palabras`, icono: 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM8 7h6', c: 'bg-alerta-suave text-alerta' },
+    { v: { v: 'glosario' }, t: 'En palabras simples', d: 'Qué quiere decir CAE, arqueo, seña y otras palabras.', extra: `${glosarioVisible().length} palabras`, icono: 'M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM8 7h6', c: 'bg-alerta-suave text-alerta' },
     { v: { v: 'atajos' }, t: 'Atajos de teclado', d: 'Para hacer lo de todos los días sin tocar el mouse.', extra: 'F2 cobrar · F4 gasto', icono: 'M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8', c: 'bg-superficie-suave text-texto-2' },
     { v: { v: 'soporte' }, t: 'Hablar con soporte', d: 'Por WhatsApp, con tu versión y licencia ya incluidas.', extra: 'Lun a sáb de 9 a 20 h', icono: 'M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z', c: 'bg-ok-suave text-ok' },
   ]
@@ -117,7 +118,7 @@ const Inicio = ({ ir }: { ir: (v: VistaAyuda) => void }) => {
         </button>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] text-texto-2">Lo más buscado:</span>
-          {MAS_BUSCADO.map(m => (
+          {masBuscado().map(m => (
             <button key={m.guia} type="button" onClick={() => ir({ v: 'guia', id: m.guia })}
               className="h-8 rounded-pastilla border border-borde bg-superficie-suave px-3 text-[13px] text-texto hover:border-borde-fuerte">{m.texto}</button>
           ))}
@@ -154,7 +155,7 @@ const Inicio = ({ ir }: { ir: (v: VistaAyuda) => void }) => {
               <span className="text-[15.5px] font-semibold">Qué hay de nuevo en la {nov.version}</span>
               <span className="rounded-pastilla bg-ok-suave px-2.5 py-[3px] text-[11.5px] font-semibold text-ok">Nuevo</span>
             </div>
-            {nov.items.map(n => (
+            {nov.items.map(i => ({ ...i, guia: i.guia && guiaPorId(i.guia) ? i.guia : null })).map(n => (
               <button key={n.texto} type="button" disabled={!n.guia} onClick={() => n.guia && ir({ v: 'guia', id: n.guia })}
                 className="flex justify-between border-t border-borde pt-2 text-left text-[13.5px] text-texto disabled:cursor-default">
                 <span>{n.texto}</span>{n.guia && <span className="shrink-0 text-texto-2">Ver guía →</span>}
@@ -215,16 +216,17 @@ const Buscar = ({ inicial, ir }: { inicial: string; ir: (v: VistaAyuda) => void 
 const Guias = ({ temaInicial, ir }: { temaInicial: Tema | 'todos'; ir: (v: VistaAyuda) => void }) => {
   const [tema, setTema] = useState<Tema | 'todos'>(temaInicial)
   const [rol, setRol] = useState<Rol | 'todos'>('todos')
-  const min = Math.min(...GUIAS.map(g => g.minutos)), max = Math.max(...GUIAS.map(g => g.minutos))
+  const todas = guiasVisibles()
+  const min = Math.min(...todas.map(g => g.minutos)), max = Math.max(...todas.map(g => g.minutos))
   const temas = TEMAS.filter(t => tema === 'todos' || t.id === tema)
-    .map(t => ({ ...t, guias: GUIAS.filter(g => g.tema === t.id && (rol === 'todos' || g.roles.includes(rol))) }))
+    .map(t => ({ ...t, guias: todas.filter(g => g.tema === t.id && (rol === 'todos' || g.roles.includes(rol))) }))
     .filter(t => t.guias.length)
   return (
     <>
       <section className={cn(panel, 'flex flex-wrap items-end gap-3 px-[18px] py-4')}>
         <div className="flex-[1_1_240px]">
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Guías</h1>
-          <p className="mt-1 text-[13.5px] text-texto-2">{GUIAS.length} guías, de {min} a {max} minutos.</p>
+          <p className="mt-1 text-[13.5px] text-texto-2">{todas.length} guías, de {min} a {max} minutos.</p>
         </div>
         <label className="flex flex-col gap-1.5 text-[12.5px] text-texto-2">Tema
           <select value={tema} onChange={e => setTema(e.target.value as Tema | 'todos')} className={cn(campo, 'min-w-[200px] text-[14px]')}>
@@ -263,9 +265,10 @@ const Guias = ({ temaInicial, ir }: { temaInicial: Tema | 'todos'; ir: (v: Vista
 const Glosario = ({ inicial }: { inicial: string }) => {
   const [q, setQ] = useState(inicial)
   const [tema, setTema] = useState<Tema | 'todos'>('todos')
-  const temas = TEMAS.filter(t => GLOSARIO.some(g => g.tema === t.id))
+  const palabras = glosarioVisible()
+  const temas = TEMAS.filter(t => palabras.some(g => g.tema === t.id))
   const nq = normalizar(q).trim()
-  const lista = GLOSARIO.filter(g => (tema === 'todos' || g.tema === tema) && (!nq || normalizar(`${g.palabra} ${g.texto}`).includes(nq)))
+  const lista = palabras.filter(g => (tema === 'todos' || g.tema === tema) && (!nq || normalizar(`${g.palabra} ${g.texto}`).includes(nq)))
   return (
     <>
       <section className={cn(panel, 'flex flex-wrap items-end gap-3 px-[18px] py-4')}>

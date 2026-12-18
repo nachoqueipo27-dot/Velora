@@ -29,7 +29,7 @@ import { useCabecera } from './comun'
 
 const MAX_SERVIDAS = 5
 
-export const ComandasEnVivo = ({ onVerRonda, onVerSalon }: { onVerRonda: (id: string) => void; onVerSalon: () => void }) => {
+export const ComandasEnVivo = ({ onVerRonda, onVerSalon }: { onVerRonda: (id: string) => void; onVerSalon?: () => void }) => {
   const version = useSalon(s => s.version)
   const config = useSalon(s => s.config)
   const activa = useSalon(s => s.activa)
@@ -184,7 +184,7 @@ export const ComandasEnVivo = ({ onVerRonda, onVerSalon }: { onVerRonda: (id: st
           {puede('configuracion', 'ver') && (
             <Boton onClick={() => useNavigationStore.getState().pedir({ modulo: 'configuracion', seccion: 'estaciones' })}><Settings size={15} aria-hidden="true" />Estaciones y tiempos</Boton>
           )}
-          <Boton onClick={onVerSalon}>Ver el salón</Boton>
+          {onVerSalon && <Boton onClick={onVerSalon}>Ver el salón</Boton>}
         </div>
       </div>
       <div className="rounded-[14px] bg-acento-suave px-[18px] py-3 text-[13.5px] leading-normal">
@@ -192,7 +192,7 @@ export const ComandasEnVivo = ({ onVerRonda, onVerSalon }: { onVerRonda: (id: st
       </div>
       {!activa && (
         <div className="rounded-tarjeta border border-alerta/30 bg-alerta-suave px-4 py-3 text-[13px]">
-          <b>La carta online está apagada.</b> <span className="text-texto-2">Las comandas en vivo son las de las rondas que piden las mesas desde el QR. Se prende en Configuración → Carta online.</span>
+          <b>La carta online está apagada.</b> <span className="text-texto-2">Las comandas en vivo son las de las rondas que piden las mesas desde el QR. Se prende en Configuración → Gastronomía → Carta QR.</span>
         </div>
       )}
       {error && activa && <div role="status" className="rounded-tarjeta border border-borde bg-superficie-suave px-4 py-2.5 text-[13px] text-texto-2">{error}</div>}

@@ -22,7 +22,7 @@ import { AjustarImagen, pedirImagen } from '../AjustarImagen'
 import { Fila, Interruptor, Opcion, Segmentos, Subtitulo, Tarjeta, centavosAPesos, pesosACentavos } from './comunes'
 import { ModalDestacados } from './ModalDestacados'
 
-// Configuración → Catálogo online → pestaña Catálogo (51, CatalogoOnline.dc.html).
+// Configuración → Online → Tienda online (51, CatalogoOnline.dc.html).
 // La ficha (dirección, logo, portada, color) es la de Reservas online. Activar y la portada se
 // guardan en el momento; lo demás, con Guardar. Las categorías y los destacados van a la base de
 // esta PC (y se publican solos).
@@ -242,7 +242,7 @@ export const PestanaCatalogo = ({ local, ficha, sinConexion, onLocal, onFicha }:
                 {tieneSlug ? (
                   <>
                     <span className="break-all text-[14px] text-texto-2">{SITIO_CATALOGO}/<b className="text-texto">{local?.slug}</b></span>
-                    <span className="text-[12.5px] text-texto-2">Es la misma que usás en Reservas. Se cambia en Configuración → Reservas online.</span>
+                    <span className="text-[12.5px] text-texto-2">Es la misma que usás en Reservas. Si tenés Reservas online, se cambia ahí.</span>
                   </>
                 ) : (
                   <>

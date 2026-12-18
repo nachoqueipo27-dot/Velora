@@ -1,7 +1,8 @@
+import type { RubroId } from '../lib/rubros'
+
 export interface OnboardingData {
   // Paso 1
   nombreNegocio: string
-  rubro: string
   direccion: string
   telefono: string
   email: string
@@ -12,11 +13,14 @@ export interface OnboardingData {
   adminPassword: string
   adminPreguntaId: string
   adminRespuestaSeguridad: string
-  // Paso 3
+  // Paso 3 (59): ¿Qué negocio tenés?
+  rubro: RubroId | ''
+  rubroSecundario: RubroId | null
+  // Paso 4
   moneda: 'ARS' | 'USD'
   tema: 'dark' | 'light'
-  // Paso 4
-  funcionesHabilitadas: string[]
+  /** Solo en onboardings de antes de 59 (se convierte a módulos). */
+  funcionesHabilitadas?: string[]
 }
 
 export interface Usuario {

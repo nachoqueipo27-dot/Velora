@@ -1,6 +1,7 @@
 import { getDb } from '../db'
 import { mapProducto } from '../store/inventarioStore'
 import type { Producto } from '../types/inventario'
+import { moduloPrendido } from './modulos'
 import { cantidadDeEtiqueta, leerEtiqueta, productoPorPLU, type EtiquetaBalanza } from './balanza'
 import { useEscaneoStore } from '../store/escaneoStore'
 
@@ -89,7 +90,7 @@ export async function buscarPorCodigo(codigo: string): Promise<ResultadoCodigo |
 
 /** Etiqueta de balanza con el PLU de un producto con precio, o null. */
 async function buscarEtiquetaBalanza(codigo: string): Promise<ResultadoCodigo | null> {
-  const etiqueta = leerEtiqueta(codigo, useEscaneoStore.getState().config.balanza)
+  const etiqueta = moduloPrendido('peso') ? leerEtiqueta(codigo, useEscaneoStore.getState().config.balanza) : null
   if (!etiqueta) return null
   const producto = await productoPorPLU(etiqueta.plu)
   const cantidad = producto ? cantidadDeEtiqueta(etiqueta, producto) : null
