@@ -3,19 +3,21 @@ id: opciones-platos
 titulo: Cómo cargar las opciones de un plato (punto, guarnición, agregados)
 tema: stock
 roles: dueno, encargado
-minutos: 4
+minutos: 3
 nueva: si
-pantalla: configuracion
-ruta: configuracion/opciones-platos
-resumen: Lo que el cliente elige de cada plato: el punto de la carne, la guarnición, los agregados con precio y lo que se le saca. Un grupo sirve para muchos platos.
-relacionadas: plano-salon, cargar-producto
-tour: configuracion/opciones-platos | opciones-grupos | Los grupos | Cada grupo con su tipo, si es obligatorio, cuántas se eligen y en cuántos platos se usa. Tocá uno para editarlo.
+pantalla: gastronomia
+ruta: gastronomia/carta
+modulos: carta
+resumen: Lo que el cliente elige de cada plato: el punto de la carne, la guarnición, los agregados con precio. Un grupo sirve para muchos platos.
+relacionadas: armar-carta, agotado-sugerido, comandas-en-vivo
+tour: gastronomia/carta | carta-platos | Elegí el plato | Tocá la tarjeta del plato para abrir su panel.
+tour: gastronomia/carta | plato-opciones | Sus opciones | Con el plato abierto: los grupos que usa, usar uno que ya tenés o crear otro.
 ---
 
-1. **Abrí las opciones.** Con la Carta QR o las Comandas prendidas, en Configuración → Gastronomía → Opciones de los platos.
-2. **Creá un grupo.** Tocá «Nuevo grupo» y poné el nombre que va a leer el cliente: «Punto», «Guarnición», «Agregados» o «Sacale».
-3. **Elegí el tipo.** «Elegir» es para elegir entre opciones (el punto, la guarnición). «Agregar» es para extras que suman precio (queso, huevo). «Sacar» es para lo que se le saca al plato, sin cargo (sin cebolla, sin sal).
-4. **Obligatorio y cuántas.** Prendé «Obligatorio» si hay que elegir sí o sí (el punto de la carne) y en «Hasta» poné cuántas se pueden elegir (por ejemplo, hasta 3 agregados). Un grupo obligatorio necesita al menos una opción.
-5. **Cargá las opciones.** «Agregar opción» suma una fila con su nombre y, en Elegir y Agregar, cuánto se suma al precio (0 = sin cargo). Las flechas las ordenan. «Agotado» la muestra tachada en la carta hasta que la destildes.
-6. **Elegí los platos.** En «En qué platos se usa», buscá cada plato y sumalo. El mismo «Punto» sirve para todas las carnes. Tocá «Guardar».
-7. **Desde la ficha del plato.** En Productos y precios, la ficha de cada producto tiene «Para gastronomía»: por qué estación sale (la de su categoría, que se cambia en Comandas y estaciones), los grupos de opciones del plato en su orden (o «Crear un grupo» ahí mismo) y las etiquetas Sin TACC, Veggie y Sin lactosa.
+1. **Abrí el plato.** En el menú, Pedidos online → Carta, tocá el plato. En su panel está «Opciones».
+2. **Usá un grupo que ya tenés.** Tocá «+ Usar un grupo que ya tenés» y elegilo: el mismo «Punto de la carne» sirve para todas las carnes. Al lado dice en cuántos platos se usa.
+3. **O creá uno.** «+ Crear grupo»: poné el nombre que lee el cliente («Guarnición», «Agregados»), «Elegir 1» o «Varios», y prendé «Obligatorio» si no se puede pedir sin elegir.
+4. **Cargá las opciones.** Cada una con su nombre y, si se cobra aparte, cuánto suma al precio. «+ Otra opción» agrega una fila. Tocá «Guardar grupo»: queda en el plato y guardado para los demás.
+5. **Cambiar un grupo.** «Editar» lo abre ahí mismo. El cambio vale para todos los platos que lo usan. «Quitar de este plato» lo saca solo de este.
+6. **Se terminó una opción.** Tocala en el plato: queda agotada hoy en todos los platos que la usan y se publica sola.
+7. **Publicá.** Los grupos nuevos y los cambios salen en el QR cuando tocás «Publicar», arriba a la derecha.
