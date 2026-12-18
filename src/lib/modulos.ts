@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useNegocioStore, rubrosDe, type DatosDelNegocio } from '../store/negocioStore'
 import { registrarActividad } from './registrarActividad'
+import { sincronizarPronto } from '../sync/motor'
+import { compartirRubro } from './rubroCompartido'
 import { MODULOS, convertirFunciones, esDisponible, prendido, seVe, type ModuloId, type RubrosDelNegocio } from './rubros'
 
 // Qué tiene prendido este negocio (59). El único lugar para preguntar: moduloPrendido(id) (o useModulo en
@@ -29,8 +31,9 @@ export const modulosVisiblesDe = (n: RubrosDelNegocio): ModuloId[] => MODULOS.ma
 /** ¿Se ve esta pantalla ("inventario" o "inventario/etiquetas") con lo prendido en este negocio? */
 export const pantallaPrendida = (ruta: string): boolean => seVe(ruta, moduloPrendido)
 
-/** Guarda los rubros y los módulos, y lo anota en el historial. */
+/** Guarda los rubros y los módulos, los deja para las otras cajas del local (61) y lo anota en el historial. */
 export async function guardarRubros(n: RubrosDelNegocio, accion: string, detalle?: string): Promise<void> {
   await useNegocioStore.getState().guardar({ rubro: n.rubro, rubroSecundario: n.rubroSecundario, modulos: n.modulos, avisoRubroVisto: true })
+  await compartirRubro(n).then(sincronizarPronto).catch(e => console.error('rubros: compartir', e))
   await registrarActividad({ modulo: 'Configuración', accion, detalle }).catch(e => console.error('rubros: historial', e))
 }

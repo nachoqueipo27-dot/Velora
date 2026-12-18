@@ -287,6 +287,25 @@ export async function alCambiarCompartir(): Promise<void> {
   if (await stockPorMovimientos(db)) await rehacerStock(db, { todos: true })
 }
 
+// ── Lo que un local comparte entre sus cajas (61) ────────────────────────────
+// Además de los interruptores, la fila del local lleva un valor (JSON): la carta publicada y el rubro
+// con sus módulos. Viaja como lo demás; con 1 PC no se usa.
+
+export type ValorLocal = 'carta_publicada' | 'rubro'
+
+export async function leerValorLocal<T>(que: ValorLocal): Promise<T | null> {
+  const db = await getDb()
+  const [f] = await db.select<{ valor: string | null }[]>('SELECT valor FROM locales_compartir WHERE local_ref = (SELECT local_id FROM _sync_estado WHERE id = 1) AND modulo = ?', [que])
+  try { return f?.valor ? JSON.parse(f.valor) as T : null } catch { return null }
+}
+
+export async function guardarValorLocal(que: ValorLocal, valor: unknown, en = new Date().toISOString()): Promise<void> {
+  const db = await getDb()
+  await db.execute(
+    `INSERT INTO locales_compartir (local_ref, modulo, compartido, actualizado_en, valor) VALUES ((SELECT local_id FROM _sync_estado WHERE id = 1), ?, 1, ?, ?)
+     ON CONFLICT(local_ref, modulo) DO UPDATE SET valor = excluded.valor, actualizado_en = excluded.actualizado_en`, [que, en, JSON.stringify(valor)])
+}
+
 // ── PC nueva (Vincular, paso 2) ──────────────────────────────────────────────
 // La PC nueva todavía no bajó lo compartido (y al bajarlo se vacían las tablas que viajan): lo
 // elegido queda en configuracion (solo en esta PC) y se guarda cuando terminó de bajar.

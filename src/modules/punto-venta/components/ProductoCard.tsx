@@ -26,11 +26,12 @@ export const ProductoCard = memo(({ producto, enVenta, precio, onAgregar }: Prod
   // Servicio (39b) y paquete de sesiones (39c): no llevan stock.
   const esServicio = producto.tipo === 'servicio'
   const esPaquete = producto.tipo === 'paquete'
-  const conStock = !esConjunto && !esServicio && !esPaquete
+  // 61: un plato sin «Controlar stock» tampoco.
+  const conStock = !esConjunto && !esServicio && !esPaquete && producto.controlaStock !== false
   const sinStock = conStock && producto.stock <= 0
   const bajo = conStock && !sinStock && producto.stock <= producto.stockMinimo
   const porKg = producto.unidadMedida === 'kilogramo'
-  const stock = esPaquete ? 'PAQUETE' : esServicio ? `SERVICIO${producto.duracionMin ? ` · ${textoDuracion(producto.duracionMin)}` : ''}` : esConjunto ? 'CONJUNTO'
+  const stock = esPaquete ? 'PAQUETE' : esServicio ? `SERVICIO${producto.duracionMin ? ` · ${textoDuracion(producto.duracionMin)}` : ''}` : esConjunto ? 'CONJUNTO' : !conStock ? ''
     : sinStock ? 'SIN STOCK' : porKg ? `${numero(producto.stock)} kg` : producto.unidadMedida === 'unidad' ? `STOCK ${numero(producto.stock)}` : `${numero(producto.stock)} ${producto.unidadMedida === 'metro' ? 'm' : producto.unidadMedida === 'litro' ? 'L' : 'cajas'}`
 
   return (

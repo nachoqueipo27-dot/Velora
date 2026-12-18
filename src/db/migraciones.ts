@@ -62,7 +62,32 @@ const MIGRACIONES: Migracion[] = [
   { id: '2026_12_carta_online', sql: sqlCartaOnline },
   { id: '2026_12_salon_carta', sql: sqlSalonCarta },
   { id: '2026_12_carta_comandas', sql: sqlCartaComandas },
+  { id: '2026_12_editor_carta', sql: sqlEditorCarta },
 ]
+
+// ─── 2026_12_editor_carta ────────────────────────────────────────────────────
+// 61: el editor de la carta. Columnas nuevas (no cambia ningún dato):
+//  - categorias: el orden en la carta (NULL = sin ordenar: alfabético, como hasta ahora) y el nombre en inglés;
+//  - productos: el orden dentro de su categoría (igual) y si descuenta stock (1: todos los que ya
+//    estaban siguen igual; los platos nuevos del editor nacen en 0);
+//  - locales_compartir: `valor`, para lo que un local comparte entre sus cajas (la carta publicada, el rubro).
+// Solo agrega las que faltan.
+const COLUMNAS_EDITOR_CARTA: [tabla: string, columna: string, tipo: string][] = [
+  ['categorias', 'orden_carta', 'INTEGER'],
+  ['categorias', 'nombre_en', 'TEXT'],
+  ['productos', 'orden_carta', 'INTEGER'],
+  ['productos', 'controla_stock', 'INTEGER DEFAULT 1'],
+  ['locales_compartir', 'valor', 'TEXT'],
+]
+async function sqlEditorCarta(ahora: string, db: Database): Promise<string> {
+  const s: string[] = ['BEGIN;']
+  for (const [tabla, columna, tipo] of COLUMNAS_EDITOR_CARTA) {
+    const cols = await db.select<{ name: string }[]>(`PRAGMA table_info(${tabla})`)
+    if (!cols.some(c => c.name === columna)) s.push(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${tipo};`)
+  }
+  s.push(`INSERT INTO _migraciones (id, aplicada_en) VALUES ('2026_12_editor_carta', '${ahora}');`, 'COMMIT;')
+  return s.join('\n')
+}
 
 // ─── 2026_12_carta_comandas ──────────────────────────────────────────────────
 // 58: comandas en vivo. La tabla carta_comandas la crea initSchema (nueva, sin datos; también acá,

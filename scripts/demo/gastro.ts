@@ -14,12 +14,11 @@ import { carpetaDatos } from './tauri.cjs'
 import { getDb } from '../../src/db/index'
 import { getMasterDb } from '../../src/db/master'
 import { origenDesdeRuta, realizarBackup, restaurarBackup } from '../../src/lib/backup'
-import { publicarCatalogoYa } from '../../src/lib/catalogo/publicar'
 import { useCatalogoOnline } from '../../src/lib/catalogo/catalogoOnline'
 import { formatearPesos } from '../../src/lib/dinero'
 import { guardarCambiosCarta, listarCarta, type CambiosCarta } from '../../src/lib/gastronomia/carta'
 import { leerGuardadoCarta, useCartaOnline } from '../../src/lib/gastronomia/cartaOnline'
-import { guardarEstaciones, publicarCartaAhora } from '../../src/lib/gastronomia/cartaPublicar'
+import { guardarEstaciones, publicarCarta } from '../../src/lib/gastronomia/cartaPublicar'
 import { conSalon, guardarConfigGastronomia, leerConfigGastronomia } from '../../src/lib/gastronomia/config'
 import { configCartaLocal, leerCategoriasEstacion, leerEstacionesPC } from '../../src/lib/gastronomia/estaciones'
 import { guardarDatosPlato, guardarGrupo, leerDatosPlato, listarGrupos } from '../../src/lib/gastronomia/opciones'
@@ -254,12 +253,11 @@ async function publicar() {
     avisos.push('La carta está apagada: prendela en Configuración → Gastronomía → Carta QR para publicarla.')
     return
   }
-  const desde = new Date().toISOString()
-  await publicarCatalogoYa()
-  await publicarCartaAhora(true)
-  const error = useCatalogoOnline.getState().error ?? useCartaOnline.getState().error
-  const g = await leerGuardadoCarta()
-  if (error || !g.publicadoEn || g.publicadoEn < desde) avisos.push(`La carta no se publicó${error ? ` (${error.replace(/\.$/, '')})` : ''}. Velora la publica sola al abrirla con internet.`)
+  // 61: lo de la demo es un borrador hasta publicarlo, como con el botón «Publicar» del editor.
+  const que = await publicarCarta().catch(e => e as Error)
+  const error = que instanceof Error ? que.message : useCatalogoOnline.getState().error ?? useCartaOnline.getState().error
+  if (que === 'otra_caja') { avisos.push('La carta la publica la otra caja del local: le llega con la sincronización.'); return }
+  if (error) avisos.push(`La carta no se publicó (${error.replace(/\.$/, '')}). Tocá «Publicar» en Pedidos online → Carta cuando haya internet.`)
   else listo('Carta publicada')
 }
 

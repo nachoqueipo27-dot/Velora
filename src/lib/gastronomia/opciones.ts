@@ -54,6 +54,26 @@ export function textoReglas(g: Pick<GrupoOpciones, 'minimo' | 'maximo' | 'tipo'>
   return `${g.minimo >= 1 ? 'Obligatorio' : 'Opcional'} · ${cuantas}`
 }
 
+// 61: en el editor de la carta un grupo es «Elegir 1» o «Varios», obligatorio o no. Los de antes siguen como
+// estaban (también los de «sacar» y los que tienen un tope) hasta que se toca su regla.
+
+export const esVarios = (g: Pick<GrupoOpciones, 'tipo' | 'maximo'>) => g.tipo !== 'elegir' || g.maximo > 1
+export const esObligatorio = (g: Pick<GrupoOpciones, 'minimo'>) => g.minimo >= 1
+
+/** Cambia la regla del grupo. */
+export function conRegla(g: GrupoOpciones, r: { varios?: boolean; obligatorio?: boolean }): GrupoOpciones {
+  const varios = r.varios ?? esVarios(g), obligatorio = r.obligatorio ?? esObligatorio(g)
+  const minimo = !obligatorio ? 0 : esObligatorio(g) && r.varios === undefined ? g.minimo : 1
+  if (r.varios === undefined || r.varios === esVarios(g)) return { ...g, minimo, maximo: Math.max(g.maximo, minimo) }
+  return varios ? { ...g, tipo: 'agregar', minimo, maximo: Math.max(1, g.opciones.length) } : { ...g, tipo: 'elegir', minimo, maximo: 1 }
+}
+
+/** Cambia las opciones del grupo: en «Varios» sin tope, se siguen pudiendo elegir todas. */
+export function conOpciones(g: GrupoOpciones, opciones: OpcionPlato[]): GrupoOpciones {
+  const sinTope = esVarios(g) && g.maximo >= g.opciones.length
+  return { ...g, opciones, maximo: sinTope ? Math.max(1, opciones.length) : g.maximo }
+}
+
 /** El grupo listo para guardar: sin opciones vacías y, en "sacar", sin precio. */
 export function limpiarGrupo(g: GrupoOpciones): GrupoOpciones {
   return {
@@ -145,11 +165,13 @@ export async function borrarGrupo(id: number): Promise<void> {
 
 // ── La ficha del producto: "Para gastronomía" ───────────────────────────────
 
-export interface Etiquetas { sin_tacc: boolean; veggie: boolean; sin_lactosa: boolean }
-export const ETIQUETAS: { id: keyof Etiquetas; nombre: string }[] = [
-  { id: 'sin_tacc', nombre: 'Sin TACC' }, { id: 'veggie', nombre: 'Veggie' }, { id: 'sin_lactosa', nombre: 'Sin lactosa' },
+export interface Etiquetas { sin_tacc: boolean; veggie: boolean; sin_lactosa: boolean; vegano: boolean; picante: boolean }
+/** Las dietas, en el orden en que se publican (61: se suman vegano y picante al final). */
+export const ETIQUETAS: { id: keyof Etiquetas; nombre: string; corto: string }[] = [
+  { id: 'sin_tacc', nombre: 'Sin TACC', corto: 'Sin TACC' }, { id: 'veggie', nombre: 'Vegetariano', corto: 'Veggie' }, { id: 'sin_lactosa', nombre: 'Sin lactosa', corto: 'Sin lactosa' },
+  { id: 'vegano', nombre: 'Vegano', corto: 'Vegano' }, { id: 'picante', nombre: 'Picante', corto: 'Picante' },
 ]
-export const SIN_ETIQUETAS: Etiquetas = { sin_tacc: false, veggie: false, sin_lactosa: false }
+export const SIN_ETIQUETAS: Etiquetas = { sin_tacc: false, veggie: false, sin_lactosa: false, vegano: false, picante: false }
 
 /** 58: el sector ya no se elige en el plato: sale por la estación de su categoría (estaciones.ts). */
 export interface DatosPlato { etiquetas: Etiquetas; grupos: number[] }
@@ -158,7 +180,7 @@ export const DATOS_PLATO_VACIOS: DatosPlato = { etiquetas: SIN_ETIQUETAS, grupos
 export function etiquetasDe(json: string | null): Etiquetas {
   try {
     const e = json ? JSON.parse(json) : {}
-    return { sin_tacc: e?.sin_tacc === true, veggie: e?.veggie === true, sin_lactosa: e?.sin_lactosa === true }
+    return Object.fromEntries(ETIQUETAS.map(x => [x.id, e?.[x.id] === true])) as unknown as Etiquetas
   } catch { return { ...SIN_ETIQUETAS } }
 }
 

@@ -1,15 +1,18 @@
+import { getDb } from '../../db'
 import { exigirEditar } from '../permisos'
 import { registrarActividad } from '../registrarActividad'
 import { leerInfoCajas } from '../miCaja'
 import { esMultilocal } from '../alcance'
 import { esPublicador, mensajeError } from '../agenda/reservasOnline'
-import { publicarCatalogoPronto } from '../catalogo/publicar'
+import { sincronizarPronto } from '../../sync/motor'
+import { armarFoto, asegurarPublicada, publicarCartaYa, publicarCatalogoPronto } from '../catalogo/publicar'
 import {
-  armarMods, cambiarGuardadoCarta, completarCarta, diaCarta, estadoCarta, guardarCartaRemoto, leerGuardadoCarta, limpiarSugerencias,
+  armarAgotados, armarMods, cambiarGuardadoCarta, completarCarta, diaCarta, estadoCarta, guardarCartaRemoto, leerGuardadoCarta, limpiarSugerencias,
   normalizarEstaciones, publicarAgotadosAhora, publicarModsRemoto, useCartaOnline, type ConfigCarta, type GuardadoCarta, type LocalCarta,
 } from './cartaOnline'
+import { contarCambios, guardarPublicada, leerPublicada, modsConAgotado, tomarPublicadaDelLocal } from './borrador'
 import { guardarConfigGastronomia, leerConfigGastronomia } from './config'
-import { guardarEstacionesPC, type EstacionesPC } from './estaciones'
+import { guardarEstacionesPC, leerCategoriasEstacion, type EstacionesPC } from './estaciones'
 
 // Carta online (54): cuándo se publica y quién.
 //  - Platos y categorías: con el catálogo (publicar.ts, catalogo-pc → publicar, una publicación a la
@@ -20,6 +23,8 @@ import { guardarEstacionesPC, type EstacionesPC } from './estaciones'
 //  - Todo: al guardar las pantallas, al abrir la app y a las 05:00 (cuando además se borran las
 //    sugerencias de ayer). Cada 5 minutos, lo que haya cambiado.
 //  - Agotados y sugeridos: a los 3 s de cambiarlos.
+//  - 61: lo que se edita en Gastronomía → Carta queda como borrador en esta PC hasta tocar «Publicar»
+//    (publicarCarta). Todo lo de arriba, que sale solo, manda lo último publicado (borrador.ts).
 //  - Solo con la carta activa y en la PC que publica (esPublicador: la caja de número más bajo del local).
 
 async function huellaDe(v: unknown): Promise<string> {
@@ -33,6 +38,23 @@ let corriendo: Promise<void> | null = null
 let pedidoDeNuevo = false
 let forzarProxima = false
 
+/** Manda las opciones de los platos publicados (si cambiaron, o siempre con `forzar`) y lo agotado. */
+async function mandarOpciones(forzar: boolean): Promise<void> {
+  const g = await leerGuardadoCarta()
+  if (!g.activa || !(await esPublicador())) return
+  const foto = await asegurarPublicada()
+  const mods = foto ? modsConAgotado(foto.mods, new Set((await armarAgotados()).opciones)) : await armarMods()
+  const huella = await huellaDe(mods)
+  if (forzar || huella !== g.huellaMods) {
+    // Si se corta a la mitad, la próxima vuelta las vuelve a mandar.
+    await cambiarGuardadoCarta(k => ({ ...k, huellaMods: null }))
+    await publicarModsRemoto(mods)
+  }
+  await publicarAgotadosAhora()
+  await cambiarGuardadoCarta(k => ({ ...k, huellaMods: huella, publicadoEn: new Date().toISOString() }))
+  useCartaOnline.setState({ error: null })
+}
+
 /** Publica ya las opciones de los platos (si cambiaron, o todo con `forzado`) y lo agotado. Una a la vez. */
 export function publicarCartaAhora(forzado = false): Promise<void> {
   if (forzado) forzarProxima = true
@@ -42,18 +64,86 @@ export function publicarCartaAhora(forzado = false): Promise<void> {
       pedidoDeNuevo = false
       const forzar = forzarProxima
       forzarProxima = false
-      const g = await leerGuardadoCarta()
-      if (!g.activa || !(await esPublicador())) return
-      const mods = await armarMods()
-      const huella = await huellaDe(mods)
-      if (forzar || huella !== g.huellaMods) await publicarModsRemoto(mods)
-      await publicarAgotadosAhora()
-      await cambiarGuardadoCarta(k => ({ ...k, huellaMods: huella, publicadoEn: new Date().toISOString() }))
-      useCartaOnline.setState({ error: null })
+      await mandarOpciones(forzar)
     } while (pedidoDeNuevo)
   })().catch(anotarError).finally(() => { corriendo = null })
   return corriendo
 }
+
+// ── El editor (61) ──────────────────────────────────────────────────────────
+
+export class CartaApagada extends Error {
+  constructor() { super('La carta online está apagada: prendela en Configuración → Gastronomía → Carta QR y se publica.') }
+}
+
+/** Cuántos cambios del borrador faltan publicar; `en`: cuándo se publicó (null = nunca). */
+export async function estadoBorrador(): Promise<{ en: string | null; cambios: number }> {
+  const publicada = await asegurarPublicada()
+  if (!publicada) return { en: null, cambios: 0 }
+  const g = await leerGuardadoCarta()
+  const ingles = g.inglesBorrador != null && g.inglesBorrador !== !!g.local?.carta_config.pedidos.ingles
+  return { en: publicada.en, cambios: contarCambios(await armarFoto(), publicada) + (ingles ? 1 : 0) }
+}
+
+/** «Carta en inglés» en el editor: queda en el borrador hasta publicar. */
+export async function ponerInglesBorrador(v: boolean): Promise<void> {
+  exigirEditar('gastronomia')
+  await cambiarGuardadoCarta(k => ({ ...k, inglesBorrador: v === !!k.local?.carta_config.pedidos.ingles ? null : v }))
+}
+
+/**
+ * «Publicar»: lo que está en el borrador pasa a ser la carta. Devuelve 'publicada' o, si en este local
+ * publica otra caja, 'otra_caja' (le llega con la sincronización y la sube ella). Lanza si no se pudo:
+ * el borrador queda como estaba.
+ */
+export async function publicarCarta(): Promise<'publicada' | 'otra_caja'> {
+  exigirEditar('gastronomia')
+  const g = await leerGuardadoCarta()
+  if (!g.activa) throw new CartaApagada()
+  if (g.inglesBorrador != null) {
+    const { local } = await estadoCarta()
+    const l = local.carta_config.pedidos.ingles === g.inglesBorrador ? local
+      : await guardarCartaRemoto({ carta_config: { ...local.carta_config, pedidos: { ...local.carta_config.pedidos, ingles: g.inglesBorrador } } })
+    await cambiarGuardadoCarta(k => ({ ...k, local: l, activa: l.carta_activa, inglesBorrador: null }))
+  }
+  const foto = await armarFoto()
+  const yo = await esPublicador()
+  if (yo) {
+    while (corriendo) await corriendo
+    await publicarCartaYa(foto, () => mandarOpciones(true))
+  } else {
+    await guardarPublicada(foto)
+    sincronizarPronto()
+  }
+  await registrarActividad({ modulo: 'Gastronomía', accion: 'Publicó la carta', detalle: `${foto.platos.length} plato${foto.platos.length === 1 ? '' : 's'} en ${foto.categorias.length} categoría${foto.categorias.length === 1 ? '' : 's'}` })
+  return yo ? 'publicada' : 'otra_caja'
+}
+
+/**
+ * Llegó la carta que publicó otra caja del local: por qué estación sale cada categoría queda igual acá
+ * (ese dato es de cada PC) y, si esta es la que publica, la sube.
+ */
+export async function alLlegarPublicada(): Promise<void> {
+  if (!(await tomarPublicadaDelLocal())) return
+  const foto = await leerPublicada()
+  if (foto) {
+    const db = await getDb()
+    const ids = new Map((await db.select<{ id: number; uid: string }[]>('SELECT id, uid FROM categorias WHERE uid IS NOT NULL')).map(c => [c.uid, c.id]))
+    const suyas = Object.fromEntries(foto.categorias.filter(c => ids.has(c.uid)).map(c => [String(ids.get(c.uid)), c.estacion]))
+    await guardarConfigGastronomia({ categorias: { ...await leerCategoriasEstacion(), ...suyas } })
+  }
+  if (await esPublicador()) publicarTodoCartaPronto(0)
+}
+
+/** Cambia lo publicado sin pasar por «Publicar» (lo que se guarda desde Configuración). */
+async function corregirPublicada(f: (p: NonNullable<Awaited<ReturnType<typeof leerPublicada>>>) => NonNullable<Awaited<ReturnType<typeof leerPublicada>>>): Promise<void> {
+  const p = await leerPublicada()
+  if (p) await guardarPublicada({ ...f(p), act: new Date().toISOString() })
+}
+
+/** Un turno cambió de nombre en Configuración → Carta QR: las categorías publicadas lo siguen usando. */
+export const renombrarTurnoPublicado = (viejo: string, nuevo: string) =>
+  corregirPublicada(p => ({ ...p, categorias: p.categorias.map(c => ({ ...c, turnos: [...new Set(c.turnos.map(t => (t === viejo ? nuevo : t)))] })) }))
 
 let relojTodo: ReturnType<typeof setTimeout> | null = null
 /** Publica todo (platos, categorías, opciones y agotados) a los `demoraMs`. */
@@ -100,7 +190,10 @@ export async function guardarCarta(
 ): Promise<LocalCarta> {
   exigirEditar('configuracion')
   const l = await guardarCartaRemoto(cambio)
-  await cambiarGuardadoCarta(k => ({ ...k, ...local, local: l, activa: l.carta_activa }))
+  // «Carta en inglés» también se puede cambiar desde Configuración: vale lo que se guardó.
+  await cambiarGuardadoCarta(k => ({ ...k, ...local, local: l, activa: l.carta_activa, ...(cambio.carta_config ? { inglesBorrador: null } : {}) }))
+  // 61: al prenderla, sale como está ahora en el editor.
+  if (cambio.carta_activa === true) await guardarPublicada(await armarFoto())
   await registrarActividad({ modulo: 'Configuración', accion, detalle: l.url ?? undefined })
   if (l.carta_activa) publicarTodoCartaPronto(0)
   return l
@@ -128,7 +221,16 @@ export async function guardarEstaciones(d: {
   const cambio = Object.keys({ ...antes, ...categorias }).some(k => (antes[k] ?? 'cocina') !== (categorias[k] ?? 'cocina'))
   await guardarConfigGastronomia({ categorias })
   // Si cambió alguna categoría, los platos se vuelven a publicar aunque falle lo de Supabase de abajo.
-  if (cambio && (await leerGuardadoCarta()).activa) publicarCatalogoPronto(['productos'], 0, true)
+  if (cambio && (await leerGuardadoCarta()).activa) {
+    // 61: lo que se guarda acá se publica ya (en el editor de la carta, recién con «Publicar»).
+    await asegurarPublicada()
+    const ahora = new Map((await armarFoto()).categorias.map(c => [c.uid, c.estacion]))
+    await corregirPublicada(p => ({
+      ...p, categorias: p.categorias.map(c => ({ ...c, estacion: ahora.get(c.uid) ?? c.estacion })),
+      platos: p.platos.map(x => ({ ...x, p: { ...x.p, sector: ahora.get(x.p.categoria_uid ?? '') ?? x.p.sector } })),
+    }))
+    publicarCatalogoPronto(['productos'], 0, true)
+  }
   await guardarEstacionesPC({
     impresoras: Object.fromEntries(uids.map(u => [u, d.pc.impresoras[u] ?? null])),
     colores: Object.fromEntries(uids.filter(u => d.pc.colores[u]).map(u => [u, d.pc.colores[u]])),

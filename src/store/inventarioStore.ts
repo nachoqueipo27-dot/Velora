@@ -107,6 +107,7 @@ export const mapProducto = (r: any): Producto => ({
   duracionMin: r.duracion_min ?? null,
   activo: r.activo === 1 || r.activo === true,
   borrador: r.borrador === 1,
+  controlaStock: r.controla_stock !== 0,
   creadoEn: r.creado_en,
   actualizadoEn: r.actualizado_en,
 })

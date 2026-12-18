@@ -10,7 +10,7 @@ import { ejecutarScript, entero, enteroONull, fechaSql, sqlMovimientoDeReintegro
 import { sqlMovimientoSaldo } from '../lib/saldoClientes'
 import { sqlCambioPendiente } from '../lib/cambiosPendientes'
 import { etiquetaDeOtraCaja, leerInfoCajas } from '../lib/miCaja'
-import { sqlMovimientoStock } from '../sync/stock'
+import { sqlInsertarMovimiento, sqlMovimientoStock } from '../sync/stock'
 import { paramsVentaPorNumero, proximoNumero, SQL_VENTA_POR_NUMERO } from '../lib/numeracion'
 import type {
   Devolucion, ItemDevolucion, OrigenDevolucion, NuevaDevolucion,
@@ -181,6 +181,12 @@ export const useDevolucionesStore = create<DevolucionesStore>((set, get) => ({
         if (it.productoId === 0 || !it.vuelveStock) continue
         const pid = entero(it.productoId, 'producto')
         const cant = cantidadSql(it.cantidadDevuelta)
+        // 61: un plato que no controla stock no suma (solo queda el movimiento).
+        const [prod] = await db.select<{ controla_stock: number | null }[]>('SELECT controla_stock FROM productos WHERE id = ?', [pid])
+        if (prod?.controla_stock === 0) {
+          script.push(sqlInsertarMovimiento({ productoId: pid, tipo: 'entrada', cantidad: it.cantidadDevuelta, motivo: etiqueta, referenciaId: idDev, ahora: now }, { suma: 0 }))
+          continue
+        }
         const ultimoLote = `(SELECT id FROM lotes WHERE producto_id = ${pid} ORDER BY id DESC LIMIT 1)`
         script.push(
           ...sqlMovimientoStock({

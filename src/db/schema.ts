@@ -272,6 +272,9 @@ export const categorias = sqliteTable('categorias', {
   // 54: carta online: si está en la carta (de fábrica, no) y en qué turnos (JSON con los nombres; vacío = siempre).
   enCarta:     integer('en_carta').default(0),
   turnosCarta: text('turnos_carta'),
+  // 61: el orden en la carta (NULL = sin ordenar: alfabético) y el nombre en inglés.
+  ordenCarta:  integer('orden_carta'),
+  nombreEn:    text('nombre_en'),
 })
 
 export const productos = sqliteTable('productos', {
@@ -331,6 +334,10 @@ export const productos = sqliteTable('productos', {
   sugeridoHoy:       integer('sugerido_hoy'),
   sugeridoFecha:     text('sugerido_fecha'),
   agotadoCarta:      integer('agotado_carta').default(0),
+  // 61: el orden dentro de su categoría en la carta (NULL = sin ordenar: alfabético) y si descuenta
+  // stock (0: no descuenta, no se bloquea en el punto de venta ni cuenta como stock bajo).
+  ordenCarta:        integer('orden_carta'),
+  controlaStock:     integer('controla_stock').default(1),
 })
 
 // Códigos de barras por producto (desde 1.4.0). productos.codigo_barras ya no se usa.
@@ -949,6 +956,9 @@ export const localesCompartir = sqliteTable('locales_compartir', {
   modulo:        text('modulo').notNull(),
   compartido:    integer('compartido').notNull(),
   actualizadoEn: text('actualizado_en').notNull(),
+  // 61: lo que el local comparte entre sus cajas además de los interruptores (JSON; módulos
+  // 'carta_publicada' y 'rubro': lib/compartir.ts → guardarValorLocal).
+  valor:         text('valor'),
 }, t => [uniqueIndex('ux_locales_compartir').on(t.localRef, t.modulo)])
 
 // "¿Te sirvió esta guía?" de Ayuda (42b). Solo en esta PC.

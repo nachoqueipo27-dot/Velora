@@ -192,6 +192,8 @@ export interface GuardadoCarta {
   cursor: number
   /** 55: el canal del timbre (Realtime) que devolvió `estado`. */
   timbre: { canal: string; evento: string } | null
+  /** 61: «Carta en inglés» cambiada en el editor y sin publicar (sin nada = como está publicada). */
+  inglesBorrador?: boolean | null
   /** 58: el cursor volvió a 0 para traer las comandas (la migración): no es la primera vez de esta PC. */
   recargar?: boolean
 }
@@ -269,10 +271,24 @@ export function unirHorarios(turnos: Horario[]): Horario[] {
   }).sort((a, b) => a.desde.localeCompare(b.desde) || a.dias[0] - b.dias[0])
 }
 
-/** El horario de una categoría: la unión de sus turnos (por nombre). Sin turnos, null (= siempre). */
+const TODOS_LOS_DIAS = [1, 2, 3, 4, 5, 6, 7]
+/** 61: los horarios que ofrece el editor de la carta en cada categoría (sin ninguno: Todo el día). */
+export const HORARIOS_FIJOS: Turno[] = [
+  { nombre: 'Desayuno 8 a 12', dias: TODOS_LOS_DIAS, desde: '08:00', hasta: '12:00' },
+  { nombre: 'Almuerzo 12 a 16', dias: TODOS_LOS_DIAS, desde: '12:00', hasta: '16:00' },
+  { nombre: 'Merienda 16 a 20', dias: TODOS_LOS_DIAS, desde: '16:00', hasta: '20:00' },
+  { nombre: 'Cena 20 a 0', dias: TODOS_LOS_DIAS, desde: '20:00', hasta: '00:00' },
+]
+
+/**
+ * El horario de una categoría: la unión de sus turnos (por nombre). Sin turnos, null (= siempre). Los
+ * turnos propios del local valen con «Carta por horario» prendida; los fijos del editor, siempre.
+ */
 export function horarioDeCategoria(nombres: string[], turnos: Turno[], porHorario = true): Horario[] | null {
-  if (!porHorario || !nombres.length) return null
-  const h = unirHorarios(turnos.filter(t => nombres.includes(t.nombre)))
+  if (!nombres.length) return null
+  const propios = porHorario ? turnos : []
+  const fijos = HORARIOS_FIJOS.filter(f => !turnos.some(t => t.nombre === f.nombre))
+  const h = unirHorarios([...propios, ...fijos].filter(t => nombres.includes(t.nombre)))
   return h.length ? h : null
 }
 

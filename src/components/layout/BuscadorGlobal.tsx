@@ -51,13 +51,13 @@ async function buscar(q: string): Promise<Resultado[]> {
   if (puede('inventario', 'ver') || puede('punto-venta', 'ver')) {
     const codigo = normalizarCodigo(q) ?? q
     const filas = await db.select<any[]>(
-      `SELECT p.id, p.nombre, p.precio, p.codigo_sku, p.stock, p.unidad_medida, p.tipo FROM productos p
+      `SELECT p.id, p.nombre, p.precio, p.codigo_sku, p.stock, p.unidad_medida, p.tipo, p.controla_stock FROM productos p
        WHERE COALESCE(p.activo, 1) = 1 AND (p.nombre LIKE ? OR p.codigo_sku LIKE ?
          OR EXISTS (SELECT 1 FROM productos_codigos c WHERE c.producto_id = p.id AND c.codigo = ?))
        ORDER BY p.nombre LIMIT 6`, [texto, texto, codigo])
     for (const p of filas) res.push({
       tipo: 'producto', id: p.id, titulo: p.nombre || 'Producto sin nombre',
-      detalle: [p.codigo_sku, p.tipo === 'conjunto' ? 'Conjunto' : `Stock ${p.stock ?? 0} ${UNIDAD_ABREVIADA[p.unidad_medida as keyof typeof UNIDAD_ABREVIADA] ?? ''}`.trim()].filter(Boolean).join(' · '),
+      detalle: [p.codigo_sku, p.tipo === 'conjunto' ? 'Conjunto' : p.controla_stock === 0 ? null : `Stock ${p.stock ?? 0} ${UNIDAD_ABREVIADA[p.unidad_medida as keyof typeof UNIDAD_ABREVIADA] ?? ''}`.trim()].filter(Boolean).join(' · '),
       extra: formatearPesos(p.precio ?? 0),
     })
   }

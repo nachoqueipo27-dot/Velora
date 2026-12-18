@@ -155,14 +155,14 @@ export const FichaProducto = ({ onVolver, onImprimirEtiqueta, onIrIngresos }: Fi
         </div>
         <div className="flex flex-wrap gap-2">
           {onImprimirEtiqueta && <Boton onClick={() => onImprimirEtiqueta(p.id)}>Imprimir etiqueta</Boton>}
-          {p.tipo === 'simple' && <Boton onClick={() => setAjuste(true)} {...ed}>Ajustar stock</Boton>}
+          {p.tipo === 'simple' && p.controlaStock !== false && <Boton onClick={() => setAjuste(true)} {...ed}>Ajustar stock</Boton>}
           <Boton principal onClick={() => setEditar(true)} {...ed}>Editar</Boton>
         </div>
       </header>
 
       <div className={cn('grid grid-cols-2 gap-3', verCostos ? 'xl:grid-cols-4' : 'xl:grid-cols-2')}>
-        <Tarjeta label="Stock" valor={p.tipo === 'conjunto' ? '—' : cant(p.stock)}
-          nota={p.tipo === 'conjunto' ? 'Se arma con sus componentes' : `Mínimo ${cant(p.stockMinimo)}`}
+        <Tarjeta label="Stock" valor={p.tipo === 'conjunto' || p.controlaStock === false ? '—' : cant(p.stock)}
+          nota={p.tipo === 'conjunto' ? 'Se arma con sus componentes' : p.controlaStock === false ? 'No controla stock' : `Mínimo ${cant(p.stockMinimo)}`}
           notaClase={p.tipo === 'simple' && p.stock <= p.stockMinimo ? 'text-alerta' : undefined} />
         <Tarjeta label="Precio" valor={pesos(p.precio)} nota={ultimoPrecio ? `Actualizado el ${fechaCorta(ultimoPrecio.fecha)}` : 'Sin cambios registrados'} />
         {verCostos && (

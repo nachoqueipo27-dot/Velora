@@ -56,7 +56,7 @@ export const AvisoEscaneo = () => {
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-titulo font-semibold tabular-nums">{formatearPesos(p.precio)}</span>
             <span className="font-mono text-[12px] text-texto-2">
-              {p.tipo === 'conjunto' ? 'Conjunto' : `Stock ${p.stock} ${UNIDAD_ABREVIADA[p.unidadMedida] ?? ''}`}
+              {p.tipo === 'conjunto' ? 'Conjunto' : p.controlaStock === false ? '' : `Stock ${p.stock} ${UNIDAD_ABREVIADA[p.unidadMedida] ?? ''}`}
             </span>
           </div>
           {resultado?.balanza && <div className="text-[12px] text-texto-3">Etiqueta: {textoValor(resultado.balanza)}</div>}

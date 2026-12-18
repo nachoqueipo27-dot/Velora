@@ -33,6 +33,8 @@ export interface Producto {
   activo: boolean
   /** Servicio (39b): minutos que ocupa en la agenda (null = la suma de sus partes, o no es servicio). */
   duracionMin?: number | null
+  /** 61: false = no lleva stock (los platos de la carta, si no se prende «Controlar stock»). De fábrica, sí. */
+  controlaStock?: boolean
   /** Alta rápida sin completar (sin nombre real o sin precio). Se ve en "Productos por completar". */
   borrador: boolean
   creadoEn: string

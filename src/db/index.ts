@@ -202,7 +202,9 @@ async function initSchema(database: Db) {
       creado_en TEXT NOT NULL,
       en_catalogo INTEGER DEFAULT 1,
       en_carta  INTEGER DEFAULT 0,
-      turnos_carta TEXT
+      turnos_carta TEXT,
+      orden_carta INTEGER,
+      nombre_en TEXT
     )
   `)
 
@@ -239,7 +241,9 @@ async function initSchema(database: Db) {
       descripcion_en  TEXT,
       sugerido_hoy    INTEGER,
       sugerido_fecha  TEXT,
-      agotado_carta   INTEGER DEFAULT 0
+      agotado_carta   INTEGER DEFAULT 0,
+      orden_carta     INTEGER,
+      controla_stock  INTEGER DEFAULT 1
     )
   `)
 
@@ -1875,7 +1879,8 @@ async function initSchema(database: Db) {
       local_ref      TEXT NOT NULL,
       modulo         TEXT NOT NULL,
       compartido     INTEGER NOT NULL,
-      actualizado_en TEXT NOT NULL
+      actualizado_en TEXT NOT NULL,
+      valor          TEXT
     )
   `)
   await database.execute(`CREATE UNIQUE INDEX IF NOT EXISTS ux_locales_compartir ON locales_compartir(local_ref, modulo)`)

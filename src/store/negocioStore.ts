@@ -23,6 +23,8 @@ export interface DatosDelNegocio {
   modulos: Modulos | null
   /** Ya contestó el aviso "Ahora Velora se ordena por rubro". */
   avisoRubroVisto: boolean
+  /** 61: cuándo se cambió el rubro o un módulo en el local (multi-local: lib/rubroCompartido.ts). */
+  rubroEn?: string
   direccion: string
   telefono: string
   email: string

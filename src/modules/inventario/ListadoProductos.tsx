@@ -330,7 +330,7 @@ export const ListadoProductos = ({ tipo, onVer, verCostos, filtroInicial, onImpr
                     <td className="px-2 py-3 text-right">
                       {p.borrador
                         ? <span className="rounded-pastilla bg-superficie-suave px-2.5 py-0.5 text-[12px] font-medium text-texto-2">Borrador</span>
-                        : p.tipo === 'conjunto' ? <span className="text-texto-3">—</span>
+                        : p.tipo === 'conjunto' || p.controlaStock === false ? <span className="text-texto-3">—</span>
                         : <StockBadge stock={stockDe(p)} stockMinimo={p.stockMinimo} texto={`${stockDe(p).toLocaleString('es-AR', { maximumFractionDigits: 3 })}${unidad}`} />}
                     </td>
                     {verCostos && <td className="px-2 py-3 text-right font-mono text-texto-2">{p.precioCosto ? formatearPesos(p.precioCosto) : '—'}</td>}

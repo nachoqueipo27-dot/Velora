@@ -114,7 +114,7 @@ export const ModalConfirmacion = ({ open, onClose, onVenta, comprobante: comprob
       if (!ok) return false
     }
     const productos = useInventarioStore.getState().productos
-    const sinStock = pos.carrito.filter(i => i.tipoItem === 'simple' && i.cantidad > (productos.find(p => p.id === i.productoId)?.stock ?? Infinity))
+    const sinStock = pos.carrito.filter(i => { const p = productos.find(x => x.id === i.productoId); return i.tipoItem === 'simple' && p?.controlaStock !== false && i.cantidad > (p?.stock ?? Infinity) })
     if (sinStock.length > 0) {
       const p = sinStock[0]
       const hay = productos.find(x => x.id === p.productoId)?.stock ?? 0

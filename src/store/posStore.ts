@@ -20,7 +20,7 @@ import { estadoDeCambio, sqlUsarCambio } from '../lib/cambiosPendientes'
 import { crearCupon, validarCupon } from '../lib/cupones'
 import { ticketConfig } from '../lib/ticket/config'
 import { promoMedioPago, promosDelCarrito, usePromosStore, type PromoAplicada } from '../lib/promociones'
-import { sqlMovimientoStock } from '../sync/stock'
+import { sqlInsertarMovimiento, sqlMovimientoStock } from '../sync/stock'
 import { proximoNumero } from '../lib/numeracion'
 import { insumosDeServicio } from '../lib/agenda/servicios'
 import { toast } from './toastStore'
@@ -254,6 +254,12 @@ async function descontarStock(db: Awaited<ReturnType<typeof getDb>>, productoId:
   for (const s of salidas) {
     // Productos por lote: sale del que vence primero (sin preguntar al cajero).
     const lote = await descontarDeLotes(db, s.id, s.cantidad)
+    // 61: un plato que no controla stock queda anotado (para la rotación), sin descontar nada.
+    const [p] = await db.select<{ controla_stock: number | null }[]>('SELECT controla_stock FROM productos WHERE id = ?', [s.id])
+    if (p?.controla_stock === 0) {
+      await ejecutarScript(db, [sqlInsertarMovimiento({ productoId: entero(s.id, 'producto'), tipo: 'salida', cantidad: s.cantidad, motivo, ahora: now }, { suma: 0 })])
+      continue
+    }
     await ejecutarScript(db, sqlMovimientoStock({ productoId: entero(s.id, 'producto'), tipo: 'salida', cantidad: s.cantidad, motivo, lote: textoSql(lote), ahora: now }, { resta: s.cantidad }))
   }
 }
@@ -813,7 +819,9 @@ export const usePosStore = create<PosStore>((set, get) => ({
 
       // 42c: cada línea con su uid desde el alta (los sellos de fidelidad se cuentan por línea).
       const uids = new Map<number, string>()
-      for (const it of carrito) {
+      // 61: si con esta venta un plato de la carta se queda sin porciones, pasa solo a agotado.
+      const { cuidandoPorciones } = await import('../lib/gastronomia/porciones')
+      await cuidandoPorciones(async () => { for (const it of carrito) {
         const libre = it.tipoItem === 'libre'
         const uid = crypto.randomUUID()
         uids.set(it.productoId, uid)
@@ -829,7 +837,7 @@ export const usePosStore = create<PosStore>((set, get) => ({
         )
         // "Producto X" no está en el inventario: no descuenta stock.
         if (!libre) await descontarStock(db, it.productoId, it.tipoItem, it.cantidad, numero, now)
-      }
+      } })
 
       // La plata, en un solo script: el cobro de lo que falta pagar (con su movimiento de Finanzas
       // y la comisión del medio), el saldo a favor usado (no entra a la caja) y, si el crédito del

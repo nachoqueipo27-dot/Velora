@@ -14,6 +14,7 @@ import { conSalon, leerConfigGastronomia } from './config'
 import { moduloPrendido } from '../modulos'
 import { cambiarGuardadoCarta, completarCarta, estadoCarta, leerGuardadoCarta, type ConfigCarta, type Turno } from './cartaOnline'
 import { avisoComandas, imprimirComandas, nombreEstacion, sectoresDe, estacionDePlato, type DatosComanda, type EstacionComanda, type PlatoComanda, type ResultadoComandas } from './comandas'
+import { cuidandoPorciones } from './porciones'
 import { desfaseDe, nivelDe, relojComanda, segundosDesde, type ComandaCarta } from './cronometro'
 
 // El salón en vivo (55): lo que pasa en las mesas durante el servicio.
@@ -577,7 +578,8 @@ async function traer(): Promise<void> {
       const r = await remoto.traer(cursor)
       const desfase = desfaseDe(r.ahora, antes, Date.now())
       if (desfase !== null) useSalon.setState({ desfase })
-      const n = await aplicarTraer(r)
+      // 61: lo que pidieron las mesas gasta las porciones contadas.
+      const n = r.rondas?.length ? await cuidandoPorciones(() => aplicarTraer(r)) : await aplicarTraer(r)
       todas.rondas.push(...n.rondas); todas.directas.push(...n.directas); todas.avisos.push(...n.avisos)
       const nuevo = Number(r.cursor_nuevo)
       const avanzo = Number.isFinite(nuevo) && nuevo > cursor
@@ -792,7 +794,7 @@ async function imprimirRonda(r: RondaCarta, reimpresion = false): Promise<Result
 export async function confirmarRonda(r: RondaCarta): Promise<ResultadoComandas> {
   await remoto.confirmar(r.id)
   const nueva: RondaCarta = { ...r, estado: 'en_cocina', confirmada_en: new Date().toISOString() }
-  await guardarCopiaRonda(nueva, true)
+  await cuidandoPorciones(() => guardarCopiaRonda(nueva, true))
   const res = await imprimirRonda(nueva)
   await recontar(); cambio()
   void traerSalon() // 58: enseguida, para ver las comandas nuevas
@@ -809,7 +811,7 @@ export async function cambiarRonda(r: RondaCarta, cantidades: Map<number, number
       return q === i.cantidad ? i : { ...i, cantidad: q, total: centavos(i.precio) * q, pedida: i.pedida ?? i.cantidad }
     }),
   }
-  await guardarCopiaRonda(nueva, true)
+  await cuidandoPorciones(() => guardarCopiaRonda(nueva, true))
   const res = await imprimirRonda(nueva)
   await recontar(); cambio()
   void traerSalon() // 58: enseguida, para ver las comandas nuevas

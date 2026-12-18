@@ -17,6 +17,7 @@ import { CLAVE_RESERVAS } from '../agenda/reservasOnline'
 import { CLAVE_CATALOGO } from '../catalogo/catalogoOnline'
 import { CLAVE_GASTRONOMIA, CLAVE_PLANO } from '../gastronomia/config'
 import { CLAVE_CARTA } from '../gastronomia/cartaOnline'
+import { CLAVE_PUBLICADA } from '../gastronomia/borrador'
 import { CLAVE_COMANDAS } from '../gastronomia/estaciones'
 import { CLAVE_TRANSFERENCIA_BANCO, CUENTA_BANCO_VACIA } from '../transferenciaBanco'
 import { CLAVE_FIDELIDAD, CONFIG_FIDELIDAD_FABRICA } from '../fidelidad/config'
@@ -183,7 +184,7 @@ export const CATALOGO: EntradaCatalogo[] = [
       ['linkResenas', 'Link de reseñas de Google (QR del ticket)', textoLibre],
       ['horario', 'Horario del local', horario],
     ]).map(a => (VALIDOS[a.campo!] ? { ...a, valido: VALIDOS[a.campo!] } : a)),
-    camposNunca: ['funcionesHabilitadas', 'rubroAnterior'], // de antes de 59: ya no se usan
+    camposNunca: ['funcionesHabilitadas', 'rubroAnterior', 'rubroEn'], // de antes de 59 (ya no se usan); 61: cuándo cambió el rubro en el local
   },
 
   // ── Ticket ─────────────────────────────────────────────────────────────────
@@ -477,6 +478,7 @@ export const CATALOGO: EntradaCatalogo[] = [
   NUNCA('configuracion', CLAVE_GASTRONOMIA, 'Cómo atiende el local en esta PC (53): salón con mesas, mostrador, para llevar; y (58) por qué estación sale cada categoría. Se elige en cada PC.'),
   NUNCA('configuracion', CLAVE_PLANO, 'Si el plano del salón de esta PC falta publicar en internet (53).'),
   NUNCA('configuracion', CLAVE_CARTA, 'Carta online de esta PC (54): copia de su configuración, los turnos con nombre, los motivos y propinas elegidos, cuándo se publicó y hasta dónde trajo el salón en vivo (55). Lo que vale está en Supabase.'),
+  NUNCA('configuracion', CLAVE_PUBLICADA, 'Cómo quedó la carta la última vez que se publicó (61), para saber qué cambios faltan publicar. Entre las cajas del local viaja sola.'),
   NUNCA('configuracion', CLAVE_COMANDAS, 'Impresoras de las comandas de esta PC (55; 58: una por estación) y el color de cada estación.'),
   NUNCA('configuracion', CLAVE_RESERVAS, 'Reservas online de esta PC (48): copia de la ficha del local en internet, por dónde va la descarga de reservas y cuáles son nuevas. Lo que vale está en Supabase.'),
   NUNCA('configuracion', 'config_publicada', 'Cuándo y qué foto de la configuración subió esta PC (38b).'),

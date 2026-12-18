@@ -4,11 +4,10 @@ import { exigirEditar } from '../permisos'
 import { registrarActividad } from '../registrarActividad'
 import { sincronizarPronto } from '../../sync/motor'
 import { diaCarta } from './cartaOnline'
-import { cambioEnVivo, publicarTodoCartaPronto } from './cartaPublicar'
+import { cambioEnVivo, renombrarTurnoPublicado } from './cartaPublicar'
 
-// Gastronomía → Carta (54): lo que la pantalla de todos los días cambia en la base de esta PC.
-//  - Qué categorías están en la carta y en qué turnos; qué platos de esas categorías (se puede sacar
-//    uno suelto); los nombres en inglés. Esto se guarda con «Guardar» y se publica todo.
+// La carta de todos los días (54): agotado y sugerido, que se publican solos. Lo demás de la carta (platos,
+// categorías, orden) se arma en el editor (61: editorCarta.ts) y sale al tocar «Publicar».
 //  - Agotado y Sugerido hoy: se guardan en el momento y se publican a los 3 s (cambioEnVivo).
 //  - Las sugerencias son del día de la carta (cambia a las 05:00): a la mañana se borran las de
 //    ayer (limpiarSugerencias). Lo agotado no se borra solo.
@@ -70,14 +69,14 @@ export async function listarOpcionesCarta(): Promise<OpcionCarta[]> {
   return f.map(o => ({ id: o.id, nombre: o.nombre, grupo: o.grupo, agotado: o.agotado === 1 }))
 }
 
-// ── Con «Guardar» ────────────────────────────────────────────────────────────
+// ── Varias juntas (las usa la demo: npm run demo:gastro) ─────────────────────
 
 export interface CambiosCarta {
   categorias: { id: number; enCarta: boolean; turnos: string[] }[]
   platos: { id: number; enCarta: boolean; nombreEn: string; descripcionEn: string }[]
 }
 
-/** Guarda lo que cambió en la pantalla (una transacción) y publica todo. */
+/** Qué categorías y platos están en la carta, en una transacción. Queda en el borrador: sale con «Publicar». */
 export async function guardarCambiosCarta(c: CambiosCarta): Promise<void> {
   exigirEditar('gastronomia')
   if (!c.categorias.length && !c.platos.length) return
@@ -95,7 +94,6 @@ export async function guardarCambiosCarta(c: CambiosCarta): Promise<void> {
   await ejecutarScript(db, s)
   await registrarActividad({ modulo: 'Gastronomía', accion: 'Guardó la carta', detalle: `${c.categorias.length} categoría${c.categorias.length === 1 ? '' : 's'} y ${c.platos.length} plato${c.platos.length === 1 ? '' : 's'}` })
   sincronizarPronto()
-  publicarTodoCartaPronto(1_000)
 }
 
 // ── En vivo (se publican a los 3 s) ──────────────────────────────────────────
@@ -168,4 +166,5 @@ export async function renombrarTurno(viejo: string, nuevo: string): Promise<void
     s.push(`UPDATE categorias SET turnos_carta = ${textoSql(JSON.stringify(n))} WHERE id = ${entero(c.id, 'categoria')};`)
   }
   if (s.length) { await ejecutarScript(db, s); sincronizarPronto() }
+  await renombrarTurnoPublicado(viejo, nuevo)
 }

@@ -333,9 +333,9 @@ export async function stockDeProductos(uids: string[]): Promise<Map<string, { id
   const lista = [...new Set(uids.filter(Boolean))]
   if (!lista.length) return new Map()
   const db = await getDb()
-  const f = await db.select<{ id: number; uid: string; stock: number; tipo: string; nombre: string; unidad_medida: string | null }[]>(
-    `SELECT id, uid, stock, tipo, nombre, unidad_medida FROM productos WHERE uid IN (${lista.map(() => '?').join(', ')})`, lista)
-  return new Map(f.map(x => [x.uid, { id: x.id, nombre: x.nombre, stock: x.tipo === 'simple' ? (permiteDecimales((x.unidad_medida ?? 'unidad') as never) ? Math.round(x.stock * 1000) / 1000 : x.stock) : null }]))
+  const f = await db.select<{ id: number; uid: string; stock: number; tipo: string; nombre: string; unidad_medida: string | null; controla_stock: number | null }[]>(
+    `SELECT id, uid, stock, tipo, nombre, unidad_medida, controla_stock FROM productos WHERE uid IN (${lista.map(() => '?').join(', ')})`, lista)
+  return new Map(f.map(x => [x.uid, { id: x.id, nombre: x.nombre, stock: x.tipo === 'simple' && x.controla_stock !== 0 ? (permiteDecimales((x.unidad_medida ?? 'unidad') as never) ? Math.round(x.stock * 1000) / 1000 : x.stock) : null }]))
 }
 
 /** Último pedido (no cancelado) de cada cliente de Velora, por uid del cliente (pestaña Mayorista). */

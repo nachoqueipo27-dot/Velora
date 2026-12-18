@@ -13,8 +13,9 @@ import { useInventarioStore } from '../../store/inventarioStore'
 import { ETIQUETAS, etiquetasDe } from '../gastronomia/opciones'
 import { estacionesDeCategorias } from '../gastronomia/estaciones'
 import {
-  SQL_EN_CARTA, diaCarta, horarioDeCategoria, leerGuardadoCarta, publicarAgotadosAhora, useCartaOnline, type Horario,
+  SQL_EN_CARTA, armarMods, diaCarta, horarioDeCategoria, leerGuardadoCarta, publicarAgotadosAhora, useCartaOnline, type Horario,
 } from '../gastronomia/cartaOnline'
+import { categoriasConFoto, guardarEnEstaPC, guardarPublicada, leerPublicada, productosConFoto, restaurarPublicada, type CategoriaOnline, type ExtraProducto, type FotoCarta } from '../gastronomia/borrador'
 import {
   TODO_CATALOGO, cambiarGuardadoCatalogo, completarCatalogo, completarMayorista, estadoCatalogo, guardarCatalogoRemoto, leerGuardadoCatalogo,
   publicarRemoto, subirImagenCatalogo, useCatalogoOnline, type GuardadoCatalogo, type LocalCatalogo, type ParteCatalogo,
@@ -32,6 +33,8 @@ import {
 // La carta no publica productos por su cuenta (porque `productos` reemplaza la lista entera).
 // Después de cada publicación de productos con la carta activa, se manda lo agotado (carta-pc
 // agotados): `publicar` vuelve a dejar todo sin agotar.
+// 61: lo de la carta va siempre con lo último que se publicó desde el editor (borrador.ts); lo editado y
+// sin publicar no sale. Lo vivo (stock, vendidos, agotado, sugerido y todo el catálogo) va como está ahora.
 //
 // Cuándo: todo junto al guardar la pantalla, al abrir la app y todos los días a las 00:05; los
 // productos a los 30 s de un cambio en el inventario (precio, categoría, producto); y cada 5 minutos
@@ -68,7 +71,7 @@ export interface ProductoOnline {
   en_carta: boolean
   nombre_en?: string | null
   descripcion_en?: string | null
-  /** sin_tacc, veggie, sin_lactosa. */
+  /** sin_tacc, veggie, sin_lactosa; 61: vegano (que también va como veggie) y picante. */
   etiquetas?: string[]
   /** 58: el uid de la estación de su categoría (sin categoría, cocina). */
   sector?: string
@@ -175,8 +178,14 @@ async function subirFotos(): Promise<void> {
   }
 }
 
-/** La url de la foto de cada producto (las que ya se subieron); las que faltan quedan en la cola. */
-async function fotosDe(filas: { id: number; img_len: number | null; actualizado_en: string | null }[], subir: boolean): Promise<Map<number, string>> {
+/** Las fotos que ya se subieron: huella → url. */
+async function fotosSubidas(): Promise<Map<string, string>> {
+  const db = await getDb()
+  return new Map((await db.select<{ huella: string; url: string }[]>('SELECT huella, url FROM fotos_online')).map(f => [f.huella, f.url]))
+}
+
+/** La url de la foto de cada producto (las que ya se subieron) y su huella; las que faltan quedan en la cola. */
+async function fotosDe(filas: { id: number; img_len: number | null; actualizado_en: string | null }[], subir: (id: number) => boolean): Promise<{ urls: Map<number, string>; huellas: Map<number, string> }> {
   const db = await getDb()
   const conImagen = filas.filter(f => (f.img_len ?? 0) > 0)
   const leer: number[] = []
@@ -197,21 +206,38 @@ async function fotosDe(filas: { id: number; img_len: number | null; actualizado_
       huellas.set(x.id, h)
     }
   }
-  const subidas = new Map((await db.select<{ huella: string; url: string }[]>('SELECT huella, url FROM fotos_online')).map(f => [f.huella, f.url]))
+  const subidas = await fotosSubidas()
   const res = new Map<number, string>()
   const faltan: { id: number; huella: string }[] = []
   for (const [id, h] of huellas) {
     const url = subidas.get(h)
     if (url) res.set(id, url)
-    else faltan.push({ id, huella: h })
+    else if (subir(id)) faltan.push({ id, huella: h })
   }
-  if (subir && faltan.length) encolarFotos(faltan)
-  return res
+  if (faltan.length) encolarFotos(faltan)
+  return { urls: res, huellas }
+}
+
+/** 61: sube ya las fotos que les faltan a los platos que se van a publicar. Lanza si no hay conexión. */
+async function subirFotosDePlatos(foto: FotoCarta): Promise<void> {
+  const db = await getDb()
+  const subidas = await fotosSubidas()
+  for (const x of foto.platos) {
+    if (!x.img || subidas.has(x.img) || fallidas.has(x.img)) continue
+    const [p] = await db.select<{ id: number; imagen: string | null }[]>('SELECT id, imagen FROM productos WHERE uid = ?', [x.p.uid])
+    if (!p?.imagen || (await huellaDe(p.imagen)) !== x.img) continue
+    let webp: Blob
+    try { webp = await aWebp(p.imagen) } catch { fallidas.add(x.img); continue } // imagen dañada: va sin foto
+    const url = await subirImagenCatalogo('producto', webp)
+    await db.execute('INSERT INTO fotos_online (producto_id, huella, url, subida_en) VALUES (?, ?, ?, ?)', [p.id, x.img, url, new Date().toISOString()])
+    await db.execute('DELETE FROM fotos_online WHERE producto_id = ? AND huella <> ?', [p.id, x.img])
+    subidas.set(x.img, url)
+  }
 }
 
 // ── Armar ────────────────────────────────────────────────────────────────────
 
-interface Armado { productos: ProductoOnline[]; recortados: number; ids: Map<string, number> }
+interface Armado { productos: ProductoOnline[]; recortados: number; ids: Map<string, number>; extra: Map<string, ExtraProducto> }
 
 async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica): Promise<Armado> {
   const db = await getDb()
@@ -220,12 +246,12 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
     precio: number; stock: number | null; stock_seguridad_online: number | null; destacado_online: number | null; creado_en: string | null
     actualizado_en: string | null; unidad_medida: string | null; codigo_barras: string | null; img_len: number | null
     cat_ok: number; carta_ok: number; nombre_en: string | null; descripcion_en: string | null; etiquetas_online: string | null
-    sugerido_hoy: number | null; sugerido_fecha: string | null
+    sugerido_hoy: number | null; sugerido_fecha: string | null; orden_carta: number | null; controla_stock: number | null
   }[]>(`SELECT p.id, p.nombre, p.tipo, p.descripcion, p.descripcion_online, p.categoria_id, p.precio, p.stock, p.stock_seguridad_online,
           p.destacado_online, p.creado_en, p.actualizado_en, p.unidad_medida, p.codigo_barras, LENGTH(p.imagen) AS img_len,
           CASE WHEN COALESCE(p.en_catalogo, 1) = 1 AND (c.id IS NULL OR COALESCE(c.en_catalogo, 1) = 1) THEN 1 ELSE 0 END AS cat_ok,
           CASE WHEN ${SQL_EN_CARTA} THEN 1 ELSE 0 END AS carta_ok,
-          p.nombre_en, p.descripcion_en, p.etiquetas_online, p.sugerido_hoy, p.sugerido_fecha
+          p.nombre_en, p.descripcion_en, p.etiquetas_online, p.sugerido_hoy, p.sugerido_fecha, p.orden_carta, p.controla_stock
      FROM productos p LEFT JOIN categorias c ON c.id = p.categoria_id
     WHERE COALESCE(p.activo, 1) = 1 AND COALESCE(p.borrador, 0) = 0 AND p.tipo <> 'servicio'`)
   const enCatalogo = (f: { cat_ok: number }) => quien.catalogo && f.cat_ok === 1
@@ -273,7 +299,9 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
   const otros = multi ? await stockDeTodosLosLocales() : null
   const nombreLocal = (id: string) => info.locales.find(l => l.id === id)?.nombre ?? 'Otro local'
 
-  const fotos = await fotosDe(elegidas, subirFotosQueFaltan)
+  // Las del catálogo se suben solas; las de los platos que están solo en la carta, al publicarla (61).
+  const delCatalogo = new Set(elegidas.filter(enCatalogo).map(f => f.id))
+  const { urls: fotos, huellas } = await fotosDe(elegidas, id => subirFotosQueFaltan && delCatalogo.has(id))
 
   // 54: los grupos de opciones de los platos de la carta, en orden.
   const deCarta = elegidas.filter(enCarta)
@@ -290,23 +318,36 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
   const hoy = diaCarta()
   // 58: cada plato sale por la estación de su categoría.
   const estacionDe = deCarta.length ? await estacionesDeCategorias() : () => 'cocina'
+  // 61: el lugar de cada plato en su categoría, solo en las que se ordenaron a mano (en las demás, 0).
+  const ordenDe = new Map<number, number>()
+  const ordenadas = new Set(deCarta.filter(f => f.orden_carta != null).map(f => f.categoria_id))
+  const cuantos = new Map<number | null, number>()
+  for (const f of [...deCarta].sort((a, b) => (a.orden_carta ?? Infinity) - (b.orden_carta ?? Infinity) || a.id - b.id)) {
+    if (!ordenadas.has(f.categoria_id)) continue
+    const n = cuantos.get(f.categoria_id) ?? 0
+    ordenDe.set(f.id, n); cuantos.set(f.categoria_id, n + 1)
+  }
 
   const productos: ProductoOnline[] = []
+  const extra = new Map<string, ExtraProducto>()
   const mapaIds = new Map<string, number>()
   for (const f of elegidas) {
     const uid = uidProd.get(f.id)
     if (!uid) continue
     mapaIds.set(uid, f.id)
     const seguridad = Number(f.stock_seguridad_online) || 0
-    const stock = f.tipo === 'paquete' ? null
+    // 61: lo que no controla stock va sin stock (null), como un paquete.
+    const stock = f.tipo === 'paquete' || f.controla_stock === 0 ? null
       : f.tipo === 'conjunto' ? Math.max(0, stockConjunto(f.id) - seguridad)
       : Math.max(0, redondear3((Number(f.stock) || 0) - seguridad))
-    const stockOtros = otros && f.tipo !== 'conjunto' && f.tipo !== 'paquete'
+    const stockOtros = otros && f.controla_stock !== 0 && f.tipo !== 'conjunto' && f.tipo !== 'paquete'
       ? Object.entries(otros.get(f.id)?.porLocal ?? {}).filter(([loc, n]) => loc !== info.localId && n > 0).map(([loc, n]) => ({ local: nombreLocal(loc), cantidad: n }))
       : null
     const foto = fotos.get(f.id)
     const catalogo = enCatalogo(f), carta = enCarta(f)
     const etiquetas = etiquetasDe(f.etiquetas_online)
+    const sugerido = f.carta_ok === 1 && f.sugerido_hoy != null && f.sugerido_fecha === hoy ? f.sugerido_hoy : null
+    extra.set(uid, { img: huellas.get(f.id) ?? null, destacado: f.destacado_online ?? null, sugerido })
     productos.push({
       uid,
       nombre: f.nombre.trim().slice(0, 120) || 'Producto',
@@ -315,7 +356,7 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
       precio: Math.max(0, Math.round(Number(f.precio) || 0)),
       fotos: foto ? [foto] : [],
       // En la carta, `destacado` es "Sugerencias del día" (si también está en el catálogo, usa el mismo).
-      destacado: carta ? (f.sugerido_hoy != null && f.sugerido_fecha === hoy ? f.sugerido_hoy : null) : f.destacado_online ?? null,
+      destacado: carta ? sugerido : f.destacado_online ?? null,
       // La carta no controla stock: los que están solo en la carta van sin stock.
       stock: catalogo ? stock : null,
       stock_otros: stockOtros && stockOtros.length ? stockOtros : null,
@@ -323,19 +364,20 @@ async function armarProductos(subirFotosQueFaltan: boolean, quien: QuienPublica)
       alta: f.creado_en ?? null,
       codigo_barras: codigos.get(f.id) ?? (f.codigo_barras?.trim() || null),
       unidad: f.unidad_medida && f.unidad_medida !== 'unidad' ? f.unidad_medida : null,
-      orden: 0,
+      orden: carta ? ordenDe.get(f.id) ?? 0 : 0,
       en_catalogo: catalogo,
       en_carta: carta,
       ...(carta ? {
         nombre_en: f.nombre_en?.trim().slice(0, 120) || null,
         descripcion_en: f.descripcion_en?.trim().slice(0, 1000) || null,
-        etiquetas: ETIQUETAS.filter(e => etiquetas[e.id]).map(e => e.id),
+        // Un plato vegano también es vegetariano: el filtro de la carta los encuentra a los dos.
+        etiquetas: ETIQUETAS.filter(e => etiquetas[e.id] || (e.id === 'veggie' && etiquetas.vegano)).map(e => e.id),
         sector: estacionDe(f.categoria_id),
         grupos: gruposDe.get(f.id) ?? [],
       } : {}),
     })
   }
-  return { productos, recortados, ids: mapaIds }
+  return { productos, recortados, ids: mapaIds, extra }
 }
 
 /** Qué está activo ahora (el catálogo y la carta, como los guardó esta PC). */
@@ -352,23 +394,61 @@ export async function armarProductosOnline(quien?: QuienPublica): Promise<Produc
   return (await armarProductos(false, quien ?? await quienPublica())).productos
 }
 
+const turnosDe = (j: string | null): string[] => { try { const v = j ? JSON.parse(j) : []; return Array.isArray(v) ? v.map(String) : [] } catch { return [] } }
+
 /**
- * Todas las categorías, en orden alfabético. Con la carta activa, las de la carta llevan
- * `en_carta` y su `horario` (la unión de sus turnos; null = siempre).
+ * Todas las categorías, en orden alfabético (61: con la carta activa, en el orden que se les puso en el
+ * editor). Con la carta activa, las de la carta llevan `en_carta` y su `horario` (la unión de sus turnos;
+ * null = siempre).
  */
-export async function armarCategorias(quien?: QuienPublica) {
+export async function armarCategorias(quien?: QuienPublica): Promise<CategoriaOnline[]> {
   const q = quien ?? await quienPublica()
   const carta = await leerGuardadoCarta()
   const db = await getDb()
-  const cats = await db.select<{ id: number; nombre: string; en_catalogo: number | null; en_carta: number | null; turnos_carta: string | null }[]>(
-    'SELECT id, nombre, en_catalogo, en_carta, turnos_carta FROM categorias ORDER BY nombre COLLATE NOCASE')
+  const cats = await db.select<{ id: number; nombre: string; nombre_en: string | null; en_catalogo: number | null; en_carta: number | null; turnos_carta: string | null }[]>(
+    `SELECT id, nombre, nombre_en, en_catalogo, en_carta, turnos_carta FROM categorias ORDER BY ${q.carta ? 'orden_carta IS NULL, orden_carta, ' : ''}nombre COLLATE NOCASE`)
   const uids = await mapaUids('categorias', cats.map(c => c.id))
-  const turnos = (j: string | null): string[] => { try { const v = j ? JSON.parse(j) : []; return Array.isArray(v) ? v.map(String) : [] } catch { return [] } }
   return cats.filter(c => uids.has(c.id)).map((c, i) => {
     const enCarta = q.carta && c.en_carta === 1
-    const horario: Horario[] | null = enCarta ? horarioDeCategoria(turnos(c.turnos_carta), carta.turnos, carta.porHorario) : null
-    return { uid: uids.get(c.id)!, nombre: c.nombre.slice(0, 120), orden: i, en_catalogo: c.en_catalogo !== 0, en_carta: enCarta, horario }
+    const horario: Horario[] | null = enCarta ? horarioDeCategoria(turnosDe(c.turnos_carta), carta.turnos, carta.porHorario) : null
+    const en = enCarta ? c.nombre_en?.trim().slice(0, 120) : ''
+    return { uid: uids.get(c.id)!, nombre: c.nombre.slice(0, 120), ...(en ? { nombre_en: en } : {}), orden: i, en_catalogo: c.en_catalogo !== 0, en_carta: enCarta, horario }
   })
+}
+
+/** 61: cómo está la carta ahora en esta PC (el borrador), con el formato de lo publicado. */
+export async function armarFoto(): Promise<FotoCarta> {
+  const db = await getDb()
+  const solo: QuienPublica = { catalogo: false, carta: true }
+  const armado = await armarProductos(false, solo)
+  const cats = (await armarCategorias(solo)).filter(c => c.en_carta)
+  const filas = new Map((await db.select<{ id: number; uid: string; turnos_carta: string | null; orden_carta: number | null }[]>(
+    'SELECT id, uid, turnos_carta, orden_carta FROM categorias WHERE en_carta = 1')).map(f => [f.uid, f]))
+  const estacionDe = await estacionesDeCategorias()
+  const ahora = new Date().toISOString()
+  return {
+    en: ahora, act: ahora, ordenCats: [...filas.values()].some(f => f.orden_carta != null),
+    categorias: cats.map(c => ({
+      uid: c.uid, nombre: c.nombre, nombre_en: c.nombre_en ?? null, orden: c.orden, turnos: turnosDe(filas.get(c.uid)?.turnos_carta ?? null), estacion: estacionDe(filas.get(c.uid)?.id),
+    })),
+    platos: armado.productos.map(p => ({ p, img: armado.extra.get(p.uid)?.img ?? null })),
+    mods: await armarMods(),
+  }
+}
+
+/**
+ * 61: lo último publicado. La primera vez con esta versión, si la carta ya estaba publicada, es como está
+ * ahora (hasta acá se publicaba todo solo). null = nunca se publicó.
+ */
+export async function asegurarPublicada(): Promise<FotoCarta | null> {
+  const f = await leerPublicada()
+  if (f || !(await leerGuardadoCarta()).activa) return f
+  const nueva = await armarFoto()
+  if (await esPublicador()) { await guardarPublicada(nueva); return nueva }
+  // En las otras cajas del local es solo una base para comparar: cuando llegue la de la que publica, vale esa.
+  const base = { ...nueva, act: '' }
+  await guardarEnEstaPC(base)
+  return base
 }
 
 /** Las promociones vigentes hoy (sin las de medio de pago). */
@@ -502,8 +582,21 @@ export async function publicarCatalogoAhora(partes: ParteCatalogo[] = TODO_CATAL
   // Las listas usan los productos publicados: si van listas, se arman también los productos.
   const armado = quiere.has('productos') || quiere.has('listas') ? await armarProductos(true, quien) : null
   const datos: Partial<Record<ParteCatalogo, unknown>> = {}
-  if (quiere.has('categorias')) datos.categorias = await armarCategorias(quien)
-  if (armado && quiere.has('productos')) datos.productos = armado.productos
+  // 61: la carta va como se publicó la última vez desde el editor, no como está en el borrador.
+  const foto = carta.activa ? await asegurarPublicada() : null
+  if (quiere.has('categorias')) {
+    const vivas = await armarCategorias(quien)
+    datos.categorias = foto ? categoriasConFoto(vivas, foto, g.activo, t => horarioDeCategoria(t, carta.turnos, carta.porHorario)) : vivas
+  }
+  if (armado && quiere.has('productos')) {
+    if (foto) {
+      const subidas = await fotosSubidas()
+      const r = productosConFoto(armado.productos, armado.extra, foto, h => subidas.get(h))
+      datos.productos = r.productos
+      // Lo del catálogo se publica solo: queda anotado como publicado (si no, contaría como un cambio).
+      if (JSON.stringify(r.foto.platos) !== JSON.stringify(foto.platos)) await guardarPublicada({ ...r.foto, act: new Date().toISOString() })
+    } else datos.productos = armado.productos
+  }
   if (quiere.has('promos')) datos.promos = await armarPromos()
   if (quiere.has('cupones')) datos.cupones = await armarCupones(cfg.cupones)
   if (armado && quiere.has('listas')) datos.listas = await armarListas(g.mayorista, armado.productos, armado.ids)
@@ -556,6 +649,29 @@ export async function publicarCatalogoAhora(partes: ParteCatalogo[] = TODO_CATAL
   }
   useCatalogoOnline.setState({ error: null })
   return true
+}
+
+/**
+ * 61: «Publicar» del editor de la carta. Después de lo que esté saliendo (una publicación a la vez), sube
+ * las fotos que faltan, deja `foto` como lo publicado y manda las opciones (`mandarOpciones`) y los platos.
+ * Si algo falla, lo publicado vuelve a ser lo de antes y lanza.
+ */
+export async function publicarCartaYa(foto: FotoCarta, mandarOpciones: () => Promise<void>): Promise<void> {
+  while (publicando) await publicando
+  const p = (async () => {
+    const antes = await leerPublicada()
+    await subirFotosDePlatos(foto)
+    await guardarPublicada(foto)
+    try {
+      await mandarOpciones()
+      await publicarCatalogoAhora(['categorias', 'productos'], true)
+    } catch (e) { await restaurarPublicada(antes); throw e }
+  })()
+  publicando = p.catch(() => {}).finally(() => {
+    publicando = null
+    if (pendientes.size && !reloj) publicarCatalogoPronto([...pendientes], 5_000)
+  })
+  return p
 }
 
 // ── En marcha ────────────────────────────────────────────────────────────────
