@@ -128,8 +128,11 @@ async function llamarSync(cuerpo: Record<string, unknown>): Promise<Respuesta> {
 
 interface Lote { filas: FilaSync[]; ids: number[]; quedan: boolean }
 
-/** Lo próximo para subir: agrupado por fila, padres primero, hasta 500 filas o ~1,8 MB. */
-async function loteDeSalida(db: BaseSync): Promise<Lote> {
+/**
+ * Lo próximo para subir: agrupado por fila, padres primero, hasta `lugar` filas o ~1,8 MB. El servidor
+ * rechaza el pedido entero si pasa de 500 filas: los usuarios que van en el mismo pedido ocupan lugar.
+ */
+async function loteDeSalida(db: BaseSync, lugar = MAX_FILAS): Promise<Lote> {
   const anotados = await db.select<{ id: number; tabla: string; id_local: number; uid: string | null; op: string }[]>(
     'SELECT id, tabla, id_local, uid, op FROM _sync_salida ORDER BY id LIMIT 3000')
   const grupos = new Map<string, { tabla: string; id_local: number; ids: number[]; ultimo: string; borrados: Set<string>; primero: number }>()
@@ -146,7 +149,8 @@ async function loteDeSalida(db: BaseSync): Promise<Lote> {
   let bytes = 0
   let tomados = 0
   for (const g of orden) {
-    if (filas.length >= MAX_FILAS || bytes >= MAX_BYTES) break
+    // Una fila borrada y vuelta a crear ocupa más de un lugar: se corta antes de pasarse.
+    if (filas.length + g.borrados.size + (g.ultimo === 'guardar' ? 1 : 0) > lugar || bytes >= MAX_BYTES) break
     tomados++
     const actual = g.ultimo === 'guardar' ? await serializar(db, g.tabla, g.id_local) : null
     for (const u of g.borrados) if (u !== actual?.uid) filas.push({ tabla: g.tabla, uid: u, datos: {}, borrado: true, con_local: ESQUEMA[g.tabla]?.alcance === 'dispositivo' })
@@ -296,8 +300,9 @@ async function unCiclo(): Promise<void> {
   const bajandoTodo = estado.inicializado === 2
   let usuarios = bajandoTodo ? null : await usuariosCambiados(db, estado)
   for (let vuelta = 0; vuelta < 400; vuelta++) {
-    const lote: Lote = bajandoTodo ? { filas: [], ids: [], quedan: false } : await loteDeSalida(db)
-    const subir = [...(usuarios?.filas ?? []), ...lote.filas]
+    const deUsuarios = usuarios?.filas ?? []
+    const lote: Lote = bajandoTodo ? { filas: [], ids: [], quedan: false } : await loteDeSalida(db, MAX_FILAS - deUsuarios.length)
+    const subir = [...deUsuarios, ...lote.filas]
     const r = await llamarSync({ subir, cursor: estado.cursor, incluir_propios: bajandoTodo })
     await borrarConfirmados(db, lote.ids)
     await actualizarIdentidad(db, r)
