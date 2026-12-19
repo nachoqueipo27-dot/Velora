@@ -2,6 +2,17 @@
 
 Cada versión: "## X.Y.Z" y una lista "- Texto (guia: id)". El Inicio de Ayuda muestra la de la versión instalada.
 
+## 4.3.0
+- Velora se ordena según tu negocio: elegís tu rubro y ves solo lo que usás. Lo demás se suma cuando quieras en Configuración → Más funciones (guia: elegir-rubro)
+- Gastronomía: el salón con tus mesas, la carta con código QR y los pedidos que llegan solos desde el celular del cliente (guia: atender-mesas-qr)
+- La carta se arma en una sola pantalla: categorías, platos con foto, opciones y precios, y la ves como la ve el cliente antes de publicar (guia: armar-carta)
+- Comandas en vivo: cada pedido sale por su estación, como cocina o barra, con cronómetro (guia: comandas-en-vivo)
+- Cuenta dividida: cada persona de la mesa paga su parte y recibe su factura (guia: factura-cada-uno-mesa)
+- Si la mesa se facturó por partes, la nota de crédito se hace sobre la factura de cada uno (guia: nota-credito)
+- Tienda online y catálogo mayorista: tus productos en internet con el stock real, y los pedidos entran solos a Velora (guia: catalogo-online)
+- Reservas online: tus clientes sacan turno desde tu página, y cada profesional muestra sus servicios (guia: reservas-online)
+- Arreglo: con varias cajas, la sincronización ya no se traba cuando hay muchos cambios juntos (guia: sumar-pc)
+
 ## 4.2.2
 - Si el lector no toma un código y queda escrito en el buscador, Enter lo suma igual: en el Punto de venta, Productos, Agregar stock y Recepción; si es nuevo, te ofrece darlo de alta (guia: hacer-venta)
 - Nueva opción «Lector o PC lenta» en Configuración → Pantalla y sonido, para lectores lentos o computadoras viejas
